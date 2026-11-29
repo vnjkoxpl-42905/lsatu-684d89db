@@ -73,7 +73,7 @@ Feature PRs keep their numbers, because ADRs 0037 and 0038 cite them. Bug PRs ar
 | 5 | B4 | Answers never wait on a save | Phase 0.10 | none |
 | 6 | B5 | Confirm before leaving a timed section | none | none |
 | 7 | B6 | Report and runner copy cleanup | B2 | none |
-| 7a | B7 | Assigned RC sealed until blind review | none | managed SQL run 2026-11-29; client still to build |
+| 7a | B7 | Assigned RC sealed until blind review | none | managed SQL run 2026-11-29; client in #301 |
 | 8 | 2 | Save the legacy flag | none | none |
 | 9 | 3 | Blind review recommendations | PR 2, B1, B3 | none |
 | 10 | 4 | Answer popularity | none | none |
