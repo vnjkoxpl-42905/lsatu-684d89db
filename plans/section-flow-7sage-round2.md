@@ -73,6 +73,7 @@ Feature PRs keep their numbers, because ADRs 0037 and 0038 cite them. Bug PRs ar
 | 5 | B4 | Answers never wait on a save | Phase 0.10 | none |
 | 6 | B5 | Confirm before leaving a timed section | none | none |
 | 7 | B6 | Report and runner copy cleanup | B2 | none |
+| 7a | B7 | Assigned RC sealed until blind review | none | managed SQL, Joshua confirms the text |
 | 8 | 2 | Save the legacy flag | none | none |
 | 9 | 3 | Blind review recommendations | PR 2, B1, B3 | none |
 | 10 | 4 | Answer popularity | none | none |
@@ -173,6 +174,28 @@ All copy goes through `wiki/teaching-voice.md` and `wiki/COPY-CORRECTIONS.md`.
 **Tests** the walkthrough report's text has no R-code, no em dash and no internal caveat; row tests cover Blank, the average and the label.
 
 **Done when** the walkthrough sitting's report passes the same checks in the LSAT U Browser.
+
+## B7: Assigned RC is sealed until blind review
+
+Decided by Joshua 2026-11-29: assigned RC reports stay sealed until blind review, like LR.
+
+**What exists today** (code read and live SQL, 2026-11-29)
+- Assigned RC runs only on the protected path (`AssignedRcSectionDirections` → `prepareAssignedTimedSection`, `isAssignedTimedSection` requires `kind === 'rc'`).
+- `canRevealRcResults` returns true for any `timedSectionSittingId` session (`rcResultsReveal.ts:7`), so the report opens with score and answers at once.
+- **Protected RC has no blind review at all.** `RcPlayer` treats `?review=1` on a protected session as read-only (`protectedReview`, lines 160, 1063, 1287): no fresh answers are taken. Its `rc_attempts` and `rc_drill_sessions` rows are write-guarded by `guard_timed_section_source_v1`, so the client cannot record a review either. `revealSessionResults` refuses protected sessions.
+- Ordinary RC drills already have the pattern: "Review without answers" takes fresh blind answers as later attempts, and "Reveal score and answers" sets `config.resultsRevealedAt`.
+
+**So sealing means building a blind review for protected RC.** A seal with no review behind it would lock the report forever.
+
+**Design**
+- Server: a blind review record for protected RC sittings, written through the protected writer (managed SQL, Joshua confirms the text). It holds the review answers per question and a completed time. Nothing in the sitting's first answers changes.
+- Player: `?review=1` on an assigned protected session takes fresh blind answers, the same interaction as an ordinary RC review, saved through that command.
+- Results: `canRevealRcResults` returns false for an assigned protected session until its review record is complete. The sealed screen offers "Blind review" and nothing else. Manual protected sittings keep today's behaviour.
+- Teacher views are unaffected.
+
+**Tests** an assigned RC sitting opens sealed, review answers save without touching first answers, the report opens after review completes, a manual sitting is unchanged, and the writer rejects review writes on a sitting that is not complete or not owned.
+
+**Done when** a dev assigned RC section is sealed after finishing, opens after blind review, and its first answers read back unchanged.
 
 ## Walkthrough findings left for a later design pass
 
