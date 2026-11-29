@@ -168,6 +168,50 @@ _Avoid_: tutor mode (the code's flag name), Joshua (the chat's persona; a
 student reading "Joshua is having trouble" thinks the person is), coach (one of
 its tabs).
 
+**Blind Review Mark**:
+The B-key mark on the legacy section runner: a student marks a question to
+revisit in blind review. Distinct from a Flag, which is saved to the account
+for Review → Flagged. For recommendations, either mark made during the sitting
+counts as flagged for that sitting (plan `section-flow-7sage-round2`, PR 2).
+_Avoid_: BR flag, bookmark.
+
+**Peek**:
+The optional look at the result on the Section complete screen, before blind
+review. It says "You missed N" (a blank counts as missed), never the score.
+Never shown on a sealed (assigned) section.
+_Avoid_: score preview, results.
+
+**Recommendation** (blind review):
+A question blind review points the student back to, with an accent ring and a
+Recommendation Reason. On a sealed section only behaviour counts. On an
+unassigned section misses also count, mixed with 0 to 2 correct questions so a
+recommendation never gives an answer away. Computed in the browser by
+`blindReviewRecommendations.ts` (ADR 0037).
+_Avoid_: suggestion, circled question, "you got this wrong".
+
+**Recommendation Reason**:
+The one line under a recommended question saying what the student did: left it
+blank, got down to two, changed the answer, flagged it, or spent too long or
+too little. A question with no behaviour to point to reads "Worth a second
+look." A reason never mentions correctness.
+_Avoid_: hint, explanation (that is the Question Explanation).
+
+**Section Event Log**:
+The ordered record of what a student did in a section (visits, picks,
+cross-offs, flags), each with ms since the section started, saved once at
+close-out in `section_history.events_json`. Capped at 2,000 events. It exists
+so a sitting can be replayed. Older rows have none (ADR 0038).
+_Avoid_: answer trail (`answerTrail` is the older per-question pick list),
+replay (that is the future player), analytics.
+
+**Training Sitting**:
+A non-assigned LR section run in Anticipation (choices hidden until the
+student asks) or Line-by-line (stimulus revealed one sentence at a time).
+Saved with `mode = 'training'`. It marks questions as seen and counts in no
+score trend, accuracy figure or adaptive pick. Not the Reading Center's RC
+Training, which is a separate recall activity.
+_Avoid_: practice mode, drill mode, RC Training.
+
 ## Section Close-out, Report, and Review Ownership (2026-11-23)
 
 - **Sitting identity and close-out**: `open_section_sitting_v1` owns the sitting id and generation; `close_standalone_section_v1` (`src/lib/sectionCloseout.ts`) writes `section_history`, `attempts`, and wrong-answer journal entries (tagged with `sitting_id`) in one transaction before post-section screens mount.
