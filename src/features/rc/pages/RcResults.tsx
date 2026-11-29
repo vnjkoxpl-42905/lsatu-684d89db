@@ -2,6 +2,7 @@ import * as React from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { canRevealRcResults } from '../lib/rcResultsReveal';
 import { assertRcParentReleased } from '../api/rcProtectedRelease';
+import { isAssignedRcSealed, loadAssignedRcSeal, type AssignedRcReview } from '../api/rcAssignedReview';
 import { RcReviewSuggestions } from '../components/RcReviewSuggestions';
 import { firstRcAttempts, rcRetryPassageIds } from '../lib/rcRetrySelection';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
@@ -83,6 +84,9 @@ export default function RcResults() {
   const [showAllTypes, setShowAllTypes] = React.useState(false);
   const [actionError, setActionError] = React.useState<string | null>(null);
   const [actionBusy, setActionBusy] = React.useState(false);
+  /** Assigned RC stays sealed until its blind review is finished (plan B7). */
+  const [sealed, setSealed] = React.useState(false);
+  const [assignedReview, setAssignedReview] = React.useState<AssignedRcReview | null>(null);
   const identity = React.useMemo(() => ({ actorId: user?.id, sessionId }), [user?.id, sessionId]);
   const activeIdentity = React.useRef<typeof identity | null>(identity);
   activeIdentity.current = identity;
@@ -105,7 +109,7 @@ export default function RcResults() {
   }, []);
 
   React.useEffect(() => {
-    setSession(null); setIncludeSkipped(false); setError(null); setActionError(null); setActionBusy(false); actionLock.current = null;
+    setSession(null); setSealed(false); setAssignedReview(null); setIncludeSkipped(false); setError(null); setActionError(null); setActionBusy(false); actionLock.current = null;
     if (!sessionId || !user?.id) return;
     const actorId = user.id;
     let cancelled = false;
@@ -115,6 +119,16 @@ export default function RcResults() {
         if (!s || s.id !== sessionId || s.userId !== actorId) throw new Error('That drill could not be found for this account.');
         if (s.status !== 'completed') throw new Error('This drill is not finished. Return to Practice to continue.');
         await assertRcParentReleased(s, actorId);
+        if (s.config.timedSectionSittingId) {
+          const seal = await loadAssignedRcSeal(s.config.timedSectionSittingId);
+          if (cancelled) return;
+          if (isAssignedRcSealed(seal)) {
+            // Sealed: load nothing that carries a result, and show only the way into blind review.
+            setSealed(true); setSession(s);
+            return;
+          }
+          setAssignedReview(seal.review);
+        }
         const [ps, as] = await Promise.all([
           loadPassages(s.passageIds),
           getSessionAttempts(sessionId),
@@ -177,7 +191,26 @@ export default function RcResults() {
     );
   }
 
+  if (sealed) {
+    return (
+      <main className="mx-auto max-w-2xl space-y-4 p-8 pt-16 text-center">
+        <h1 className="text-2xl font-semibold">Section complete</h1>
+        <p className="text-muted-foreground">
+          Blind review comes first. Answer each question again, untimed. Your score and the credited answers open when you finish.
+        </p>
+        <div className="flex flex-wrap justify-center gap-3">
+          <Button onClick={() => navigate(`/rc/blind-review/${encodeURIComponent(session.id)}`)}>Blind review</Button>
+          <Button variant="outline" onClick={() => navigate('/classroom')}>Back to Classroom</Button>
+        </div>
+      </main>
+    );
+  }
+
   const total = items.length;
+  // Blind review graded here, against the same answer key the report shows; a question left blank in review is not right.
+  const assignedReviewRight = assignedReview
+    ? items.filter((i) => assignedReview.answers.some((a) => a.questionId === i.question.questionId && a.letter === i.question.correctAnswer)).length
+    : 0;
   const correct = items.filter(
     (i) => firstAttempts.get(i.question.questionId)?.isCorrect === true,
   ).length;
@@ -310,6 +343,11 @@ export default function RcResults() {
             const attempt = firstAttempts.get(item.question.questionId);
             return attempt && isHistoricalRcGrade(item.question.questionId, item.question.correctAnswer, attempt.selected, attempt.isCorrect);
           }) && <p role="status" className="mb-4 rounded border p-3 text-sm">A saved response has a recorded score that differs from the corrected answer key. This report preserves the recorded score and shows the current credited answer. Your saved answers and timing have not changed.</p>}
+          {assignedReview?.completedAt && (
+            <p role="status" className="mb-4 text-center text-sm">
+              Blind review: {assignedReviewRight} of {total} right, against {correct} under the clock.
+            </p>
+          )}
           <div className="mb-8 flex items-center justify-center gap-12">
             <div className="flex flex-col items-center gap-3">
               <ScoreRing value={correct} total={total} tooltip={`${correct} / ${total}`} />
