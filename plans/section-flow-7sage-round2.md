@@ -3,9 +3,10 @@
 Date: 2026-11-29
 Interview record: `C:\Users\Joshu\dev\ai-os\brainstorms\2026-11-29-section-flow-7sage-round2.md` (rounds 1 to 4, every answer and every check).
 Research: `C:\Users\Joshu\dev\ai-os\research\2026-11-28-7sage-section-flow\README.md` (teardown, gap table, screenshots).
+Live walkthrough: `C:\Users\Joshu\dev\ai-os\research\2026-11-29-section-flow-walkthrough\README.md` (33 findings, 27 screenshots, a real PT152 LR S2 sitting on the student account). Its serious findings are PRs B1 to B6 below.
 Builds on: [sections-post-section-rebuild.md](sections-post-section-rebuild.md) (shipped). Its principles 1 to 6 and decisions 1 to 4 still bind.
 ADRs: [0037](../docs/adr/0037-blind-review-recommendations-respect-the-seal.md), [0038](../docs/adr/0038-section-event-log.md).
-Status: draft, agreed with Joshua in interview. No code has been changed.
+Status: draft, agreed with Joshua in interview. Bug PRs B1 to B6 added 2026-11-29 from the live walkthrough, at Joshua's word. No code has been changed.
 
 ## Repo conventions that bind this work
 
@@ -29,6 +30,7 @@ After a section, a student is pointed at the questions worth a second look and t
 3. **Behaviour comes from what is already saved.** Recommendations are computed in the browser from fields both paths save. The one schema change this round is the event log.
 4. **Training is practice, not evidence.** Training answers mark a question as seen and count nowhere else.
 5. **Smallest safe fix first.** The live leak ships before any feature.
+6. **Fix what is wrong before adding what is new.** A recommendation or a popularity bar on a report that calls a timed section untimed makes the report less trustworthy. Bugs B1 to B6 ship before PRs 3 to 6.
 
 ## What we know (verified 2026-11-29)
 
@@ -43,6 +45,11 @@ After a section, a student is pointed at the questions worth a second look and t
 | `student_percent` is complete on 3,771 of 3,958 LR questions (95%), with no partial rows and no bad sums. It is LR only, loaded by `scripts/knowledge/ingest-lr-explanations.mjs`. | Live SQL. |
 | Both paths are in use: 32 legacy rows, 9 protected, 10 practice test. Every row has `mode = 'full-section'`, and `mode` has no constraint. | Live SQL. |
 | Practice tests review through `PracticeTestRun.tsx` and `ReviewQueuePage.tsx`, not `EnhancedBlindReview` or `SectionReportView`. | Code read. |
+| The report calls every saved section untimed. `sectionHistoryToWalkSession` (`sectionWalkAdapter.ts:111-115`) hardcodes `timer: { mode: 'unlimited' }`, and `buildAnalysisInput` (`sectionHistorySave.ts:237-251`) turns that into `paceMsPerQuestion: null`. The protected sitting does hold its budget (`budget_ms`, writer SQL line 455). | Seen on a Standard 35:00 sitting, code read. |
+| Blind review does not show the sitting's flag or cross-offs. `EnhancedBlindReview` reads flags from the `flagged_questions` table (lines 65 to 81) and renders no eliminations. | Seen (Q2 flagged, three crossed off, none shown), code read. |
+| Clicks during a save are dropped. On the protected runner `change` returns early while `blocked` is true, and `blocked` includes `busy` (`TimedStandaloneSectionRunner.tsx:215`, `:289-290`). Every checkpoint sets `busy`, including the 10-second autosave (`:282-287`). | Seen, DOM, code read. |
+| "Testing" leaves a running section in one click: `perform('exit')` checkpoints, pauses and navigates (`:361`, `:257-264`). The pause itself works. | Seen, code read. |
+| The diagnosis rules run independently and are never reconciled. R10 counts blanks in its denominator (`sectionAnalysis.ts:678-693`), while the lead headline (`:737`) and the timing prescription (`:48`) can fire on the same sitting. | Seen, code read. |
 | `attempts` rows carry `mode: session.mode` (`Drill.tsx:3954`). Live values: practice-set, full-section, adaptive, type-drill, bootcamp-pf, abstract:d2. | Code read, live SQL. |
 
 ## Out of this round
@@ -55,16 +62,24 @@ After a section, a student is pointed at the questions worth a second look and t
 
 ## Sequence
 
-| PR | Item | Depends on | SQL |
-|---|---|---|---|
-| 1 | Seal the RC peek, "You missed N" | none | none |
-| 2 | Save the legacy flag | none | none |
-| 3 | Blind review recommendations | PR 2 for legacy flags | none |
-| 4 | Answer popularity | none | none |
-| 5 | Section event log | none | managed SQL, Joshua confirms the text |
-| 6 | LR Training Sittings | the Phase 0 reader audit | none |
+Feature PRs keep their numbers, because ADRs 0037 and 0038 cite them. Bug PRs are B1 to B6.
 
-PRs 1, 2, 4 and 5 can be built in parallel. PR 3 must merge after PR 2. PR 6 can start any time after its Phase 0 check.
+| Order | PR | Item | Depends on | SQL |
+|---|---|---|---|---|
+| 1 | 1 | Seal the RC peek, "You missed N" | none | none |
+| 2 | B1 | The report knows the section was timed | Phase 0.9 | none expected |
+| 3 | B2 | One diagnosis that agrees with itself; blanks are not misses | B1 | none |
+| 4 | B3 | Flag and cross-offs carry into blind review | Phase 0.2 | none |
+| 5 | B4 | Answers never wait on a save | Phase 0.10 | none |
+| 6 | B5 | Confirm before leaving a timed section | none | none |
+| 7 | B6 | Report and runner copy cleanup | B2 | none |
+| 8 | 2 | Save the legacy flag | none | none |
+| 9 | 3 | Blind review recommendations | PR 2, B1, B3 | none |
+| 10 | 4 | Answer popularity | none | none |
+| 11 | 5 | Section event log | none | managed SQL, Joshua confirms the text |
+| 12 | 6 | LR Training Sittings | the Phase 0 reader audit | none |
+
+PR 1 ships first. B1, B3, B4 and B5 touch different files and can be built in parallel. B2 follows B1, and B6 follows B2, because all three touch `sectionAnalysis.ts`. PR 2 can be built alongside the B series. PR 3 needs B1 for a target time and B3 because it renders in the same review screen. PRs 4 to 6 follow the B series.
 
 ## Phase 0: checks before building
 
@@ -78,6 +93,88 @@ Run these and write the answers into this file before the PR they unblock.
 - **0.6 (PR 5)** The largest realistic payload: events per section from the 9 protected sittings' `switch_count` totals, to confirm the 2,000 cap is generous.
 - **0.7 (PR 6)** For every `attempts` and `section_history` reader listed in PR 6, record whether it already filters by `mode`, and how.
 - **0.8 (PR 6)** Every branch in `Drill.tsx` on `session.mode === 'full-section'`, so training can keep the runner in full-section behaviour and change only the saved value.
+- **0.9 (B1)** Where the section's time can be read on each path. Protected: `timed_section_sittings_v1.budget_ms`, reached through `section_history.timed_section_sitting_id`. Legacy: whether the timer survives anywhere in the row. The stored `analysis_json` was computed with the live timer at save, so check whether the report reads it back or recomputes. If a legacy row holds no time, the fix needs a column. That breaks the "one schema change" rule, so it goes back to Joshua before building.
+- **0.10 (B4)** What a checkpoint does with an answer changed while it is in flight: whether the next checkpoint carries it, and whether the server rejects an out-of-order write.
+
+## B1: The report knows the section was timed
+
+**Problem.** A Standard 35:00 sitting reported "this section was sat untimed". The vs-pace column was empty and every clock rule was skipped. Every saved section reads this way, on both paths.
+
+**Change**
+- `sectionWalkAdapter.ts`: build `fullSectionConfig.timer` from the real time, not `'unlimited'`. Protected rows use `budget_ms` from the linked sitting. Legacy rows use whatever Phase 0.9 finds. A row with no recoverable time stays untimed, which is honest.
+- Check whether the report page recomputes the analysis or reads the stored `analysis_json`, and that both paths end up with the corrected pace.
+
+**Tests** a protected row with a 35-minute budget on 25 questions gives 84 seconds a question; an accommodated budget scales it; a truly untimed row still says untimed.
+
+**Done when** the walkthrough sitting (`d4d34666-…`) reopens with a vs-pace column and no "sat untimed" line, seen in the LSAT U Browser.
+
+## B2: One diagnosis that agrees with itself; blanks are not misses
+
+**Problem.** One report said "This was a timing section" and "sat untimed", and "not a study problem, it is a practice problem" beside "Your work this week is the content." 22 blanks became "Test-taking error 96%", fed "stayed missed in review", and built the Top 3 Focus Areas.
+
+**Change** in `sectionAnalysis.ts`:
+- Blanks never count as misses for R10, the error-category percentages or Focus Areas. They are reported once, by the unanswered rule (around `:458-480`), which already words it well.
+- One lead. The report picks one verdict, timing or content, and drops any prescription that contradicts it. The precedence lives in one function with a test per conflict.
+- When most of the section is blank, the report says so first and holds back type and category conclusions. Three answered questions are not a pattern.
+
+**Tests** the walkthrough's shape (3 answered, 22 blank, one changed in BR) gives no "stayed missed", no Focus Areas built from blanks, and one prescription; neither contradiction pair above can appear together.
+
+**Done when** the walkthrough sitting's report reads as one consistent verdict, checked against the page text.
+
+## B3: Flag and cross-offs carry into blind review
+
+**Problem.** Q2 was flagged with three choices crossed off. Blind review showed neither, on the BR or the Actual tab.
+
+**Change**
+- `EnhancedBlindReview.tsx` takes the sitting's per-question `flagged` and `eliminations` as props (Phase 0.2 confirms what reaches it) and shows them on entry. It stops reading `flagged_questions` for this.
+- The Actual tab shows the cross-offs as the sitting left them. The BR tab starts from them, and the student can change them there without changing the saved sitting.
+- The BR navigator shows flags.
+
+**Tests** a sitting with a flag and three cross-offs opens blind review showing both; a BR change leaves the saved sitting alone; a flag from another day in `flagged_questions` does not appear.
+
+**Done when** a dev section with a flag and cross-offs shows both in blind review, screenshot from the LSAT U Browser.
+
+## B4: Answers never wait on a save
+
+**Problem.** Every answer, cross-off and Next greys the screen for 2 to 4 seconds while the clock runs, and a click in that window is lost with no message. A cross-off and a flag were lost this way in the walkthrough.
+
+**Change** in `TimedStandaloneSectionRunner.tsx`:
+- Separate "a save is in flight" from "the screen is blocked". Answering, crossing off, flagging and moving between questions stay live during a checkpoint; `change` writes to `answersRef`, marks dirty, and the next checkpoint carries it (Phase 0.10 confirms this is safe).
+- Block only what cannot proceed: finish, exit and a failed save.
+- Moving to another question no longer waits for a checkpoint to return.
+
+**Tests** a change made during an in-flight checkpoint survives it and is in the next payload; a failed checkpoint still blocks and offers "Try saving again"; finish still waits for the last save.
+
+**Done when** clicking through ten questions as fast as possible on a dev section loses nothing, checked by reading the saved sitting.
+
+## B5: Confirm before leaving a timed section
+
+**Problem.** The "Testing" button leaves a running timed section in one click. The pause works, so nothing is lost, but a student can leave by accident.
+
+**Change** a confirm in the style of the finish confirm (`:363`): "Leave this section? Your clock pauses, and you can pick up where you left off." with "Leave" and "Keep working". No confirm when the section is not running. Copy goes through the teaching voice.
+
+**Tests** exit while running opens the confirm, Keep working stays, Leave pauses and navigates; exit while paused leaves at once.
+
+**Done when** seen in the LSAT U Browser.
+
+## B6: Report and runner copy cleanup
+
+All copy goes through `wiki/teaching-voice.md` and `wiki/COPY-CORRECTIONS.md`.
+
+- No rule codes (R1 to R10) anywhere a student looks. They stay in code and tests.
+- No internal caveats on the student's report ("predates visit tracking", "the question bank does not yet flag which stems are EXCEPT"). A check that cannot run is simply not shown.
+- No em dashes in report copy (`sectionAnalysis.ts:704`, `:709`, and any others a grep finds).
+- The runner header drops "Unsaved changes" and "Saving answers…". A failed save still shows at the action, with "Try saving again".
+- Report rows: a blank reads "Blank" where the answer goes. "Avg per Q" divides by answered questions. "2×" becomes "Changed 2 times". Fix "with no pattern behind them yet" for a single question, and the Q4 to Q25 list printed twice.
+- The student's blind review rationale shows on its report row.
+
+**Tests** the walkthrough report's text has no R-code, no em dash and no internal caveat; row tests cover Blank, the average and the label.
+
+**Done when** the walkthrough sitting's report passes the same checks in the LSAT U Browser.
+
+## Walkthrough findings left for a later design pass
+
+The smaller findings stay in the walkthrough README, not this round: blind review layout and full screen, the BR navigator showing only 1 to 15, the two runners' different controls, the 6-second blank start with the clock running, the prediction slider, button colours, the help button covering controls, the BR submit note, "Start over", the difficulty mismatch, and the Testing Centre and Home items 28 to 33. The BR navigator's flag display is the one exception, folded into B3.
 
 ## PR 1: Seal the RC peek, "You missed N"
 
@@ -145,6 +242,8 @@ A question is recommended when any signal fires:
 - Component: skip-to-recommended moves only between recommended questions and is hidden with none.
 
 **Done when** a sealed and an unassigned dev section each show the right set in the LSAT U Browser, with a screenshot of each.
+
+The time signals depend on B1. Without it every saved section has no target, and Too slow and Fast guess never fire.
 
 ## PR 4: Answer popularity
 
