@@ -45,7 +45,7 @@ After a section, a student is pointed at the questions worth a second look and t
 | `student_percent` is complete on 3,771 of 3,958 LR questions (95%), with no partial rows and no bad sums. It is LR only, loaded by `scripts/knowledge/ingest-lr-explanations.mjs`. | Live SQL. |
 | Both paths are in use: 32 legacy rows, 9 protected, 10 practice test. Every row has `mode = 'full-section'`, and `mode` has no constraint. | Live SQL. |
 | Practice tests review through `PracticeTestRun.tsx` and `ReviewQueuePage.tsx`, not `EnhancedBlindReview` or `SectionReportView`. | Code read. |
-| The report calls every saved section untimed. `sectionHistoryToWalkSession` (`sectionWalkAdapter.ts:111-115`) hardcodes `timer: { mode: 'unlimited' }`, and `buildAnalysisInput` (`sectionHistorySave.ts:237-251`) turns that into `paceMsPerQuestion: null`. The protected sitting does hold its budget (`budget_ms`, writer SQL line 455). | Seen on a Standard 35:00 sitting, code read. |
+| A blind review started from the report re-analyses the section as untimed. `buildDeferredBrSession` (`sectionWalkAdapter.ts:111-115`) hardcodes `timer: { mode: 'unlimited' }`, and the report page passes no pace to `saveSectionBlindReview`. The close-out analysis is right (Phase 0.9). | Seen on a Standard 35:00 sitting, code read, live SQL. |
 | Blind review does not show the sitting's flag or cross-offs. `EnhancedBlindReview` reads flags from the `flagged_questions` table (lines 65 to 81) and renders no eliminations. | Seen (Q2 flagged, three crossed off, none shown), code read. |
 | Clicks during a save are dropped. On the protected runner `change` returns early while `blocked` is true, and `blocked` includes `busy` (`TimedStandaloneSectionRunner.tsx:215`, `:289-290`). Every checkpoint sets `busy`, including the 10-second autosave (`:282-287`). | Seen, DOM, code read. |
 | "Testing" leaves a running section in one click: `perform('exit')` checkpoints, pauses and navigates (`:361`, `:257-264`). The pause itself works. | Seen, code read. |
@@ -67,7 +67,7 @@ Feature PRs keep their numbers, because ADRs 0037 and 0038 cite them. Bug PRs ar
 | Order | PR | Item | Depends on | SQL |
 |---|---|---|---|---|
 | 1 | 1 | Seal the RC peek, "You missed N" | none | none |
-| 2 | B1 | The report knows the section was timed | Phase 0.9 | none expected |
+| 2 | B1 | The report knows the section was timed | Phase 0.9 (done: no schema change) | none |
 | 3 | B2 | One diagnosis that agrees with itself; blanks are not misses | B1 | none |
 | 4 | B3 | Flag and cross-offs carry into blind review | Phase 0.2 | none |
 | 5 | B4 | Answers never wait on a save | Phase 0.10 | none |
@@ -98,11 +98,12 @@ Run these and write the answers into this file before the PR they unblock.
 
 ## B1: The report knows the section was timed
 
-**Problem.** A Standard 35:00 sitting reported "this section was sat untimed". The vs-pace column was empty and every clock rule was skipped. Every saved section reads this way, on both paths.
+**Problem.** A Standard 35:00 sitting reported "this section was sat untimed" after blind review. The vs-pace column was empty and every clock rule was skipped. Phase 0.9 narrowed it down: this hits any section whose blind review is started from the report page. The close-out analysis is right.
 
 **Change**
-- `sectionWalkAdapter.ts`: build `fullSectionConfig.timer` from the real time, not `'unlimited'`. Protected rows use `budget_ms` from the linked sitting. Legacy rows use whatever Phase 0.9 finds. A row with no recoverable time stays untimed, which is honest.
-- Check whether the report page recomputes the analysis or reads the stored `analysis_json`, and that both paths end up with the corrected pace.
+- `SectionReportPage.tsx` `submitBlindReview`: pass `paceMsPerQuestion: ctx.row.analysis?.totals.paceMsPerQuestion ?? null` to `saveSectionBlindReview`.
+- `buildDeferredBrSession`: build the timer from that stored pace, not `'unlimited'`, so nothing else reading the session sees "untimed".
+- Repair the one affected record (`d4d34666-…`) only with Joshua's go-ahead. It is test data on his student account.
 
 **Tests** a protected row with a 35-minute budget on 25 questions gives 84 seconds a question; an accommodated budget scales it; a truly untimed row still says untimed.
 
@@ -139,7 +140,8 @@ Run these and write the answers into this file before the PR they unblock.
 **Problem.** Every answer, cross-off and Next greys the screen for 2 to 4 seconds while the clock runs, and a click in that window is lost with no message. A cross-off and a flag were lost this way in the walkthrough.
 
 **Change** in `TimedStandaloneSectionRunner.tsx`:
-- Separate "a save is in flight" from "the screen is blocked". Answering, crossing off, flagging and moving between questions stay live during a checkpoint; `change` writes to `answersRef`, marks dirty, and the next checkpoint carries it (Phase 0.10 confirms this is safe).
+- Separate "a save is in flight" from "the screen is blocked". Answering, crossing off, flagging and moving between questions stay live during a checkpoint.
+- Edits made while a checkpoint is in flight go into a per-question overlay. `apply` lays the overlay over the server's answers instead of replacing them, and leaves the runner dirty, so the next checkpoint carries them (Phase 0.10).
 - Block only what cannot proceed: finish, exit and a failed save.
 - Moving to another question no longer waits for a checkpoint to return.
 
@@ -175,6 +177,21 @@ All copy goes through `wiki/teaching-voice.md` and `wiki/COPY-CORRECTIONS.md`.
 ## Walkthrough findings left for a later design pass
 
 The smaller findings stay in the walkthrough README, not this round: blind review layout and full screen, the BR navigator showing only 1 to 15, the two runners' different controls, the 6-second blank start with the clock running, the prediction slider, button colours, the help button covering controls, the BR submit note, "Start over", the difficulty mismatch, and the Testing Centre and Home items 28 to 33. The BR navigator's flag display is the one exception, folded into B3.
+
+## Phase 0 answers (2026-11-29)
+
+Code read at `c49237d4` plus read-only SQL.
+
+- **0.1** Not reproduced. It needs an assigned RC protected sitting, and none exists (all are `manual-canonical`). Making one means creating an assignment, so PR 1 is proved by runner tests, and the manual RC sitting is checked in the browser.
+- **0.2** `EnhancedBlindReview` receives a `DrillSession` and nothing else. In Drill it is the live session. From the report it is `buildDeferredBrSession`, whose attempts carry `selectedAnswer`, `correct`, `timeMs`, `switchCount` and `answerTrail`. They carry no `flagged` and no `eliminations`, although `SectionQuestionStat` stores both. A sealed row passes no row, so attempts are empty. B3 adds both fields to the deferred session and reads them in the component.
+- **0.3** The legacy attempt does get `eliminations` (`Drill.tsx:1884`, from `crossedOff`) and `switchCount` (`:1994`, trail length minus one), and `buildSectionStats` copies both (`sectionHistorySave.ts:118-128`).
+- **0.4** `sectionReleaseState(row, record)` in `sectionRelease.ts:29-36` decides it: sealed when `releaseRequiresBr` and blind review is not complete, or when a practice-test run is incomplete. PR 3 and PR 4 call this, not a copy of it.
+- **0.5** The legacy RC runner (`src/features/rc/`) writes no `section_history`. It touches only `practice_test_runs`, `question_exposures` and `user_saved_sets`. The event log covers legacy LR and both protected kinds.
+- **0.6** The busiest standalone section on record holds 14 switches, 72 cross-offs and 26 visits over 26 questions, about 150 events once picks are added. The 2,000 cap is over ten times that.
+- **0.7** `sectionHistory.ts` filters `.eq('mode', 'full-section')` at lines 165, 255 and 324. **A row saved as `training` would vanish from history, not show labelled.** PR 6 changes those three to `.in('mode', ['full-section','training'])` and filters trends by mode. `adaptiveEngine`, `drillIntelligence`, `sectionFreshness`, `firstAnswerSources` and `BreakdownPanel` have no mode filter. `drillHistory` reads `mode` only for display. Every excluding reader needs a new filter.
+- **0.8** 40 branches in `Drill.tsx` test `'full-section'`. The saved value is set at `:3345` (the history row's mode), `:3508` (`commitSessionAttempts(…, 'full-section')`) and `:3954` (`attempts.mode`). PR 6 keeps `session.mode` as is and passes `'training'` at those three points only.
+- **0.9** **B1's cause is narrower than the walkthrough said.** The analysis stored at close-out is right on both paths. All 6 protected rows with a budget stored a timed analysis, and the 4 truly untimed ones stored "untimed". The wrong line comes from the analysis recomputed after a blind review started from the report. `SectionReportPage.tsx:195-201` calls `saveSectionBlindReview` without `paceMsPerQuestion`, so `paceFromSession` reads the unlimited timer that `buildDeferredBrSession` hardcodes (`sectionWalkAdapter.ts:111-115`). The stored analysis holds `totals.paceMsPerQuestion` on every row, so B1 passes that through. **No schema change.**
+- **0.10** **In-flight edits are lost today, and simply un-blocking would still lose them.** `apply` replaces `answersRef` with the server's answers after every checkpoint (`TimedStandaloneSectionRunner.tsx:119`). B4 keeps the edits made since the checkpoint began and lays them over the server's answers in `apply`, leaving the runner dirty so the next checkpoint carries them.
 
 ## PR 1: Seal the RC peek, "You missed N"
 
