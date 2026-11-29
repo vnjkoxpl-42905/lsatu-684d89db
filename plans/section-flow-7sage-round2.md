@@ -73,7 +73,7 @@ Feature PRs keep their numbers, because ADRs 0037 and 0038 cite them. Bug PRs ar
 | 5 | B4 | Answers never wait on a save | Phase 0.10 | none |
 | 6 | B5 | Confirm before leaving a timed section | none | none |
 | 7 | B6 | Report and runner copy cleanup | B2 | none |
-| 7a | B7 | Assigned RC sealed until blind review | none | managed SQL, Joshua confirms the text |
+| 7a | B7 | Assigned RC sealed until blind review | none | managed SQL run 2026-11-29; client still to build |
 | 8 | 2 | Save the legacy flag | none | none |
 | 9 | 3 | Blind review recommendations | PR 2, B1, B3 | none |
 | 10 | 4 | Answer popularity | none | none |
@@ -188,7 +188,8 @@ Decided by Joshua 2026-11-29: assigned RC reports stay sealed until blind review
 **So sealing means building a blind review for protected RC.** A seal with no review behind it would lock the report forever.
 
 **Design**
-- Server: drafted in [`2026-11-29-b7-assigned-rc-blind-review.sql`](../docs/implementation-plans/artifacts/2026-11-29-b7-assigned-rc-blind-review.sql), not run. It adds a new table `timed_section_rc_reviews_v1` (one review per assigned RC sitting: answers and a completed time; the owner and admins can read it, nobody writes it directly) and one function `save_timed_rc_review_v1(sitting, answers, complete)`. The function checks that the sitting is the caller's own, an assigned RC sitting and finished; that the answers are well formed, unique and from this section; and that the review is not already complete. It touches no existing table, so first answers and the guarded protected rows are unchanged. Grading happens on the results page, which already holds the key once the seal lifts. Checked read-only on 2026-11-29: the names are free, `app_role` has `admin`, and the validation accepts a good payload and rejects a bad letter, an outside question, a duplicate, an extra key and a string id against a real RC sitting.
+- **Server: run live 2026-11-29 on Joshua's approval** (file sha256 `ad18bf19…`, unchanged from commit `47677b31`). Proven after the run: table empty, RLS on, two read policies, anon can neither read nor execute, authenticated can read and execute but not insert, and an unauthenticated call is refused with "not signed in". Client work (player review, sealed results, tests) is still to build.
+- Server text: [`2026-11-29-b7-assigned-rc-blind-review.sql`](../docs/implementation-plans/artifacts/2026-11-29-b7-assigned-rc-blind-review.sql), not run. It adds a new table `timed_section_rc_reviews_v1` (one review per assigned RC sitting: answers and a completed time; the owner and admins can read it, nobody writes it directly) and one function `save_timed_rc_review_v1(sitting, answers, complete)`. The function checks that the sitting is the caller's own, an assigned RC sitting and finished; that the answers are well formed, unique and from this section; and that the review is not already complete. It touches no existing table, so first answers and the guarded protected rows are unchanged. Grading happens on the results page, which already holds the key once the seal lifts. Checked read-only on 2026-11-29: the names are free, `app_role` has `admin`, and the validation accepts a good payload and rejects a bad letter, an outside question, a duplicate, an extra key and a string id against a real RC sitting.
 - Player: `?review=1` on an assigned protected session takes fresh blind answers, the same interaction as an ordinary RC review, saved through that command.
 - Results: `canRevealRcResults` returns false for an assigned protected session until its review record is complete. The sealed screen offers "Blind review" and nothing else. Manual protected sittings keep today's behaviour.
 - Teacher views are unaffected.
