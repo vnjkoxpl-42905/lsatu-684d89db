@@ -22,25 +22,70 @@ interface EnhancedBlindReviewProps {
    * the one thing a blind review must not do.
    */
   reviewQids: string[];
+  /**
+   * The flag and the cross-offs each question had when the section was
+   * saved (B3). Blind review opens with both showing. The Actual tab shows
+   * the cross-offs as the sitting left them; the BR tab starts from them, and
+   * changes there stay in the review. Omitted: read from the session attempts.
+   */
+  sittingMarks?: ReadonlyArray<{ qid: string; flagged?: boolean; eliminations?: string[] }> | null;
   onComplete: (results: BlindReviewResult[]) => void;
   onBack: () => void;
+}
+
+interface SittingMarks {
+  flagged: Set<string>;
+  eliminations: Map<string, ReadonlySet<string>>;
+}
+
+/** The sitting's flags and cross-offs, from the saved stats or the live attempts. */
+function readSittingMarks(
+  session: DrillSession,
+  saved: EnhancedBlindReviewProps['sittingMarks'],
+): SittingMarks {
+  const flagged = new Set<string>();
+  const eliminations = new Map<string, ReadonlySet<string>>();
+  const rows = saved && saved.length > 0
+    ? saved
+    : [...session.attempts.entries()].map(([qid, attempt]) => ({
+        qid,
+        flagged: attempt.brMarked,
+        eliminations: attempt.eliminations,
+      }));
+  for (const row of rows) {
+    if (row.flagged) flagged.add(row.qid);
+    if (row.eliminations && row.eliminations.length > 0) {
+      eliminations.set(row.qid, new Set(row.eliminations));
+    }
+  }
+  return { flagged, eliminations };
 }
 
 export function EnhancedBlindReview({
   session,
   reviewQids,
+  sittingMarks,
   onComplete,
   onBack,
 }: EnhancedBlindReviewProps) {
   const { user } = useAuth();
+  // Read once: the sitting is finished, so its marks cannot change under us.
+  const [sitting] = React.useState(() => readSittingMarks(session, sittingMarks));
   const [currentIndex, setCurrentIndex] = React.useState(0);
   const [brAnswers, setBrAnswers] = React.useState<Map<string, string>>(new Map());
   const [brRationales, setBrRationales] = React.useState<Map<string, string>>(new Map());
-  const [eliminatedAnswers, setEliminatedAnswers] = React.useState<Map<string, Set<string>>>(new Map());
+  // The BR pass starts from the sitting's cross-offs. Copies, so a change here
+  // never reaches what the Actual tab shows.
+  const [eliminatedAnswers, setEliminatedAnswers] = React.useState<Map<string, Set<string>>>(
+    () => new Map([...sitting.eliminations].map(([qid, keys]) => [qid, new Set(keys)])),
+  );
   const [highlightMode, setHighlightMode] = React.useState<HighlightMode>('none');
   // Same highlight behaviour as the section itself, including on the choices.
   const questionHighlights = useQuestionHighlights();
-  const [flaggedQuestions, setFlaggedQuestions] = React.useState<Set<string>>(new Set());
+  // The flags from this sitting, not the flag list from every other day.
+  const [flaggedQuestions, setFlaggedQuestions] = React.useState<Set<string>>(
+    () => new Set(sitting.flagged),
+  );
   const [jumpToInput, setJumpToInput] = React.useState('');
   /**
    * Which answer is on screen. `br` is the live second pass; `actual` is a
@@ -61,29 +106,6 @@ export function EnhancedBlindReview({
 
   const currentAnswer = brAnswers.get(currentQid) || '';
   const currentRationale = brRationales.get(currentQid) || '';
-
-  // Load flagged questions on mount
-  React.useEffect(() => {
-    const loadFlaggedQuestions = async () => {
-      if (!user) return;
-      
-      try {
-        const { data } = await supabase
-          .from('flagged_questions')
-          .select('qid')
-          .eq('user_id', user.id)
-          .in('qid', reviewQids);
-        
-        if (data) {
-          setFlaggedQuestions(new Set(data.map(d => d.qid)));
-        }
-      } catch (err) {
-        console.error('Error loading flagged questions:', err);
-      }
-    };
-    
-    loadFlaggedQuestions();
-  }, [user, reviewQids]);
 
   // Start timing when question changes
   React.useEffect(() => {
@@ -208,7 +230,16 @@ export function EnhancedBlindReview({
           return next;
         });
       } else {
-        const { error } = await supabase
+        // The flag list may already hold this question from another day; the
+        // table has no unique key, so look before adding a second row.
+        const { data: existing, error: lookupError } = await supabase
+          .from('flagged_questions')
+          .select('qid')
+          .eq('user_id', user.id)
+          .eq('qid', currentQid)
+          .limit(1);
+        if (lookupError) throw lookupError;
+        const { error } = (existing ?? []).length > 0 ? { error: null } : await supabase
           .from('flagged_questions')
           .insert({
             qid: currentQid,
@@ -289,6 +320,7 @@ export function EnhancedBlindReview({
       questionQueue={reviewQids}
       currentIndex={currentIndex}
       attemptedQids={attemptedQids}
+      flaggedQids={flaggedQuestions}
       jumpEnabled
       showQuestionList
       prevDisabled={currentIndex === 0}
@@ -370,7 +402,9 @@ export function EnhancedBlindReview({
         }}
         displayNumber={currentIndex + 1}
         selectedAnswer={readOnly ? previousAttempt?.selectedAnswer || '' : currentAnswer}
-        eliminatedAnswers={readOnly ? new Set<string>() : currentEliminated}
+        eliminatedAnswers={
+          readOnly ? new Set(sitting.eliminations.get(currentQid) ?? []) : currentEliminated
+        }
         isFlagged={isFlagged}
         highlights={questionHighlights.highlightsFor(currentQid)}
         highlightMode={highlightMode}

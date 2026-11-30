@@ -264,6 +264,9 @@ function SectionReportSession({ historyId, userId }: { historyId?: string; userI
       <EnhancedBlindReview
         session={brContext.session}
         reviewQids={brContext.questionQids}
+        // The flags and cross-offs the sitting saved (B3). A sealed section has
+        // no row here, so it opens with none.
+        sittingMarks={brContext.row?.questions ?? null}
         onComplete={(results) => {
           void submitBlindReview(brContext, results);
         }}

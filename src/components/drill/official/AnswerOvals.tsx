@@ -1,4 +1,5 @@
 import * as React from "react";
+import { Flag } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface Props {
@@ -14,6 +15,11 @@ interface Props {
   jumpDisabledReason?: string;
   /** A full official section uses the printed number, which can have gaps. */
   useOfficialQuestionNumbers?: boolean;
+  /**
+   * Questions the student flagged, marked above their ovals. The student's own
+   * mark, so it says nothing about whether an answer was right.
+   */
+  flaggedQids?: ReadonlySet<string>;
   onJumpTo: (index: number) => void;
 }
 
@@ -40,6 +46,7 @@ export default function AnswerOvals({
   jumpEnabled,
   jumpDisabledReason,
   useOfficialQuestionNumbers = false,
+  flaggedQids,
   onJumpTo,
 }: Props) {
   if (questionQueue.length === 0) return null;
@@ -53,6 +60,7 @@ export default function AnswerOvals({
           : i + 1;
         const isCurrent = i === currentIndex;
         const isAnswered = attemptedQids.has(qid);
+        const isFlagged = flaggedQids?.has(qid) ?? false;
         const isClickable = jumpEnabled && i !== currentIndex;
         return (
           <li key={qid} className="relative flex flex-col items-center shrink-0 pt-2">
@@ -62,12 +70,22 @@ export default function AnswerOvals({
                 className="absolute top-0 left-1/2 -translate-x-1/2 w-[2px] h-[10px] bg-slate-900"
               />
             )}
+            {isFlagged && (
+              <Flag
+                aria-hidden
+                size={10}
+                className={cn(
+                  "absolute top-0 text-amber-500 fill-amber-400",
+                  isCurrent ? "left-[calc(50%+3px)]" : "left-1/2 -translate-x-1/2",
+                )}
+              />
+            )}
             <button
               type="button"
               onClick={() => isClickable && onJumpTo(i)}
               disabled={!isClickable}
               aria-current={isCurrent ? "true" : undefined}
-              aria-label={`Question ${displayNumber}${isAnswered ? ", answered" : ""}${isCurrent ? ", current" : ""}${
+              aria-label={`Question ${displayNumber}${isFlagged ? ", flagged" : ""}${isAnswered ? ", answered" : ""}${isCurrent ? ", current" : ""}${
                 !isClickable && !isCurrent && jumpDisabledReason ? `, ${jumpDisabledReason}` : ""
               }`}
               title={

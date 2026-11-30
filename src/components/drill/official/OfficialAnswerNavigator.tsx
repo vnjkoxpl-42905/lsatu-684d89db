@@ -24,10 +24,11 @@ interface Props {
   /** Adaptive smart drills do not have a fixed queue to display. */
   showQuestionList?: boolean;
   /**
-   * Questions worth a second look, marked on their ovals. Blind review passes
-   * this; a section does not. It is a marker only and never changes which
-   * questions the strip shows.
+   * Questions the student flagged, marked on their ovals. Blind review passes
+   * this so the flags from the sitting are visible. It is a marker only and
+   * never changes which questions the strip shows.
    */
+  flaggedQids?: ReadonlySet<string>;
   prevDisabled?: boolean;
   nextDisabled?: boolean;
   nextDisabledReason?: string;
@@ -56,6 +57,7 @@ export default function OfficialAnswerNavigator({
   jumpEnabled,
   jumpDisabledReason,
   showQuestionList = true,
+  flaggedQids,
   prevDisabled,
   nextDisabled,
   nextDisabledReason,
@@ -77,6 +79,7 @@ export default function OfficialAnswerNavigator({
             useOfficialQuestionNumbers
             currentIndex={currentIndex}
             attemptedQids={attemptedQids}
+            flaggedQids={flaggedQids}
             jumpEnabled={jumpEnabled}
             jumpDisabledReason={jumpDisabledReason}
             onJumpTo={onJumpTo}
