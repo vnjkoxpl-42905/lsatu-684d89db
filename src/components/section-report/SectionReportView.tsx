@@ -20,17 +20,9 @@ import { UNANSWERED } from '@/lib/sectionAnswer';
 import ScoreRing from '@/components/drill/ScoreRing';
 import { AnswerTimeline, formatClock } from './AnswerTimeline';
 import { SectionDiagnosisBlock } from './SectionDiagnosisBlock';
-import type { SectionReportData } from './sectionReportModel';
+import { buildFocusAreas, type FocusArea, type SectionReportData } from './sectionReportModel';
 
 const reviewActionClass = 'bg-[var(--section-review-action)] font-serif font-semibold text-white hover:bg-[var(--section-review-action-hover)] focus-visible:ring-[var(--section-review-action)]';
-
-interface FocusArea {
-  qtype: string;
-  correct: number;
-  total: number;
-  accuracy: number;
-  avgTimeMs: number;
-}
 
 export function PredictionRetryBanner({
   predictedScore,
@@ -213,28 +205,7 @@ export function SectionReportView({
       ? `PT${data.pt}.S${data.section} · Section Report`
       : 'Section Results');
 
-  const allFocusAreas: FocusArea[] = React.useMemo(() => {
-    const byType = new Map<string, { correct: number; total: number; timeMs: number }>();
-    stats.forEach((s) => {
-      if (!byType.has(s.qtype)) {
-        byType.set(s.qtype, { correct: 0, total: 0, timeMs: 0 });
-      }
-      const entry = byType.get(s.qtype)!;
-      entry.total++;
-      entry.timeMs += s.timeMs;
-      if (s.initialCorrect) entry.correct++;
-    });
-
-    return Array.from(byType.entries())
-      .map(([qtype, { correct, total, timeMs }]) => ({
-        qtype,
-        correct,
-        total,
-        accuracy: Math.round((correct / total) * 100),
-        avgTimeMs: total > 0 ? Math.round(timeMs / total) : 0,
-      }))
-      .sort((a, b) => a.accuracy - b.accuracy);
-  }, [stats]);
+  const allFocusAreas: FocusArea[] = React.useMemo(() => buildFocusAreas(stats), [stats]);
 
   const focusAreas = allFocusAreas.slice(0, 3);
 

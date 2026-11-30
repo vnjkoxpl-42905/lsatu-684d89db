@@ -9,7 +9,7 @@
  * wrong, whatever the code says.
  */
 import { describe, expect, it } from 'vitest';
-import { analyseSection, familyOf, type AnalysisQuestion } from './sectionAnalysis';
+import { analyseSection, chooseLead, familyOf, type AnalysisQuestion } from './sectionAnalysis';
 
 const PACE = 81_000; // 35:00 over 26 questions
 
@@ -394,5 +394,174 @@ describe('down to two, and not flagged', () => {
   it('stays silent on a sitting where nothing was crossed off', () => {
     const out = run([q({ qnum: 1, initialCorrect: false, brCorrect: false })]);
     expect(out.findings.some((f) => /down to two/.test(f.headline))).toBe(false);
+  });
+});
+
+describe('B2: one diagnosis that agrees with itself; blanks are not misses', () => {
+  const blank = (qnum: number, everVisited = false) =>
+    q({ qnum, initialAnswer: '—', initialCorrect: false, timeMs: 0, everVisited });
+
+  /** Every sentence the student is told to act on. */
+  const prescriptions = (out: ReturnType<typeof run>) =>
+    [...out.categories.map((c) => c.prescription), ...out.findings.map((f) => f.prescription)].filter(
+      (p) => p.length > 0,
+    );
+  const said = (out: ReturnType<typeof run>) =>
+    [out.headline, ...prescriptions(out), ...out.findings.map((f) => f.headline)].join(' \n ');
+
+  // The walkthrough sitting: PT152 LR S2 at 35:00, three answered, 22 never
+  // reached, the one miss changed in blind review and still wrong.
+  const walkthrough = () => [
+    q({ qnum: 1, timeMs: 900_000 }),
+    q({ qnum: 2, timeMs: 700_000 }),
+    q({ qnum: 3, initialAnswer: 'B', initialCorrect: false, brAnswer: 'C', brCorrect: false, timeMs: 500_000 }),
+    ...Array.from({ length: 22 }, (_, i) => blank(i + 4)),
+  ];
+
+  it('the walkthrough shape says the blanks first and draws no pattern from three answers', () => {
+    const out = run(walkthrough(), { pace: 84_000 });
+
+    expect(out.headline).toMatch(/22 of 25 questions went unanswered/);
+    expect(said(out)).not.toMatch(/stayed missed/);
+    expect(out.categories).toEqual([]);
+    expect(out.biggestInsights).toEqual([]);
+    expect(out.breakdowns).toEqual([]);
+    expect(prescriptions(out)).toHaveLength(1);
+    expect(out.notRun.join(' ')).toMatch(/only 3 of 25 questions were answered/);
+  });
+
+  it('never counts a blank as a miss in the categories', () => {
+    const out = run([
+      q({ qnum: 1, initialCorrect: false, initialAnswer: 'B', brCorrect: true }),
+      q({ qnum: 2, initialCorrect: false, initialAnswer: 'B', brCorrect: false }),
+      q({ qnum: 3 }),
+      q({ qnum: 4 }),
+      blank(5),
+    ]);
+    const counted = out.categories.flatMap((c) => c.qnums);
+    expect(counted).not.toContain(5);
+    expect(out.categories.reduce((s, c) => s + c.percentOfMisses, 0)).toBe(100);
+    // The blank keeps its own reason for the per-question table and the email.
+    expect(out.perQuestion.find((p) => p.qnum === 5)?.why).toMatch(/never opened/);
+  });
+
+  it('counts only answered misses in blind review', () => {
+    const out = run([
+      q({ qnum: 1, initialCorrect: false, initialAnswer: 'B', brCorrect: true }),
+      q({ qnum: 2 }),
+      q({ qnum: 3 }),
+      { ...blank(4), brCorrect: true },
+    ]);
+    const r10 = out.findings.find((f) => f.rule === 'R10')!;
+    expect(r10.qnums).toEqual([1]);
+    expect(r10.detail).toMatch(/1 of the 1 question you answered and missed/);
+    expect(out.totals.recoveredInBlindReview).toBe(1);
+  });
+
+  it('reports a blank once even when the clock rules cannot run', () => {
+    const out = run([q({ qnum: 1 }), q({ qnum: 2 }), q({ qnum: 3 }), blank(4)], { pace: null });
+    const naming = out.findings.filter((f) => f.qnums.includes(4));
+    expect(naming).toHaveLength(1);
+    expect(naming[0].headline).toMatch(/1 question went unanswered/);
+    expect(out.headline).toMatch(/Everything you answered was correct/);
+  });
+
+  it('keeps blanks out of the cheap-questions-missed list', () => {
+    const out = run([
+      q({ qnum: 1, difficulty: 5, timeMs: 400_000 }),
+      q({ qnum: 2 }),
+      q({ qnum: 3 }),
+      q({ qnum: 4, difficulty: 1 }),
+      { ...blank(5), difficulty: 1 },
+    ]);
+    expect(out.findings.some((f) => f.rule === 'R6')).toBe(false);
+  });
+
+  it('writes no em dash in anything new it says', () => {
+    const out = run(walkthrough(), { pace: 84_000 });
+    expect(out.headline).not.toMatch(/—|–/);
+    expect(out.notRun.at(-1)).not.toMatch(/—|–/);
+  });
+
+  describe('one lead (chooseLead)', () => {
+    it('conflict: a timing headline never sits beside "your work this week is the content"', () => {
+      // Before B2 the three blanks made test-taking the dominant category
+      // ("timing section") while blind review said content.
+      const out = run([
+        q({ qnum: 1, initialCorrect: false, initialAnswer: 'B', brCorrect: true }),
+        q({ qnum: 2, qtype: 'Flaw', initialCorrect: false, initialAnswer: 'B', brCorrect: false }),
+        q({ qnum: 3, qtype: 'Must Be True', initialCorrect: false, initialAnswer: 'B', brCorrect: false }),
+        q({ qnum: 4 }),
+        q({ qnum: 5 }),
+        q({ qnum: 6 }),
+        blank(7),
+        blank(8),
+        blank(9),
+      ]);
+      expect(said(out)).toMatch(/work this week is the content/);
+      expect(out.headline).not.toMatch(/timing section/);
+    });
+
+    it('conflict: "a practice problem" never sits beside "your work this week is the content"', () => {
+      const out = run([
+        q({ qnum: 1, initialCorrect: false, initialAnswer: 'B', brCorrect: true }),
+        q({ qnum: 2, qtype: 'Flaw', initialCorrect: false, initialAnswer: 'B', brCorrect: false }),
+        q({ qnum: 3, qtype: 'Must Be True', initialCorrect: false, initialAnswer: 'B', brCorrect: false }),
+      ]);
+      expect(said(out)).toMatch(/work this week is the content/);
+      expect(said(out)).not.toMatch(/practice problem/);
+    });
+
+    it('conflict: "sit sections" never sits beside "not to more sections"', () => {
+      const out = run([
+        q({ qnum: 1, initialCorrect: false, initialAnswer: 'B', brCorrect: true }),
+        q({ qnum: 2, initialCorrect: false, initialAnswer: 'B', brCorrect: true }),
+        q({ qnum: 3, initialCorrect: false, initialAnswer: 'B', brCorrect: true }),
+        q({ qnum: 4, initialCorrect: false, initialAnswer: 'B', brCorrect: false, reasoningTypes: ['conditional'] }),
+        q({ qnum: 5, initialCorrect: false, initialAnswer: 'B', brCorrect: false, reasoningTypes: ['conditional'] }),
+      ]);
+      expect(said(out)).toMatch(/Sit sections/);
+      expect(said(out)).not.toMatch(/not to more sections/);
+      expect(out.headline).toMatch(/timing section/);
+      // The category is still named; only the contradicting advice goes.
+      expect(out.categories.some((c) => c.category === 'fundamentals')).toBe(true);
+    });
+
+    it('conflict: a reading headline never sits beside "your work this week is the content"', () => {
+      // Had the right answer, changed it, and still could not get it in review:
+      // blind review says the material is the problem, so the lead is content.
+      const trail = [
+        { answer: 'A', atMs: 30_000 },
+        { answer: 'B', atMs: 60_000 },
+      ];
+      const out = run([
+        q({ qnum: 1, initialAnswer: 'B', initialCorrect: false, brCorrect: false, answerTrail: trail }),
+        q({ qnum: 2, qtype: 'Flaw', initialAnswer: 'B', initialCorrect: false, brCorrect: false, answerTrail: trail }),
+      ]);
+      expect(said(out)).toMatch(/work this week is the content/);
+      expect(out.headline).not.toMatch(/reading section/);
+      expect(said(out)).not.toMatch(/not a curriculum gap/);
+    });
+
+    it('takes the precedence from one place', () => {
+      const lead = (over: Partial<Parameters<typeof chooseLead>[0]>) =>
+        chooseLead({
+          total: 5,
+          unanswered: 0,
+          answeredMisses: 0,
+          blindReviewDone: true,
+          recovered: 0,
+          stuck: 0,
+          dominant: undefined,
+          ...over,
+        });
+      expect(lead({})).toBe('clean');
+      expect(lead({ total: 25, unanswered: 22, answeredMisses: 1, stuck: 1, dominant: 'process' })).toBe('mostly-blank');
+      expect(lead({ total: 9, unanswered: 3, answeredMisses: 3, recovered: 1, stuck: 2, dominant: 'test-taking' })).toBe('content');
+      expect(lead({ answeredMisses: 5, recovered: 3, stuck: 2, dominant: 'fundamentals' })).toBe('clock');
+      expect(lead({ answeredMisses: 2, blindReviewDone: false, dominant: 'fundamentals' })).toBe('content');
+      expect(lead({ answeredMisses: 2, blindReviewDone: false, dominant: 'reading' })).toBe('clock');
+      expect(lead({ unanswered: 1 })).toBe('clock');
+    });
   });
 });

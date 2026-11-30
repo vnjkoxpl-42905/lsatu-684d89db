@@ -76,7 +76,9 @@ export function SectionDiagnosisBlock({
                 </p>
                 <p className="mt-0.5 text-xs text-muted-foreground">Q{c.qnums.join(', Q')}</p>
                 {insight && <p className="mt-1 text-xs text-foreground">{insight}</p>}
-                <p className="mt-1 text-xs text-muted-foreground">{c.prescription}</p>
+                {c.prescription && (
+                  <p className="mt-1 text-xs text-muted-foreground">{c.prescription}</p>
+                )}
               </div>
             );
           })}
