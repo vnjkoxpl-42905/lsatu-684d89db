@@ -14,6 +14,7 @@ import { emailSectionReport } from '@/lib/sectionHistorySave';
 import { SectionReport } from '@/components/section-report/SectionReport';
 import {
   buildDeferredBrSession,
+  storedPaceMsPerQuestion,
   sectionHistoryToWalkSession,
 } from '@/components/section-report/sectionWalkAdapter';
 import SectionReviewWalk from '@/components/drill/SectionReviewWalk';
@@ -196,7 +197,12 @@ function SectionReportSession({ historyId, userId }: { historyId?: string; userI
           ctx.historyId,
           results,
           ctx.row
-            ? { savedQuestions: ctx.row.questions, session: ctx.session }
+            ? {
+                savedQuestions: ctx.row.questions,
+                session: ctx.session,
+                // The stored close-out pace, so a timed section is not re-read as untimed (B1).
+                paceMsPerQuestion: storedPaceMsPerQuestion(ctx.row),
+              }
             : undefined,
         );
         if (!ctx.row || ctx.row.releaseRequiresBr) void emailSectionReport(ctx.historyId);

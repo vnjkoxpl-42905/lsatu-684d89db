@@ -78,9 +78,20 @@ export function sectionHistoryToWalkSession(
 }
 
 /**
+ * The pace a saved section was sat at, read from its stored close-out
+ * analysis. Null means untimed, or no stored analysis to read it from.
+ */
+export function storedPaceMsPerQuestion(row: SectionHistoryRow): number | null {
+  const pace = row.analysis?.totals?.paceMsPerQuestion;
+  return typeof pace === 'number' && Number.isFinite(pace) && pace > 0 ? pace : null;
+}
+
+/**
  * Builds a minimal DrillSession so EnhancedBlindReview can run after the fact.
  * When `row` is omitted (sealed assigned section), `attempts` is left empty so
  * no first answers are exposed before blind review completes.
+ * The timer is rebuilt from the row's stored pace, so a timed section is never
+ * read back as untimed; with no row or no stored pace it stays unlimited.
  */
 export function buildDeferredBrSession(args: {
   pt: number;
@@ -103,6 +114,18 @@ export function buildDeferredBrSession(args: {
       }
     }
   }
+  const pace = args.row ? storedPaceMsPerQuestion(args.row) : null;
+  const questionCount = args.row ? args.row.questions.length : 0;
+  const timer =
+    pace !== null && questionCount > 0
+      ? {
+          mode: 'custom',
+          customMinutes: (pace * questionCount) / 60_000,
+          isPaused: true,
+          elapsedMs: 0,
+          startedAt: 0,
+        }
+      : { mode: 'unlimited', isPaused: true, elapsedMs: 0, startedAt: 0 };
   return {
     mode: 'full-section',
     questionQueue: args.questionQids,
@@ -111,7 +134,7 @@ export function buildDeferredBrSession(args: {
     fullSectionConfig: {
       pt: args.pt,
       section: args.section,
-      timer: { mode: 'unlimited', isPaused: true, elapsedMs: 0, startedAt: 0 },
+      timer,
     },
   } as unknown as DrillSession;
 }
