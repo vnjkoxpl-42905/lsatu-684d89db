@@ -71,6 +71,26 @@ describe('SectionDiagnosisBlock (B6)', () => {
     render(<SectionDiagnosisBlock analysis={legacy} />);
     expect(screen.getByText('Q2, with no pattern behind it yet.')).toBeTruthy();
   });
+
+  it('writes a stored list out as a range, once (the walkthrough category card)', () => {
+    const qnums = Array.from({ length: 22 }, (_, i) => i + 4);
+    const stored = {
+      ...legacy,
+      findings: [],
+      categories: [{ category: 'test-taking', qnums, percentOfMisses: 96, prescription: '' }],
+      biggestInsights: [{
+        category: 'test-taking',
+        insight: `Q${qnums.slice(0, -1).join(', Q')} and Q25, with no pattern behind them yet.`,
+      }],
+    } as unknown as SectionAnalysis;
+    const { container } = render(<SectionDiagnosisBlock analysis={stored} />);
+    const text = container.textContent ?? '';
+
+    expect(screen.getByText('Q4 to Q25, with no pattern behind them yet.')).toBeTruthy();
+    expect(text).not.toMatch(/Q5, Q6/);
+    // The card does not print the same range again on its own line.
+    expect(text.match(/Q4 to Q25/g)).toHaveLength(1);
+  });
 });
 
 const stat = (over: Partial<SectionQuestionStat> & { qnum: number }): SectionQuestionStat => ({

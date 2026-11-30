@@ -16,12 +16,25 @@ const INTERNAL_CAVEAT = /predates visit tracking|does not yet flag/;
 
 const capitalise = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : s);
 
+/** "Q4, Q5, Q6 and Q7" as it was stored, before lists were written as ranges. */
+const WRITTEN_LIST = /Q\d+(?:, Q\d+)+ and Q\d+|Q\d+ and Q\d+/g;
+
+/** Rewrite a stored, spelled-out question list the way new reports write it. */
+function compressLists(text: string): string {
+  return text.replace(WRITTEN_LIST, (match) => {
+    const nums = [...match.matchAll(/Q(\d+)/g)].map((m) => Number(m[1]));
+    const ascending = nums.every((n, i) => i === 0 || n > nums[i - 1]);
+    return ascending ? listQuestions(nums) : match;
+  });
+}
+
 export function cleanReportText(text: string): string {
   let out = text;
   const prefixed = RULE_PREFIX.test(out);
   out = out.replace(RULE_PREFIX, '');
   out = out.replace(/ — /g, ': ').replace(/—|–/g, ': ');
   out = out.replace(/^(Q\d+), with no pattern behind them yet\./, '$1, with no pattern behind it yet.');
+  out = compressLists(out);
   return prefixed ? capitalise(out) : out;
 }
 
