@@ -6,6 +6,7 @@ vi.mock('../api/rcProtectedRelease', () => ({ assertRcParentReleased: async () =
   if (saved.sealed) throw new Error('This section stays sealed until the whole practice test is complete.');
 } }));
 vi.mock('react-router-dom', async () => ({ ...await vi.importActual('react-router-dom'), useNavigate: () => saved.navigate }));
+vi.mock('../api/rcAssignedReview', () => ({ loadAssignedRcSeal: async () => ({ assigned: false, review: null }), isAssignedRcSealed: () => false }));
 vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: { id: 'owner' } }) }));
 vi.mock('@/components/drill/ScoreRing', () => ({ default: () => <span>Score</span> }));
 vi.mock('../api/rcProgress', async () => {

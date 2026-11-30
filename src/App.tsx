@@ -58,6 +58,7 @@ const RcRedirect = safeLazy(() => import("./features/rc/pages/RcRedirect"));
 const RcQuestionPreview = safeLazy(() => import("./features/rc/pages/RcQuestionPreview"));
 const RcPlayer = safeLazy(() => import("./features/rc/pages/RcPlayer"));
 const RcResults = safeLazy(() => import("./features/rc/pages/RcResults"));
+const RcAssignedBlindReview = safeLazy(() => import("./features/rc/pages/RcAssignedBlindReview"));
 const RcSearch = safeLazy(() => import("./features/rc/pages/RcSearch"));
 const TestingCentre = safeLazy(loadTestingCentre);
 const AllPracticeExams = safeLazy(() => import("./pages/PracticeExamPages").then((module) => ({ default: module.AllPracticeExams })));
@@ -552,6 +553,9 @@ const App = () => {
                   } />
                   <Route path="/rc/results/:sessionId" element={
                     <ProtectedRoute allowSignedIn><RcResults /></ProtectedRoute>
+                  } />
+                  <Route path="/rc/blind-review/:sessionId" element={
+                    <ProtectedRoute allowSignedIn><RcAssignedBlindReview /></ProtectedRoute>
                   } />
                   <Route path="/rc/search" element={
                     <ProtectedRoute flag="has_drill_access"><RcSearch /></ProtectedRoute>

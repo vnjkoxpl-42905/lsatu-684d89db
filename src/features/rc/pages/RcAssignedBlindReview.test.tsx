@@ -1,0 +1,89 @@
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { AssignedRcSeal } from '../api/rcAssignedReview';
+
+const saved = vi.hoisted(() => ({
+  navigate: vi.fn(), save: vi.fn(), seal: null as unknown as AssignedRcSeal,
+}));
+vi.mock('react-router-dom', async () => ({ ...await vi.importActual('react-router-dom'), useNavigate: () => saved.navigate }));
+vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: { id: 'owner' } }) }));
+vi.mock('../api/rcProgress', () => ({
+  getSession: async () => ({ id: 'assigned-child', userId: 'owner', status: 'completed', passageIds: [1188], config: { timedSectionSittingId: 'sitting-1' } }),
+}));
+vi.mock('../api/rcAssignedReview', () => ({
+  loadAssignedRcSeal: async () => saved.seal,
+  saveAssignedRcReview: (...args: unknown[]) => saved.save(...args),
+}));
+vi.mock('../lib/rcBank', () => ({ loadPassages: async () => [{ passageId: 1188, title: 'P', frameworks: [], difficulty: 3,
+  questions: [10, 20].map((questionId, index) => ({ questionId, position: index + 1, correctAnswer: 'A', questionType: 'Main point', difficulty: 3, prompt: `Question ${questionId}`,
+    choices: [{ letter: 'A', text: 'a' }, { letter: 'B', text: 'b' }] })) }] }));
+// The real reader is covered by its own tests; this stand-in exposes what the page passes it.
+vi.mock('@/components/timed/RcTimedReader', () => ({
+  RcTimedReader: (props: { item: { question: { questionId: number } }; answer: { selected: string | null }; onSelect(letter: string): void }) =>
+    <div data-testid="reader">Q{props.item.question.questionId} picked {props.answer.selected ?? 'none'}
+      <button onClick={() => props.onSelect('B')}>Pick B</button></div>,
+}));
+import RcAssignedBlindReview from './RcAssignedBlindReview';
+
+const open = () => render(<MemoryRouter initialEntries={['/rc/blind-review/assigned-child']}><Routes>
+  <Route path="/rc/blind-review/:sessionId" element={<RcAssignedBlindReview />} /></Routes></MemoryRouter>);
+
+describe('assigned RC blind review page (B7)', () => {
+  beforeEach(() => {
+    saved.navigate.mockClear(); saved.save.mockReset();
+    saved.save.mockImplementation(async (_s: string, answers: unknown, complete: boolean) => ({ sittingId: 'sitting-1', answers, completedAt: complete ? 'now' : null }));
+    saved.seal = { assigned: true, review: null };
+  });
+
+  it('takes fresh answers, saves progress on moving on, and never shows correctness', async () => {
+    open();
+    expect(await screen.findByTestId('reader')).toHaveTextContent('Q10 picked none');
+    fireEvent.click(screen.getByRole('button', { name: 'Pick B' }));
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Next' })));
+    await waitFor(() => expect(saved.save).toHaveBeenCalledWith('sitting-1', [expect.objectContaining({ questionId: 10, letter: 'B' })], false));
+    expect(screen.getByTestId('reader')).toHaveTextContent('Q20 picked none');
+    expect(screen.queryByText(/correct|credited/i)).toBeNull();
+  });
+
+  it('restores saved progress', async () => {
+    saved.seal = { assigned: true, review: { sittingId: 'sitting-1', answers: [{ questionId: 10, letter: 'A' }], completedAt: null } };
+    open();
+    expect(await screen.findByTestId('reader')).toHaveTextContent('Q10 picked A');
+  });
+
+  it('finishes only after confirming, then opens the results', async () => {
+    open();
+    await screen.findByTestId('reader');
+    fireEvent.click(screen.getByRole('button', { name: 'Finish blind review' }));
+    expect(screen.getByRole('dialog', { name: 'Finish blind review' })).toHaveTextContent('0 of 2 answered.');
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Finish' })));
+    await waitFor(() => expect(saved.navigate).toHaveBeenCalledWith('/rc/results/assigned-child', { replace: true }));
+    expect(saved.save).toHaveBeenLastCalledWith('sitting-1', [], true);
+  });
+
+  it('keeps the student here with a retry when the finish does not save', async () => {
+    saved.save.mockImplementation(async (_s: string, _a: unknown, complete: boolean) => {
+      if (complete) throw new Error("Your blind review didn't save. Try again.");
+      return { sittingId: 'sitting-1', answers: [], completedAt: null };
+    });
+    open();
+    await screen.findByTestId('reader');
+    fireEvent.click(screen.getByRole('button', { name: 'Finish blind review' }));
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Finish' })));
+    expect(await screen.findByRole('alert')).toHaveTextContent("didn't save");
+    expect(saved.navigate).not.toHaveBeenCalled();
+  });
+
+  it('sends a finished review straight to the results', async () => {
+    saved.seal = { assigned: true, review: { sittingId: 'sitting-1', answers: [], completedAt: 'then' } };
+    open();
+    await waitFor(() => expect(saved.navigate).toHaveBeenCalledWith('/rc/results/assigned-child', { replace: true }));
+  });
+
+  it('refuses a manual sitting', async () => {
+    saved.seal = { assigned: false, review: null };
+    open();
+    expect(await screen.findByRole('alert')).toHaveTextContent('Blind review here is for assigned sections.');
+  });
+});
