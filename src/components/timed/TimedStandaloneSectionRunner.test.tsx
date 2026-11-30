@@ -415,6 +415,7 @@ describe('standalone account section runner', () => {
   it('acknowledges checkpoint and pause before leaving a running section', async () => {
     mount(); await screen.findByText('Verified question');
     fireEvent.click(screen.getByRole('button', { name: 'Testing' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Leave' }));
     await screen.findByText('Testing destination');
     expect(controller.checkpoint.mock.invocationCallOrder[0]).toBeLessThan(controller.control.mock.invocationCallOrder[0]);
     expect(controller.control).toHaveBeenCalledWith(expect.anything(), 'pause');
@@ -423,6 +424,7 @@ describe('standalone account section runner', () => {
     controller.checkpoint.mockRejectedValue(new Error('Exit save failed'));
     mount(); await screen.findByText('Verified question');
     fireEvent.click(screen.getByRole('button', { name: 'Testing' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Leave' }));
     await screen.findByRole('alert'); expect(screen.queryByText('Testing destination')).toBeNull();
     expect(controller.control).not.toHaveBeenCalled();
   });
@@ -527,5 +529,45 @@ describe('B4: answers never wait on a save', () => {
     await waitFor(() => expect(controller.close).toHaveBeenCalled());
     const lastCheckpoint = Math.max(...controller.checkpoint.mock.invocationCallOrder);
     expect(lastCheckpoint).toBeLessThan(controller.close.mock.invocationCallOrder[0]);
+  });
+});
+
+describe('B5: confirm before leaving a timed section', () => {
+  it('asks before leaving a running section', async () => {
+    mount(); await screen.findByText('Verified question');
+    fireEvent.click(screen.getByRole('button', { name: 'Testing' }));
+
+    const dialog = screen.getByRole('dialog', { name: 'Leave section' });
+    expect(dialog).toHaveTextContent('Leave this section? Your clock pauses, and you can pick up where you left off.');
+    expect(controller.checkpoint).not.toHaveBeenCalled();
+    expect(controller.control).not.toHaveBeenCalled();
+  });
+
+  it('stays on Keep working', async () => {
+    mount(); await screen.findByText('Verified question');
+    fireEvent.click(screen.getByRole('button', { name: 'Testing' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Keep working' }));
+
+    expect(screen.queryByRole('dialog', { name: 'Leave section' })).toBeNull();
+    expect(screen.getByText('Verified question')).toBeTruthy();
+    expect(controller.control).not.toHaveBeenCalled();
+  });
+
+  it('pauses and leaves on Leave', async () => {
+    mount(); await screen.findByText('Verified question');
+    fireEvent.click(screen.getByRole('button', { name: 'Testing' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Leave' }));
+
+    await screen.findByText('Testing destination');
+    expect(controller.control).toHaveBeenCalledWith(expect.anything(), 'pause');
+  });
+
+  it('leaves a paused section at once', async () => {
+    controller.load.mockResolvedValue(state('paused'));
+    mount(); await screen.findByRole('button', { name: 'Resume section' });
+    fireEvent.click(screen.getByRole('button', { name: 'Testing' }));
+
+    await screen.findByText('Testing destination');
+    expect(screen.queryByRole('dialog', { name: 'Leave section' })).toBeNull();
   });
 });
