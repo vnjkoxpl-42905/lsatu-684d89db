@@ -227,10 +227,22 @@ const clock = (ms: number): string => {
   return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
 };
 
-const list = (qnums: number[]): string =>
-  qnums.length === 1
-    ? `Q${qnums[0]}`
-    : `Q${qnums.slice(0, -1).join(', Q')} and Q${qnums[qnums.length - 1]}`;
+/**
+ * Question numbers as a student reads them: "Q2", "Q1 and Q3", "Q1, Q2 and
+ * Q7", and a run of three or more as "Q4 to Q25" rather than 22 numbers.
+ */
+export const listQuestions = (qnums: number[]): string => {
+  const parts: string[] = [];
+  for (let i = 0; i < qnums.length; ) {
+    let j = i;
+    while (j + 1 < qnums.length && qnums[j + 1] === qnums[j] + 1) j += 1;
+    if (j - i >= 2) parts.push(`Q${qnums[i]} to Q${qnums[j]}`);
+    else for (let k = i; k <= j; k += 1) parts.push(`Q${qnums[k]}`);
+    i = j + 1;
+  }
+  return parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`;
+};
+const list = listQuestions;
 
 const isUnanswered = (q: AnalysisQuestion) => q.initialAnswer === UNANSWERED;
 
@@ -309,15 +321,15 @@ function categoriseMiss(
     if (q.everVisited === true) {
       return {
         category: 'test-taking',
-        why: `opened for ${clock(q.timeMs)} and left blank — a skip, not a shortfall`,
+        why: `opened for ${clock(q.timeMs)} and left blank: a skip, not a shortfall`,
       };
     }
     return {
       category: 'test-taking',
       why:
         q.everVisited === false
-          ? 'never opened — the clock ran out before you reached it'
-          : 'never answered — the clock, not the question',
+          ? 'never opened: the clock ran out before you reached it'
+          : 'never answered: the clock, not the question',
     };
   }
 
@@ -329,14 +341,14 @@ function categoriseMiss(
     if (fast) {
       return {
         category: 'reading',
-        why: `right in blind review, and answered in ${clock(q.timeMs)} — read too fast, not misunderstood`,
+        why: `right in blind review, and answered in ${clock(q.timeMs)}: read too fast, not misunderstood`,
       };
     }
     return {
       category: 'test-taking',
       why: slow
-        ? `right in blind review after ${clock(q.timeMs)} under time — a timing problem, not a knowledge one`
-        : 'right in blind review — you have this; the timed run is what failed',
+        ? `right in blind review after ${clock(q.timeMs)} under time: a timing problem, not a knowledge one`
+        : 'right in blind review: you have this; the timed run is what failed',
     };
   }
 
@@ -523,15 +535,15 @@ export function analyseSection(input: AnalysisInput): SectionAnalysis {
         rule: 'R1',
         category: 'test-taking',
         headline: `You did not run out of ability at the end of this section. You ran out of clock.`,
-        detail: `${unreached.length} question${unreached.length === 1 ? '' : 's'} went unanswered (${list(unreached.map((q) => q.qnum))})${
+        detail: `${unreached.length} question${unreached.length === 1 ? '' : 's'} went unanswered (${list(unreached.map((q) => q.qnum))}).${
           neverOpened.length > 0 && skipped.length > 0
-            ? ` — ${list(neverOpened.map((q) => q.qnum))} you never reached, ${list(skipped.map((q) => q.qnum))} you opened and left`
+            ? ` You never reached ${list(neverOpened.map((q) => q.qnum))}, and you opened ${list(skipped.map((q) => q.qnum))} and left ${skipped.length === 1 ? 'it' : 'them'} blank.`
             : neverOpened.length > 0
-              ? ', none of which you ever reached'
+              ? ` You never reached ${unreached.length === 1 ? 'it' : 'any of them'}.`
               : skipped.length > 0
-                ? ', all of which you opened and left blank'
+                ? ` You opened ${unreached.length === 1 ? 'it' : 'each of them'} and left ${unreached.length === 1 ? 'it' : 'them'} blank.`
                 : ''
-        }, and ${clock(overspend)} of overspend upstream is where that time went — ${list(upstream.map((q) => q.qnum))} each ran past the ${clock(paceMs)} they were owed. That includes questions you got right: slow and correct early is what costs you the ones at the end.`,
+        } The time went earlier: ${clock(overspend)} of overspend on ${list(upstream.map((q) => q.qnum))}, which each ran past the ${clock(paceMs)} they were owed. That includes questions you got right: slow and correct early is what costs you the ones at the end.`,
         prescription:
           'Work the earlier questions at the pace you worked the last ones. The rushed pace was not costing you accuracy and the slow pace was not buying any.',
         qnums: [...upstream.map((q) => q.qnum), ...unreached.map((q) => q.qnum)],
@@ -638,7 +650,7 @@ export function analyseSection(input: AnalysisInput): SectionAnalysis {
       headline: `You went back to ${unchangedRevisits.length} question${unchangedRevisits.length === 1 ? '' : 's'} and changed nothing.`,
       detail: `${list(unchangedRevisits.map((q) => q.qnum))} were opened again and left exactly as you found them${wasted > unchangedRevisits.length ? `, ${wasted} return visits in total` : ''}.${stillWrong.length > 0 ? ` ${list(stillWrong.map((q) => q.qnum))} were wrong both times.` : ''} Going back with the reading that produced the first answer gets you the first answer again.`,
       prescription:
-        'On a second pass, throw the first reading away and redo the question from the stimulus. You flagged it because something went wrong and you do not know what — so treat it as wrong rather than re-checking the answer you already have. If that is too slow to do on every flag, come back to fewer questions and actually redo those.',
+        'On a second pass, throw the first reading away and redo the question from the stimulus. You flagged it because something went wrong and you do not know what. So treat it as wrong rather than re-checking the answer you already have. If that is too slow to do on every flag, come back to fewer questions and actually redo those.',
       qnums: unchangedRevisits.map((q) => q.qnum),
       weight: 78,
     });
@@ -653,7 +665,7 @@ export function analyseSection(input: AnalysisInput): SectionAnalysis {
       headline: `${overconfident.length} of your misses were never flagged.`,
       detail: `On ${list(overconfident.map((q) => q.qnum))} you did not know you were in trouble, so you never came back. That is the expensive kind of miss: a flag buys a second look, and an unflagged wrong answer buys nothing.`,
       prescription:
-        'Flag when you are down to two answer choices, and flag anything you are 89% or less sure of. Do not flag when you confidently eliminated four and simply cannot say why the fifth is right — that question is finished.',
+        'Flag when you are down to two answer choices, and flag anything you are 89% or less sure of. Do not flag when you confidently eliminated four and simply cannot say why the fifth is right. That question is finished.',
       qnums: overconfident.map((q) => q.qnum),
       weight: 75,
     });
@@ -677,7 +689,7 @@ export function analyseSection(input: AnalysisInput): SectionAnalysis {
       headline: `You were down to two on ${list(downToTwoUnflagged.map((q) => q.qnum))} and flagged none of them.`,
       detail: `Three choices crossed off is a coin flip you can see yourself making.${missed.length > 0 ? ` ${list(missed.map((q) => q.qnum))} came out wrong, and a flag would have bought a second look at ${missed.length === 1 ? 'it' : 'them'}.` : ' They came out right, which is luck rather than method.'}`,
       prescription:
-        'If you are down to two, flag it. That is the whole rule — not "if it feels hard", not "if you are unsure", but the specific moment when you have eliminated three and cannot separate the last two.',
+        'If you are down to two, flag it. That is the whole rule. Not "if it feels hard", not "if you are unsure", but the specific moment when you have eliminated three and cannot separate the last two.',
       qnums: downToTwoUnflagged.map((q) => q.qnum),
       weight: 82,
     });
@@ -746,7 +758,7 @@ export function analyseSection(input: AnalysisInput): SectionAnalysis {
       rule: 'R8',
       category: 'process',
       headline: `${count} misses in one process: ${FAMILY_LABEL[family].toLowerCase()}.`,
-      detail: `${list(qs.map((q) => q.qnum))} look scattered by label — ${types.join(', ')} — but they run the same process, so this is one problem rather than ${types.length}. ${FAMILY_FAILURE[family]}`,
+      detail: `${list(qs.map((q) => q.qnum))} look scattered by label (${types.join(', ')}), but they run the same process, so this is one problem rather than ${types.length}. ${FAMILY_FAILURE[family]}`,
       prescription:
         'Re-work every question of these types in this section, the ones you got right included. Getting one right for the wrong reason is the same problem waiting for a harder question.',
       qnums: qs.map((q) => q.qnum),
@@ -773,24 +785,19 @@ export function analyseSection(input: AnalysisInput): SectionAnalysis {
       weight: 95,
     });
   } else if (!blindReviewDone) {
+    // B6: student copy. No rule codes and no em dashes; the rule stays on `rule`.
     notRun.push(
-      'R10 (knowledge gap versus timing gap) — no blind review was sat, and without one there is no way to tell a question you could not do from one you did not have time to do properly.',
+      'No blind review was sat, so there is no way to tell a question you could not do from one you did not have time to do properly.',
     );
   }
 
   if (paceMs === null) {
     notRun.push(
-      'R1, R3 and R6 (everything about the clock) — this section was sat untimed, so nothing was owed and no pace can be judged.',
+      'Nothing about the clock: this section was sat untimed, so nothing was owed and no pace can be judged.',
     );
   }
-  if (questions.every((q) => q.visitCount === undefined)) {
-    notRun.push(
-      'R4 (a second pass that changed nothing) and the difference between a question you skipped and one you never reached — this sitting predates visit tracking.',
-    );
-  }
-  notRun.push(
-    'R9 (EXCEPT-stem misreads) — the question bank does not yet flag which stems are EXCEPT / LEAST / NOT.',
-  );
+  // R4 without visit tracking and R9 without flagged EXCEPT stems are gaps in
+  // the product, not in the student's sitting, so the report says nothing (B6).
 
   // ── The categories, and the headline ──────────────────────────────────────
   // Categories count answered misses only (B2): a blank is the clock, reported
@@ -897,7 +904,7 @@ export function analyseSection(input: AnalysisInput): SectionAnalysis {
       };
     }
     const qnums = categories.find((c) => c.category === category)?.qnums ?? [];
-    return { category, insight: `${list(qnums)}, with no pattern behind them yet.` };
+    return { category, insight: `${list(qnums)}, with no pattern behind ${qnums.length === 1 ? 'it' : 'them'} yet.` };
   });
 
   return {

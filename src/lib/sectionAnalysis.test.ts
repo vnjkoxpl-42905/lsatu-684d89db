@@ -73,7 +73,7 @@ describe('R10 — blind review separates a knowledge gap from a timing one', () 
   it('says so rather than guessing when no blind review was sat', () => {
     const out = run([q({ qnum: 1, initialCorrect: false })], { br: false });
     expect(out.findings.some((f) => f.rule === 'R10')).toBe(false);
-    expect(out.notRun.join(' ')).toMatch(/no blind review was sat/);
+    expect(out.notRun.join(' ')).toMatch(/no blind review was sat/i);
   });
 });
 
@@ -194,10 +194,12 @@ describe('the report as a whole', () => {
     expect(out.notRun.join(' ')).toMatch(/sat untimed/);
   });
 
-  it('names the rules it cannot run yet', () => {
+  it('keeps checks the product cannot run yet off the student report (B6)', () => {
     const out = run([q({ qnum: 1 })]);
-    expect(out.notRun.join(' ')).toMatch(/R4/);
-    expect(out.notRun.join(' ')).toMatch(/R9/);
+    // R4 needs visit tracking and R9 needs EXCEPT stems flagged. Neither is
+    // the student's to know about, so neither is listed.
+    expect(out.notRun.join(' ')).not.toMatch(/\bR\d+\b/);
+    expect(out.notRun.join(' ')).not.toMatch(/EXCEPT|visit tracking/);
   });
 });
 
@@ -333,10 +335,10 @@ describe('R4 — the second pass that changed nothing', () => {
     expect(r4.prescription).toMatch(/throw the first reading away/);
   });
 
-  it('says it cannot run on a sitting from before visits were tracked', () => {
+  it('stays silent on a sitting without visit tracking, and does not say why (B6)', () => {
     const out = run([q({ qnum: 1, initialCorrect: false, brCorrect: false })]);
     expect(out.findings.some((f) => f.rule === 'R4')).toBe(false);
-    expect(out.notRun.join(' ')).toMatch(/predates visit tracking/);
+    expect(out.notRun.join(' ')).not.toMatch(/predates visit tracking/);
   });
 });
 
@@ -366,8 +368,8 @@ describe('a skip and a question never reached are different findings', () => {
     ]);
     const r1 = out.findings.find((f) => f.rule === 'R1')!;
 
-    expect(r1.detail).toMatch(/Q3 you never reached/);
-    expect(r1.detail).toMatch(/Q2 you opened and left/);
+    expect(r1.detail).toMatch(/You never reached Q3/);
+    expect(r1.detail).toMatch(/you opened Q2 and left it blank/);
   });
 });
 
@@ -563,5 +565,68 @@ describe('B2: one diagnosis that agrees with itself; blanks are not misses', () 
       expect(lead({ answeredMisses: 2, blindReviewDone: false, dominant: 'reading' })).toBe('clock');
       expect(lead({ unanswered: 1 })).toBe('clock');
     });
+  });
+});
+
+describe('B6: what the student reads', () => {
+  const blank = (qnum: number) => q({ qnum, initialAnswer: '—', initialCorrect: false, timeMs: 0, everVisited: false });
+  /** Every sentence the report shows a student. */
+  const everything = (out: ReturnType<typeof run>) => [
+    out.headline,
+    ...out.findings.flatMap((f) => [f.headline, f.detail, f.prescription]),
+    ...out.categories.map((c) => c.prescription),
+    ...out.biggestInsights.map((i) => i.insight),
+    ...out.perQuestion.map((p) => p.why),
+    ...out.notRun,
+  ].join('\n');
+
+  const shapes = {
+    walkthrough: () => run([
+      q({ qnum: 1, timeMs: 900_000 }),
+      q({ qnum: 2, timeMs: 700_000 }),
+      q({ qnum: 3, initialAnswer: 'B', initialCorrect: false, brCorrect: false, timeMs: 500_000 }),
+      ...Array.from({ length: 22 }, (_, i) => blank(i + 4)),
+    ], { pace: 84_000 }),
+    untimedNoReview: () => run([
+      q({ qnum: 1, initialAnswer: 'B', initialCorrect: false }),
+      q({ qnum: 2, qtype: 'Flaw', initialAnswer: 'C', initialCorrect: false }),
+      q({ qnum: 3 }),
+      blank(4),
+    ], { pace: null, br: false }),
+    busy: () => run([
+      q({ qnum: 1, timeMs: 300_000 }),
+      q({ qnum: 2, qtype: 'Strengthen', initialAnswer: 'B', initialCorrect: false, brCorrect: false }),
+      q({ qnum: 3, qtype: 'Weaken', initialAnswer: 'B', initialCorrect: false, brCorrect: false }),
+      q({ qnum: 4, initialAnswer: 'B', initialCorrect: false, brCorrect: true, timeMs: 10_000 }),
+      q({ qnum: 5, flagged: true, eliminations: ['B', 'C', 'D'], noChangeRevisits: 1, visitCount: 2 }),
+      q({ qnum: 6 }), q({ qnum: 7 }), q({ qnum: 8 }),
+      { ...blank(9), everVisited: true, timeMs: 40_000 },
+    ]),
+  };
+
+  for (const [name, shape] of Object.entries(shapes)) {
+    it(`shows no rule code, em dash or internal caveat (${name})`, () => {
+      const text = everything(shape());
+      expect(text).not.toMatch(/\bR\d+\b/);
+      expect(text).not.toMatch(/—|–/);
+      expect(text).not.toMatch(/predates visit tracking|does not yet flag/);
+    });
+  }
+
+  it('writes a long run of questions as a range', () => {
+    const r1 = shapes.walkthrough().findings.find((f) => f.rule === 'R1')!;
+    expect(r1.detail).toMatch(/Q4 to Q25/);
+    expect(r1.detail).not.toMatch(/Q5, Q6/);
+  });
+
+  it('says "it" for a single question with no pattern yet', () => {
+    // Three different types, so no slice has two questions to call a pattern.
+    const out = run([
+      q({ qnum: 1, qtype: 'Flaw', initialAnswer: 'B', initialCorrect: false, brCorrect: false }),
+      q({ qnum: 2, qtype: 'Strengthen' }),
+      q({ qnum: 3, qtype: 'Weaken' }),
+    ]);
+    const lone = out.biggestInsights.find((i) => /no pattern/.test(i.insight));
+    expect(lone?.insight).toBe('Q1, with no pattern behind it yet.');
   });
 });
