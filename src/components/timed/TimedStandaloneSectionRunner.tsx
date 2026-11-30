@@ -58,6 +58,11 @@ export default function TimedStandaloneSectionRunner({ controllerFactory = facto
   const openingScope = React.useRef<(() => boolean) | null>(null);
   const [busy, setBusy] = React.useState(false); const busyRef = React.useRef(false);
   const [dirty, setDirty] = React.useState(false);
+  // B4: a save in flight never blocks the student. What they change while it is
+  // in flight is remembered here and laid over the server's reply, then carried
+  // by the next checkpoint. Cleared each time a checkpoint is sent.
+  const editedSinceSend = React.useRef(new Set<string>());
+  const movedSinceSend = React.useRef(false);
   const [loading, setLoading] = React.useState(true); const [confirm, setConfirm] = React.useState(false);
   const [finishStep, setFinishStep] = React.useState<{ identity: string; step: 'predict' | 'complete' } | null>(null);
   const [failedPrediction, setFailedPrediction] = React.useState<number | null>(null);
@@ -109,16 +114,26 @@ export default function TimedStandaloneSectionRunner({ controllerFactory = facto
     }
   }, [marksReady, marksKey, owner, sittingId, rcMarks, lrMarks, fontScale, extraLeading, scheme, paragraphFocus, passageOnly, localRetry]);
   const rcItems = React.useMemo(() => state?.snapshot.sitting.kind === 'rc' ? initialState(state.passages).items : [], [state?.passages, state?.snapshot.sitting.kind]);
-  const apply = React.useCallback((next: TimedSectionState) => {
-    if (active.current !== identity || next.snapshot.sitting.owner_id !== owner || next.snapshot.sitting.id !== sittingId) return;
-    const sitting = next.snapshot.sitting;
+  const apply = React.useCallback((reply: TimedSectionState, options: { keepClock?: boolean } = {}) => {
+    if (active.current !== identity || reply.snapshot.sitting.owner_id !== owner || reply.snapshot.sitting.id !== sittingId) return;
+    const sitting = reply.snapshot.sitting;
     if (!matchesSource(sitting)) {
       setError('Open this section from its original entry in My Work or Testing.');
       return;
     }
-    setState(next); stateRef.current = next; setAnswers(next.answers); answersRef.current = next.answers;
-    questionStart.current = performance.now(); setMissing(false); setError(null);
-    setDirty(false);
+    // Lay what changed since the last send over the reply, so a slow save never
+    // takes back an answer, a cross-off, a flag or a move the student made.
+    const answersNow = answersRef.current;
+    const merged = { ...reply.answers };
+    for (const qid of editedSinceSend.current) if (answersNow[qid]) merged[qid] = answersNow[qid];
+    const moved = movedSinceSend.current && stateRef.current ? stateRef.current.currentIndex : null;
+    const next = moved === null || moved === reply.currentIndex ? { ...reply, answers: merged } : { ...reply, answers: merged, currentIndex: moved };
+    setState(next); stateRef.current = next; setAnswers(merged); answersRef.current = merged;
+    // A save reply keeps the question clock running: the time spent waiting on
+    // it was spent on this question.
+    if (!options.keepClock) questionStart.current = performance.now();
+    setMissing(false); setError(null);
+    setDirty(editedSinceSend.current.size > 0 || movedSinceSend.current);
     if (next.regulationAnsweredQids !== undefined) { regulation.current = next.regulationAnsweredQids; regulationAcknowledged.current = true; }
   }, [identity, matchesSource, owner, sittingId]);
   const openSection = React.useCallback(async (isCurrent: () => boolean, retryUncertainStart = false) => {
@@ -181,6 +196,7 @@ export default function TimedStandaloneSectionRunner({ controllerFactory = facto
   React.useEffect(() => {
     setFinishStep(null); setFailedPrediction(null); setSavingPrediction(false);
     let cancelled = false; setState(null); stateRef.current = null; setAnswers({}); setError(null); setMissing(false); setOpeningFailure(null); setLoading(true); setBusy(false); setDirty(false); busyRef.current = false; regulation.current = undefined; regulationAcknowledged.current = false;
+    editedSinceSend.current = new Set(); movedSinceSend.current = false;
     if (!controller) { setError('Sign in to the section owner account to continue.'); setLoading(false); return; }
     const isCurrent = () => !cancelled && active.current === identity;
     openingScope.current = isCurrent;
@@ -212,7 +228,10 @@ export default function TimedStandaloneSectionRunner({ controllerFactory = facto
   const clock = state && controller ? controller.clock(state) : null;
   // A save in flight has already stored its command; that is not a stalled save, so the section stays on screen.
   const pending = busy ? null : controller?.pending();
-  const blocked = busy || Boolean(error) || !state || state.snapshot.sitting.phase !== 'running' || clock?.writer !== 'active'
+  // B4: a save in flight is not a reason to stop the student. Answering,
+  // crossing off, flagging and moving stay live; only finish, exit and pause
+  // wait for it (they check `busy` themselves), and a failed save blocks.
+  const blocked = Boolean(error) || !state || state.snapshot.sitting.phase !== 'running' || clock?.writer !== 'active'
     || clock.remainingMs === 0 && (state.snapshot.sitting.kind === 'rc' || !regulationAcknowledged.current);
   const accrue = (current: TimedSectionState) => {
     const next = { ...answersRef.current }; const qid = current.questions[current.currentIndex]?.qid;
@@ -225,6 +244,7 @@ export default function TimedStandaloneSectionRunner({ controllerFactory = facto
     if (!controller || busyRef.current) return;
     busyRef.current = true; setBusy(true); const requestIdentity = identity;
     const isCurrent = openingScope.current;
+    let saved = false;
     try {
       let next = stateRef.current;
       if (action === 'retry') next = await controller.retry();
@@ -241,9 +261,14 @@ export default function TimedStandaloneSectionRunner({ controllerFactory = facto
       else {
         if (!next) throw new Error('Load the account section first.');
         if (['save', 'pause', 'finish', 'exit'].includes(action) && next.snapshot.sitting.phase === 'running') {
-          next = await controller.checkpoint(next, index ?? next.currentIndex, accrue(next), regulation.current);
+          // Everything up to this moment is in this payload; only later changes
+          // need to be laid over its reply.
+          const sent = accrue(next);
+          editedSinceSend.current = new Set(); movedSinceSend.current = false;
+          next = await controller.checkpoint(next, index ?? next.currentIndex, sent, regulation.current);
           if (active.current !== requestIdentity) return;
-          apply(next);
+          apply(next, { keepClock: action === 'save' });
+          saved = action === 'save';
         }
         if (action === 'finish') next = await controller.close(next);
         else if (action === 'exit' && next.snapshot.sitting.phase === 'running') next = await controller.control(next, 'pause');
@@ -255,12 +280,28 @@ export default function TimedStandaloneSectionRunner({ controllerFactory = facto
           setFailedPrediction(null);
           setFinishStep({ identity: requestIdentity, step: 'predict' });
         }
-        apply(next);
+        apply(next, { keepClock: action === 'save' });
       }
       if (action === 'exit' && active.current === requestIdentity) navigate(returnRoute);
     } catch (failure) {
+      saved = false;
       if (active.current === requestIdentity) setError(failure instanceof Error ? failure.message : 'The account save was not acknowledged.');
     } finally { if (active.current === requestIdentity) { busyRef.current = false; setBusy(false); } }
+    // Changes made while this save was in flight go out next, not ten seconds later.
+    if (saved && active.current === requestIdentity && (editedSinceSend.current.size > 0 || movedSinceSend.current)) {
+      setTimeout(() => { if (active.current === requestIdentity) void performRef.current('save'); }, 0);
+    }
+  };
+  const performRef = React.useRef(perform); performRef.current = perform;
+  /** Move between questions now; the account learns the new position with the next save. */
+  const go = (index: number) => {
+    const current = stateRef.current;
+    if (blocked || !current || index < 0 || index >= current.questions.length || index === current.currentIndex) return;
+    accrue(current);
+    const next = { ...current, currentIndex: index };
+    stateRef.current = next; setState(next);
+    if (busyRef.current) { movedSinceSend.current = true; setDirty(true); return; }
+    void perform('save');
   };
   React.useEffect(() => {
     const timer = setInterval(() => {
@@ -288,8 +329,10 @@ export default function TimedStandaloneSectionRunner({ controllerFactory = facto
   }, [controller, identity, error]);
   const change = (update: (answer: TimedChildAnswer) => TimedChildAnswer) => {
     if (blocked || !state) return;
-    const qid = state.questions[state.currentIndex].qid; const next = { ...answersRef.current, [qid]: update(answersRef.current[qid]) };
+    const current = stateRef.current ?? state;
+    const qid = current.questions[current.currentIndex].qid; const next = { ...answersRef.current, [qid]: update(answersRef.current[qid]) };
     answersRef.current = next; setAnswers(next);
+    editedSinceSend.current.add(qid);
     setDirty(true);
   };
   const pendingOpen = pending?.operation === 'start' ? 'uncertain' : pending?.operation === 'create' ? 'stopped' : null;
@@ -398,9 +441,9 @@ export default function TimedStandaloneSectionRunner({ controllerFactory = facto
           : replaceOverlappingHighlights(marks, { ...value, id: crypto.randomUUID(), color: marker }), previous[question.qid] ?? []) })); window.getSelection()?.removeAllRanges(); return true; }}
       onHighlightClick={id => { if (!blocked && !busyRef.current && marksReady === marksKey && marker === 'erase') setLrMarks(previous => ({ ...previous, [question.qid]: (previous[question.qid] ?? []).filter(value => value.id !== id) })); }} />
     )}
-    <div className="border-t p-3 flex flex-wrap gap-2"><Button variant="outline" disabled={blocked || state.currentIndex === 0} onClick={() => void perform('save', state.currentIndex - 1)}>Previous</Button>
-      <nav aria-label="Section questions" className="flex flex-wrap gap-1 flex-1">{state.questions.map((value, index) => <button key={value.qid} aria-current={index === state.currentIndex ? 'step' : undefined} disabled={blocked} onClick={() => void perform('save', index)} className="border rounded px-2 py-1">{index + 1}{answers[value.qid].flagged ? ' ⚑' : ''}{answers[value.qid].selected ? ' •' : ''}</button>)}</nav>
-      <Button variant="outline" disabled={blocked || state.currentIndex === state.questions.length - 1} onClick={() => void perform('save', state.currentIndex + 1)}>Next</Button><Button disabled={blocked} onClick={() => setConfirm(true)}>Finish section</Button></div>
+    <div className="border-t p-3 flex flex-wrap gap-2"><Button variant="outline" disabled={blocked || state.currentIndex === 0} onClick={() => go(state.currentIndex - 1)}>Previous</Button>
+      <nav aria-label="Section questions" className="flex flex-wrap gap-1 flex-1">{state.questions.map((value, index) => <button key={value.qid} aria-current={index === state.currentIndex ? 'step' : undefined} disabled={blocked} onClick={() => go(index)} className="border rounded px-2 py-1">{index + 1}{answers[value.qid].flagged ? ' ⚑' : ''}{answers[value.qid].selected ? ' •' : ''}</button>)}</nav>
+      <Button variant="outline" disabled={blocked || state.currentIndex === state.questions.length - 1} onClick={() => go(state.currentIndex + 1)}>Next</Button><Button disabled={blocked || busy} onClick={() => setConfirm(true)}>Finish section</Button></div>
   </OfficialDrillFrame>
   {finish === 'predict' && <ScorePrediction total={state.questions.length}
     onSkip={() => setFinishStep({ identity, step: 'complete' })}
