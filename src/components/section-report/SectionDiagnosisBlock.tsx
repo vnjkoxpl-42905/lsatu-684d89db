@@ -69,14 +69,18 @@ export function SectionDiagnosisBlock({
       {a.categories.length > 0 && (
         <div className="space-y-2">
           {a.categories.map((c) => {
-            const insight = a.biggestInsights?.find((i) => i.category === c.category)?.insight;
+            const rawInsight = a.biggestInsights?.find((i) => i.category === c.category)?.insight;
+            const insight = rawInsight ? cleanReportText(rawInsight) : undefined;
+            const questions = listQuestions(c.qnums);
+            // An insight that opens with the same questions already names them.
+            const showQuestions = !insight?.startsWith(`${questions},`);
             return (
               <div key={c.category} className="rounded-lg border border-border bg-background/60 p-3">
                 <p className="text-xs font-semibold uppercase tracking-wide text-foreground">
                   {CATEGORY_LABEL[c.category] ?? c.category} · {c.qnums.length} ({c.percentOfMisses}%)
                 </p>
-                <p className="mt-0.5 text-xs text-muted-foreground">{listQuestions(c.qnums)}</p>
-                {insight && <p className="mt-1 text-xs text-foreground">{cleanReportText(insight)}</p>}
+                {showQuestions && <p className="mt-0.5 text-xs text-muted-foreground">{questions}</p>}
+                {insight && <p className="mt-1 text-xs text-foreground">{insight}</p>}
                 {c.prescription && (
                   <p className="mt-1 text-xs text-muted-foreground">{cleanReportText(c.prescription)}</p>
                 )}
