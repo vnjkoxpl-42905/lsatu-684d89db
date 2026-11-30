@@ -4041,6 +4041,8 @@ function DrillContent() {
         // runs before the score, so anything drawn from correctness announces
         // which ones they missed, which is the one thing it must not do.
         reviewQids={brPassQids ?? session.questionQueue}
+        // The flags and cross-offs as the section saved them (B3).
+        sittingMarks={savedCloseoutStatsRef.current}
         onComplete={async (results: DrillBlindReviewResult[]) => {
           if (sectionHistoryId) {
             // Its own record, graded on the server from the saved answer key.
