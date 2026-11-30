@@ -427,3 +427,105 @@ describe('standalone account section runner', () => {
     expect(controller.control).not.toHaveBeenCalled();
   });
 });
+
+describe('B4: answers never wait on a save', () => {
+  const empty = () => ({ selected: null, timeMs: 0, flagged: false, switchCount: 0, eliminations: [] });
+  /** Two questions, as the server knows them. */
+  function two(currentIndex = 0, answers: Record<string, unknown> = {}): TimedSectionState {
+    const base = state();
+    return { ...base, currentIndex,
+      questions: [
+        { ...base.questions[0], qid: 'q1', questionStem: 'First question' },
+        { ...base.questions[0], qid: 'q2', qnum: 2, questionStem: 'Second question' },
+      ],
+      answers: { q1: empty(), q2: empty(), ...answers } } as unknown as TimedSectionState;
+  }
+  /** A checkpoint that waits until the test says the server replied. */
+  function holdCheckpoint() {
+    const replies: Array<(value: TimedSectionState) => void> = [];
+    controller.checkpoint.mockImplementation(() => new Promise<TimedSectionState>(resolve => { replies.push(resolve); }));
+    return replies;
+  }
+
+  it('moves to the next question at once, without waiting for the save', async () => {
+    controller.load.mockResolvedValue(two());
+    holdCheckpoint();
+    mount(); await screen.findByText('First question');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    expect(screen.getByText('Second question')).toBeTruthy();
+    expect(controller.checkpoint).toHaveBeenCalledWith(expect.anything(), 1, expect.anything(), undefined);
+  });
+
+  it('keeps answering live while a checkpoint is in flight', async () => {
+    controller.load.mockResolvedValue(two());
+    holdCheckpoint();
+    mount(); await screen.findByText('First question');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    expect(screen.getByRole('status')).toHaveTextContent('Saving answers');
+    expect(screen.getByRole('button', { name: 'Select A' })).not.toBeDisabled();
+  });
+
+  it('keeps a change made during an in-flight checkpoint and sends it in the next one', async () => {
+    controller.load.mockResolvedValue(two());
+    const replies = holdCheckpoint();
+    mount(); await screen.findByText('First question');
+
+    // Move on, which starts a save, then answer while it is in flight.
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Select A' }));
+
+    // The server replies with what it was sent: q2 still blank.
+    await act(async () => replies[0](two(1)));
+
+    expect(screen.getByText('Second question')).toBeTruthy();
+    await waitFor(() => expect(controller.checkpoint).toHaveBeenCalledTimes(2));
+    const [, index, sent] = controller.checkpoint.mock.calls[1];
+    expect(index).toBe(1);
+    expect(sent.q2).toMatchObject({ selected: 'A' });
+  });
+
+  it('keeps the question the student moved to when an older save replies', async () => {
+    controller.load.mockResolvedValue(two());
+    const replies = holdCheckpoint();
+    mount(); await screen.findByText('First question');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Previous' }));
+    // The first save was sent with index 1; the student is back on Q1.
+    await act(async () => replies[0](two(1)));
+
+    expect(screen.getByText('First question')).toBeTruthy();
+    await waitFor(() => expect(controller.checkpoint).toHaveBeenCalledTimes(2));
+    expect(controller.checkpoint.mock.calls[1][1]).toBe(0);
+  });
+
+  it('still blocks after a failed checkpoint and offers "Try saving again"', async () => {
+    controller.load.mockResolvedValue(two());
+    controller.checkpoint.mockRejectedValue(new Error('Save failed'));
+    mount(); await screen.findByText('First question');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    await screen.findByText('We couldn’t save your last change.');
+    expect(screen.getByRole('button', { name: 'Try saving again' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Select A' })).toBeNull();
+  });
+
+  it('makes Finish wait for the save in flight', async () => {
+    controller.load.mockResolvedValue(two());
+    const replies = holdCheckpoint();
+    mount(); await screen.findByText('First question');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    expect(screen.getByRole('button', { name: 'Finish section' })).toBeDisabled();
+
+    await act(async () => replies[0](two(1)));
+    controller.checkpoint.mockResolvedValue(two(1));
+    fireEvent.click(screen.getByRole('button', { name: 'Finish section' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm finish' }));
+    await waitFor(() => expect(controller.close).toHaveBeenCalled());
+    const lastCheckpoint = Math.max(...controller.checkpoint.mock.invocationCallOrder);
+    expect(lastCheckpoint).toBeLessThan(controller.close.mock.invocationCallOrder[0]);
+  });
+});
