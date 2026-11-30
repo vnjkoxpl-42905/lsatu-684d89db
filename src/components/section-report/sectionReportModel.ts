@@ -150,6 +150,7 @@ export function mergeBrIntoQuestionStats(
       brCorrect,
       brTimeMs: br.brTimeMs,
       brChanged: br.brAnswer !== q.initialAnswer,
+      ...(br.brRationale?.trim() ? { brRationale: br.brRationale.trim() } : {}),
     };
   });
 }

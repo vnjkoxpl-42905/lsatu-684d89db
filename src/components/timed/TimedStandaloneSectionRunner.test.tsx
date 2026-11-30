@@ -401,16 +401,16 @@ describe('standalone account section runner', () => {
     expect(screen.getByRole('button', { name: 'Select A' })).toBeEnabled();
     expect(controller.control).not.toHaveBeenCalled();
   });
-  it('does not describe local answer changes as acknowledged account saves', async () => {
+  it('keeps storage mechanics off the section header (B6)', async () => {
     let acknowledge: (value: TimedSectionState) => void = () => {};
     controller.checkpoint.mockReturnValue(new Promise<TimedSectionState>(resolve => { acknowledge = resolve; }));
     mount(); await screen.findByText('Verified question');
     fireEvent.click(screen.getByRole('button', { name: 'Select A' }));
-    expect(screen.getByRole('status')).toHaveTextContent('Unsaved changes');
+    expect(screen.queryByText(/Unsaved changes|Saving answers/)).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Pause' }));
-    expect(screen.getByRole('status')).toHaveTextContent('Saving answers');
+    expect(screen.queryByText(/Unsaved changes|Saving answers/)).toBeNull();
     await act(async () => acknowledge(state()));
-    expect(screen.getByRole('status')).toBeEmptyDOMElement();
+    expect(screen.queryByText(/Unsaved changes|Saving answers/)).toBeNull();
   });
   it('acknowledges checkpoint and pause before leaving a running section', async () => {
     mount(); await screen.findByText('Verified question');
@@ -465,7 +465,8 @@ describe('B4: answers never wait on a save', () => {
     mount(); await screen.findByText('First question');
 
     fireEvent.click(screen.getByRole('button', { name: 'Next' }));
-    expect(screen.getByRole('status')).toHaveTextContent('Saving answers');
+    // The save is in flight: Finish waits for it, the answers do not.
+    expect(screen.getByRole('button', { name: 'Finish section' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Select A' })).not.toBeDisabled();
   });
 

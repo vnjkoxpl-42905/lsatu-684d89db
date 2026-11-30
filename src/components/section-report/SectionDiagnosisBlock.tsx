@@ -1,7 +1,8 @@
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import { formatDurationMs } from '@/lib/drillHistory';
-import { CATEGORY_LABEL, type SectionAnalysis } from '@/lib/sectionAnalysis';
+import { CATEGORY_LABEL, listQuestions, type SectionAnalysis } from '@/lib/sectionAnalysis';
+import { cleanReportText, findingQuestions, visibleNotRun } from './reportCopy';
 import { selectSectionDiagnosis } from './sectionReportModel';
 
 interface SectionDiagnosisBlockProps {
@@ -56,7 +57,7 @@ export function SectionDiagnosisBlock({
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className={cn('font-medium text-foreground', compact ? 'text-sm' : 'text-base')}>
-          {a.headline}
+          {cleanReportText(a.headline)}
         </p>
         {selected.label && (
           <Badge variant="secondary" className="text-xs font-medium">
@@ -74,10 +75,10 @@ export function SectionDiagnosisBlock({
                 <p className="text-xs font-semibold uppercase tracking-wide text-foreground">
                   {CATEGORY_LABEL[c.category] ?? c.category} · {c.qnums.length} ({c.percentOfMisses}%)
                 </p>
-                <p className="mt-0.5 text-xs text-muted-foreground">Q{c.qnums.join(', Q')}</p>
-                {insight && <p className="mt-1 text-xs text-foreground">{insight}</p>}
+                <p className="mt-0.5 text-xs text-muted-foreground">{listQuestions(c.qnums)}</p>
+                {insight && <p className="mt-1 text-xs text-foreground">{cleanReportText(insight)}</p>}
                 {c.prescription && (
-                  <p className="mt-1 text-xs text-muted-foreground">{c.prescription}</p>
+                  <p className="mt-1 text-xs text-muted-foreground">{cleanReportText(c.prescription)}</p>
                 )}
               </div>
             );
@@ -85,16 +86,21 @@ export function SectionDiagnosisBlock({
         </div>
       )}
 
-      {a.findings.map((f) => (
-        <div key={`${f.rule}-${f.headline}`} className="space-y-1">
-          <p className="text-xs font-semibold text-foreground">{f.headline}</p>
-          <p className="text-xs text-muted-foreground">{f.detail}</p>
-          <p className="text-xs text-muted-foreground">{f.prescription}</p>
-          <p className="text-[10px] uppercase tracking-wide text-muted-foreground/70">
-            {f.rule} · Q{f.qnums.join(', Q')}
-          </p>
-        </div>
-      ))}
+      {/* B6: no rule codes on the page (they stay on `rule`), and the questions
+          are listed only when the finding's own words have not named them. */}
+      {a.findings.map((f) => {
+        const questions = findingQuestions(f.qnums, f.detail);
+        return (
+          <div key={`${f.rule}-${f.headline}`} className="space-y-1">
+            <p className="text-xs font-semibold text-foreground">{cleanReportText(f.headline)}</p>
+            <p className="text-xs text-muted-foreground">{cleanReportText(f.detail)}</p>
+            <p className="text-xs text-muted-foreground">{cleanReportText(f.prescription)}</p>
+            {questions && (
+              <p className="text-[11px] text-muted-foreground/80">{questions}</p>
+            )}
+          </div>
+        );
+      })}
 
       {(a.breakdowns?.length ?? 0) > 0 &&
         DIMENSIONS.map(({ key, title }) => {
@@ -152,12 +158,12 @@ export function SectionDiagnosisBlock({
           );
         })}
 
-      {a.notRun.length > 0 && (
+      {visibleNotRun(a.notRun).length > 0 && (
         <div>
           <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
             Not covered
           </p>
-          {a.notRun.map((n) => (
+          {visibleNotRun(a.notRun).map((n) => (
             <p key={n} className="text-[11px] text-muted-foreground">
               {n}
             </p>

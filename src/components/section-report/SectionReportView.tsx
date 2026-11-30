@@ -206,6 +206,12 @@ export function SectionReportView({
       : 'Section Results');
 
   const allFocusAreas: FocusArea[] = React.useMemo(() => buildFocusAreas(stats), [stats]);
+  // B6: the average is over questions the student answered. Dividing by blanks
+  // made a 3-answer section read as 4 seconds a question.
+  const avgAnsweredMs = React.useMemo(() => {
+    const answered = stats.filter((s) => s.initialAnswer && s.initialAnswer !== UNANSWERED);
+    return answered.length ? Math.round(answered.reduce((sum, s) => sum + s.timeMs, 0) / answered.length) : 0;
+  }, [stats]);
 
   const focusAreas = allFocusAreas.slice(0, 3);
 
@@ -379,8 +385,8 @@ export function SectionReportView({
             </div>
             <div className="w-px h-8 bg-border" />
             <div className="text-center">
-              <div className="text-sm font-medium">{formatClock(avgTimeMs)}</div>
-              <div className="text-xs text-muted-foreground">Avg per Q</div>
+              <div className="text-sm font-medium">{formatClock(avgAnsweredMs)}</div>
+              <div className="text-xs text-muted-foreground">Avg per answer</div>
             </div>
             <div className="w-px h-8 bg-border" />
             <div className="text-center">
@@ -508,6 +514,9 @@ export function SectionReportView({
                     </div>
 
                     <div className="flex items-center gap-2 flex-shrink-0">
+                      {(!stat.initialAnswer || stat.initialAnswer === UNANSWERED) && (
+                        <span className="text-xs font-medium text-muted-foreground">Blank</span>
+                      )}
                       <Badge
                         variant="outline"
                         className="w-8 h-8 rounded-full flex items-center justify-center font-mono text-sm bg-muted"
@@ -527,8 +536,8 @@ export function SectionReportView({
                       {stat.flagged && <Flag className="w-4 h-4 text-amber-600" />}
                     </div>
 
-                    <div className="w-12 sm:w-16 flex-shrink-0 text-sm text-muted-foreground text-right">
-                      {stat.switchCount > 0 && `${stat.switchCount}×`}
+                    <div className="w-28 flex-shrink-0 text-xs text-muted-foreground text-right">
+                      {stat.switchCount > 0 && (stat.switchCount === 1 ? 'Changed once' : `Changed ${stat.switchCount} times`)}
                     </div>
 
                     <div className="flex-shrink-0">
@@ -586,12 +595,21 @@ export function SectionReportView({
                     </div>
                   )}
 
+                  {stat.brRationale && (
+                    <div className="px-4 py-2 border-t text-sm">
+                      <span className="text-xs text-muted-foreground">Your blind review rationale: </span>
+                      {stat.brRationale}
+                    </div>
+                  )}
+
                   {isExpanded && (
                     <div className="px-4 py-3 border-t bg-accent/10 text-xs space-y-2">
                       <div className="flex flex-wrap gap-x-6 gap-y-1">
                         <div>
                           Your answer:{' '}
-                          <span className="font-mono font-semibold">{stat.initialAnswer}</span>
+                          <span className="font-mono font-semibold">
+                            {!stat.initialAnswer || stat.initialAnswer === UNANSWERED ? 'Blank' : stat.initialAnswer}
+                          </span>
                         </div>
                         <div>
                           Correct answer:{' '}

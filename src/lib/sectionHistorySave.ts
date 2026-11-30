@@ -42,6 +42,8 @@ export interface SectionQuestionStat {
   brAnswer?: string;
   brCorrect?: boolean;
   brChanged?: boolean;
+  /** Why the student chose their blind review answer, as they wrote it. */
+  brRationale?: string;
   timeMs: number;
   brTimeMs?: number;
   switchCount: number;
