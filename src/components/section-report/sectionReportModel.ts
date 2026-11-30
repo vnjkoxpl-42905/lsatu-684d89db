@@ -3,9 +3,48 @@ import type { SectionHistoryRow } from '@/lib/sectionHistory';
 import {
   buildSectionStats,
   buildSectionTotals,
+  UNANSWERED,
   type SectionQuestionStat,
 } from '@/lib/sectionHistorySave';
 import type { BlindReviewResult, DrillSession } from '@/types/drill';
+
+export interface FocusArea {
+  qtype: string;
+  correct: number;
+  total: number;
+  accuracy: number;
+  avgTimeMs: number;
+}
+
+/**
+ * Question types worst first, from answered questions only (B2). A blank says
+ * nothing about its question type: it is the clock, and the report names it
+ * once, elsewhere. When most of the section is blank there is no pattern to
+ * rank, so there are no focus areas at all.
+ */
+export function buildFocusAreas(stats: SectionQuestionStat[]): FocusArea[] {
+  const answered = stats.filter((s) => s.initialAnswer && s.initialAnswer !== UNANSWERED);
+  if (stats.length === 0 || (stats.length - answered.length) * 2 > stats.length) return [];
+
+  const byType = new Map<string, { correct: number; total: number; timeMs: number }>();
+  for (const s of answered) {
+    const entry = byType.get(s.qtype) ?? { correct: 0, total: 0, timeMs: 0 };
+    entry.total += 1;
+    entry.timeMs += s.timeMs;
+    if (s.initialCorrect) entry.correct += 1;
+    byType.set(s.qtype, entry);
+  }
+
+  return Array.from(byType.entries())
+    .map(([qtype, { correct, total, timeMs }]) => ({
+      qtype,
+      correct,
+      total,
+      accuracy: Math.round((correct / total) * 100),
+      avgTimeMs: total > 0 ? Math.round(timeMs / total) : 0,
+    }))
+    .sort((a, b) => a.accuracy - b.accuracy);
+}
 
 export interface SectionClockInfo {
   totalMs: number;

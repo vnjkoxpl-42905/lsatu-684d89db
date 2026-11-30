@@ -235,6 +235,57 @@ const list = (qnums: number[]): string =>
 const isUnanswered = (q: AnalysisQuestion) => q.initialAnswer === UNANSWERED;
 
 /**
+ * The one verdict a report gives. Every headline and every prescription has to
+ * agree with it, because a report that says "timing" in one line and "content"
+ * in the next tells the student nothing.
+ *
+ * - `mostly-blank`: more than half the section went unanswered. That is said
+ *   first and nothing is concluded from the few answered questions.
+ * - `clock`: the work is the clock and the decisions (test-taking, reading).
+ * - `content`: the work is the material (fundamentals, process).
+ */
+export type ReportLead = 'clean' | 'mostly-blank' | 'clock' | 'content';
+
+/**
+ * Which way each category's prescription points. A prescription that points
+ * the other way from the lead is dropped. Process advice (rebuild the process,
+ * drill the type) contradicts neither, so it always stays.
+ */
+const PRESCRIPTION_DIRECTION: Record<ErrorCategory, 'clock' | 'content' | null> = {
+  'test-taking': 'clock',
+  reading: 'clock',
+  fundamentals: 'content',
+  process: null,
+};
+
+/**
+ * The precedence, in one place (B2). Blanks are a clock fact, never a miss.
+ *
+ * 1. Mostly blank beats everything: three answered questions are not a pattern.
+ * 2. Blind review, when it was sat and there are answered misses, is the only
+ *    evidence that separates a timing gap from a knowledge one, so it decides.
+ * 3. Otherwise the most common category of answered misses decides.
+ * 4. Blanks with no answered misses are a clock section.
+ */
+export function chooseLead(args: {
+  total: number;
+  unanswered: number;
+  answeredMisses: number;
+  blindReviewDone: boolean;
+  recovered: number;
+  stuck: number;
+  dominant: ErrorCategory | undefined;
+}): ReportLead {
+  if (args.total > 0 && args.unanswered * 2 > args.total) return 'mostly-blank';
+  if (args.answeredMisses > 0) {
+    if (args.blindReviewDone) return args.recovered >= args.stuck ? 'clock' : 'content';
+    if (args.dominant) return PRESCRIPTION_DIRECTION[args.dominant] === 'clock' ? 'clock' : 'content';
+  }
+  if (args.unanswered > 0) return 'clock';
+  return 'clean';
+}
+
+/**
  * Where a miss belongs, and why.
  *
  * The order is the order of evidence strength, not the spec's numbering. Blind
@@ -430,6 +481,9 @@ export function analyseSection(input: AnalysisInput): SectionAnalysis {
 
   const answered = questions.filter((q) => !isUnanswered(q));
   const misses = questions.filter((q) => !q.initialCorrect);
+  // B2: a blank is not a miss. It is reported once, by the unanswered rule,
+  // and never counts toward a category, blind review, or a cluster.
+  const answeredMisses = misses.filter((q) => !isUnanswered(q));
   const times = answered.map((q) => q.timeMs).filter((t) => t > 0);
   const med = median(times);
 
@@ -484,6 +538,31 @@ export function analyseSection(input: AnalysisInput): SectionAnalysis {
         weight: 100,
       });
     }
+  }
+  // When the clock rule cannot explain the blanks (untimed, or no overspend
+  // upstream), they are still reported, once, as what they are.
+  if (unreached.length > 0 && !findings.some((f) => f.rule === 'R1')) {
+    const neverOpened = unreached.filter((q) => q.everVisited === false);
+    const skipped = unreached.filter((q) => q.everVisited === true);
+    const them = (qs: AnalysisQuestion[]) => (qs.length === 1 ? 'it' : 'them');
+    findings.push({
+      rule: 'R1',
+      category: 'test-taking',
+      headline: `${unreached.length} question${unreached.length === 1 ? '' : 's'} went unanswered.`,
+      detail: `${list(unreached.map((q) => q.qnum))} got no answer.${
+        neverOpened.length > 0 && skipped.length > 0
+          ? ` You never reached ${list(neverOpened.map((q) => q.qnum))}, and you opened ${list(skipped.map((q) => q.qnum))} and left ${them(skipped)} blank.`
+          : neverOpened.length > 0
+            ? ` You never reached ${them(neverOpened)}.`
+            : skipped.length > 0
+              ? ` You opened ${them(skipped)} and left ${them(skipped)} blank.`
+              : ''
+      }`,
+      prescription:
+        'Put an answer on every question before the section ends. A blank is a certain miss. A guess has a one in five chance.',
+      qnums: unreached.map((q) => q.qnum),
+      weight: 100,
+    });
   }
 
   // ── R2 · time that bought nothing ─────────────────────────────────────────
@@ -552,7 +631,7 @@ export function analyseSection(input: AnalysisInput): SectionAnalysis {
   const unchangedRevisits = questions.filter((q) => (q.noChangeRevisits ?? 0) > 0);
   if (unchangedRevisits.length > 0) {
     const wasted = unchangedRevisits.reduce((n, q) => n + (q.noChangeRevisits ?? 0), 0);
-    const stillWrong = unchangedRevisits.filter((q) => !q.initialCorrect);
+    const stillWrong = unchangedRevisits.filter((q) => !q.initialCorrect && !isUnanswered(q));
     findings.push({
       rule: 'R4',
       category: 'test-taking',
@@ -621,7 +700,7 @@ export function analyseSection(input: AnalysisInput): SectionAnalysis {
   // ── R6 · question economics ───────────────────────────────────────────────
   if (paceMs !== null) {
     const hardSlow = answered.filter((q) => q.difficulty >= 4 && q.timeMs > paceMs * 2);
-    const cheapMissed = misses.filter((q) => q.difficulty <= 2);
+    const cheapMissed = answeredMisses.filter((q) => q.difficulty <= 2);
     if (hardSlow.length > 0 && cheapMissed.length > 0) {
       const spent = hardSlow.reduce((s, q) => s + q.timeMs, 0);
       findings.push({
@@ -661,7 +740,7 @@ export function analyseSection(input: AnalysisInput): SectionAnalysis {
   // ── R8 · process families ─────────────────────────────────────────────────
   for (const [family, count] of familyMisses) {
     if (count < 2) continue;
-    const qs = misses.filter((q) => familyOf(q.qtype) === family);
+    const qs = answeredMisses.filter((q) => familyOf(q.qtype) === family);
     const types = [...new Set(qs.map((q) => q.qtype))];
     findings.push({
       rule: 'R8',
@@ -676,21 +755,21 @@ export function analyseSection(input: AnalysisInput): SectionAnalysis {
   }
 
   // ── R10 · blind review as the separator ───────────────────────────────────
-  const recovered = blindReviewDone ? misses.filter((q) => q.brCorrect) : [];
-  if (blindReviewDone && misses.length > 0) {
-    const stuck = misses.filter((q) => !q.brCorrect && !isUnanswered(q));
+  const recovered = blindReviewDone ? answeredMisses.filter((q) => q.brCorrect) : [];
+  const stuck = blindReviewDone ? answeredMisses.filter((q) => !q.brCorrect) : [];
+  if (blindReviewDone && answeredMisses.length > 0) {
     findings.push({
       rule: 'R10',
       headline:
         recovered.length >= stuck.length
           ? 'Most of what you missed, you can already do.'
           : 'Most of what you missed stayed missed in review.',
-      detail: `${recovered.length} of ${misses.length} misses came back right in blind review, which makes them timing or process rather than knowledge. ${stuck.length} stayed wrong, and those are the ones that point at the material itself.`,
+      detail: `${recovered.length} of the ${answeredMisses.length} question${answeredMisses.length === 1 ? '' : 's'} you answered and missed came back right in blind review, which makes them timing or process rather than knowledge. ${stuck.length} stayed wrong, and those are the ones that point at the material itself.`,
       prescription:
         recovered.length >= stuck.length
           ? 'Your work this week is the clock and the decisions, not the content. Sit sections.'
           : 'Your work this week is the content. Sections will not fix what blind review could not.',
-      qnums: misses.map((q) => q.qnum),
+      qnums: answeredMisses.map((q) => q.qnum),
       weight: 95,
     });
   } else if (!blindReviewDone) {
@@ -714,36 +793,88 @@ export function analyseSection(input: AnalysisInput): SectionAnalysis {
   );
 
   // ── The categories, and the headline ──────────────────────────────────────
-  const categories: CategoryBreakdown[] = (
+  // Categories count answered misses only (B2): a blank is the clock, reported
+  // once above, and counting it here made 22 blanks a "96% test-taking" verdict.
+  const answeredQnums = new Set(answeredMisses.map((q) => q.qnum));
+  let categories: CategoryBreakdown[] = (
     ['test-taking', 'process', 'fundamentals', 'reading'] as ErrorCategory[]
   )
     .map((category) => {
-      const qnums = perQuestion.filter((p) => p.category === category).map((p) => p.qnum);
+      const qnums = perQuestion
+        .filter((p) => p.category === category && answeredQnums.has(p.qnum))
+        .map((p) => p.qnum);
       return {
         category,
         qnums,
-        percentOfMisses: misses.length ? Math.round((qnums.length / misses.length) * 100) : 0,
+        percentOfMisses: answeredMisses.length
+          ? Math.round((qnums.length / answeredMisses.length) * 100)
+          : 0,
         prescription: CATEGORY_PRESCRIPTION[category],
       };
     })
     .filter((c) => c.qnums.length > 0)
     .sort((a, b) => b.qnums.length - a.qnums.length);
 
-  const dominant = categories[0]?.category;
-  const headline =
-    misses.length === 0
-      ? 'Clean section. Nothing to diagnose.'
-      : dominant === 'test-taking'
-        ? 'This was a timing section, not a knowledge section. What went wrong was decisions under the clock.'
-        : dominant === 'fundamentals'
-          ? 'This was a fundamentals section. The reasoning underneath these questions is the work, and more sections will not do it.'
-          : dominant === 'process'
-            ? 'This was a process section. You know the material; the way you are running these question types is what missed.'
-            : 'This was a reading section. The reasoning was available in every one of these — the sentence was not read as written.';
+  const lead = chooseLead({
+    total: questions.length,
+    unanswered: unreached.length,
+    answeredMisses: answeredMisses.length,
+    blindReviewDone,
+    recovered: recovered.length,
+    stuck: stuck.length,
+    dominant: categories[0]?.category,
+  });
+
+  // One lead: drop any category advice that points the other way. The category
+  // and its questions stay; only the contradicting sentence goes.
+  if (lead === 'clock' || lead === 'content') {
+    categories = categories.map((c) =>
+      PRESCRIPTION_DIRECTION[c.category] !== null && PRESCRIPTION_DIRECTION[c.category] !== lead
+        ? { ...c, prescription: '' }
+        : c,
+    );
+  }
+
+  // The headline names the lead, using the biggest category on its side.
+  const leadCategory = categories.find((c) => PRESCRIPTION_DIRECTION[c.category] === lead)?.category
+    ?? (lead === 'content' ? categories.find((c) => c.category === 'process')?.category : undefined);
+  let headline: string;
+  if (lead === 'clean') {
+    headline = 'Clean section. Nothing to diagnose.';
+  } else if (lead === 'mostly-blank') {
+    headline = `${unreached.length} of ${questions.length} questions went unanswered. With only ${answered.length} answered, there is no pattern to read yet, so this report sticks to what happened.`;
+  } else if (lead === 'clock') {
+    headline =
+      answeredMisses.length === 0
+        ? `Everything you answered was correct. The ${unreached.length === 1 ? 'question' : `${unreached.length} questions`} you did not answer cost you.`
+        : leadCategory === 'reading'
+          ? 'This was a reading section. The reasoning was available in every one of these. The sentence was not read as written.'
+          : 'This was a timing section, not a knowledge section. What went wrong was decisions under the clock.';
+  } else {
+    headline =
+      leadCategory === 'fundamentals'
+        ? 'This was a fundamentals section. The reasoning underneath these questions is the work, and more sections will not do it.'
+        : leadCategory === 'process'
+          ? 'This was a process section. You know the material; the way you are running these question types is what missed.'
+          : 'Most of what you missed stayed wrong in blind review. The material is the work this week, not the clock.';
+  }
+
+  let breakdowns = buildBreakdowns(questions, paceMs, blindReviewDone);
+
+  // Mostly blank: say so first and hold back every type, category and review
+  // conclusion. The unanswered finding is the one thing this report can stand on.
+  if (lead === 'mostly-blank') {
+    categories = [];
+    breakdowns = [];
+    for (let i = findings.length - 1; i >= 0; i -= 1) {
+      if (findings[i].rule !== 'R1') findings.splice(i, 1);
+    }
+    notRun.push(
+      `Patterns by question type, by category and from blind review: only ${answered.length} of ${questions.length} questions were answered, which is too few to show one.`,
+    );
+  }
 
   findings.sort((a, b) => b.weight - a.weight);
-
-  const breakdowns = buildBreakdowns(questions, paceMs, blindReviewDone);
 
   /**
    * One line per category that fired. A finding if the category produced one,
@@ -765,7 +896,7 @@ export function analyseSection(input: AnalysisInput): SectionAnalysis {
         insight: `Worst slice: ${describeBreakdown(worst)}.`,
       };
     }
-    const qnums = perQuestion.filter((p) => p.category === category).map((p) => p.qnum);
+    const qnums = categories.find((c) => c.category === category)?.qnums ?? [];
     return { category, insight: `${list(qnums)}, with no pattern behind them yet.` };
   });
 
