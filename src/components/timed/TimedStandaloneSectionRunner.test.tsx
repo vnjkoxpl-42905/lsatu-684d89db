@@ -158,6 +158,17 @@ describe('standalone account section runner', () => {
     expect(controller.load).toHaveBeenCalledTimes(2);
     expect(controller.control).toHaveBeenCalledExactlyOnceWith(expect.anything(), 'resume');
   });
+  it('peeks at the number missed, not the score, on a finished manual LR section', async () => {
+    const done = state('complete'); (done.snapshot.sitting as unknown as { result: unknown }).result = { correct: 0, total: 1, historyId: 'history' };
+    controller.close.mockResolvedValue(done);
+    mount(); await screen.findByText('Verified question');
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Finish section' })));
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Confirm finish' })));
+    await act(async () => fireEvent.click(await screen.findByRole('button', { name: 'Skip' })));
+    fireEvent.click(await screen.findByRole('button', { name: 'Peek at score' }));
+    expect(screen.getByText('You missed 1.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Skip to results' })).toBeInTheDocument();
+  });
   it('only exposes reports after complete account authority', async () => {
     controller.load.mockResolvedValue(state('complete')); controller.clock.mockReturnValue({ writer: 'terminal', remainingMs: 0 }); mount();
     await screen.findByRole('button', { name: 'View section report' }); expect(controller.close).not.toHaveBeenCalled();

@@ -46,6 +46,7 @@ export function SectionComplete({
 }: SectionCompleteProps) {
   const [peeked, setPeeked] = React.useState(false);
   const canPeek = !sealed && typeof score === 'number' && typeof total === 'number' && total > 0;
+  const missed = canPeek ? Math.max(0, total - score) : 0;
 
   return (
     <SectionFinishDialog
@@ -65,8 +66,11 @@ export function SectionComplete({
         <div className="min-h-[4.5rem] flex items-center justify-center">
           {peeked ? (
             <div className="animate-in fade-in duration-200">
-              <div className="text-4xl font-semibold tabular-nums">
-                {score} <span className="text-muted-foreground">/ {total}</span>
+              {/* The number missed, not the score: enough to know how blind
+                  review should feel, without the result it is meant to precede.
+                  A blank counts as missed. */}
+              <div className="text-2xl font-semibold tabular-nums">
+                {missed === 0 ? 'You missed none.' : `You missed ${missed}.`}
               </div>
               <div className="mt-1 text-sm text-muted-foreground">
                 Under the clock. Blind review is still open.
