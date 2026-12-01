@@ -24,6 +24,7 @@ import type {
   TypeDrillConfig,
 } from '@/types/drill';
 import type { DrillResumeIdentity } from '@/lib/drillResumeSession';
+import { toTrainingOptions, type TrainingOptions } from '@/lib/trainingSittings';
 
 /**
  * Switches that mean the same thing whatever kind of drill is running. Anything
@@ -112,6 +113,11 @@ export type DrillLaunchBody =
        */
       sealed?: boolean;
       ptLeg?: PtLegRef;
+      /**
+       * Reveal aids of a Training Sitting. Chosen by the student on the setup
+       * screen; never on assigned work or a practice-test leg.
+       */
+      training?: TrainingOptions;
     }
   /** A set the student saved. Named by its row, so editing the set is reflected. */
   | { kind: 'saved-set'; setId: string }
@@ -232,6 +238,7 @@ export function launchDrill(launch: DrillLaunch): string {
       if (launch.timerMode) p.set('timer', launch.timerMode);
       if (launch.minutes) p.set('minutes', String(launch.minutes));
       if (launch.sealed) p.set('sealed', '1');
+      if (launch.training) p.set('training', writeTraining(launch.training));
       if (launch.ptLeg) {
         p.set('runId', launch.ptLeg.runId);
         p.set('leg', String(launch.ptLeg.legIndex));
@@ -328,6 +335,17 @@ function nonNegativeInt(value: string | null): number | undefined {
 }
 
 const TIMER_MODES = ['52.5', '70', 'custom', 'unlimited'] as const;
+
+/** `training=predict,lines` in a link. Unknown words are ignored. */
+function writeTraining(training: TrainingOptions): string {
+  return [training.anticipation ? 'predict' : '', training.lineByLine ? 'lines' : ''].filter(Boolean).join(',');
+}
+
+function readTraining(value: string | null): TrainingOptions | undefined {
+  if (!value) return undefined;
+  const words = value.split(',');
+  return toTrainingOptions({ anticipation: words.includes('predict'), lineByLine: words.includes('lines') });
+}
 
 function readTimerMode(value: string | null): Exclude<TimerMode, '35'> | undefined {
   return (TIMER_MODES as readonly string[]).includes(value ?? '')
@@ -494,6 +512,7 @@ function parseCanonical(p: URLSearchParams): DrillLaunch {
         minutes: positiveNumber(p.get('minutes')),
         sealed: p.get('sealed') === '1' ? true : undefined,
         ptLeg: readPtLeg(p.get('runId'), p.get('leg')),
+        training: readTraining(p.get('training')),
         options,
       };
     }
@@ -709,6 +728,7 @@ export function launchFromRouteState(
       minutes: config.timer.customMinutes,
       sealed: state.sealed || undefined,
       ptLeg,
+      ...(toTrainingOptions(config.training) ? { training: toTrainingOptions(config.training) } : {}),
       options: withOptions,
     };
   }

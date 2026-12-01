@@ -1,10 +1,14 @@
-import { Button } from '@/components/ui/button';
 import { sentenceEnds } from '@/lib/trainingSittings';
 
 /**
  * The two reveal aids of a Training Sitting, shared by the section runner and
  * its dev preview so both show exactly the same thing.
+ *
+ * Colours are fixed slate, like the rest of the official section pane. The
+ * app theme tokens there resolve to dark values, which made the outline
+ * button black on black.
  */
+const quiet = 'inline-flex min-h-[40px] items-center rounded-md px-3 text-[15px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400';
 
 export interface StimulusReveal {
   /** The part of the stimulus on screen. The whole text when the aid is off. */
@@ -34,13 +38,13 @@ export function SentenceRevealBar({ shown, total, onReveal }: {
   if (total === 0 || shown >= total) return null;
   return (
     <div className="mt-5 flex flex-wrap items-center gap-2">
-      <Button type="button" variant="outline" size="sm" onClick={() => onReveal(shown + 1)}>
+      <button type="button" className={`${quiet} border border-slate-300 bg-white text-slate-900 hover:bg-slate-50`} onClick={() => onReveal(shown + 1)}>
         Show the next sentence
-      </Button>
-      <Button type="button" variant="ghost" size="sm" onClick={() => onReveal(total)}>
+      </button>
+      <button type="button" className={`${quiet} text-slate-700 hover:bg-slate-100 hover:text-slate-900`} onClick={() => onReveal(total)}>
         Show the rest
-      </Button>
-      <span className="text-xs tabular-nums text-muted-foreground">
+      </button>
+      <span className="text-sm tabular-nums text-slate-500">
         {shown} of {total}
       </span>
     </div>
@@ -50,13 +54,13 @@ export function SentenceRevealBar({ shown, total, onReveal }: {
 /** Predict first: the choices wait behind one button. */
 export function ChoicesGate({ onShow }: { onShow: () => void }) {
   return (
-    <div className="rounded-md border border-dashed border-border px-5 py-8 text-center">
-      <p className="mb-4 text-sm text-muted-foreground">
+    <div className="rounded-md border border-dashed border-slate-300 bg-white px-5 py-8 text-center">
+      <p className="mb-4 text-[15px] text-slate-600">
         Predict the answer before you look at the choices.
       </p>
-      <Button type="button" onClick={onShow}>
+      <button type="button" className={`${quiet} bg-slate-900 px-4 text-white hover:bg-slate-800`} onClick={onShow}>
         Show choices
-      </Button>
+      </button>
     </div>
   );
 }

@@ -396,7 +396,12 @@ export function SectionSelector({
 
   return (
     <div className="testing-section-launcher">
-      <fieldset className="testing-section-fields space-y-4" disabled={starting}>
+      {/* The scroll box is a plain div. A fieldset never becomes a scroll
+          container here, so a long form ran under the actions instead of
+          scrolling. The fieldset inside still disables every control while
+          the section starts. */}
+      <div className="testing-section-fields">
+      <fieldset className="space-y-4" disabled={starting}>
         <div className="grid gap-1.5">
           <span
             className="text-xs font-semibold uppercase tracking-wider"
@@ -609,8 +614,10 @@ export function SectionSelector({
         {/* Training aids, LR only and off by default. Either one makes the
             sitting a Training Sitting, which is saved apart from scored work. */}
         {offerTraining && (
-          <fieldset className="grid gap-2" aria-describedby="training-note">
-            <legend className="mb-1 text-xs font-semibold uppercase tracking-wider">Training</legend>
+          // A plain group, not a nested fieldset: a fieldset inside the
+          // scrolling field list paints past its clip and under the actions.
+          <div role="group" aria-labelledby="training-label" aria-describedby="training-note" className="grid gap-2">
+            <p id="training-label" className="mb-1 text-xs font-semibold uppercase tracking-wider">Training</p>
             {([
               {
                 key: 'anticipation',
@@ -642,9 +649,10 @@ export function SectionSelector({
                 ? "Training sections are practice. They show in your history but don't count toward your scores."
                 : null}
             </p>
-          </fieldset>
+          </div>
         )}
       </fieldset>
+      </div>
 
       {/* Actions */}
       <div className="testing-section-actions mt-3 border-t border-border pt-3">

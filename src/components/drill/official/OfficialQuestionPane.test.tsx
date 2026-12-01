@@ -1,3 +1,4 @@
+import * as React from "react";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import OfficialQuestionPane from "./OfficialQuestionPane";
@@ -337,3 +338,60 @@ describe("OfficialQuestionPane answer choices as highlight surfaces", () => {
     expect(onAnswerSelect).toHaveBeenCalledWith("B");
   });
 });
+
+describe("OfficialQuestionPane Training Sitting aids", () => {
+  const training = {
+    ...question,
+    stimulus: "Dr. Lee ran the trial. It failed twice. So the drug does not work.",
+  };
+  const renderTraining = (props: Partial<React.ComponentProps<typeof OfficialQuestionPane>>) =>
+    render(
+      <OfficialQuestionPane
+        question={training}
+        displayNumber={1}
+        selectedAnswer=""
+        eliminatedAnswers={new Set()}
+        isFlagged={false}
+        correctAnswer="A"
+        highlights={[]}
+        highlightMode="none"
+        onAnswerSelect={vi.fn()}
+        onEliminate={vi.fn()}
+        onToggleFlag={vi.fn()}
+        onTextSelection={vi.fn()}
+        onHighlightClick={vi.fn()}
+        {...props}
+      />,
+    );
+
+  it("shows the stimulus one sentence at a time and asks for the next", () => {
+    const onReveal = vi.fn();
+    renderTraining({ stimulusSentences: { revealed: undefined, onReveal } });
+    expect(screen.getByText("Dr. Lee ran the trial.")).toBeInTheDocument();
+    expect(screen.queryByText(/It failed twice/)).not.toBeInTheDocument();
+    expect(screen.getByText("1 of 3")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Show the next sentence" }));
+    expect(onReveal).toHaveBeenCalledWith(2);
+    fireEvent.click(screen.getByRole("button", { name: "Show the rest" }));
+    expect(onReveal).toHaveBeenCalledWith(3);
+  });
+
+  it("shows the whole stimulus once the question has an answer", () => {
+    renderTraining({ selectedAnswer: "B", stimulusSentences: { revealed: 1, onReveal: vi.fn() } });
+    expect(screen.getByText(/So the drug does not work/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Show the next sentence" })).not.toBeInTheDocument();
+  });
+
+  it("puts the choices gate where the choices go", () => {
+    renderTraining({ choicesGate: <button type="button">Show choices</button> });
+    expect(screen.getByRole("button", { name: "Show choices" })).toBeInTheDocument();
+    expect(screen.queryByText(/increase in ratings/)).not.toBeInTheDocument();
+  });
+
+  it("renders as before with neither aid", () => {
+    renderTraining({});
+    expect(screen.getByText(/So the drug does not work/)).toBeInTheDocument();
+    expect(screen.getByText(/increase in ratings/)).toBeInTheDocument();
+  });
+});
+

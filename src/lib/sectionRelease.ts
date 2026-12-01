@@ -150,7 +150,9 @@ export async function readReleasedSectionRows<T extends { id: string }>(
       .select('id,practice_test_run_id,release_requires_br')
       .eq(scope.column, scope.value);
     if (scope.standalone) {
-      metadataQuery = metadataQuery.eq('mode', 'full-section').is('practice_test_run_id', null);
+      metadataQuery = metadataQuery
+        .in('mode', scope.includeTraining ? ['full-section', 'training'] : ['full-section'])
+        .is('practice_test_run_id', null);
     }
     if (!scope.includeTraining) {
       metadataQuery = metadataQuery.or(NOT_TRAINING_SECTION_FILTER);

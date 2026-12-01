@@ -5599,6 +5599,24 @@ function DrillContent() {
             choicesStayLive={reviewControlsAvailable}
             interactionLocked={actionInFlight}
             onResetResponse={reviewControlsAvailable ? handleResetResponse : undefined}
+            // Training Sitting aids. Both read only this sitting's choice.
+            stimulusSentences={session.training?.lineByLine ? {
+              revealed: sentencesShown.get(currentQuestion.qid),
+              onReveal: (count) => setSentencesShown((prev) => new Map(prev).set(currentQuestion.qid, count)),
+            } : undefined}
+            choicesGate={(() => {
+              const hidden = !!session.training?.anticipation && !selectedAnswer
+                && !choicesShown.has(currentQuestion.qid);
+              choicesHiddenRef.current = hidden;
+              return hidden ? (
+                <ChoicesGate
+                  onShow={() => {
+                    choicesHiddenRef.current = false;
+                    setChoicesShown((prev) => new Set(prev).add(currentQuestion.qid));
+                  }}
+                />
+              ) : undefined;
+            })()}
             belowStimulus={
               reviewControlsAvailable && explanationOpen ? (
                 <ArgumentBreakdown

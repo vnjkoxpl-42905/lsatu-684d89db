@@ -442,7 +442,7 @@ export function ResumeList({
         {sections.map((section) => (
           <div className="testing-shape-row" key={`${section.kind}-${section.id}`}>
             <div className="testing-resume-description">
-              <strong>Section {section.section} &middot; {section.kind === "lr-section" ? "Logical Reasoning" : "Reading Comprehension"}</strong>
+              <strong>Section {section.section} &middot; {section.kind === "lr-section" ? "Logical Reasoning" : "Reading Comprehension"}{section.training ? " · Training" : ""}</strong>
               <small>PrepTest {section.preptest} &middot; {section.answered} of {section.total} answered</small>
               {section.total > 0 && <progress aria-label={`PrepTest ${section.preptest} section ${section.section} questions answered`}
                 value={section.answered} max={section.total} />}
@@ -565,7 +565,7 @@ export default function TestingCentre() {
       };
     }),
     ...(sectionsQuery.data ?? []).filter((section) => section.status === "completed" && canResumeSection).map((section) => ({
-      title: `PrepTest ${section.preptest} | ${section.kind === "lr-section" ? "LR" : "RC"} section ${section.section}`,
+      title: `PrepTest ${section.preptest} | ${section.kind === "lr-section" ? "LR" : "RC"} section ${section.section}${section.training ? " | Training" : ""}`,
       score: section.correct == null ? "Score unavailable" : `${section.correct} of ${section.total} correct`,
       at: section.startedAt,
       href: section.href,
