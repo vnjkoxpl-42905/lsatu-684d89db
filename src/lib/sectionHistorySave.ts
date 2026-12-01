@@ -28,6 +28,7 @@ import { questionBank } from '@/lib/questionLoader';
 import type { DrillSession, BlindReviewResult } from '@/types/drill';
 import { analyseSection, type AnalysisInput } from '@/lib/sectionAnalysis';
 import { UNANSWERED } from '@/lib/sectionAnswer';
+import { isTrainingMode } from '@/lib/trainingSittings';
 export { UNANSWERED } from '@/lib/sectionAnswer';
 
 /** One question's outcome in a sat section. */
@@ -359,6 +360,15 @@ export async function persistSectionResults({
 export async function emailSectionReport(sectionHistoryId: string | null): Promise<void> {
   if (!sectionHistoryId) return;
   try {
+    // A Training Sitting is practice: no report. Read from the saved row, so
+    // recovery and replay paths, which have no live session, follow it too.
+    const { data: saved, error: modeError } = await supabase
+      .from('section_history')
+      .select('mode')
+      .eq('id', sectionHistoryId)
+      .maybeSingle();
+    if (modeError) throw modeError;
+    if (isTrainingMode((saved as { mode?: string | null } | null)?.mode)) return;
     const { data, error } = await supabase.functions.invoke('send-section-report', {
       body: { sectionHistoryId },
     });

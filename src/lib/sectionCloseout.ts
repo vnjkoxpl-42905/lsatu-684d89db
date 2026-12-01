@@ -331,13 +331,14 @@ export function buildCloseoutPayload(
   }
 
   const events = toSectionEventLog(options.events);
+  const isTraining = isTrainingSitting(session.training) && !options.assignmentId;
   return {
     ...(events?.length ? { events } : {}),
     pt: session.fullSectionConfig?.pt || 0,
     section: session.fullSectionConfig?.section || 0,
     ...(options.assignmentId ? { assignment_id: options.assignmentId } : {}),
     // Assigned work is never training, and the server rejects the pair.
-    ...(isTrainingSitting(session.training) && !options.assignmentId ? { mode: TRAINING_MODE } : {}),
+    ...(isTraining ? { mode: TRAINING_MODE } : {}),
     history: {
       initial_score: totals.initialScore,
       initial_percent: totals.initialPercent,
@@ -350,7 +351,9 @@ export function buildCloseoutPayload(
     questions: stats,
     analysis: analyseSection(buildAnalysisInput(session, stats)),
     attempts,
-    journal,
+    // A Training Sitting's misses are practice: they stay out of the
+    // wrong-answer journal, which feeds the review queue.
+    journal: isTraining ? [] : journal,
   };
 }
 

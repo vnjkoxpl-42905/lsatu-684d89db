@@ -400,6 +400,13 @@
       "when": 1796131840870,
       "tag": "0056_training_sittings",
       "breakpoints": true
+    },
+    {
+      "idx": 57,
+      "version": "7",
+      "when": 1796138675928,
+      "tag": "0057_training_sittings_no_classroom_completion",
+      "breakpoints": true
     }
   ]
 }

@@ -105,6 +105,12 @@ describe('buildCloseoutPayload', () => {
     expect('mode' in buildCloseoutPayload(off)).toBe(false);
   });
 
+  it('keeps a Training Sitting out of the wrong-answer journal', () => {
+    const training = { ...(s as object), training: { anticipation: true, lineByLine: false } } as never;
+    expect(buildCloseoutPayload(training).journal).toEqual([]);
+    expect(buildCloseoutPayload(s).journal.map((j) => j.qid)).toEqual(['q2', 'q3']);
+  });
+
   it('never sends training with an assignment, which the server rejects', () => {
     const training = { ...(s as object), training: { anticipation: true, lineByLine: true } } as never;
     expect('mode' in buildCloseoutPayload(training, { assignmentId: 'a-1' })).toBe(false);

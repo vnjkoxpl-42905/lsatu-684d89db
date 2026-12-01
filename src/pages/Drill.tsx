@@ -1302,6 +1302,11 @@ function DrillContent() {
         resumedMs: Math.max(restoredSectionElapsed, restoredSectionEvents.at(-1)?.t ?? 0),
       };
       const sessionTraining = resumedSitting ? restoredTraining : launchTraining;
+      // Reveal state belongs to one sitting. Start Over remounts nothing, so
+      // clear it here or the new sitting opens with the old reveals.
+      setChoicesShown(new Set());
+      setSentencesShown(new Map());
+      choicesHiddenRef.current = false;
       if (resumedSitting && launchTraining && !restoredTraining) {
         toast.info('You already had this section open. It continues as a regular section.');
       }
