@@ -10,6 +10,7 @@ const mockFetchOwnedSectionReport = vi.fn<
   (userId: string, historyId: string) => Promise<OwnedSectionReportResult>
 >();
 
+vi.mock('@/hooks/useAnswerPopularity', () => ({ useSectionAnswerPopularity: () => ({}) }));
 vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: { id: 'u1' } }) }));
 vi.mock('@/lib/sectionHistory', async () => {
   const actual = await vi.importActual<typeof import('@/lib/sectionHistory')>('@/lib/sectionHistory');
@@ -151,7 +152,7 @@ describe('LRSectionResults (F6)', () => {
     );
 
     await waitFor(() => expect(screen.getAllByText(/100%/).length).toBeGreaterThan(0));
-    fireEvent.click(screen.getAllByText('Strengthen').at(-1)!);
+    fireEvent.click(screen.getByRole('button', { name: /^Q2 Strengthen/ }));
     fireEvent.click(screen.getByRole('button', { name: /Open in review walk/i }));
     expect(onReviewSection).toHaveBeenCalledWith('pt130-s2-q2', savedRowFromTabA);
   });

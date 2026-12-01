@@ -4172,6 +4172,10 @@ function DrillContent() {
         <LRSectionResults
           session={session}
           brResults={brResults}
+          fallbackPopularityReleased={sectionReleaseState({
+            releaseRequiresBr: Boolean(assignmentId),
+            practiceTestRunId: ptRun?.runId,
+          }, undefined) === 'released'}
           classId={classId}
           onReviewSection={(qid, row) => {
             setWalkSelection(row ? { row, initialQid: qid } : null);
