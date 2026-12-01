@@ -236,7 +236,6 @@ export function SectionReport({
           key={row.id}
           eventsJson={row.eventsJson}
           questions={row.questions.map(({ qid, qnum }) => ({ qid, qnum }))}
-          savedTimeMs={row.totalTimeMs}
         />
       ) : undefined}
       onBack={onBack}

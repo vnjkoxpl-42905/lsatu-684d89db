@@ -17,7 +17,7 @@ const eventsJson = [
 ];
 
 function openReplay() {
-  render(<SectionReplayEntry eventsJson={eventsJson} questions={questions} savedTimeMs={9000} fixtureText={fixtureText} />);
+  render(<SectionReplayEntry eventsJson={eventsJson} questions={questions} fixtureText={fixtureText} />);
   const trigger = screen.getByRole('button', { name: 'Replay' });
   trigger.focus();
   fireEvent.click(trigger);
@@ -40,13 +40,13 @@ describe('SectionReplayPlayer', () => {
     expect(ui.getByText('Selected')).toBeInTheDocument();
     expect(ui.getByText('Crossed out')).toBeInTheDocument();
     expect(ui.getByText('Flagged')).toBeInTheDocument();
-    expect(ui.getByText('The recording ends before the section finishes.')).toBeInTheDocument();
+    expect(ui.queryByText('The recording ends before the section finishes.')).not.toBeInTheDocument();
 
     fireEvent.click(ui.getByRole('button', { name: 'Next question change' }));
     expect(timeline).toHaveValue('4000');
     expect(ui.getByText('Second prompt')).toBeInTheDocument();
     expect(ui.getByRole('button', { name: 'Next question change' })).toBeDisabled();
-    const bars = within(ui.getByRole('region', { name: 'Recorded time by question' })).getAllByRole('listitem');
+    const bars = within(ui.getByRole('region', { name: 'Time on the section clock' })).getAllByRole('listitem');
     expect(bars[0]).toHaveTextContent('0:04');
     expect(bars[1]).toHaveAttribute('aria-current', 'true');
     expect(bars[2]).toHaveTextContent('0:00');
@@ -88,5 +88,17 @@ describe('SectionReplayPlayer', () => {
     fireEvent.click(ui.getByRole('button', { name: 'Play again' }));
     expect(timeline).toHaveValue('0');
     fireEvent.click(ui.getByRole('button', { name: 'Close' }));
+  });
+
+  it('says the recording ends early only when the log was truncated', () => {
+    render(<SectionReplayEntry eventsJson={[...eventsJson, { t: 9000, k: 'truncated' }]} questions={questions}
+      fixtureText={fixtureText} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Replay' }));
+    expect(screen.getByText('The recording ends before the section finishes.')).toBeInTheDocument();
+  });
+
+  it('renders nothing for an unrecorded section', () => {
+    const { container } = render(<SectionReplayEntry eventsJson={null} questions={questions} />);
+    expect(container).toBeEmptyDOMElement();
   });
 });

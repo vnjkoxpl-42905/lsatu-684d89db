@@ -23,20 +23,17 @@ function clock(ms: number) {
 interface SectionReplayEntryProps {
   eventsJson: unknown;
   questions: ReplayQuestion[];
-  savedTimeMs: number;
   fixtureText?: Record<string, QuestionText>;
 }
 
-export function SectionReplayEntry({ eventsJson, questions, savedTimeMs, fixtureText }: SectionReplayEntryProps) {
+export function SectionReplayEntry({ eventsJson, questions, fixtureText }: SectionReplayEntryProps) {
   const replay = React.useMemo(
-    () => buildSectionReplay(eventsJson, questions, savedTimeMs),
-    [eventsJson, questions, savedTimeMs],
+    () => buildSectionReplay(eventsJson, questions),
+    [eventsJson, questions],
   );
   const [open, setOpen] = React.useState(false);
 
-  if (eventsJson == null) {
-    return <p className="text-sm text-muted-foreground">Replay is available for sections finished from 1 Dec 2026.</p>;
-  }
+  if (eventsJson == null) return null;
   if (!replay) {
     return <p className="text-sm text-muted-foreground">There’s no replay for this section.</p>;
   }
@@ -165,7 +162,7 @@ function SectionReplayPlayer({ replay, fixtureText }: { replay: SectionReplay; f
           />
           <span className="whitespace-nowrap text-sm tabular-nums">{clock(atMs)} / {clock(replay.endMs)}</span>
         </div>
-        {(replay.truncated || replay.endsEarly) && (
+        {replay.truncated && (
           <p className="mt-1 text-sm text-muted-foreground">The recording ends before the section finishes.</p>
         )}
       </header>
@@ -211,8 +208,8 @@ function SectionReplayPlayer({ replay, fixtureText }: { replay: SectionReplay; f
             </p>
           )}
         </section>
-        <section aria-label="Recorded time by question" className="border-t border-stone-200 bg-white px-4 py-5 sm:overflow-y-auto sm:border-l sm:border-t-0">
-          <h3 className="text-sm font-semibold">Recorded time by question</h3>
+        <section aria-label="Time on the section clock" className="border-t border-stone-200 bg-white px-4 py-5 sm:overflow-y-auto sm:border-l sm:border-t-0">
+          <h3 className="text-sm font-semibold">Time on the section clock</h3>
           <ol className="mt-3 space-y-2">
             {replay.questions.map(({ qid, qnum }) => {
               const timeMs = questions.get(qid)!.timeMs;

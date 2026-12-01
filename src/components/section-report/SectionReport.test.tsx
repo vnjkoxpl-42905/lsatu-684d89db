@@ -212,7 +212,7 @@ describe('SectionReport', () => {
     expect(screen.getByRole('button', { name: 'Open review walk' })).toHaveClass(primaryReviewFill);
   });
 
-  it('shows replay for a recorded Training Sitting and an availability line for a null log', async () => {
+  it('shows replay for a recorded Training Sitting and nothing for a null log', async () => {
     const eventsJson = [
       { t: 0, k: 'visit', q: baseRow.questions[0].qid },
       { t: 3000, k: 'pick', q: baseRow.questions[0].qid, v: 'B' },
@@ -227,8 +227,9 @@ describe('SectionReport', () => {
 
     mockFetchOwnedSectionReport.mockResolvedValueOnce({ state: 'released', row: { ...baseRow, eventsJson: null } });
     render(<MemoryRouter><SectionReport historyId="hist-1" onBack={vi.fn()} /></MemoryRouter>);
-    expect(await screen.findByText('Replay is available for sections finished from 1 Dec 2026.')).toBeVisible();
+    expect(await screen.findByText(/At time:/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Replay' })).not.toBeInTheDocument();
+    expect(screen.queryByText(/replay/i)).not.toBeInTheDocument();
   });
 
   it('hides score, first answers, and credited answers for a sealed assigned section', async () => {

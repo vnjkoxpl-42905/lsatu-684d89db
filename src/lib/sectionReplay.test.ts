@@ -6,7 +6,7 @@ const questions = ['q1', 'q2', 'q3'].map((qid, index) => ({ qid, qnum: index + 1
 
 describe('section replay', () => {
   it.each([[null], [undefined], [[]], [{}], [[{ t: 0, k: 'truncated' }]]])('has no playback for %j', (raw) => {
-    expect(buildSectionReplay(raw, questions, 0)).toBeNull();
+    expect(buildSectionReplay(raw, questions)).toBeNull();
   });
 
   it('replays visits, picks, flags and eliminations, including revisits and backward scrubbing', () => {
@@ -20,7 +20,7 @@ describe('section replay', () => {
       { t: 5000, k: 'pick', q: 'q1', v: 'A' },
       { t: 6000, k: 'uncross', q: 'q1', v: 'C' },
       { t: 7000, k: 'unflag', q: 'q1' },
-    ], questions, 7000)!;
+    ], questions)!;
 
     expect(replay.questionChanges).toEqual([1000, 3000, 5000]);
     expect(sectionReplayAt(replay, 0).currentQid).toBeNull();
@@ -46,10 +46,9 @@ describe('section replay', () => {
       { t: 100, k: 'pick', q: 'q1', v: 'D' },
       { t: 100, k: 'visit', q: 'q1' },
       { t: 700, k: 'pick', q: 'q1', v: 'F' },
-    ], questions, 500)!;
+    ], questions)!;
     expect(replay.questionChanges).toEqual([100]);
     expect(replay.endMs).toBe(100);
-    expect(replay.endsEarly).toBe(true);
     expect(sectionReplayAt(replay, 1000).questions.get('q1')?.pick).toBe('D');
   });
 
@@ -58,9 +57,34 @@ describe('section replay', () => {
     const replay = buildSectionReplay([
       { t: 0, k: 'visit', q: 'q1' }, ...prefix,
       { t: 500, k: 'truncated' }, { t: 500, k: 'visit', q: 'q2' },
-    ], questions, 1500)!;
-    expect(replay).toMatchObject({ endMs: 500, truncated: true, endsEarly: true });
+    ], questions)!;
+    expect(replay).toMatchObject({ endMs: 500, truncated: true });
     expect(sectionReplayAt(replay, 1500).currentQid).toBe('q1');
     expect(sectionReplayAt(replay, 1500).questions.get('q1')?.timeMs).toBe(500);
+  });
+
+  // Shape of live row c1a5b264 (2026-12-01): a sitting resumed three times on Q1, then three quick picks.
+  // The section clock ran through the gaps while total_time_ms saved only 18,929 ms of active time.
+  it('times a resumed sitting on the section clock and does not call it incomplete', () => {
+    const qids = ['PT140-S1-Q1', 'PT140-S1-Q2', 'PT140-S1-Q3'];
+    const replay = buildSectionReplay([
+      { k: 'visit', q: qids[0], t: 3 },
+      { k: 'visit', q: qids[0], t: 100_036 },
+      { k: 'visit', q: qids[0], t: 792_094 },
+      { k: 'visit', q: qids[0], t: 1_732_495 },
+      { k: 'pick', q: qids[0], t: 1_750_934, v: 'B' },
+      { k: 'visit', q: qids[1], t: 1_752_177 },
+      { k: 'pick', q: qids[1], t: 1_752_506, v: 'C' },
+      { k: 'visit', q: qids[2], t: 1_753_519 },
+      { k: 'pick', q: qids[2], t: 1_753_683, v: 'A' },
+    ], qids.map((qid, index) => ({ qid, qnum: index + 1 })))!;
+
+    expect(replay).toMatchObject({ endMs: 1_753_683, truncated: false });
+    expect(replay).not.toHaveProperty('endsEarly');
+    expect(replay.questionChanges).toEqual([3, 1_752_177, 1_753_519]);
+    const end = sectionReplayAt(replay, replay.endMs);
+    expect(end.questions.get(qids[0])).toMatchObject({ pick: 'B', timeMs: 1_752_174 });
+    expect(end.questions.get(qids[1])).toMatchObject({ pick: 'C', timeMs: 1_342 });
+    expect(end.questions.get(qids[2])).toMatchObject({ pick: 'A', timeMs: 164 });
   });
 });

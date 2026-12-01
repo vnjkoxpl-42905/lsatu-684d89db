@@ -9,7 +9,6 @@ export interface SectionReplay {
   questionChanges: number[];
   endMs: number;
   truncated: boolean;
-  endsEarly: boolean;
 }
 
 interface QuestionState {
@@ -41,7 +40,6 @@ function readAction(row: Record<string, unknown>, t: number, q: string): ReplayA
 export function buildSectionReplay(
   raw: unknown,
   questions: ReplayQuestion[],
-  savedTimeMs: number,
 ): SectionReplay | null {
   if (!Array.isArray(raw)) return null;
   const known = new Set(questions.map(({ qid }) => qid));
@@ -73,7 +71,8 @@ export function buildSectionReplay(
   }
 
   if (!actions.length) return null;
-  return { questions, actions, questionChanges, endMs, truncated, endsEarly: savedTimeMs > endMs };
+  // Event times run on the section clock. Saved totals count active time only, so the two are never compared.
+  return { questions, actions, questionChanges, endMs, truncated };
 }
 
 export function sectionReplayAt(replay: SectionReplay, atMs: number) {

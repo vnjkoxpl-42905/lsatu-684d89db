@@ -9,7 +9,6 @@ const [one, two, three, four, five] = questions.map(({ qid }) => qid);
 
 // Synthetic values in the standalone close writer's section_history row shape.
 const row = {
-  total_time_ms: 328_000,
   events_json: [
     { t: 0, k: 'visit', q: one },
     { t: 5000, k: 'flag', q: one },
@@ -61,7 +60,7 @@ export default function SectionReplayPreview() {
     <main className="light min-h-screen bg-stone-50 px-6 py-12 text-foreground">
       <div className="mx-auto flex max-w-4xl items-center justify-between gap-4 border-b border-border pb-5">
         <h1 className="font-serif text-xl">Section report fixture</h1>
-        <SectionReplayEntry eventsJson={row.events_json} questions={questions} savedTimeMs={row.total_time_ms}
+        <SectionReplayEntry eventsJson={row.events_json} questions={questions}
           fixtureText={fixtureText} />
       </div>
     </main>
