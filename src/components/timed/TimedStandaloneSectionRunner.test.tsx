@@ -13,16 +13,18 @@ vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: { id: actor }
 vi.mock('@/lib/practiceTestStore', () => ({ getPracticeTestDeviceId: () => 'device-a' }));
 vi.mock('@/components/drill/official/OfficialDrillFrame', () => ({ default: ({ header, children, isPaused, onResume }: { header: React.ReactNode; children: React.ReactNode; isPaused: boolean; onResume(): void }) => <div>{header}{isPaused ? <button onClick={onResume}>Resume section</button> : children}</div> }));
 vi.mock('@/components/timed/RcTimedReader', () => ({
-  RcTimedReader: (props: { item: { passage: { text: string }; question: { questionId: number } }; marks: unknown[]; onMarksChange(next: unknown[]): void; onSelect(letter: string): void; blocked: boolean }) =>
+  RcTimedReader: (props: { item: { passage: { text: string }; question: { questionId: number } }; marks: unknown[]; onMarksChange(next: unknown[]): void; onSelect(letter: string): void; onToggleElimination(letter: string): void; onToggleFlag(): void; blocked: boolean }) =>
     <div data-testid="rc-reader">{props.item.passage.text}
       <span data-testid="mark-count">{props.marks.length}</span>
       <button disabled={props.blocked} onClick={() => props.onSelect('B')}>Pick B</button>
+      <button disabled={props.blocked} onClick={() => props.onToggleElimination('A')}>Cross A</button>
+      <button disabled={props.blocked} onClick={props.onToggleFlag}>Toggle RC flag</button>
       <button onClick={() => props.onMarksChange([...props.marks, { target: 'passage', start: 0, end: 4, color: 'yellow', kind: 'highlight' }])}>Mark text</button>
     </div>,
 }));
 vi.mock('@/lib/highlightUtils', async importOriginal => ({ ...(await importOriginal<typeof import('@/lib/highlightUtils')>()), captureSelectionAcross: () => nextCapture }));
 let nextCapture: { section: 'stimulus'; start: number; end: number; text: string }[] = [];
-vi.mock('@/components/drill/official/OfficialQuestionPane', () => ({ default: ({ question, onAnswerSelect, interactionLocked, highlights, onTextSelection }: { question: { questionStem: string }; onAnswerSelect(answer: string): void; interactionLocked: boolean; highlights: { start: number; end: number }[]; onTextSelection(regions: unknown[]): boolean }) => <div>{question.questionStem}<span data-testid="lr-marks">{highlights.map(value => `${value.start}-${value.end}`).join(',')}</span><button onClick={() => onTextSelection([])}>Drag select</button><button disabled={interactionLocked} onClick={() => onAnswerSelect('A')}>Select A</button></div> }));
+vi.mock('@/components/drill/official/OfficialQuestionPane', () => ({ default: ({ question, onAnswerSelect, interactionLocked, highlights, onTextSelection, onEliminate, onToggleFlag }: { question: { questionStem: string }; onAnswerSelect(answer: string): void; onEliminate(letter: string): void; onToggleFlag(): void; interactionLocked: boolean; highlights: { start: number; end: number }[]; onTextSelection(regions: unknown[]): boolean }) => <div>{question.questionStem}<span data-testid="lr-marks">{highlights.map(value => `${value.start}-${value.end}`).join(',')}</span><button onClick={() => onTextSelection([])}>Drag select</button><button disabled={interactionLocked} onClick={() => onAnswerSelect('A')}>Select A</button><button disabled={interactionLocked} onClick={() => onEliminate('B')}>Toggle cross B</button><button disabled={interactionLocked} onClick={onToggleFlag}>Toggle LR flag</button></div> }));
 function state(phase = 'running'): TimedSectionState {
   return { snapshot: { sitting: { id: work, owner_id: owner, pt: 140, section: 1, kind: 'lr', source_kind: 'manual-canonical', phase, budget_ms: 2100000 }, pending: null },
     questions: [{ qid: 'q1', qnum: 1, questionStem: 'Verified question', stimulus: 'Text', answerChoices: { A: 'a', B: 'b', C: 'c', D: 'd', E: 'e' }, correctAnswer: 'A', qtype: 'Necessary Assumption', difficulty: 3 }],
@@ -36,7 +38,7 @@ beforeEach(() => {
   queryClient = new QueryClient();
   localStorage.clear();
   vi.restoreAllMocks();
-  controller = { load: vi.fn().mockResolvedValue(state()), clock: vi.fn().mockReturnValue({ writer: 'active', remainingMs: 2100000 }),
+  controller = { load: vi.fn().mockResolvedValue(state()), clock: vi.fn().mockReturnValue({ writer: 'active', remainingMs: 2100000, elapsedMs: 100 }),
     pending: vi.fn().mockReturnValue(null), rejection: vi.fn().mockReturnValue(null), create: vi.fn().mockResolvedValue(state('ready')),
     control: vi.fn().mockResolvedValue(state('paused')), checkpoint: vi.fn().mockResolvedValue(state()), close: vi.fn().mockResolvedValue(state('complete')),
     retry: vi.fn().mockResolvedValue(state()), recoverRejected: vi.fn().mockResolvedValue(state('paused')), reportHref: vi.fn().mockReturnValue('/review/section/history') };
@@ -127,11 +129,31 @@ describe('standalone account section runner', () => {
     controller.load.mockRejectedValue(new TimedSectionError('access', 'Unknown sitting')); mount();
     await screen.findByText('We couldn’t open your section.'); expect(screen.queryByRole('button', { name: 'Start section' })).toBeNull(); expect(controller.create).not.toHaveBeenCalled();
   });
+  it('records LR visits, picks, cross changes and flags in order with the checkpoint', async () => {
+    mount();
+    fireEvent.click(await screen.findByRole('button', { name: 'Select A' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Toggle cross B' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Toggle cross B' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Toggle LR flag' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Toggle LR flag' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Pause' }));
+
+    await waitFor(() => expect(controller.checkpoint).toHaveBeenCalledTimes(1));
+    expect(controller.checkpoint.mock.calls[0][4]).toEqual([
+      { t: 100, k: 'visit', q: 'q1' },
+      { t: 100, k: 'pick', q: 'q1', v: 'A' },
+      { t: 100, k: 'cross', q: 'q1', v: 'B' },
+      { t: 100, k: 'uncross', q: 'q1', v: 'B' },
+      { t: 100, k: 'flag', q: 'q1' },
+      { t: 100, k: 'unflag', q: 'q1' },
+    ]);
+  });
+
   it('checkpoints selected answers before pausing', async () => {
     mount(); await screen.findByText('Verified question'); fireEvent.click(screen.getByRole('button', { name: 'Select A' }));
     fireEvent.click(screen.getByRole('button', { name: 'Pause' }));
     await waitFor(() => expect(controller.control).toHaveBeenCalledWith(expect.anything(), 'pause'));
-    expect(controller.checkpoint).toHaveBeenCalledWith(expect.anything(), 0, expect.objectContaining({ q1: expect.objectContaining({ selected: 'A' }) }), undefined);
+    expect(controller.checkpoint).toHaveBeenCalledWith(expect.anything(), 0, expect.objectContaining({ q1: expect.objectContaining({ selected: 'A' }) }), undefined, expect.any(Array));
     expect(controller.checkpoint.mock.invocationCallOrder[0]).toBeLessThan(controller.control.mock.invocationCallOrder[0]);
   });
   it('does not pause or close after a failed account checkpoint; exposes exact saved retry', async () => {
@@ -233,8 +255,25 @@ describe('standalone account section runner', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Pick B' }));
     fireEvent.click(screen.getByRole('button', { name: 'Pause' }));
     await waitFor(() => expect(controller.checkpoint).toHaveBeenCalled());
-    expect(controller.checkpoint).toHaveBeenCalledWith(expect.anything(), 0, expect.objectContaining({ '501': expect.objectContaining({ selected: 'B' }) }), undefined);
+    expect(controller.checkpoint).toHaveBeenCalledWith(expect.anything(), 0, expect.objectContaining({ '501': expect.objectContaining({ selected: 'B' }) }), undefined, expect.any(Array));
   });
+  it('records the protected RC reader actions using the frozen string question id', async () => {
+    controller.load.mockResolvedValue(rcState());
+    mount();
+    fireEvent.click(await screen.findByRole('button', { name: 'Pick B' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cross A' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Toggle RC flag' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Pause' }));
+
+    await waitFor(() => expect(controller.checkpoint).toHaveBeenCalledTimes(1));
+    expect(controller.checkpoint.mock.calls[0][4]).toEqual([
+      { t: 100, k: 'visit', q: '501' },
+      { t: 100, k: 'pick', q: '501', v: 'B' },
+      { t: 100, k: 'cross', q: '501', v: 'A' },
+      { t: 100, k: 'flag', q: '501' },
+    ]);
+  });
+
   it('keeps RC marks on this device only: stored locally, never sent in the account checkpoint', async () => {
     localStorage.clear();
     controller.load.mockResolvedValue(rcState());
@@ -323,7 +362,7 @@ describe('standalone account section runner', () => {
     controller.close.mockImplementation(async () => { controller.clock.mockReturnValue({ writer: 'terminal', remainingMs: 0, elapsedMs: budgetMs }); return done; });
     mount();
     await screen.findByRole('button', { name: 'View section report' });
-    expect(controller.checkpoint).toHaveBeenCalledWith(expect.objectContaining({ snapshot: expect.objectContaining({ sitting: expect.objectContaining({ budget_ms: budgetMs }) }) }), 0, expect.objectContaining({ [rc.questions[0].qid]: expect.objectContaining({ selected: 'B' }) }), undefined);
+    expect(controller.checkpoint).toHaveBeenCalledWith(expect.objectContaining({ snapshot: expect.objectContaining({ sitting: expect.objectContaining({ budget_ms: budgetMs }) }) }), 0, expect.objectContaining({ [rc.questions[0].qid]: expect.objectContaining({ selected: 'B' }) }), undefined, expect.any(Array));
     expect(controller.checkpoint.mock.invocationCallOrder[0]).toBeLessThan(controller.close.mock.invocationCallOrder[0]);
     expect(controller.control).not.toHaveBeenCalled();
     expect(screen.queryByText(/Overtime/)).toBeNull();
@@ -368,7 +407,7 @@ describe('standalone account section runner', () => {
     controller.clock.mockReturnValue({ writer: 'active', remainingMs: 0, elapsedMs: 2100001 });
     controller.checkpoint.mockImplementation(async (_state, _index, _answers, regulation) => ({ ...state(), regulationAnsweredQids: regulation }));
     mount();
-    await waitFor(() => expect(controller.checkpoint).toHaveBeenCalledWith(expect.anything(), 0, expect.anything(), ['q1']), { timeout: 2000 });
+    await waitFor(() => expect(controller.checkpoint).toHaveBeenCalledWith(expect.anything(), 0, expect.anything(), ['q1'], expect.any(Array)), { timeout: 2000 });
     await screen.findByText('Overtime +0:01');
     expect(controller.close).not.toHaveBeenCalled();
   });
@@ -456,7 +495,7 @@ describe('B4: answers never wait on a save', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Next' }));
     expect(screen.getByText('Second question')).toBeTruthy();
-    expect(controller.checkpoint).toHaveBeenCalledWith(expect.anything(), 1, expect.anything(), undefined);
+    expect(controller.checkpoint).toHaveBeenCalledWith(expect.anything(), 1, expect.anything(), undefined, expect.any(Array));
   });
 
   it('keeps answering live while a checkpoint is in flight', async () => {
@@ -479,14 +518,20 @@ describe('B4: answers never wait on a save', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Next' }));
     fireEvent.click(screen.getByRole('button', { name: 'Select A' }));
 
-    // The server replies with what it was sent: q2 still blank.
-    await act(async () => replies[0](two(1)));
+    // The server acknowledges the two visits with Q2 still blank. The newer
+    // pick remains queued as both answer state and an event.
+    const acknowledged = two(1);
+    const firstEvents = controller.checkpoint.mock.calls[0][4];
+    expect(firstEvents.map(({ k, q }) => [k, q])).toEqual([['visit', 'q1'], ['visit', 'q2']]);
+    acknowledged.snapshot.sitting.snapshot = { events: firstEvents };
+    await act(async () => replies[0](acknowledged));
 
     expect(screen.getByText('Second question')).toBeTruthy();
     await waitFor(() => expect(controller.checkpoint).toHaveBeenCalledTimes(2));
-    const [, index, sent] = controller.checkpoint.mock.calls[1];
+    const [, index, sent, , recorded] = controller.checkpoint.mock.calls[1];
     expect(index).toBe(1);
     expect(sent.q2).toMatchObject({ selected: 'A' });
+    expect(recorded).toEqual([...firstEvents, { t: 100, k: 'pick', q: 'q2', v: 'A' }]);
   });
 
   it('keeps the question the student moved to when an older save replies', async () => {

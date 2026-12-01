@@ -103,6 +103,18 @@ describe('fetchSectionHistory', () => {
     expect(hasDetail(r)).toBe(true);
   });
 
+  it('keeps older rows with null events available to section reports and summaries', async () => {
+    read.mockResolvedValue({ data: [raw({ events_json: null })], error: null });
+
+    const rows = await fetchSectionHistory('u');
+
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ id: 'row-1', initialScore: 20, questions: [] });
+    expect(sectionLabel(rows[0])).toContain('105');
+    read.mockResolvedValue({ data: [raw()], error: null });
+    expect(summarizeSections(rows)).toEqual(summarizeSections(await fetchSectionHistory('u')));
+  });
+
   it('treats a row with no blind review as having none', async () => {
     const [r] = await fetchSectionHistory('u');
 

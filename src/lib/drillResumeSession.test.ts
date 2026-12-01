@@ -130,6 +130,44 @@ import {
   type DrillResumeSession,
 } from './drillResumeSession';
 
+it('writes a section log into the Run Record and loads it on a fresh read', async () => {
+  const userId = '11111111-1111-4111-8111-111111111111';
+  const key = 'drill::section::pt23-s2#events-g1';
+  const questionQueue = ['PT23-S2-Q1'];
+  const sectionEvents = [
+    { t: 0, k: 'visit', q: questionQueue[0] },
+    { t: 100, k: 'pick', q: questionQueue[0], v: 'C' },
+  ] as const;
+  await saveDrillResumeSnapshot(userId, key, {
+    questionQueue, currentIndex: 0, attempts: [], sectionEvents: [...sectionEvents],
+  });
+  expect([...accountWrites.dbRows.values()][0]?.data.section_events).toEqual(sectionEvents);
+
+  clearAccountSectionRevisionsForTests();
+  expect(await loadDrillResumeSession(userId, key)).toMatchObject({ section_events: sectionEvents });
+});
+
+it('keeps the answer save working when the device only has room without telemetry', async () => {
+  const userId = '11111111-1111-4111-8111-111111111111';
+  const key = 'drill::section::pt23-s2#events-quota-g1';
+  const qid = 'PT23-S2-Q1';
+  const nativeSet = Storage.prototype.setItem;
+  const write = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (slot, value) {
+    if (value.includes('"section_events"')) throw new DOMException('test quota', 'QuotaExceededError');
+    return nativeSet.call(this, slot, value);
+  });
+  try {
+    const attempts = [{ qid, selected_answer: 'B', correct: true, time_ms: 155 }];
+    await saveDrillResumeSnapshot(userId, key, {
+      questionQueue: [qid], currentIndex: 0, attempts,
+      sectionEvents: [{ t: 155, k: 'pick', q: qid, v: 'B' }],
+    });
+    expect([...accountWrites.dbRows.values()][0]?.data.attempts).toEqual(attempts);
+  } finally {
+    write.mockRestore();
+  }
+});
+
 describe('loading a renamed Run Record', () => {
   beforeEach(() => {
     store.loadPracticeSession.mockReset();

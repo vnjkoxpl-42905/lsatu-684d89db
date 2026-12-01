@@ -830,6 +830,45 @@ describe('Drill review controls — full section keeps the legacy behaviour', ()
     expect(screen.getByTestId('location-path')).not.toHaveTextContent('/review/section');
   });
 
+  it('records a legacy section’s interactions and keeps the log after a page reload', async () => {
+    sittingRpc.closeReply = { status: 'replayed', history_id: 'hist-events', conflict: false };
+    const first = renderDrill({ ...sectionSpec, assignmentId: 'section-events-1' });
+    await waitForQuestion(18);
+    fireEvent.click(choiceButton('A'));
+    fireEvent.click(screen.getByRole('button', { name: 'Cross out choice C' }));
+    fireEvent.click(screen.getAllByRole('button', { name: 'Restore choice C' })[0]);
+    fireEvent.keyDown(window, { key: 'b' });
+    fireEvent.keyDown(window, { key: 'b' });
+    fireEvent(window, new Event('pagehide'));
+    first.unmount();
+
+    renderDrill({ ...sectionSpec, assignmentId: 'section-events-1' });
+    await waitForQuestion(18);
+    // The mocked account adapter leaves the ordinary answer backup pending.
+    fireEvent.click(await screen.findByRole('button', { name: 'Retry save' }));
+    await waitFor(() => expect(screen.queryByRole('alertdialog', { name: 'Saving paused this section' })).not.toBeInTheDocument());
+    fireEvent.click(choiceButton('B'));
+    fireEvent.click(screen.getByRole('button', { name: 'Complete Section' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Submit anyway' }));
+    await waitFor(() => expect(sittingRpc.closes).toHaveLength(1));
+    const payload = sittingRpc.closes[0].p_payload as {
+      events: Array<{ t: number; k: string; q: string; v?: string }>;
+    };
+    expect(payload.events.map(({ t, ...event }) => event)).toEqual([
+      { k: 'visit', q: Q1.qid },
+      { k: 'pick', q: Q1.qid, v: 'A' },
+      { k: 'cross', q: Q1.qid, v: 'C' },
+      { k: 'uncross', q: Q1.qid, v: 'C' },
+      { k: 'flag', q: Q1.qid },
+      { k: 'unflag', q: Q1.qid },
+      { k: 'visit', q: Q1.qid },
+      { k: 'pick', q: Q1.qid, v: 'B' },
+    ]);
+    expect(payload.events.map(({ t }) => t)).toEqual(
+      payload.events.map(({ t }) => t).sort((a, b) => a - b),
+    );
+  });
+
   it('reconciles a replay from a different answer without writing the losing resume', async () => {
     const sittingId = '55555555-5555-4555-8555-555555555555';
     sittingRpc.closeReply = { status: 'replayed', history_id: 'hist-winner', conflict: true };

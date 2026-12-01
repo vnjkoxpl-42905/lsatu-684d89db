@@ -23,6 +23,7 @@ import {
 } from '@/lib/sectionHistorySave';
 import { UNANSWERED } from '@/lib/sectionAnswer';
 import type { DrillSession } from '@/types/drill';
+import { toSectionEventLog, type SectionEvent } from '@/lib/sectionEvents';
 
 type Rpc = (fn: string, args: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string; code?: string } | null }>;
 const rpc = (fn: string, args: Record<string, unknown>) =>
@@ -275,6 +276,7 @@ export interface CloseoutPayload {
   analysis: unknown;
   attempts: Array<Record<string, unknown>>;
   journal: Array<Record<string, unknown>>;
+  events?: SectionEvent[];
 }
 
 /**
@@ -287,7 +289,7 @@ export interface CloseoutPayload {
  */
 export function buildCloseoutPayload(
   session: DrillSession,
-  options: { assignmentId?: string | null; nowIso?: string } = {},
+  options: { assignmentId?: string | null; nowIso?: string; events?: SectionEvent[] } = {},
 ): CloseoutPayload {
   const stats = buildSectionStats(session);
   const totals = buildSectionTotals(stats);
@@ -325,7 +327,9 @@ export function buildCloseoutPayload(
     }
   }
 
+  const events = toSectionEventLog(options.events);
   return {
+    ...(events?.length ? { events } : {}),
     pt: session.fullSectionConfig?.pt || 0,
     section: session.fullSectionConfig?.section || 0,
     ...(options.assignmentId ? { assignment_id: options.assignmentId } : {}),
@@ -346,10 +350,18 @@ export function buildCloseoutPayload(
 }
 
 export async function closeStandaloneSection(sittingId: string, payload: CloseoutPayload): Promise<CloseoutReply> {
-  const { data, error } = await rpc('close_standalone_section_v1', {
+  let { data, error } = await rpc('close_standalone_section_v1', {
     p_sitting_id: sittingId,
     p_payload: payload,
   });
+  // The old writer measured the whole request and checks size before writing.
+  // Keep near-limit close-outs working before the managed SQL is applied.
+  if (payload.events && error?.code === '22023' && error.message === 'payload size') {
+    const { events: _events, ...answersOnly } = payload;
+    ({ data, error } = await rpc('close_standalone_section_v1', {
+      p_sitting_id: sittingId, p_payload: answersOnly,
+    }));
+  }
   if (error) throw new Error(error.message);
   const d = (data ?? {}) as Record<string, unknown>;
   return {
@@ -368,11 +380,12 @@ export async function runStandaloneCloseout(args: {
   poolKey: string;
   session: DrillSession;
   assignmentId?: string | null;
+  events?: SectionEvent[];
   /** Sitting id already opened at section start (Phase 1.3). */
   sittingId?: string | null;
 }): Promise<CloseoutReply & { sittingId?: string; createdNow: boolean; questions?: SectionQuestionStat[] }> {
   if (args.sittingId) {
-    const payload = buildCloseoutPayload(args.session, { assignmentId: args.assignmentId });
+    const payload = buildCloseoutPayload(args.session, { assignmentId: args.assignmentId, events: args.events });
     const reply = await closeStandaloneSection(args.sittingId, payload);
     return {
       ...reply,
@@ -399,7 +412,7 @@ export async function runStandaloneCloseout(args: {
     return { status: 'replayed', historyId: sitting.historyId, sittingId: sitting.sittingId, conflict: false, createdNow: false };
   }
 
-  const payload = buildCloseoutPayload(args.session, { assignmentId: args.assignmentId });
+  const payload = buildCloseoutPayload(args.session, { assignmentId: args.assignmentId, events: args.events });
   const reply = await closeStandaloneSection(sitting.sittingId, payload);
   return {
     ...reply,

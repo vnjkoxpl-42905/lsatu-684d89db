@@ -16,13 +16,13 @@ function setup(kind: 'lr' | 'rc', pt = blueprint.pt) {
     source_kind: 'manual-canonical', source_key: 'fixture', manifest_sha256: '0'.repeat(64), pace: 'standard',
     lease_ms: 30000, created_at: '2026-09-30T09:59:00Z',
     phase: 'running', budget_ms: 2100000, elapsed_ms: 1000, clock_anchor_at: '2026-09-30T10:00:00Z', lease_expires_at: '2026-09-30T10:00:30Z',
-    device_id: 'device-a', revision: 2, writer_epoch: 1, current_index: 0 } as unknown as TimedSectionSitting;
+    device_id: 'device-a', revision: 2, writer_epoch: 1, current_index: 0, snapshot: {} } as unknown as TimedSectionSitting;
   const snapshot = { contractVersion: 1, workKind: 'standalone-section', sitting, serverTime: '2026-09-30T10:00:05Z',
     observedAt: 1000, pending: null, rejection: null, receipt: null, replayed: false,
     child: kind === 'lr' ? { kind: 'lr', record: { attempts: [], question_states: [] } } : { kind: 'rc', session: { id: '30000000-0000-4000-8000-000000000001' }, attempts: [] },
   } as unknown as TimedSectionSnapshot;
   const client = { refresh: vi.fn().mockResolvedValue(snapshot), readPending: vi.fn().mockReturnValue(null), readRejection: vi.fn().mockReturnValue(null),
-    prepare: vi.fn().mockResolvedValue({}), retry: vi.fn().mockResolvedValue(snapshot), requireCapability: vi.fn().mockResolvedValue(undefined) };
+    prepare: vi.fn().mockResolvedValue({}), retry: vi.fn().mockResolvedValue(snapshot), requireCapability: vi.fn().mockResolvedValue(undefined), supportsSectionEvents: vi.fn().mockReturnValue(false) };
   const loadRaw = vi.fn(async (pt, section) => JSON.parse(readFileSync(`public/data/PT${pt}-S${section}-LR.json`, 'utf8')));
   const loadRc = vi.fn(async () => JSON.parse(readFileSync(`public/data/rc/RC-PT${pt}.json`, 'utf8')).passages.map(passage => ({ ...passage,
     questions: passage.questions.map(question => question.questionId === 10733 ? { ...question, correctAnswer: 'D' } : question) })));
@@ -89,6 +89,27 @@ describe('parentless standalone section controller', () => {
     expect(payload.answers[0]).toMatchObject({ qid, correct: true, timeMs: 120 });
     expect(payload.questionStates).toHaveLength(state.questions.length);
   });
+  it.each(['lr', 'rc'] as const)('only appends the unacknowledged %s suffix on an opted-in backend', async kind => {
+    const { controller, client, snapshot } = setup(kind);
+    const state = await controller.load();
+    const qid = state.questions[0].qid;
+    const visit = { t: 0, k: 'visit', q: qid } as const;
+    const flag = { t: 250, k: 'flag', q: qid } as const;
+    snapshot.sitting.snapshot.events = [visit];
+
+    await controller.checkpoint(state, 0, state.answers, undefined, [visit, flag]);
+    const checkpoint = client.prepare.mock.calls[0][1];
+    expect(checkpoint).not.toHaveProperty('events');
+    expect(checkpoint).not.toHaveProperty('eventsOffset');
+
+    client.supportsSectionEvents.mockReturnValue(true);
+    await controller.checkpoint(state, 0, state.answers, undefined, [visit, flag]);
+    expect(client.prepare.mock.calls[1][1]).toEqual({ ...checkpoint, eventsOffset: 1, events: [flag] });
+
+    await controller.checkpoint(state, 0, state.answers, undefined, [visit]);
+    expect(client.prepare.mock.calls[2][1]).toEqual(checkpoint);
+  });
+
   it('uses exact RC attemptId keys and reuses acknowledged attempt UUID across revisits', async () => {
     const { controller, client, snapshot } = setup('rc'); const question = snapshot.sitting.frozen_source.questions[0];
     const id = '40000000-0000-4000-8000-000000000001';
