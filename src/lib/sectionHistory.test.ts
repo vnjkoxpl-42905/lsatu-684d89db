@@ -192,6 +192,14 @@ describe('summarizeSections', () => {
     expect(s.sections).toBe(2);
   });
 
+  it('lists a Training Sitting but leaves it out of every headline figure', () => {
+    const s = summarizeSections([
+      row({ initialPercent: 50, totalTimeMs: 1000 }),
+      row({ mode: 'training', pt: 140, section: 3, initialPercent: 100, totalTimeMs: 5000 }),
+    ]);
+    expect(s).toEqual({ sections: 1, bestPercent: 50, bestLabel: 'PT105.S2', averagePercent: 50, totalTimeMs: 1000 });
+  });
+
   it('names the best section, not just its number', () => {
     const s = summarizeSections([
       row({ pt: 103, section: 1, initialPercent: 50 }),

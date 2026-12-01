@@ -22,6 +22,7 @@ import { EnhancedBlindReview } from '@/components/drill/EnhancedBlindReview';
 import { recommend } from '@/lib/blindReviewRecommendations';
 import { sectionReleaseState } from '@/lib/sectionRelease';
 import type { BlindReviewResult, DrillSession } from '@/types/drill';
+import { isTrainingMode } from '@/lib/trainingSittings';
 
 type BrContext = {
   historyId: string;
@@ -357,7 +358,14 @@ function SectionReportSession({ historyId, userId }: { historyId?: string; userI
             if (!userId || startingOver.current) return;
             startingOver.current = true;
             try {
-              const launch = launchDrill({ kind: 'section', pt: row.pt, section: row.section });
+              // A Training Sitting retakes as training, on the legacy runner. The
+              // saved row does not record which aids were on, so both are.
+              const launch = launchDrill({
+                kind: 'section',
+                pt: row.pt,
+                section: row.section,
+                ...(isTrainingMode(row.mode) ? { training: { anticipation: true, lineByLine: true } } : {}),
+              });
               const intent = row.clientSittingId
                 ? `restart=1&gen=${await fetchSectionSittingGeneration(userId, row.clientSittingId)}`
                 : 'historicalRetake=1';

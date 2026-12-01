@@ -123,7 +123,9 @@ export default function DrillLaunchGate({ children, launch: embeddedLaunch }: Pr
     ['questions', 'filter', 'smart-drill', 'saved-set'].includes(launch.kind) ? searchParams.get('run') : null;
   const resolutionKey = `${user?.id ?? ''}:${launchKey ?? ''}:${requestedGuidedRunId ?? requestedStandaloneRunId ?? ''}`;
   const protectedResume = embeddedLaunch ? null : searchParams.get('timedSectionSittingId');
-  const eligible = launch?.kind === 'section' && !launch.ptLeg && !launch.sealed &&
+  // A Training Sitting stays on the legacy runner: only its close-out can
+  // save 'training'. The protected runner would score it as a real section.
+  const eligible = launch?.kind === 'section' && !launch.ptLeg && !launch.sealed && !launch.training &&
     !searchParams.has('assignment') && !searchParams.has('assignmentId') && !searchParams.has('legacySectionResume') &&
     manualSectionCoverage('lr', launch.pt, launch.section);
   const pace = launch?.kind === 'section' ? sectionPace(launch.timerMode === 'unlimited' ? null :

@@ -18,6 +18,7 @@
  */
 
 import { supabase } from '@/integrations/supabase/client';
+import { TRAINING_MODE, isTrainingMode } from '@/lib/trainingSittings';
 import type { SectionQuestionStat } from '@/lib/sectionHistorySave';
 import type { SectionAnalysis } from '@/lib/sectionAnalysis';
 import { buildBlindReviewAnalysisFromSaved, fetchSectionReviewRecords, hasCompletedBlindReview, type SectionReviewRecord } from '@/lib/sectionReviewRecord';
@@ -141,6 +142,9 @@ export type OwnedSectionReportResult =
       row: SectionHistoryRow;
     };
 
+/** A section report opens for a scored section and for a Training Sitting. */
+const SECTION_REPORT_MODES: readonly string[] = ['full-section', TRAINING_MODE];
+
 const NON_OUTCOME_COLUMNS =
   'id,user_id,mode,completed_at,created_at,pt,section,practice_test_run_id,assignment_id,release_requires_br,client_sitting_id';
 
@@ -163,7 +167,7 @@ export async function fetchOwnedSectionReport(
     .select(NON_OUTCOME_COLUMNS as '*')
     .eq('id', historyId)
     .eq('user_id', userId)
-    .eq('mode', 'full-section')
+    .in('mode', SECTION_REPORT_MODES)
     .not('completed_at', 'is', null);
   if (standaloneOnly) query = query.is('practice_test_run_id', null);
   const { data: metaRaw, error } = await query.maybeSingle();
@@ -173,7 +177,7 @@ export async function fetchOwnedSectionReport(
     !meta ||
     meta.id !== historyId ||
     meta.user_id !== userId ||
-    meta.mode !== 'full-section' ||
+    !SECTION_REPORT_MODES.includes(meta.mode) ||
     (standaloneOnly && meta.practice_test_run_id != null) ||
     typeof meta.completed_at !== 'string' ||
     !Number.isFinite(Date.parse(meta.completed_at))
@@ -267,7 +271,7 @@ export async function fetchOwnedSectionReport(
     .select('*')
     .eq('id', historyId)
     .eq('user_id', userId)
-    .eq('mode', 'full-section')
+    .in('mode', SECTION_REPORT_MODES)
     .not('completed_at', 'is', null)
     .maybeSingle();
   if (fullError) throw fullError;
@@ -328,7 +332,7 @@ export async function ownsSectionHistoryRow(
     .select('id')
     .eq('id', historyId)
     .eq('user_id', userId)
-    .eq('mode', 'full-section')
+    .in('mode', SECTION_REPORT_MODES)
     .not('completed_at', 'is', null)
     .maybeSingle();
   if (error) return false;
@@ -387,7 +391,7 @@ async function fetchSectionHistoryBy(
   value: string,
 ): Promise<SectionHistoryRow[]> {
   const rows = await readReleasedSectionRows<Record<string, any> & { id: string }>(
-    { column, value, order: 'completed_at' },
+    { column, value, order: 'completed_at', includeTraining: true },
     '*',
   );
   return mergeReviewRecords(rows.map(toHistoryRow));
@@ -409,7 +413,9 @@ export interface SectionSummary {
  * the same length and a mean of raw scores across a 24 and a 26 is a number
  * that means nothing.
  */
-export function summarizeSections(rows: SectionHistoryRow[]): SectionSummary {
+export function summarizeSections(allRows: SectionHistoryRow[]): SectionSummary {
+  // A Training Sitting is listed but never scored into the headline tiles.
+  const rows = allRows.filter((row) => !isTrainingMode(row.mode));
   if (rows.length === 0) {
     return {
       sections: 0,

@@ -16,7 +16,7 @@
 import { nativeLabQuestion } from '@/components/review/nativeLabReviewSource';
 import type { NativeLabKind } from '@/bootcamps/main-conclusion/lib/nativeLabAttempt';
 import { supabase } from '@/integrations/supabase/client';
-import { excludeBlindReviewAttempts } from '@/lib/attemptsFilter';
+import { excludeUncountedAttempts } from '@/lib/attemptsFilter';
 import { isPracticeTestRunComplete } from '@/lib/sectionRelease';
 
 export type DrillHistorySource = 'lr' | 'intro-lr' | 'rc' | 'abstract' | 'causation';
@@ -123,13 +123,13 @@ export async function fetchDrillHistory(userId: string): Promise<DrillHistoryRow
   const isReleased = (a: LrAttemptIdentity) => (a.user_id ?? a.class_id) === userId
     && (!a.timed_pt_run_id || completedParents.has(a.timed_pt_run_id))
     && (!a.timed_section_sitting_id || completedSittings.has(a.timed_section_sitting_id));
-  const lrIdentities = await readHistoryPages<LrAttemptIdentity>(userId, (from) => excludeBlindReviewAttempts(
+  const lrIdentities = await readHistoryPages<LrAttemptIdentity>(userId, (from) => excludeUncountedAttempts(
     supabase.from('attempts').select('id,user_id,class_id,timed_pt_run_id,timed_section_sitting_id'),
   ).or(ownerFilter).order('id').range(from, from + PAGE_SIZE - 1));
   const releasedLrIds = lrIdentities.filter(isReleased).map(a => a.id);
   for (let offset = 0; offset < releasedLrIds.length; offset += 100) {
     const ids = releasedLrIds.slice(offset, offset + 100);
-    const lr = await readHistoryPages<LrAttempt>(userId, (from) => excludeBlindReviewAttempts(
+    const lr = await readHistoryPages<LrAttempt>(userId, (from) => excludeUncountedAttempts(
       supabase.from('attempts')
         .select('id,user_id,class_id,qid,pt,section,qnum,qtype,correct,time_ms,selected_answer,mode,timestamp_iso,timed_pt_run_id,timed_section_sitting_id'),
     ).or(ownerFilter).in('id', ids).order('id').range(from, from + PAGE_SIZE - 1));

@@ -6,6 +6,7 @@
 
 import { z } from 'zod';
 import { toSectionEventLog } from '@/lib/sectionEvents';
+import { toTrainingOptions } from '@/lib/trainingSittings';
 import { LrRunProvenanceSchema } from '@/lib/lrRunProvenance';
 import { UuidV4Schema, IsoDateSchema } from '@/bootcamps/main-conclusion/lib/ids';
 
@@ -238,6 +239,8 @@ export const PracticeSession = z.object({
    */
   regulation_answered_qids: z.array(z.string()).optional(),
   section_events: z.unknown().transform(toSectionEventLog).optional(),
+  /** Reveal aids of a Training Sitting, kept so a resumed sitting stays training. */
+  training: z.unknown().transform(toTrainingOptions).optional(),
   started_at: IsoDateSchema,
   updated_at: IsoDateSchema,
 });

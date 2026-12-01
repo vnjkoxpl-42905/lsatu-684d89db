@@ -158,6 +158,7 @@ export function drillRunSpecFromLaunch(
           elapsedMs: 0,
           startedAt: now,
         },
+        ...(launch.training ? { training: launch.training } : {}),
       };
       return {
         ...base,

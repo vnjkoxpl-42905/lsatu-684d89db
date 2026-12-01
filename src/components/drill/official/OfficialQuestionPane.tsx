@@ -18,6 +18,7 @@ import {
 import { cn } from "@/lib/utils";
 import { useDeferredPick } from "@/hooks/useDeferredPick";
 import { ScrollMoreCue } from "./ScrollMoreCue";
+import { SentenceRevealBar, revealStimulus } from "@/components/drill/TrainingReveal";
 
 interface Question {
   qid: string;
@@ -104,6 +105,14 @@ interface Props {
    * the exam screen a second time in a different visual language.
    */
   aboveChoices?: React.ReactNode;
+  /**
+   * Training Sitting, one sentence at a time: how many stimulus sentences are
+   * on screen, and how to show more. Omitted shows the whole stimulus. An
+   * answered question always shows in full.
+   */
+  stimulusSentences?: { revealed: number | undefined; onReveal: (count: number) => void };
+  /** Training Sitting, predict first: rendered in place of the choices. */
+  choicesGate?: React.ReactNode;
 }
 
 function stripDataArtifacts(text: string): string {
@@ -150,6 +159,8 @@ export default function OfficialQuestionPane({
   onResetResponse,
   belowStimulus,
   stimulusSurfaceClassName,
+  stimulusSentences,
+  choicesGate,
 }: Props) {
   // Which Choice Notes are open. Empty whenever the notes arrive or the
   // question changes: pressing Explanation shows the chevrons, not the prose.
@@ -165,9 +176,11 @@ export default function OfficialQuestionPane({
       else next.add(key);
       return next;
     });
-  const stimulusHighlights = highlights.filter((h) => h.section === "stimulus");
   const stemHighlights = highlights.filter((h) => h.section === "stem");
-  const stimulusText = stripDataArtifacts(question.stimulus);
+  const fullStimulusText = stripDataArtifacts(question.stimulus);
+  const stimulusReveal = revealStimulus(fullStimulusText, !!stimulusSentences, !!selectedAnswer, stimulusSentences?.revealed);
+  const stimulusText = stimulusReveal.visibleText;
+  const stimulusHighlights = highlights.filter((h) => h.section === "stimulus" && h.end <= stimulusText.length);
   const stemText = stripDataArtifacts(question.questionStem);
   const answerEntries = Object.entries(question.answerChoices).map(([key, text]) => [
     key,
@@ -293,6 +306,11 @@ export default function OfficialQuestionPane({
               searchTerm={searchTerm}
             />
           </div>
+          {stimulusSentences && stimulusReveal.total > 0 && (
+            <div className="px-6 sm:pl-9 sm:pr-8 font-sans" aria-live="polite">
+              <SentenceRevealBar shown={stimulusReveal.shown} total={stimulusReveal.total} onReveal={stimulusSentences.onReveal} />
+            </div>
+          )}
           {belowStimulus && (
             <div className="mt-6 max-w-[60ch] whitespace-normal px-6 pb-7 font-sans sm:pl-9 sm:pr-8">
               {belowStimulus}
@@ -350,6 +368,7 @@ export default function OfficialQuestionPane({
             {reviewReason && <p className="mt-2 text-[13px] font-medium text-[#71582e]">{reviewReason}</p>}
             {aboveChoices && <div className="mt-4">{aboveChoices}</div>}
 
+            {choicesGate ? <div className="mt-3">{choicesGate}</div> : (
             <ul className="mt-3 space-y-1">
               {answerEntries.map(([key, text]) => {
                 const isSelected = selectedAnswer === key;
@@ -565,6 +584,7 @@ export default function OfficialQuestionPane({
                 );
               })}
             </ul>
+            )}
             {onResetResponse && (
               <div className="mt-4 flex justify-end">
                 <button

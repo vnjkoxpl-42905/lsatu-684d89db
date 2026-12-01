@@ -16,6 +16,11 @@ const rcTestState = vi.hoisted(() => ({
   coverage: true,
   timingMode: '35',
   profileTimingStatus: 'saved',
+  trainingSupported: false,
+}));
+
+vi.mock('@/lib/trainingCapability', () => ({
+  trainingSittingsSupported: () => Promise.resolve(rcTestState.trainingSupported),
 }));
 
 vi.mock('@/contexts/UserSettingsContext', () => ({
@@ -107,6 +112,7 @@ beforeEach(() => {
   rcTestState.coverage = true;
   rcTestState.timingMode = '35';
   rcTestState.profileTimingStatus = 'saved';
+  rcTestState.trainingSupported = false;
 });
 
 /** Routed: the timing popover carries the accommodations note, which links out. */
@@ -514,5 +520,48 @@ describe('SectionSelector', () => {
       '/rc?passages=14111%2C14112%2C14113%2C14114&reveal=end_of_set&timing=standard&start=1&timedSection=manual-canonical',
     );
   });
-});
 
+  describe('training options', () => {
+    it('are not offered until the server can save a Training Sitting', async () => {
+      const onStartSection = vi.fn();
+      renderSelector({ onStartSection });
+      await pickSection();
+      await waitFor(() => expect(screen.getByRole('button', { name: /Start Section/i })).toBeEnabled());
+      expect(screen.queryByRole('group', { name: 'Training' })).not.toBeInTheDocument();
+      expect(screen.queryByText('Predict first')).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: /Start Section/i }));
+      expect(onStartSection.mock.calls[0][0]).not.toHaveProperty('training');
+    });
+
+    it('are off by default and leave an ordinary start untouched', async () => {
+      rcTestState.trainingSupported = true;
+      const onStartSection = vi.fn();
+      renderSelector({ onStartSection });
+      await pickSection();
+      const predict = await screen.findByRole('checkbox', { name: /Predict first/ });
+      expect(predict).not.toBeChecked();
+      expect(screen.getByRole('checkbox', { name: /One sentence at a time/ })).not.toBeChecked();
+      fireEvent.click(screen.getByRole('button', { name: /Start Section/i }));
+      expect(onStartSection.mock.calls[0][0]).not.toHaveProperty('training');
+    });
+
+    it('carry the chosen aids into the section config and say it is practice', async () => {
+      rcTestState.trainingSupported = true;
+      const onStartSection = vi.fn();
+      renderSelector({ onStartSection });
+      await pickSection();
+      fireEvent.click(await screen.findByRole('checkbox', { name: /Predict first/ }));
+      expect(screen.getByText(/don't count toward your scores/)).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: /Start Section/i }));
+      expect(onStartSection.mock.calls[0][0].training).toEqual({ anticipation: true, lineByLine: false });
+    });
+
+    it('are LR only', async () => {
+      rcTestState.trainingSupported = true;
+      renderSelector();
+      await screen.findByRole('checkbox', { name: /Predict first/ });
+      fireEvent.click(screen.getByRole('button', { name: 'Reading Comprehension' }));
+      await waitFor(() => expect(screen.queryByRole('checkbox', { name: /Predict first/ })).not.toBeInTheDocument());
+    });
+  });
+});

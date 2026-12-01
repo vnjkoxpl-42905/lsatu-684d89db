@@ -4,6 +4,9 @@ import { PrepTestCombobox } from '@/components/testing/PrepTestCombobox';
 import { cn } from '@/lib/utils';
 import { useUserSettings } from '@/contexts/UserSettingsContext';
 import type { FullSectionConfig, TimerMode } from '@/types/drill';
+import { Checkbox } from '@/components/ui/checkbox';
+import { NO_TRAINING, isTrainingSitting, type TrainingOptions } from '@/lib/trainingSittings';
+import { trainingSittingsSupported } from '@/lib/trainingCapability';
 // TimerMode used in handleStart to type the local `mode` variable
 import { questionBank, type QuestionManifest } from '@/lib/questionLoader';
 import { useClassId } from '@/hooks/useClassId';
@@ -102,6 +105,17 @@ export function SectionSelector({
   const [rcFreshnessError, setRcFreshnessError] = useState<string | null>(null);
   const [rcError, setRcError] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
+  // Training is offered only once the server can save it as training, and
+  // only to a signed-in student. This screen never starts assigned work.
+  const [trainingAvailable, setTrainingAvailable] = useState(false);
+  const [training, setTraining] = useState<TrainingOptions>(NO_TRAINING);
+  useEffect(() => {
+    if (!ownerId) return;
+    let live = true;
+    void trainingSittingsSupported().then((ok) => { if (live) setTrainingAvailable(ok); });
+    return () => { live = false; };
+  }, [ownerId]);
+  const offerTraining = trainingAvailable && kind === 'lr';
   const [startError, setStartError] = useState(false);
   const startLocked = useRef(false);
   const isMounted = useRef(false);
@@ -361,6 +375,7 @@ export function SectionSelector({
           elapsedMs: 0,
           startedAt: Date.now(),
         },
+        ...(offerTraining && isTrainingSitting(training) ? { training } : {}),
       });
     } catch {
       if (!isMounted.current) return;
@@ -381,7 +396,12 @@ export function SectionSelector({
 
   return (
     <div className="testing-section-launcher">
-      <fieldset className="testing-section-fields space-y-4" disabled={starting}>
+      {/* The scroll box is a plain div. A fieldset never becomes a scroll
+          container here, so a long form ran under the actions instead of
+          scrolling. The fieldset inside still disables every control while
+          the section starts. */}
+      <div className="testing-section-fields">
+      <fieldset className="space-y-4" disabled={starting}>
         <div className="grid gap-1.5">
           <span
             className="text-xs font-semibold uppercase tracking-wider"
@@ -590,7 +610,49 @@ export function SectionSelector({
             {chosenQuestionCount ? `${chosenQuestionCount} questions` : null}
           </p>
         </div>
+
+        {/* Training aids, LR only and off by default. Either one makes the
+            sitting a Training Sitting, which is saved apart from scored work. */}
+        {offerTraining && (
+          // A plain group, not a nested fieldset: a fieldset inside the
+          // scrolling field list paints past its clip and under the actions.
+          <div role="group" aria-labelledby="training-label" aria-describedby="training-note" className="grid gap-2">
+            <p id="training-label" className="mb-1 text-xs font-semibold uppercase tracking-wider">Training</p>
+            {([
+              {
+                key: 'anticipation',
+                label: 'Predict first',
+                hint: "The answer choices stay hidden until you're ready. Make your prediction, then show them.",
+              },
+              {
+                key: 'lineByLine',
+                label: 'One sentence at a time',
+                hint: 'The stimulus opens a sentence at a time, so you see how the argument is built.',
+              },
+            ] as const).map(({ key, label, hint }) => (
+              <label key={key} className="flex cursor-pointer items-start gap-3 rounded-md border border-border px-3 py-2.5 hover:bg-muted/40">
+                <Checkbox
+                  id={`training-${key}`}
+                  checked={training[key]}
+                  onCheckedChange={(value) => setTraining((prev) => ({ ...prev, [key]: value === true }))}
+                  className="mt-0.5"
+                  aria-describedby={`training-${key}-hint`}
+                />
+                <span className="grid gap-0.5">
+                  <span className="text-sm font-medium text-foreground">{label}</span>
+                  <span id={`training-${key}-hint`} className="text-xs text-muted-foreground">{hint}</span>
+                </span>
+              </label>
+            ))}
+            <p id="training-note" className="min-h-4 text-xs text-muted-foreground" role="status">
+              {isTrainingSitting(training)
+                ? "Training sections are practice. They show in your history but don't count toward your scores."
+                : null}
+            </p>
+          </div>
+        )}
       </fieldset>
+      </div>
 
       {/* Actions */}
       <div className="testing-section-actions mt-3 border-t border-border pt-3">

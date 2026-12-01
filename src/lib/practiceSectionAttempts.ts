@@ -7,6 +7,7 @@ import { storageKeyForSitting } from '@/lib/sectionCloseout';
 import { loadRcIndex } from '@/features/rc/lib/rcBank';
 import { getSessionAttempts, listSessions } from '@/features/rc/api/rcProgress';
 import { timedSectionResumeHref } from './timedSectionAdoption';
+import { isTrainingMode, trainingLinkValue } from '@/lib/trainingSittings';
 
 interface CompletedLrMirror {
   pt: number;
@@ -44,6 +45,14 @@ export interface PracticeSectionAttempt {
   total: number;
   correct: number | null;
   href: string;
+  /** A Training Sitting: listed and labelled, never scored elsewhere. */
+  training?: boolean;
+}
+
+/** `&training=...` for a Training Sitting's resume link; empty otherwise. */
+function trainingParam(training: { anticipation: boolean; lineByLine: boolean } | undefined): string {
+  const value = trainingLinkValue(training);
+  return value ? `&training=${value}` : '';
 }
 
 /** List only this signed-in student's standalone official sections. */
@@ -136,10 +145,12 @@ export async function listPracticeSectionAttempts(userId: string): Promise<Pract
     id: string; pt: number; section: number; initial_score: number | null;
     initial_total: number | null; unanswered_count: number | null;
     created_at: string | null; completed_at: string | null; questions_json: unknown;
+    mode: string | null;
   };
+  // The student's own list shows Training Sittings, labelled.
   const completedRows = await readReleasedSectionRows<SavedSection>(
-    { column: 'user_id', value: userId, order: 'completed_at', standalone: true },
-    'id,pt,section,initial_score,initial_total,unanswered_count,created_at,completed_at,questions_json',
+    { column: 'user_id', value: userId, order: 'completed_at', standalone: true, includeTraining: true },
+    'id,pt,section,initial_score,initial_total,unanswered_count,created_at,completed_at,questions_json,mode',
   );
   const completedLr: PracticeSectionAttempt[] = completedRows
     .filter((row) => row.pt > 0 && row.section > 0 && !!row.completed_at && !(protectedRows ?? []).some(sitting => (sitting.result as { historyId?: string } | null)?.historyId === row.id))
@@ -157,6 +168,7 @@ export async function listPracticeSectionAttempts(userId: string): Promise<Pract
         total,
         correct: row.initial_score,
         href: `/review/section/${encodeURIComponent(row.id)}`,
+        ...(isTrainingMode(row.mode) ? { training: true } : {}),
       };
     });
 
@@ -206,7 +218,8 @@ export async function listPracticeSectionAttempts(userId: string): Promise<Pract
         : null,
       href: session.status === 'completed'
         ? `/testing/attempts/section/lr/${encodeURIComponent(session.id)}`
-        : `/drill?mode=full-section&pt=${preptest}&section=${section}${timer}${minutes}&legacySectionResume=1&returnTo=%2Ftesting`,
+        : `/drill?mode=full-section&pt=${preptest}&section=${section}${timer}${minutes}${trainingParam(session.training)}&legacySectionResume=1&returnTo=%2Ftesting`,
+      ...(session.training ? { training: true } : {}),
     });
   }
 

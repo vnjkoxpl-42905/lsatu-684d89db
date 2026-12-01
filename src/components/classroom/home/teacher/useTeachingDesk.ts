@@ -11,6 +11,7 @@ import {
   type PendingManualCreate,
 } from "./manualCreatePending";
 import type { ManagedUser } from "@/lib/adminUsers";
+import { isTrainingMode } from "@/lib/trainingSittings";
 import type {
   TeachingDesk,
   DeskRegion,
@@ -283,9 +284,12 @@ export function useTeachingDesk(
       (Array.isArray(d) ? d : (d.items ?? [])).map((r: any) => ({
         ...r,
         title: `PT${r.pt} · ${r.section || r.mode || "Practice"}`,
-        score: r.initial_total
-          ? `${r.initial_score}/${r.initial_total}`
-          : r.initial_score,
+        // A Training Sitting is practice: labelled, never scored here.
+        score: isTrainingMode(r.mode)
+          ? "Training"
+          : r.initial_total
+            ? `${r.initial_score}/${r.initial_total}`
+            : r.initial_score,
       })),
     ),
     access: region(access, "access"),

@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { excludeBlindReviewAttempts } from "@/lib/attemptsFilter";
+import { excludeUncountedAttempts } from "@/lib/attemptsFilter";
 import type { BootcampTopicDef } from "../topicRegistry";
 import { isUngradedAttempt } from "@/topics/abstract/lib/grading-status";
 
@@ -55,7 +55,7 @@ async function fetchTopicAttempts(
     }));
   }
 
-  let q = excludeBlindReviewAttempts(
+  let q = excludeUncountedAttempts(
     supabase
       .from("attempts")
       .select("user_id, correct, mode, timestamp_iso"),

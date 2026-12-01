@@ -27,6 +27,7 @@ vi.mock('@/integrations/supabase/client', () => ({
       const builder = {
         select: () => builder,
         not: () => builder,
+        neq: () => builder,
         eq: () => builder,
         order: () => builder,
         limit: () => Promise.resolve({ data: mockAttemptsRows, error: mockAttemptsError }),

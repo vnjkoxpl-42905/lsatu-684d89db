@@ -184,7 +184,7 @@ export function PracticeExamAttempts() {
     ...(sections.data ?? []).map((section) => ({
       id: `${section.kind}-${section.id}`,
       at: section.startedAt,
-      title: `PrepTest ${section.preptest} · ${section.kind === "lr-section" ? "Logical Reasoning" : "Reading Comprehension"} section ${section.section}`,
+      title: `PrepTest ${section.preptest} · ${section.kind === "lr-section" ? "Logical Reasoning" : "Reading Comprehension"} section ${section.section}${section.training ? " · Training" : ""}`,
       detail: `${section.answered} of ${section.total} answered`,
       result: section.correct === null ? null : `${section.correct} of ${section.total} correct`,
       status: section.status === "completed" ? "Completed" : "Unfinished",

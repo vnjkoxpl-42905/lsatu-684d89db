@@ -18,6 +18,8 @@ export interface FullSectionConfig {
   pt: number;
   section: number;
   timer: TimerConfig;
+  /** Reveal aids chosen on the setup screen. Present only on a Training Sitting. */
+  training?: import('@/lib/trainingSittings').TrainingOptions;
 }
 
 export interface TypeDrillConfig {
@@ -36,6 +38,11 @@ export interface TypeDrillConfig {
 
 export interface DrillSession {
   mode: DrillMode;
+  /**
+   * Set on a Training Sitting. The runner still behaves as a full section
+   * (`mode` stays 'full-section'); only the saved mode becomes 'training'.
+   */
+  training?: import('@/lib/trainingSittings').TrainingOptions;
   fullSectionConfig?: FullSectionConfig;
   typeDrillConfig?: TypeDrillConfig;
   questionQueue: string[]; // qids
