@@ -1,12 +1,34 @@
 -- NOT RUN. Requires Joshua's confirmation before managed execution.
 begin;
 
--- Check the production starting state before changing any database object.
+-- Temporarily enable SET on the existing self-grant without changing membership.
+do $role_start$
+begin
+  if current_user <> 'postgres' or session_user <> 'postgres' then
+    raise exception 'Section event log migration requires the postgres session role';
+  end if;
+  if pg_has_role('postgres', 'timed_section_executor', 'SET') or not exists (
+    select 1 from pg_auth_members
+    where roleid = 'timed_section_executor'::regrole
+      and member = 'postgres'::regrole and grantor = 'postgres'::regrole
+      and not admin_option and not inherit_option and not set_option
+  ) then
+    raise exception 'Unexpected starting state for the postgres executor self-grant';
+  end if;
+end
+$role_start$;
+
+grant timed_section_executor to postgres with set true, inherit false granted by postgres;
+
+-- Check the production starting state before changing the schema or writers.
 do $preflight$
 declare
   target record;
   function_owner name;
 begin
+  if not pg_has_role('postgres', 'timed_section_executor', 'SET') then
+    raise exception 'The temporary self-grant did not enable SET ROLE timed_section_executor';
+  end if;
   if current_user <> 'postgres' then
     raise exception 'Section event log migration requires the postgres role';
   end if;
@@ -35,9 +57,6 @@ begin
     end if;
   end loop;
 
-  if not pg_has_role(session_user, 'timed_section_executor', 'SET') then
-    raise exception 'The session role cannot SET ROLE timed_section_executor';
-  end if;
   if not has_schema_privilege('timed_section_executor', 'public', 'CREATE')
      and not has_schema_privilege(current_user, 'public', 'CREATE WITH GRANT OPTION') then
     raise exception 'The postgres role cannot temporarily grant CREATE on schema public';
@@ -208,5 +227,20 @@ begin
   end loop;
 end
 $patch$;
+
+grant timed_section_executor to postgres with set false, inherit false granted by postgres;
+
+do $role_end$
+begin
+  if pg_has_role('postgres', 'timed_section_executor', 'SET') or not exists (
+    select 1 from pg_auth_members
+    where roleid = 'timed_section_executor'::regrole
+      and member = 'postgres'::regrole and grantor = 'postgres'::regrole
+      and not admin_option and not inherit_option and not set_option
+  ) then
+    raise exception 'The postgres executor self-grant was not restored';
+  end if;
+end
+$role_end$;
 
 commit;
