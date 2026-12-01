@@ -34,6 +34,7 @@ import {
 import { PracticeSession, TABLES } from '@/bootcamps/main-conclusion/persistence/records';
 import { supabase } from '@/integrations/supabase/client';
 import { isActivePracticeTestDevice } from '@/lib/practiceTestStore';
+import { toSectionEventLog, type SectionEvent } from '@/lib/sectionEvents';
 
 export const DRILL_SESSION_PREFIX = 'drill::';
 const SECTION_PREFIX = `${DRILL_SESSION_PREFIX}section::`;
@@ -264,7 +265,26 @@ function readPendingSitting(userId: string, key: string): PendingSittingCopy | n
 function writePendingSitting(userId: string, key: string, pending: PendingSittingCopy) {
   // sessionStorage survives reload and is isolated per tab. A shared slot
   // lets one tab erase another tab's pending answers when clearing its own.
-  window.sessionStorage.setItem(sectionBackupKey(userId, key), JSON.stringify(pending));
+  const backupKey = sectionBackupKey(userId, key);
+  try {
+    window.sessionStorage.setItem(backupKey, JSON.stringify(pending));
+  } catch (error) {
+    // Optional telemetry must never consume the slot needed to keep answers.
+    const eventsKey = sectionEventBackupKey(userId, key);
+    if (!pending.record.section_events && !pending.legacySource?.snapshot.section_events
+      && !window.sessionStorage.getItem(eventsKey)) throw error;
+    clearSectionEventBackup(userId, key);
+    const { section_events: _events, ...record } = pending.record;
+    const source = pending.legacySource;
+    if (source) {
+      const { section_events: _legacyEvents, ...snapshot } = source.snapshot;
+      window.sessionStorage.setItem(backupKey, JSON.stringify({
+        ...pending, record, legacySource: { ...source, snapshot },
+      }));
+    } else {
+      window.sessionStorage.setItem(backupKey, JSON.stringify({ ...pending, record }));
+    }
+  }
 }
 
 function acknowledgePendingSitting(userId: string, key: string, pending: PendingSittingCopy): void {
@@ -306,10 +326,52 @@ function makeSectionBackup(
     timer_mode: snapshot.timerMode ?? previous?.timer_mode,
     timer_custom_minutes: snapshot.timerCustomMinutes ?? previous?.timer_custom_minutes,
     regulation_answered_qids: snapshot.regulationAnsweredQids ?? previous?.regulation_answered_qids,
+    section_events: snapshot.sectionEvents ?? previous?.section_events,
     started_at: previous?.started_at ?? time,
     updated_at: time,
   });
   return record.success ? record.data : null;
+}
+
+// The supplemental log survives a reload between Run Record checkpoints without
+// marking the authoritative answer snapshot as unacknowledged.
+const sectionEventBackupKey = (userId: string, key: string) => `lsatu:section-events:${userId}:${key}`;
+
+export function writeSectionEventBackup(userId: string, key: string, events: SectionEvent[]): void {
+  try {
+    window.sessionStorage.setItem(sectionEventBackupKey(userId, key), JSON.stringify(events));
+  } catch {
+    // A storage failure must not affect the sitting.
+  }
+}
+
+export function restoreSectionEventBackup(
+  userId: string,
+  key: string,
+  saved: SectionEvent[] | undefined,
+): SectionEvent[] {
+  try {
+    const raw = window.sessionStorage.getItem(sectionEventBackupKey(userId, key));
+    const backup = raw ? toSectionEventLog(JSON.parse(raw)) : undefined;
+    if (backup && (!saved || (backup.length > saved.length
+      && saved.every((event, index) => {
+        const other = backup[index];
+        return event.t === other.t && event.k === other.k
+          && ('q' in event ? event.q : undefined) === ('q' in other ? other.q : undefined)
+          && ('v' in event ? event.v : undefined) === ('v' in other ? other.v : undefined);
+      })))) return backup;
+  } catch {
+    // A storage failure must not affect the sitting.
+  }
+  return saved ? [...saved] : [];
+}
+
+export function clearSectionEventBackup(userId: string, key: string): void {
+  try {
+    window.sessionStorage.removeItem(sectionEventBackupKey(userId, key));
+  } catch {
+    // A storage failure must not affect the sitting.
+  }
 }
 
 /** Synchronous device copy, including the latest unacknowledged choice. */

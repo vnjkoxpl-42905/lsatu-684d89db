@@ -111,6 +111,18 @@ describe('runStandaloneCloseout', () => {
     expect(readCachedSitting('u1', args.poolKey)).toEqual({ id: 's1', generation: 1 });
   });
 
+  it('drops the event log if the old writer rejects the request size', async () => {
+    rpc.mockResolvedValueOnce({ data: null, error: { code: '22023', message: 'payload size' } });
+    rpc.mockResolvedValueOnce({ data: { status: 'created', history_id: 'h1' }, error: null });
+    const events = [{ t: 0, k: 'visit', q: 'q1' }] as const;
+    await expect(runStandaloneCloseout({ ...args, sittingId: 's1', events: [...events] }))
+      .resolves.toMatchObject({ status: 'created', historyId: 'h1' });
+    const firstPayload = rpc.mock.calls[0][1].p_payload;
+    const secondPayload = rpc.mock.calls[1][1].p_payload;
+    expect(firstPayload.events).toEqual(events);
+    expect(secondPayload).toEqual(Object.fromEntries(Object.entries(firstPayload).filter(([k]) => k !== 'events')));
+  });
+
   it('a retry after a lost reply returns the saved row and does not close again', async () => {
     rpc.mockResolvedValueOnce({ data: { status: 'open', sitting_id: 's1', generation: 1 }, error: null });
     rpc.mockResolvedValueOnce({ data: { status: 'created', history_id: 'h1' }, error: null });

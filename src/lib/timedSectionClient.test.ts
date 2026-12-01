@@ -133,6 +133,53 @@ describe('isolated standalone section transport', () => {
     expect(result.child).toBeNull();
     expect(rpc).toHaveBeenCalledWith('create_timed_section_v1', { p_command: pending });
   });
+  it('recognizes the optional recording capability without extra transport requests', async () => {
+    await client.refresh();
+    expect(client.supportsSectionEvents()).toBe(false);
+    capability = { ...(capability as object), sectionEvents: true };
+    await client.refresh();
+    expect(client.supportsSectionEvents()).toBe(true);
+  });
+
+  it('retains answers when the optional event append does not fit local storage', async () => {
+    const storage = {
+      getItem: localStorage.getItem.bind(localStorage),
+      setItem: (key: string, value: string) => {
+        if (value.includes('"eventsOffset":0')) throw new DOMException('Full', 'QuotaExceededError');
+        localStorage.setItem(key, value);
+      },
+    };
+    const limited = new TimedSectionClient(owner, work, { auth: { getUser: actor }, rpc } as TimedSectionTransport, storage, coordinator);
+    const payload = { currentIndex: 1, answers: [{ qid: '140:1:1', selected: 'A' as const, correct: true, timeMs: 100 }] };
+    const pending = await limited.prepare('checkpoint', {
+      ...payload, eventsOffset: 0, events: [{ t: 0, k: 'visit', q: '140:1:1' }],
+    }, 'device-a', state());
+    expect(pending.payload).toEqual(payload);
+    await expect(limited.retry()).resolves.toMatchObject({ receipt: { command: pending } });
+    expect(rpc).toHaveBeenCalledWith('commit_timed_section_v1', { p_command: pending });
+  });
+
+  it('keeps only the exact pending append locally and replays it after a lost reply', async () => {
+    const sitting = state();
+    const recorded = { t: 0, k: 'visit', q: '140:1:1' } as const;
+    sitting.snapshot.events = [recorded];
+    rpc.mockImplementation(async name => {
+      if (name.includes('capability')) return { data: capability, error: null };
+      if (name === 'read_timed_section_v1') return { data: authority(sitting), error: null };
+      throw new Error('lost');
+    });
+    expect((await client.refresh()).sitting.snapshot.events).toEqual([recorded]);
+    expect(client.readAuthoritativeSitting()?.snapshot).not.toHaveProperty('events');
+    const pending = await client.prepare('checkpoint', {
+      currentIndex: 0, answers: [], eventsOffset: 1, events: [{ t: 20, k: 'flag', q: recorded.q }],
+    }, 'device-a', sitting);
+    await expect(client.retry()).rejects.toMatchObject({ kind: 'transport' });
+    expect(create().readPending()).toEqual(pending);
+    rpc.mockImplementation(async (name, args) => ({ data: name.includes('capability') ? capability : reply(args.p_command), error: null }));
+    await expect(create().retry()).resolves.toMatchObject({ receipt: { command: pending } });
+    expect(rpc.mock.calls.filter(([name]) => name === 'commit_timed_section_v1').map(([, args]) => args.p_command)).toEqual([pending, pending]);
+  });
+
   it('retains the identical command across lost reply and reload', async () => {
     const pending = await client.prepare('checkpoint', { currentIndex: 1, answers: [{ qid: '140:1:1', selected: 'A', correct: true, timeMs: 100 }] }, 'device-a', state());
     rpc.mockImplementation(async name => name.includes('capability') ? { data: capability, error: null } : Promise.reject(new Error('lost')));

@@ -1,3 +1,4 @@
+import { recordSectionEvent, type SectionEvent, type SectionEventAction } from '@/lib/sectionEvents';
 import { validateHubOriginOrOrdinary } from '@/lib/reviewHubReturn';
 import * as React from "react";
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -184,6 +185,9 @@ import {
   loadDrillResumeSession,
   saveDrillResumeSnapshot,
   writeSectionDeviceBackup,
+  writeSectionEventBackup,
+  restoreSectionEventBackup,
+  clearSectionEventBackup,
   hasPendingSectionDeviceBackup,
   completeDrillResumeSession,
   isResumableDrillSession,
@@ -563,6 +567,10 @@ function DrillContent() {
   // PR 2: the flags pressed during this sitting, by the flag button or the B
   // key, saved with the section. Never read from the account's flag list.
   const sectionFlagsRef = React.useRef<SectionFlags>(emptySectionFlags());
+  const sectionEventsRef = React.useRef<SectionEvent[]>([]);
+  const lastSectionVisitRef = React.useRef<string>();
+  const sectionEventClockRef = React.useRef({ start: 0, resumedMs: 0 });
+  const sectionEventBackupTimer = React.useRef<number>();
   // A new sitting (a new question queue) starts with no flags.
   const sessionQueue = session?.questionQueue;
   React.useEffect(() => { sectionFlagsRef.current = emptySectionFlags(); }, [sessionQueue]);
@@ -958,6 +966,8 @@ function DrillContent() {
       const restoredAttempts: DrillSession['attempts'] = new Map();
       // Set only when a stored section had already run out of time.
       let restoredRegulationMark: DrillSession['regulationMark'] | undefined;
+      let restoredSectionEvents: SectionEvent[] = [];
+      let restoredSectionElapsed = 0;
 
       // Intro to LR practice sets resume from durable storage, not from the URL.
       // A student who closed the tab, signed out, or moved to another device
@@ -1203,6 +1213,10 @@ function DrillContent() {
         if (assignmentId && stored?.status === 'completed') {
           genericFinalizedRef.current = true;
         }
+        if (isStandaloneSection && stored?.status !== 'completed') {
+          restoredSectionEvents = restoreSectionEventBackup(user.id, activeResumeKey, stored?.section_events);
+          restoredSectionElapsed = stored?.elapsed_ms ?? 0;
+        }
         const pendingDeviceBackup = hasPendingSectionDeviceBackup(user.id, activeResumeKey);
         if (isResumableDrillSession(stored)) {
           if (mode === 'full-section' && pendingDeviceBackup) {
@@ -1262,6 +1276,12 @@ function DrillContent() {
       }
 
 
+      sectionEventsRef.current = restoredSectionEvents;
+      lastSectionVisitRef.current = undefined;
+      sectionEventClockRef.current = {
+        start: performance.now(),
+        resumedMs: Math.max(restoredSectionElapsed, restoredSectionEvents.at(-1)?.t ?? 0),
+      };
       setSession({
         mode,
         regulationMark: restoredRegulationMark,
@@ -1340,8 +1360,41 @@ function DrillContent() {
     return Math.max(0, Math.round(total - clock.ms));
   }, [sectionTimerConfig]);
 
+  const activeSectionEventQid = session?.mode === 'full-section' && isStandaloneSection && !inSitting
+    ? session.questionQueue[session.currentIndex]
+    : undefined;
+  const recordLegacySectionEvent = React.useCallback((action: SectionEventAction) => {
+    if (!activeSectionEventQid || postSectionScreen || genericFinalizedRef.current) return;
+    const events = sectionEventsRef.current;
+    const clock = sectionEventClockRef.current;
+    const count = events.length;
+    recordSectionEvent(events, action, clock.resumedMs + performance.now() - clock.start);
+    if (events.length === count || !userId || !genericResumeKey || sectionEventBackupTimer.current !== undefined) return;
+    sectionEventBackupTimer.current = window.setTimeout(() => {
+      sectionEventBackupTimer.current = undefined;
+      if (!genericFinalizedRef.current) writeSectionEventBackup(userId, genericResumeKey, events);
+    }, 0);
+  }, [activeSectionEventQid, genericResumeKey, postSectionScreen, userId]);
+
+  React.useLayoutEffect(() => {
+    if (!activeSectionEventQid || lastSectionVisitRef.current === activeSectionEventQid) return;
+    lastSectionVisitRef.current = activeSectionEventQid;
+    recordLegacySectionEvent({ k: 'visit', q: activeSectionEventQid });
+  }, [activeSectionEventQid, recordLegacySectionEvent]);
+
+  React.useEffect(() => {
+    if (!activeSectionEventQid || !userId || !genericResumeKey) return;
+    const flushEvents = () => {
+      if (!genericFinalizedRef.current && sectionEventsRef.current.length) {
+        writeSectionEventBackup(userId, genericResumeKey, sectionEventsRef.current);
+      }
+    };
+    window.addEventListener('pagehide', flushEvents);
+    return () => window.removeEventListener('pagehide', flushEvents);
+  }, [activeSectionEventQid, genericResumeKey, userId]);
+
   const drillResumeSnapshot = React.useCallback(
-    (source: DrillSession | null): PracticeSessionSnapshot | null => {
+    (source: DrillSession | null, includeSectionEvents = true): PracticeSessionSnapshot | null => {
       if (!source) return null;
       return {
         questionQueue: source.questionQueue,
@@ -1369,9 +1422,12 @@ function DrillContent() {
         timerMode: source.fullSectionConfig?.timer.mode,
         timerCustomMinutes: source.fullSectionConfig?.timer.customMinutes,
         regulationAnsweredQids: source.regulationMark?.answeredQids,
+        sectionEvents: source.mode === 'full-section' && isStandaloneSection && sectionEventsRef.current.length
+          ? (includeSectionEvents ? [...sectionEventsRef.current] : [])
+          : undefined,
       };
     },
-    [sectionElapsedMs, runtimeStandaloneProvenance],
+    [sectionElapsedMs, runtimeStandaloneProvenance, isStandaloneSection],
   );
 
   const persistStandaloneSession = React.useCallback((source: DrillSession, finish = false): Promise<void> => {
@@ -1963,7 +2019,7 @@ function DrillContent() {
         const newAttempts = new Map(session.attempts);
         newAttempts.delete(currentQuestion.qid);
         if (session.mode === 'full-section' && genericResumeKey && user) {
-          const snapshot = drillResumeSnapshot({ ...session, attempts: newAttempts });
+          const snapshot = drillResumeSnapshot({ ...session, attempts: newAttempts }, false);
           if (snapshot) writeSectionDeviceBackup(user.id, genericResumeKey, snapshot);
         }
         setSession({ ...session, attempts: newAttempts });
@@ -1975,6 +2031,7 @@ function DrillContent() {
     } else {
       setSelectedAnswer(answer);
       if ((session?.mode === 'full-section' || isPracticeSetMode) && currentQuestion) {
+        recordLegacySectionEvent({ k: 'pick', q: currentQuestion.qid, v: answer });
         const newAttempts = new Map(session.attempts);
         const existingAttempt = newAttempts.get(currentQuestion.qid);
         // When this choice was made, measured from the start of the question.
@@ -2004,7 +2061,7 @@ function DrillContent() {
           switchCount: Math.max(0, answerTrail.length - 1),
         });
         if (session.mode === 'full-section' && genericResumeKey && user) {
-          const snapshot = drillResumeSnapshot({ ...session, attempts: newAttempts });
+          const snapshot = drillResumeSnapshot({ ...session, attempts: newAttempts }, false);
           if (snapshot) writeSectionDeviceBackup(user.id, genericResumeKey, snapshot);
         }
         setSession({ ...session, attempts: newAttempts });
@@ -2031,6 +2088,7 @@ function DrillContent() {
       current.add(key);
     }
     setEliminatedByQid(prev => new Map(prev).set(qid, current));
+    recordLegacySectionEvent({ k: current.has(key) ? 'cross' : 'uncross', q: qid, v: key });
     if (studyRef?.id === qid) {
       studyTools.update((s) => setStudyEliminations(s, studyRef, current));
     }
@@ -3477,6 +3535,7 @@ function DrillContent() {
           poolKey: baseGenericResumeKey!,
           session: updatedSession,
           assignmentId,
+          events: [...sectionEventsRef.current],
           sittingId: standaloneSittingRef.current?.id ?? null,
         });
         if (reply.status === 'stale' || !reply.historyId || !reply.sittingId) {
@@ -3490,6 +3549,7 @@ function DrillContent() {
         await reconcileStandaloneSection(reply.sittingId, reply.historyId);
         if (standaloneSittingRef.current?.id === reply.sittingId && genericResumeKey) {
           clearReconciledSectionDeviceBackup(user!.id, genericResumeKey);
+          clearSectionEventBackup(user!.id, genericResumeKey);
         }
         if (reply.conflict) {
           toast.info('This section was already submitted from another tab. Showing the saved result.');
@@ -3752,8 +3812,11 @@ function DrillContent() {
 
   /** Record a flag press for this sitting on the session, so it is saved (PR 2). */
   const markSectionFlag = (qid: string, source: SectionFlagSource, on: boolean) => {
+    const hadFlag = sectionFlagsRef.current.button.has(qid) || sectionFlagsRef.current.bKey.has(qid);
     sectionFlagsRef.current = toggleSectionFlag(sectionFlagsRef.current, qid, source, on);
     const flagged = sectionFlaggedQids(sectionFlagsRef.current);
+    const hasFlag = flagged.includes(qid);
+    if (hadFlag !== hasFlag) recordLegacySectionEvent({ k: hasFlag ? 'flag' : 'unflag', q: qid });
     setSession((prev) => (prev && prev.mode === 'full-section' ? { ...prev, sectionFlaggedQids: flagged } : prev));
   };
 

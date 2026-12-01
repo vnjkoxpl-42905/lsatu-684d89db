@@ -12,6 +12,7 @@ import { analyseSection } from './sectionAnalysis';
 import { UNANSWERED } from './sectionAnswer';
 import { isHistoricalRcGrade, rcCheckpointGrade } from '@/features/rc/lib/rcHistoricalGrading';
 import type { SectionQuestionStat } from './sectionHistorySave';
+import { toSectionEventLog, type SectionEvent } from './sectionEvents';
 
 export interface TimedSectionState {
   snapshot: TimedSectionSnapshot;
@@ -151,7 +152,7 @@ export class TimedSectionController {
     return { snapshot, questions, passages, answers, currentIndex: sitting.current_index,
       ...(child?.kind === 'lr' && Array.isArray(child.record.regulation_answered_qids) ? { regulationAnsweredQids: child.record.regulation_answered_qids as string[] } : {}) };
   }
-  async checkpoint(state: TimedSectionState, currentIndex: number, answers: Record<string, TimedChildAnswer>, regulationAnsweredQids?: string[]) {
+  async checkpoint(state: TimedSectionState, currentIndex: number, answers: Record<string, TimedChildAnswer>, regulationAnsweredQids?: string[], events?: readonly SectionEvent[]) {
     const sitting = state.snapshot.sitting;
     if (Object.keys(answers).some(qid => !state.questions.some(question => question.qid === qid))) invalid('A section answer is outside its frozen source.');
     const payload: TimedSectionPayloads['checkpoint'] = sitting.kind === 'lr' ? {
@@ -168,6 +169,14 @@ export class TimedSectionController {
         isCorrect: rcGrade(state, state.questions.find(question => question.qid === qid)!, answer),
         timeMs: Math.floor(answer.timeMs), flagged: answer.flagged, eliminations: answer.eliminations };
     }) };
+    if (events?.length && this.client.supportsSectionEvents()) {
+      const acknowledged = toSectionEventLog(sitting.snapshot.events);
+      const offset = acknowledged?.length ?? 0;
+      if (offset < events.length) {
+        payload.eventsOffset = offset;
+        payload.events = events.slice(offset);
+      }
+    }
     await this.store.prepare('checkpoint', payload, state.snapshot);
     return this.retry();
   }

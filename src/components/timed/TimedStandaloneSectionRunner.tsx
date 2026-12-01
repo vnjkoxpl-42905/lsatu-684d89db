@@ -14,6 +14,7 @@ import { TimedSectionController, type TimedSectionState } from '@/lib/timedSecti
 import { claimSectionStart, sectionPace } from '@/lib/timedSectionAdoption';
 import type { TimedChildAnswer } from '@/lib/timedChildController';
 import type { TimedLetter } from '@/lib/timedWorkClient';
+import { recordSectionEvent, toSectionEventLog, type SectionEvent } from '@/lib/sectionEvents';
 import { getPracticeTestDeviceId } from '@/lib/practiceTestStore';
 import { RcTimedReader } from '@/components/timed/RcTimedReader';
 import { initialState } from '@/features/rc/lib/rcSession';
@@ -63,6 +64,8 @@ export default function TimedStandaloneSectionRunner({ controllerFactory = facto
   // by the next checkpoint. Cleared each time a checkpoint is sent.
   const editedSinceSend = React.useRef(new Set<string>());
   const movedSinceSend = React.useRef(false);
+  const events = React.useRef<SectionEvent[]>([]);
+  const visibleQuestion = React.useRef<string | undefined>(undefined);
   const [loading, setLoading] = React.useState(true); const [confirm, setConfirm] = React.useState(false);
   // B5: leaving a running section is one click away, so it asks first.
   const [confirmLeave, setConfirmLeave] = React.useState(false);
@@ -136,8 +139,29 @@ export default function TimedStandaloneSectionRunner({ controllerFactory = facto
     if (!options.keepClock) questionStart.current = performance.now();
     setMissing(false); setError(null);
     setDirty(editedSinceSend.current.size > 0 || movedSinceSend.current);
+    // The server owns the acknowledged prefix. Keep newer, unsent events when
+    // an in-flight reply still describes that same prefix.
+    const acknowledgedEvents = toSectionEventLog(sitting.snapshot?.events);
+    if (acknowledgedEvents && (acknowledgedEvents.length >= events.current.length ||
+      acknowledgedEvents.some((event, index) => {
+        const local = events.current[index];
+        return event.t !== local.t || event.k !== local.k ||
+          ('q' in event ? event.q : undefined) !== ('q' in local ? local.q : undefined) ||
+          ('v' in event ? event.v : undefined) !== ('v' in local ? local.v : undefined);
+      }))) events.current = acknowledgedEvents.slice();
+    if (sitting.phase === 'running' && controller) {
+      const qid = next.questions[next.currentIndex]?.qid;
+      // Recording is optional and cannot change the outcome of a save.
+      try {
+        const clock = controller.clock(next);
+        if (qid && qid !== visibleQuestion.current && clock.writer === 'active') {
+          recordSectionEvent(events.current, { k: 'visit', q: qid }, clock.elapsedMs);
+          visibleQuestion.current = qid;
+        }
+      } catch { /* The run can continue without an event. */ }
+    }
     if (next.regulationAnsweredQids !== undefined) { regulation.current = next.regulationAnsweredQids; regulationAcknowledged.current = true; }
-  }, [identity, matchesSource, owner, sittingId]);
+  }, [controller, identity, matchesSource, owner, sittingId]);
   const openSection = React.useCallback(async (isCurrent: () => boolean, retryUncertainStart = false) => {
     if (!controller || !creation || !isCurrent() || busyRef.current) return;
     busyRef.current = true;
@@ -199,6 +223,7 @@ export default function TimedStandaloneSectionRunner({ controllerFactory = facto
     setFinishStep(null); setFailedPrediction(null); setSavingPrediction(false);
     let cancelled = false; setState(null); stateRef.current = null; setAnswers({}); setError(null); setMissing(false); setOpeningFailure(null); setLoading(true); setBusy(false); setDirty(false); busyRef.current = false; regulation.current = undefined; regulationAcknowledged.current = false;
     editedSinceSend.current = new Set(); movedSinceSend.current = false;
+    events.current = []; visibleQuestion.current = undefined;
     if (!controller) { setError('Sign in to the section owner account to continue.'); setLoading(false); return; }
     const isCurrent = () => !cancelled && active.current === identity;
     openingScope.current = isCurrent;
@@ -267,7 +292,7 @@ export default function TimedStandaloneSectionRunner({ controllerFactory = facto
           // need to be laid over its reply.
           const sent = accrue(next);
           editedSinceSend.current = new Set(); movedSinceSend.current = false;
-          next = await controller.checkpoint(next, index ?? next.currentIndex, sent, regulation.current);
+          next = await controller.checkpoint(next, index ?? next.currentIndex, sent, regulation.current, events.current.slice());
           if (active.current !== requestIdentity) return;
           apply(next, { keepClock: action === 'save' });
           saved = action === 'save';
@@ -302,6 +327,11 @@ export default function TimedStandaloneSectionRunner({ controllerFactory = facto
     accrue(current);
     const next = { ...current, currentIndex: index };
     stateRef.current = next; setState(next);
+    const qid = next.questions[index].qid;
+    try {
+      if (controller) recordSectionEvent(events.current, { k: 'visit', q: qid }, controller.clock(current).elapsedMs);
+      visibleQuestion.current = qid;
+    } catch { /* The move is already applied. */ }
     if (busyRef.current) { movedSinceSend.current = true; setDirty(true); return; }
     void perform('save');
   };
@@ -332,10 +362,29 @@ export default function TimedStandaloneSectionRunner({ controllerFactory = facto
   const change = (update: (answer: TimedChildAnswer) => TimedChildAnswer) => {
     if (blocked || !state) return;
     const current = stateRef.current ?? state;
-    const qid = current.questions[current.currentIndex].qid; const next = { ...answersRef.current, [qid]: update(answersRef.current[qid]) };
+    const qid = current.questions[current.currentIndex].qid;
+    const previous = answersRef.current[qid];
+    const answer = update(previous);
+    const next = { ...answersRef.current, [qid]: answer };
     answersRef.current = next; setAnswers(next);
     editedSinceSend.current.add(qid);
     setDirty(true);
+    try {
+      if (!controller) return;
+      const elapsed = controller.clock(current).elapsedMs;
+      for (const letter of previous.eliminations) {
+        if (!answer.eliminations.includes(letter)) recordSectionEvent(events.current, { k: 'uncross', q: qid, v: letter }, elapsed);
+      }
+      for (const letter of answer.eliminations) {
+        if (!previous.eliminations.includes(letter)) recordSectionEvent(events.current, { k: 'cross', q: qid, v: letter }, elapsed);
+      }
+      if (answer.selected && answer.selected !== previous.selected) {
+        recordSectionEvent(events.current, { k: 'pick', q: qid, v: answer.selected }, elapsed);
+      }
+      if (answer.flagged !== previous.flagged) {
+        recordSectionEvent(events.current, { k: answer.flagged ? 'flag' : 'unflag', q: qid }, elapsed);
+      }
+    } catch { /* The answer is already applied. */ }
   };
   const pendingOpen = pending?.operation === 'start' ? 'uncertain' : pending?.operation === 'create' ? 'stopped' : null;
   const openFailure = openingFailure ?? pendingOpen;

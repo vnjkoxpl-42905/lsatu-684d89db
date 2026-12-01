@@ -1,4 +1,5 @@
 import { supabase } from '@/integrations/supabase/client';
+import type { SectionEvent } from './sectionEvents';
 import type { TimedCheckpointPayload, TimedObject, TimedWorkFailure, TimedWorkLockCoordinator } from './timedWorkClient';
 
 export const TIMED_SECTION_OPERATIONS = ['create', 'claim', 'start', 'checkpoint', 'heartbeat', 'pause', 'resume', 'close', 'abandon'] as const;
@@ -9,7 +10,7 @@ export interface TimedSectionPayloads {
   create: { kind: 'lr' | 'rc'; pt: number; section: number; pace: TimedSectionPace };
   claim: Record<string, never>; start: Record<string, never>; heartbeat: Record<string, never>;
   pause: Record<string, never>; resume: Record<string, never>; abandon: Record<string, never>;
-  checkpoint: TimedCheckpointPayload;
+  checkpoint: TimedCheckpointPayload & { events?: SectionEvent[]; eventsOffset?: number };
   close: { answerKeys: { qid: string; correctAnswer: string }[]; analysis?: TimedObject | null } | { analysis?: TimedObject | null };
 }
 export interface TimedSectionCommand {
@@ -128,7 +129,7 @@ function validatePayload(op: TimedSectionOperation, value: TimedObject, s: Timed
   }
   if (!s) fail('A matching section authority is required.');
   if (op === 'checkpoint') {
-    keys(value, s.kind === 'lr' ? ['currentIndex', 'answers', 'questionStates', 'regulationAnsweredQids'] : ['currentIndex', 'answers']);
+    keys(value, s.kind === 'lr' ? ['currentIndex', 'answers', 'questionStates', 'regulationAnsweredQids', 'events', 'eventsOffset'] : ['currentIndex', 'answers', 'events', 'eventsOffset']);
     if (!integer(value.currentIndex) || value.currentIndex >= s.frozen_qids.length || !Array.isArray(value.answers)) fail('Invalid section checkpoint.');
     const seen = new Set<string>();
     for (const answer of value.answers) {
@@ -223,12 +224,19 @@ function parseAuthority(value: unknown, owner: string, work: string): TimedSecti
     || canonical(Object.fromEntries(Object.entries(receipt.result).filter(([key]) => key !== 'operation'))) !== canonical(sitting.result))) fail('Closeout receipt contradicts the terminal section result.');
   return { contractVersion: 1, workKind: 'standalone-section', sitting, child, receipt, replayed: value.replayed, serverTime: value.serverTime };
 }
+// The recorder snapshot is optional and can be recovered from the server.
+function withoutSectionEvents(sitting: TimedSectionSitting | null): TimedSectionSitting | null {
+  if (!sitting || !Object.prototype.hasOwnProperty.call(sitting.snapshot, 'events')) return sitting;
+  const { events: _events, ...snapshot } = sitting.snapshot;
+  return { ...sitting, snapshot };
+}
+
 function forward(next: TimedSectionSitting, previous: TimedSectionSitting): void {
   if (timedSectionSourceIdentity(next) !== timedSectionSourceIdentity(previous)) fail('The account changed the frozen section source.');
   if (next.revision < previous.revision) throw new TimedSectionError('conflict', 'The read predates acknowledged section work.', previous);
   if (next.writer_epoch < previous.writer_epoch || next.elapsed_ms < previous.elapsed_ms
-    || next.revision === previous.revision && canonical(next) !== canonical(previous)
-    || ['complete', 'abandoned'].includes(previous.phase) && canonical(next) !== canonical(previous)) fail('The account would regress acknowledged section work.');
+    || next.revision === previous.revision && canonical(withoutSectionEvents(next)) !== canonical(withoutSectionEvents(previous))
+    || ['complete', 'abandoned'].includes(previous.phase) && canonical(withoutSectionEvents(next)) !== canonical(withoutSectionEvents(previous))) fail('The account would regress acknowledged section work.');
 }
 
 export function isAssignedTimedSection(sitting: TimedSectionSitting, assignmentId: string): boolean {
@@ -283,6 +291,8 @@ export async function prepareAssignedTimedSection(input: {
 /** Separate namespace and parser; the established full-PrepTest client is unchanged. */
 export class TimedSectionClient {
   private readonly key: string;
+  private sectionEventsSupported = false;
+  supportsSectionEvents(): boolean { return this.sectionEventsSupported; }
   constructor(private readonly ownerId: string, private readonly workId: string,
     private readonly transport: TimedSectionTransport = supabase as unknown as TimedSectionTransport,
     private readonly storage: Pick<Storage, 'getItem' | 'setItem'> = localStorage,
@@ -328,7 +338,12 @@ export class TimedSectionClient {
   }
   private write(next: Stored, expectedRaw: string | null): void {
     if (this.raw() !== expectedRaw) throw new TimedSectionError('conflict', 'Another tab changed the retained section command. Read it again.');
-    const raw = canonical(next);
+    const raw = canonical({
+      ...next,
+      sitting: withoutSectionEvents(next.sitting),
+      pendingSitting: withoutSectionEvents(next.pendingSitting),
+      archived: next.archived.map(entry => ({ ...entry, sitting: withoutSectionEvents(entry.sitting) })),
+    });
     try { this.storage.setItem(this.key, raw); } catch { throw new TimedSectionError('storage', 'The browser cannot retain the section command. No new command was sent.'); }
     if (this.raw() !== raw) throw new TimedSectionError('storage', 'The browser did not retain the section command.');
   }
@@ -347,7 +362,17 @@ export class TimedSectionClient {
       validatePayload(operation, payload as TimedObject, sitting);
       const pending = parseCommand({ workKind: 'standalone-section', workId: this.workId, commandId: crypto.randomUUID(), deviceId,
         expectedRevision: sitting?.revision ?? 0, writerEpoch: sitting?.writer_epoch ?? 0, operation, payload }, this.workId);
-      this.write({ ...stored, pending, pendingSitting: sitting, sitting, rejection: null }, raw);
+      const next = { ...stored, pending, pendingSitting: sitting, sitting, rejection: null };
+      try {
+        this.write(next, raw);
+      } catch (error) {
+        if (operation !== 'checkpoint' || !('events' in pending.payload) || !(error instanceof TimedSectionError)
+          || error.kind !== 'storage' || this.raw() !== raw) throw error;
+        // No command left this browser. Keep the exact answer checkpoint and
+        // omit the optional append when it is too large to retain.
+        const { events: _events, eventsOffset: _eventsOffset, ...answerPayload } = pending.payload;
+        this.write({ ...next, pending: { ...pending, payload: answerPayload } }, raw);
+      }
       return this.read().pending!;
     });
   }
@@ -358,6 +383,7 @@ export class TimedSectionClient {
     if (response.error || !object(value) || value.contractVersion !== 1 || value.workKind !== 'standalone-section' || typeof value.enabled !== 'boolean'
       || operation !== 'read' && value.enabled !== true || !Array.isArray(value.operations) || !value.operations.includes(operation)
       || !Array.isArray(value.sources) || value.sources.length !== 1 || value.sources[0] !== 'manual-canonical') throw new TimedSectionError('capability', 'The protected section writer is not available for this source or operation.');
+    this.sectionEventsSupported = value.sectionEvents === true;
   }
   async requireCapability(operation: TimedSectionOperation | 'read'): Promise<void> { await this.actor(); await this.capability(operation); await this.actor(); }
   async refresh(): Promise<TimedSectionAuthority> { return this.locked(() => this.refreshUnlocked()); }
