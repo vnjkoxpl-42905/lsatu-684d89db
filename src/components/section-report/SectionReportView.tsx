@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { UNANSWERED } from '@/lib/sectionAnswer';
+import type { PopularityMap } from '@/hooks/useAnswerPopularity';
 import ScoreRing from '@/components/drill/ScoreRing';
 import { AnswerTimeline, formatClock } from './AnswerTimeline';
 import { SectionDiagnosisBlock } from './SectionDiagnosisBlock';
@@ -53,7 +54,42 @@ export function PredictionRetryBanner({
   );
 }
 
+const answerLetters = ['A', 'B', 'C', 'D', 'E'];
+
+function TestTakerBars({ percentages }: { percentages?: Record<string, number> }) {
+  const choices = answerLetters.flatMap((letter) => {
+    const percent = percentages?.[letter];
+    return percent != null && Number.isFinite(percent) && percent >= 0 && percent <= 100
+      ? [{ letter, percent }]
+      : [];
+  });
+  if (choices.length !== answerLetters.length) return null;
+
+  const sum = choices.reduce((total, { percent }) => total + percent, 0);
+  if (sum < 97 || sum > 103) return null;
+
+  return (
+    <div role="group" aria-label="Test takers" className="flex flex-col gap-1.5 border-t border-border px-4 py-2 sm:flex-row sm:items-center sm:gap-4">
+      <div aria-hidden="true" className="shrink-0 text-xs font-medium text-slate-600">Test takers</div>
+      <ul className="grid w-full max-w-lg grid-cols-5 gap-2 sm:gap-3">
+        {choices.map(({ letter, percent }) => (
+          <li key={letter} className="space-y-1">
+            <div className="flex justify-between gap-1 text-xs tabular-nums text-slate-600">
+              <span className="font-medium">{letter}</span>{' '}
+              <span>{percent}%</span>
+            </div>
+            <div aria-hidden="true" className="h-1 overflow-hidden rounded-full bg-slate-200">
+              <div className="h-full rounded-full bg-[#8a6f3e]" style={{ width: `${percent}%` }} />
+            </div>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 export interface SectionReportViewProps {
+  popularity?: PopularityMap;
   data: SectionReportData;
   onBack: () => void;
   backLabel?: string;
@@ -156,6 +192,7 @@ export function SealedSectionReportView({
 
 export function SectionReportView({
   data,
+  popularity,
   onBack,
   backLabel = 'Back to Home',
   onReviewSection,
@@ -601,6 +638,8 @@ export function SectionReportView({
                       {stat.brRationale}
                     </div>
                   )}
+
+                  {popularity && <TestTakerBars percentages={popularity[stat.qid.toUpperCase()]} />}
 
                   {isExpanded && (
                     <div className="px-4 py-3 border-t bg-accent/10 text-xs space-y-2">

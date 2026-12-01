@@ -25,6 +25,7 @@ import {
   completedBlindReviewIds,
   readReleasedSectionRows,
   isPracticeTestRunComplete,
+  sectionReleaseState,
 } from '@/lib/sectionRelease';
 
 export interface SectionHistoryRow {
@@ -219,31 +220,45 @@ export async function fetchOwnedSectionReport(
     }
   }
 
-  if (releaseRequiresBr) {
-    let released = false;
+  async function sealedBlindReviewReport(): Promise<OwnedSectionReportResult> {
+    let questionQids: string[] = [];
     try {
-      released = (await completedBlindReviewIds([historyId])).has(historyId);
+      questionQids = await fetchFrozenBlindReviewQids(historyId);
+    } catch (err) {
+      console.error('[sectionHistory] blind review preparation failed', err);
+    }
+    return {
+      state: 'sealed',
+      reason: 'blind-review',
+      id: historyId,
+      pt: meta.pt,
+      section: meta.section,
+      completedAt,
+      questionQids,
+      blindReviewPreparationFailed: questionQids.length === 0,
+    };
+  }
+
+  if (releaseRequiresBr) {
+    let completed = false;
+    try {
+      completed = (await completedBlindReviewIds([historyId])).has(historyId);
     } catch (err) {
       console.error('[sectionHistory] review release lookup failed', err);
     }
-    if (!released) {
-      let questionQids: string[] = [];
-      try {
-        questionQids = await fetchFrozenBlindReviewQids(historyId);
-      } catch (err) {
-        console.error('[sectionHistory] blind review preparation failed', err);
-      }
-      return {
-        state: 'sealed',
-        reason: 'blind-review',
-        id: meta.id,
-        pt: meta.pt,
-        section: meta.section,
-        completedAt,
-        questionQids,
-        blindReviewPreparationFailed: questionQids.length === 0,
-      };
-    }
+    if (!completed) return sealedBlindReviewReport();
+  }
+
+  let record: SectionReviewRecord | undefined;
+  try {
+    record = (await fetchSectionReviewRecords([historyId])).get(historyId);
+  } catch (err) {
+    if (releaseRequiresBr) throw err;
+    console.error('[sectionHistory] review record lookup failed', err);
+  }
+
+  if (sectionReleaseState({ practiceTestRunId, releaseRequiresBr }, record, runComplete) === 'sealed') {
+    return sealedBlindReviewReport();
   }
 
   // Step 2: fetch full outcome columns ONLY after release is confirmed.
@@ -257,14 +272,6 @@ export async function fetchOwnedSectionReport(
     .maybeSingle();
   if (fullError) throw fullError;
   if (!data) return { state: 'not-found' };
-
-  let record: SectionReviewRecord | undefined;
-  try {
-    record = (await fetchSectionReviewRecords([historyId])).get(historyId);
-  } catch (err) {
-    if (releaseRequiresBr) throw err;
-    console.error('[sectionHistory] review record lookup failed', err);
-  }
 
   const merged = applySavedReview(toHistoryRow(data as Record<string, any>), record);
 

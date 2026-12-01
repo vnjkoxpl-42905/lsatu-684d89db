@@ -3,6 +3,7 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { ArrowLeft } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
+import { useSectionAnswerPopularity } from '@/hooks/useAnswerPopularity';
 import {
   fetchOwnedSectionReport,
   type OwnedSectionReportResult,
@@ -13,12 +14,22 @@ import {
   type SectionClockInfo,
   type SectionReportData,
 } from './sectionReportModel';
-import { SealedSectionReportView, SectionReportView } from './SectionReportView';
+import { SealedSectionReportView, SectionReportView, type SectionReportViewProps } from './SectionReportView';
+
+function SectionReportWithPopularity(props: SectionReportViewProps) {
+  const questionIds = props.data.stats
+    .map(({ qid }) => qid)
+    .filter((qid) => /^PT\d+-S\d+-Q\d+$/i.test(qid));
+  const { data: popularity } = useSectionAnswerPopularity(questionIds);
+  return <SectionReportView {...props} popularity={popularity} />;
+}
 
 export interface SectionReportProps {
   historyId?: string | null;
   /** Immediate in-memory view model while a newly-saved row loads, or for legacy callers without a historyId. */
   fallbackData?: SectionReportData;
+  /** The in-memory sitting has passed the release rule. */
+  fallbackPopularityReleased?: boolean;
   /** Optional clock metadata (from an active session) to draw the pace tick. */
   sectionClock?: SectionClockInfo | null;
   onBack: () => void;
@@ -49,6 +60,7 @@ export interface SectionReportProps {
 export function SectionReport({
   historyId,
   fallbackData,
+  fallbackPopularityReleased = false,
   sectionClock = null,
   onBack,
   backLabel = 'Back to Home',
@@ -102,8 +114,9 @@ export function SectionReport({
   // No historyId: pure in-memory fallback (e.g. practice-test leg or unit test).
   if (!historyId) {
     if (!fallbackData) return null;
+    const ReportView = fallbackPopularityReleased ? SectionReportWithPopularity : SectionReportView;
     return (
-      <SectionReportView
+      <ReportView
         data={fallbackData}
         onBack={onBack}
         backLabel={backLabel}
@@ -213,8 +226,9 @@ export function SectionReport({
     !row.releaseRequiresBr &&
     row.pt > 0 &&
     row.section > 0;
+  const ReportView = row.id === historyId && !row.practiceTestRunId ? SectionReportWithPopularity : SectionReportView;
   return (
-    <SectionReportView
+    <ReportView
       data={data}
       onBack={onBack}
       backLabel={backLabel}

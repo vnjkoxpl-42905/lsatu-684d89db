@@ -172,6 +172,17 @@ describe('fetchOwnedSectionReport two-step sealed projection (F1)', () => {
     }
   });
 
+  it('fails closed if the completion marker exists but the review record has no results', async () => {
+    mockState.reviewRecords = [
+      { history_id: 'hist-1', br_completed_at: '2026-11-23T11:00:00Z', br_results: null },
+    ];
+
+    expect(await fetchOwnedSectionReport('user-1', 'hist-1')).toMatchObject({
+      state: 'sealed', reason: 'blind-review',
+    });
+    expect(mockState.selectCalls.filter(({ table }) => table === 'section_history')).toHaveLength(1);
+  });
+
   it('diagnoses a released review from the frozen key when no diagnosis was stored', async () => {
     mockState.reviewRecords = [{
       history_id: 'hist-1',

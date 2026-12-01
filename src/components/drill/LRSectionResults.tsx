@@ -19,6 +19,7 @@ import {
 interface LRSectionResultsProps {
   session: DrillSession;
   brResults?: BlindReviewResult[];
+  fallbackPopularityReleased?: boolean;
   classId: string;
   onBack: () => void;
   backLabel?: string;
@@ -44,6 +45,7 @@ interface LRSectionResultsProps {
 export function LRSectionResults({
   session,
   brResults,
+  fallbackPopularityReleased,
   classId,
   onBack,
   backLabel = 'Back to Home',
@@ -107,6 +109,7 @@ export function LRSectionResults({
     <SectionReport
       historyId={savedHistoryId}
       fallbackData={savedHistoryId ? undefined : fallbackData}
+      fallbackPopularityReleased={fallbackPopularityReleased}
       sectionClock={sectionClock}
       onBack={onBack}
       backLabel={backLabel}

@@ -17,6 +17,7 @@ const mockToast = vi.hoisted(() => ({ error: vi.fn(), info: vi.fn() }));
 // jsdom does not implement window scrolling; tests that count calls spy on this stub.
 Object.defineProperty(window, 'scrollTo', { value: () => {}, writable: true, configurable: true });
 
+vi.mock('@/hooks/useAnswerPopularity', () => ({ useSectionAnswerPopularity: () => ({}) }));
 vi.mock('sonner', () => ({ toast: mockToast }));
 vi.mock('@/components/drill/EnhancedBlindReview', () => ({
   EnhancedBlindReview: ({ onBack }: { onBack: () => void }) => <button onClick={onBack}>Leave blind review</button>,

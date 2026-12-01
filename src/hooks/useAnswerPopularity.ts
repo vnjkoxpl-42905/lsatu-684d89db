@@ -53,3 +53,32 @@ export function useAnswerPopularity(keys: PopularityKey[]) {
     staleTime: 60 * 60 * 1000,
   });
 }
+
+/** One request for the canonical LR question IDs on a section report. */
+export function useSectionAnswerPopularity(questionIds: string[]) {
+  const ids = [...new Set(questionIds.map((id) => id.toUpperCase()))].sort();
+
+  return useQuery({
+    queryKey: ['section-answer-popularity', ids],
+    enabled: ids.length > 0,
+    staleTime: 60 * 60 * 1000,
+    retry: false,
+    queryFn: async ({ signal }): Promise<PopularityMap> => {
+      const { data, error } = await supabase
+        .from('lr_questions')
+        .select('qid, lr_answer_choices(letter, student_percent)')
+        .in('qid', ids)
+        .abortSignal(signal);
+      if (error) throw error;
+
+      const popularity: PopularityMap = {};
+      for (const question of data ?? []) {
+        for (const choice of question.lr_answer_choices) {
+          if (choice.student_percent == null) continue;
+          (popularity[question.qid] ??= {})[choice.letter] = choice.student_percent;
+        }
+      }
+      return popularity;
+    },
+  });
+}
