@@ -4062,6 +4062,8 @@ function DrillContent() {
     const recommendations = recommend(sittingStats ?? [], {
       sealed,
       target: sectionClockFromSession(session, session.questionQueue.length)?.perQuestionMs ?? null,
+      // A non-atomic closeout may leave this null. An unassigned review needs
+      // the saved ID before it can suggest any questions.
       seed: sectionHistoryId,
       kind: 'LR',
     });

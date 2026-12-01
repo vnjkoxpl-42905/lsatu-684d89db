@@ -23,12 +23,15 @@ describe('blind review recommendations', () => {
   });
 
   it('uses strict timing thresholds and skips missing timing and untimed sections', () => {
-    const questions = [60_001, 60_000, 59_999, 10_001, 10_000, 9_999, 0].map((timeMs) => ({
+    const questions = [61_499, 60_001, 60_000, 59_999, 10_001, 10_000, 9_999, 999, 499, 0].map((timeMs) => ({
       ...question(String(timeMs)), timeMs,
     }));
     expect(recommend(questions, sealed)).toEqual([
-      { qid: '60001', reason: 'You spent 1:00 here.' },
-      { qid: '9999', reason: 'You answered in 0:09.' },
+      { qid: '61499', reason: 'You spent 1:01 here.' },
+      { qid: '60001', reason: 'You spent 1:01 here.' },
+      { qid: '9999', reason: 'You answered in 0:10.' },
+      { qid: '999', reason: 'You answered in 0:01.' },
+      { qid: '499', reason: 'You answered in 0:01.' },
     ]);
     expect(recommend(questions, { ...sealed, target: null })).toEqual([]);
   });
@@ -54,6 +57,17 @@ describe('blind review recommendations', () => {
     for (const seed of ['history-one', 'history-two', 'history-three']) {
       expect(recommend(questions, { ...sealed, seed })).toEqual([]);
     }
+  });
+
+  it('hides all recommendations for an unassigned LR section without a saved history ID', () => {
+    const questions = [
+      { ...question('miss'), initialCorrect: false },
+      { ...question('flagged'), flagged: true },
+    ];
+    expect(recommend(questions, { ...sealed, sealed: false, seed: null })).toEqual([]);
+    expect(recommend(questions, { ...sealed, seed: null })).toEqual([
+      { qid: 'flagged', reason: 'You flagged this.' },
+    ]);
   });
 
   it('uses the history ID to mix 0–2 correct questions with every miss in an unassigned review', () => {

@@ -7,7 +7,7 @@ import type { TimedChildAnswer } from '@/lib/timedChildController';
 import type { TimedLetter } from '@/lib/timedWorkClient';
 import type { HighlightMode } from '@/lib/highlightUtils';
 import { getSession, getSessionReviewActivity } from '../api/rcProgress';
-import { recommend, type BlindReviewRecommendation } from '@/lib/blindReviewRecommendations';
+import { NO_MORE_RECOMMENDATIONS, recommend, type BlindReviewRecommendation } from '@/lib/blindReviewRecommendations';
 import { cn } from '@/lib/utils';
 import {
   loadAssignedRcSeal,
@@ -96,12 +96,14 @@ export default function RcAssignedBlindReview() {
             firstInPassage: built[position - 1]?.passage.passageId !== item.passage.passageId,
           }] : [];
         });
-        setRecommendations(recommend(questions, {
+        const recommended = recommend(questions, {
           sealed: true,
           target: session.config.timing.mode === 'per_passage_budget' ? session.config.timing.secondsPerPassage * 1000 : null,
           seed: null,
           kind: 'RC',
-        }));
+        });
+        setRecommendations(recommended);
+        setIndex(Math.max(0, built.findIndex((item) => String(item.question.questionId) === recommended[0]?.qid)));
         setSkipToRecommended(true);
         answersRef.current = restored;
         setAnswers(restored); setItems(built); setSittingId(sitting);
@@ -166,6 +168,7 @@ export default function RcAssignedBlindReview() {
   const next = skipToRecommended && reasons.size
     ? items.findIndex((value, position) => position > index && reasons.has(String(value.question.questionId)))
     : index + 1;
+  const noMoreRecommended = next < 0 && index < items.length - 1;
 
   return <div className="light flex min-h-screen flex-col bg-white text-slate-900">
     <header className="flex flex-wrap items-center gap-3 border-b px-4 py-3">
@@ -200,6 +203,7 @@ export default function RcAssignedBlindReview() {
           <input type="checkbox" checked={skipToRecommended} onChange={event => setSkipToRecommended(event.target.checked)} className="size-4 accent-[#8a6f3e]" />
           Skip to recommended
         </label>
+        {noMoreRecommended && <p role="status" className="basis-full text-pretty text-right text-xs">{NO_MORE_RECOMMENDATIONS}</p>}
       </div>}
       <Button variant="outline" disabled={index === 0 || finishing} onClick={() => go(index - 1)}>Previous</Button>
       <nav aria-label="Review questions" className="flex flex-1 flex-wrap gap-1">

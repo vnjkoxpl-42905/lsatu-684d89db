@@ -12,7 +12,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import type { DrillSession, BlindReviewResult } from '@/types/drill';
 import type { HighlightMode } from '@/lib/highlightUtils';
 import { useQuestionHighlights } from '@/hooks/useQuestionHighlights';
-import type { BlindReviewRecommendation } from '@/lib/blindReviewRecommendations';
+import { NO_MORE_RECOMMENDATIONS, type BlindReviewRecommendation } from '@/lib/blindReviewRecommendations';
 
 interface EnhancedBlindReviewProps {
   session: DrillSession;
@@ -72,7 +72,10 @@ export function EnhancedBlindReview({
   const { user } = useAuth();
   // Read once: the sitting is finished, so its marks cannot change under us.
   const [sitting] = React.useState(() => readSittingMarks(session, sittingMarks));
-  const [currentIndex, setCurrentIndex] = React.useState(0);
+  const recommendationByQid = new Map(recommendations.map(({ qid, reason }) => [qid, reason]));
+  const [currentIndex, setCurrentIndex] = React.useState(() =>
+    Math.max(0, reviewQids.findIndex((qid) => recommendationByQid.has(qid))),
+  );
   const [skipToRecommended, setSkipToRecommended] = React.useState(true);
   const [brAnswers, setBrAnswers] = React.useState<Map<string, string>>(new Map());
   const [brRationales, setBrRationales] = React.useState<Map<string, string>>(new Map());
@@ -102,13 +105,13 @@ export function EnhancedBlindReview({
   const [longPressTimer, setLongPressTimer] = React.useState<ReturnType<typeof setTimeout> | null>(null);
 
   const currentQid = reviewQids[currentIndex];
-  const recommendationByQid = new Map(recommendations.map(({ qid, reason }) => [qid, reason]));
   const recommendedQids = new Set(reviewQids.filter((qid) => recommendationByQid.has(qid)));
   const recommendationCount = recommendedQids.size;
   const nextIndex = skipToRecommended && recommendationCount > 0
     ? reviewQids.findIndex((qid, index) => index > currentIndex && recommendedQids.has(qid))
     : currentIndex + 1;
   const hasNext = nextIndex >= 0 && nextIndex < reviewQids.length;
+  const noMoreRecommended = nextIndex < 0 && currentIndex < reviewQids.length - 1;
   const currentQuestion = questionBank.getQuestion(currentQid);
   const previousAttempt = session.attempts.get(currentQid);
   const progress = ((currentIndex + 1) / reviewQids.length) * 100;
@@ -343,6 +346,9 @@ export function EnhancedBlindReview({
             />
             Skip to recommended
           </label>
+          {noMoreRecommended && (
+            <p role="status" className="basis-full text-pretty text-right text-xs">{NO_MORE_RECOMMENDATIONS}</p>
+          )}
         </div>
       )}
       jumpEnabled

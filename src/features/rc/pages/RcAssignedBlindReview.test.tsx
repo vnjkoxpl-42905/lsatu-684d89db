@@ -18,7 +18,7 @@ vi.mock('../api/rcAssignedReview', () => ({
   saveAssignedRcReview: (...args: unknown[]) => saved.save(...args),
 }));
 vi.mock('../lib/rcBank', () => ({ loadPassages: async () => [{ passageId: 1188, title: 'P', frameworks: [], difficulty: 3,
-  questions: [10, 20].map((questionId, index) => ({ questionId, position: index + 1, correctAnswer: 'A', questionType: 'Main point', difficulty: 3, prompt: `Question ${questionId}`,
+  questions: [10, 20, 30, 40, 50].map((questionId, index) => ({ questionId, position: index + 1, correctAnswer: 'A', questionType: 'Main point', difficulty: 3, prompt: `Question ${questionId}`,
     choices: [{ letter: 'A', text: 'a' }, { letter: 'B', text: 'b' }] })) }] }));
 // The real reader is covered by its own tests; this stand-in exposes what the page passes it.
 vi.mock('@/components/timed/RcTimedReader', () => ({
@@ -66,16 +66,48 @@ describe('assigned RC blind review page (B7)', () => {
     expect(saved.activity).toHaveBeenCalledWith('assigned-child', 'owner');
     expect(screen.queryByRole('button', { name: 'Question 1, recommended' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Question 2, recommended' })).toBeTruthy();
-    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Next' })));
     expect(screen.getByText('You flagged this.')).toBeTruthy();
     expect(screen.getByTestId('reader')).toHaveTextContent('Q20 picked none');
+  });
+
+  it('opens on the first recommendation, explains the end of the skip path, and keeps all question buttons usable', async () => {
+    saved.activity.mockResolvedValue([20, 40].map((question_id) => ({
+      question_id, selected: 'A', flagged: true, time_ms: 3_000, eliminations: [],
+    })));
+    open();
+    const reader = await screen.findByTestId('reader');
+    const toggle = screen.getByRole('checkbox', { name: 'Skip to recommended' });
+    const next = screen.getByRole('button', { name: 'Next' });
+    const notice = 'No more recommended questions. Turn off Skip to see the rest.';
+    expect(reader).toHaveTextContent('Q20 picked none');
+    expect(toggle).toBeChecked();
+    expect(screen.queryByText(notice)).not.toBeInTheDocument();
+
+    await act(async () => fireEvent.click(next));
+    expect(reader).toHaveTextContent('Q40 picked none');
+    expect(next).toBeDisabled();
+    expect(screen.getByRole('status')).toHaveTextContent(notice);
+    fireEvent.click(toggle);
+    expect(reader).toHaveTextContent('Q40 picked none');
+    expect(screen.queryByText(notice)).not.toBeInTheDocument();
+
+    await act(async () => fireEvent.click(next));
+    expect(reader).toHaveTextContent('Q50 picked none');
+    fireEvent.click(toggle);
+    expect(next).toBeDisabled();
+    expect(screen.queryByText(notice)).not.toBeInTheDocument();
+    for (const number of [1, 2, 3, 4, 5]) {
+      const name = number === 2 || number === 4 ? `Question ${number}, recommended` : String(number);
+      await act(async () => fireEvent.click(screen.getByRole('button', { name })));
+      expect(reader).toHaveTextContent(`Q${number * 10} picked none`);
+    }
   });
 
   it('finishes only after confirming, then opens the results', async () => {
     open();
     await screen.findByTestId('reader');
     fireEvent.click(screen.getByRole('button', { name: 'Finish blind review' }));
-    expect(screen.getByRole('dialog', { name: 'Finish blind review' })).toHaveTextContent('0 of 2 answered.');
+    expect(screen.getByRole('dialog', { name: 'Finish blind review' })).toHaveTextContent('0 of 5 answered.');
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Finish' })));
     await waitFor(() => expect(saved.navigate).toHaveBeenCalledWith('/rc/results/assigned-child', { replace: true }));
     expect(saved.save).toHaveBeenLastCalledWith('sitting-1', [], true);

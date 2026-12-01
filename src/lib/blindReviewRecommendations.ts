@@ -25,9 +25,13 @@ export interface BlindReviewRecommendation {
 }
 
 const SECOND_LOOK = 'Worth a second look.';
+export const NO_MORE_RECOMMENDATIONS = 'No more recommended questions. Turn off Skip to see the rest.';
 
-function formatTime(ms: number): string {
-  const seconds = Math.floor(ms / 1000);
+function formatTime(ms: number, slowThresholdMs?: number): string {
+  if (ms < 1_000) return '0:01';
+  // A slow time must still read as above the cutoff when both round to the same second.
+  const minimum = slowThresholdMs === undefined ? 1 : Math.round(slowThresholdMs / 1_000) + 1;
+  const seconds = Math.max(minimum, Math.round(ms / 1_000));
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 }
 
@@ -48,8 +52,9 @@ function signal(question: ReviewQuestion, target: number | null, kind: Recommend
   if ((question.switchCount ?? 0) >= 2) return `You changed your answer ${question.switchCount} times.`;
   if (question.flagged) return 'You flagged this.';
   if (!target || !hasTime(question.timeMs)) return null;
-  if (question.timeMs > 1.5 * target && !(kind === 'RC' && question.firstInPassage)) {
-    return `You spent ${formatTime(question.timeMs)} here.`;
+  const slowThreshold = 1.5 * target;
+  if (question.timeMs > slowThreshold && !(kind === 'RC' && question.firstInPassage)) {
+    return `You spent ${formatTime(question.timeMs, slowThreshold)} here.`;
   }
   if (question.timeMs < target / 4) return `You answered in ${formatTime(question.timeMs)}.`;
   return null;
@@ -67,6 +72,9 @@ export function recommend(
   questions: readonly ReviewQuestion[],
   { sealed, target, seed, kind }: RecommendationOptions,
 ): BlindReviewRecommendation[] {
+  // An unassigned LR review needs the saved history ID to mix in correct questions.
+  if (kind === 'LR' && !sealed && !seed) return [];
+
   const pace = hasTime(target ?? undefined) ? (kind === 'RC' ? medianTime(questions) : target) : null;
   const reasons = new Map<string, string>();
   const correctWithoutSignal: string[] = [];
