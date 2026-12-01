@@ -70,6 +70,7 @@ import {
   persistSectionResults,
   wajQidsForSection,
 } from '@/lib/sectionHistorySave';
+import { emptySectionFlags, sectionFlaggedQids, toggleSectionFlag, type SectionFlags, type SectionFlagSource } from '@/lib/sectionFlags';
 import {
   initStandaloneSitting,
   isStandalonePoolKey,
@@ -556,6 +557,12 @@ function DrillContent() {
   const [exitDestination, setExitDestination] = React.useState<string>('/');
   const [tutorMode, setTutorMode] = React.useState(true);
   const [brMarked, setBrMarked] = React.useState<Set<string>>(new Set());
+  // PR 2: the flags pressed during this sitting, by the flag button or the B
+  // key, saved with the section. Never read from the account's flag list.
+  const sectionFlagsRef = React.useRef<SectionFlags>(emptySectionFlags());
+  // A new sitting (a new question queue) starts with no flags.
+  const sessionQueue = session?.questionQueue;
+  React.useEffect(() => { sectionFlagsRef.current = emptySectionFlags(); }, [sessionQueue]);
   const [showBRSelection, setShowBRSelection] = React.useState(false);
   const [showBRFlow, setShowBRFlow] = React.useState(false);
   const [brSelectedQids, setBrSelectedQids] = React.useState<string[]>([]);
@@ -3667,6 +3674,7 @@ function DrillContent() {
         
         if (error) throw error;
         setIsFlagged(false);
+        markSectionFlag(currentQuestion.qid, 'button', false);
         toast.success("Question unflagged");
       } else {
         // Flag
@@ -3687,6 +3695,7 @@ function DrillContent() {
           throw error;
         }
         setIsFlagged(true);
+        markSectionFlag(currentQuestion.qid, 'button', true);
         // Flag -> journal bridge: surface this question in the Wrong Answer
         // Journal too, recording the current attempt if one was made. Failure
         // here must not undo the flag, but must not be swallowed either.
@@ -3738,9 +3747,17 @@ function DrillContent() {
     navigate(exitDestination);
   };
 
+  /** Record a flag press for this sitting on the session, so it is saved (PR 2). */
+  const markSectionFlag = (qid: string, source: SectionFlagSource, on: boolean) => {
+    sectionFlagsRef.current = toggleSectionFlag(sectionFlagsRef.current, qid, source, on);
+    const flagged = sectionFlaggedQids(sectionFlagsRef.current);
+    setSession((prev) => (prev && prev.mode === 'full-section' ? { ...prev, sectionFlaggedQids: flagged } : prev));
+  };
+
   const handleToggleBR = () => {
     if (!currentQuestion || !brEnabled) return;
-    
+    markSectionFlag(currentQuestion.qid, 'b-key', !sectionFlagsRef.current.bKey.has(currentQuestion.qid));
+
     setBrMarked(prev => {
       const newSet = new Set(prev);
       if (newSet.has(currentQuestion.qid)) {

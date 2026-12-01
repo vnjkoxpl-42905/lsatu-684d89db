@@ -106,6 +106,12 @@ export interface DrillSession {
    * land as "unanswered".
    */
   visitedQids?: string[];
+  /**
+   * Questions flagged during this sitting, by the flag button or the B-key
+   * Blind Review Mark (PR 2). A blank question can be flagged, so this lives
+   * on the session rather than on an attempt. See `src/lib/sectionFlags.ts`.
+   */
+  sectionFlaggedQids?: string[];
   sessionId?: string; // For tracking BR sessions
 }
 

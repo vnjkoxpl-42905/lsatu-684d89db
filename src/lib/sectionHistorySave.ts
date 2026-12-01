@@ -95,6 +95,7 @@ export function buildSectionStats(
     ? new Set(session.regulationMark.answeredQids)
     : null;
   const visited = new Set(session.visitedQids ?? []);
+  const sittingFlags = new Set(session.sectionFlaggedQids ?? []);
 
   return session.questionQueue
     .map((qid, idx) => {
@@ -133,7 +134,9 @@ export function buildSectionStats(
         // question as one the student never opened.
         everVisited: visited.size > 0 ? visited.has(qid) : undefined,
         answeredInOvertime: atBuzzer ? initialAnswer !== UNANSWERED && !atBuzzer.has(qid) : undefined,
-        flagged: attempt?.brMarked || false,
+        // Either an attempt carried the mark (resumed sittings) or the student
+        // flagged it during this sitting, answered or not (PR 2).
+        flagged: Boolean(attempt?.brMarked) || sittingFlags.has(qid),
       };
     })
     .filter(Boolean) as SectionQuestionStat[];
