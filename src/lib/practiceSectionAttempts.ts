@@ -7,7 +7,7 @@ import { storageKeyForSitting } from '@/lib/sectionCloseout';
 import { loadRcIndex } from '@/features/rc/lib/rcBank';
 import { getSessionAttempts, listSessions } from '@/features/rc/api/rcProgress';
 import { timedSectionResumeHref } from './timedSectionAdoption';
-import { isTrainingMode } from '@/lib/trainingSittings';
+import { isTrainingMode, trainingLinkValue } from '@/lib/trainingSittings';
 
 interface CompletedLrMirror {
   pt: number;
@@ -47,6 +47,12 @@ export interface PracticeSectionAttempt {
   href: string;
   /** A Training Sitting: listed and labelled, never scored elsewhere. */
   training?: boolean;
+}
+
+/** `&training=...` for a Training Sitting's resume link; empty otherwise. */
+function trainingParam(training: { anticipation: boolean; lineByLine: boolean } | undefined): string {
+  const value = trainingLinkValue(training);
+  return value ? `&training=${value}` : '';
 }
 
 /** List only this signed-in student's standalone official sections. */
@@ -212,7 +218,7 @@ export async function listPracticeSectionAttempts(userId: string): Promise<Pract
         : null,
       href: session.status === 'completed'
         ? `/testing/attempts/section/lr/${encodeURIComponent(session.id)}`
-        : `/drill?mode=full-section&pt=${preptest}&section=${section}${timer}${minutes}&legacySectionResume=1&returnTo=%2Ftesting`,
+        : `/drill?mode=full-section&pt=${preptest}&section=${section}${timer}${minutes}${trainingParam(session.training)}&legacySectionResume=1&returnTo=%2Ftesting`,
       ...(session.training ? { training: true } : {}),
     });
   }

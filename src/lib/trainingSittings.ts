@@ -35,6 +35,12 @@ export function toTrainingOptions(value: unknown): TrainingOptions | undefined {
   return isTrainingSitting(options) ? options : undefined;
 }
 
+/** The `training=` value in a link: `predict`, `lines`, or both. Empty when off. */
+export function trainingLinkValue(training: Partial<TrainingOptions> | null | undefined): string {
+  if (!training) return '';
+  return [training.anticipation ? 'predict' : '', training.lineByLine ? 'lines' : ''].filter(Boolean).join(',');
+}
+
 /**
  * PostgREST filter for `section_history`, where `mode` is nullable. A plain
  * `neq` would also drop rows with no mode, so nulls are kept explicitly.

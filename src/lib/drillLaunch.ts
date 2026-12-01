@@ -24,7 +24,7 @@ import type {
   TypeDrillConfig,
 } from '@/types/drill';
 import type { DrillResumeIdentity } from '@/lib/drillResumeSession';
-import { toTrainingOptions, type TrainingOptions } from '@/lib/trainingSittings';
+import { toTrainingOptions, trainingLinkValue, type TrainingOptions } from '@/lib/trainingSittings';
 
 /**
  * Switches that mean the same thing whatever kind of drill is running. Anything
@@ -338,7 +338,7 @@ const TIMER_MODES = ['52.5', '70', 'custom', 'unlimited'] as const;
 
 /** `training=predict,lines` in a link. Unknown words are ignored. */
 function writeTraining(training: TrainingOptions): string {
-  return [training.anticipation ? 'predict' : '', training.lineByLine ? 'lines' : ''].filter(Boolean).join(',');
+  return trainingLinkValue(training);
 }
 
 function readTraining(value: string | null): TrainingOptions | undefined {

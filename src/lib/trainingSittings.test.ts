@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { PracticeSession } from '@/bootcamps/main-conclusion/persistence/records';
-import { isTrainingMode, isTrainingSitting, sentenceEnds, toTrainingOptions } from './trainingSittings';
+import { isTrainingMode, isTrainingSitting, sentenceEnds, toTrainingOptions, trainingLinkValue } from './trainingSittings';
 
 const slices = (text: string) => {
   const ends = sentenceEnds(text);
@@ -48,6 +48,13 @@ describe('training options', () => {
     expect(toTrainingOptions({ anticipation: 'yes' })).toBeUndefined();
     expect(toTrainingOptions(null)).toBeUndefined();
     expect(toTrainingOptions([true])).toBeUndefined();
+  });
+
+  it('write the link value the launch reads back', () => {
+    expect(trainingLinkValue({ anticipation: true, lineByLine: true })).toBe('predict,lines');
+    expect(trainingLinkValue({ anticipation: false, lineByLine: true })).toBe('lines');
+    expect(trainingLinkValue({ anticipation: false, lineByLine: false })).toBe('');
+    expect(trainingLinkValue(undefined)).toBe('');
   });
 
   it('recognise only the saved training mode', () => {

@@ -438,6 +438,9 @@ function DrillContent() {
   const [choicesShown, setChoicesShown] = React.useState<ReadonlySet<string>>(() => new Set());
   const [sentencesShown, setSentencesShown] = React.useState<ReadonlyMap<string, number>>(() => new Map());
   const choicesHiddenRef = React.useRef(false);
+  // The training options of the sitting on screen, so Start Over (which
+  // reuses this mount and the original launch) retakes it as training.
+  const carriedTrainingRef = React.useRef<TrainingOptions | undefined>(undefined);
   // The authored LSAT Lab explanation. Distinct from the AI tutor: this shows
   // transcribed source content, the tutor generates. Authored wins when it
   // exists; the tutor is the fallback for questions that have none. It renders
@@ -982,6 +985,7 @@ function DrillContent() {
         && !!baseGenericResumeKey?.startsWith('drill::section::');
       const launchTraining = trainingAllowed
         ? toTrainingOptions((state.config as FullSectionConfig | undefined)?.training)
+          ?? (pendingRestartRef.current ? carriedTrainingRef.current : undefined)
         : undefined;
       let resumedSitting = false;
       let restoredTraining: TrainingOptions | undefined;
@@ -1302,6 +1306,7 @@ function DrillContent() {
         resumedMs: Math.max(restoredSectionElapsed, restoredSectionEvents.at(-1)?.t ?? 0),
       };
       const sessionTraining = resumedSitting ? restoredTraining : launchTraining;
+      carriedTrainingRef.current = sessionTraining;
       // Reveal state belongs to one sitting. Start Over remounts nothing, so
       // clear it here or the new sitting opens with the old reveals.
       setChoicesShown(new Set());
