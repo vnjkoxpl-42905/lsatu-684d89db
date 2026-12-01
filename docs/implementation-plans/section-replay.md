@@ -30,4 +30,3 @@ Build the pure replay model first. Accept monotonic, nonnegative events for know
 ## Tests and verification
 
 Cover all events, equal timestamps and out-of-order input, unknown or malformed data, null and empty logs, never-visited questions, revisits and incomplete recordings. Test playback controls, speed, scrubbing and question jumps, and verify the released, null and sealed report states. Run npm run typecheck, npm run test and npm run build. Compare any failures with the fetched origin/main baseline. Open /dev/section-replay-preview in the LSAT U Browser using synthetic content and the saved row event shape, exercise controls and capture screenshots at 1440 and 390 pixels. Verify the preview is excluded from the production build. Push the feature branch and open a PR for Claude to review.
-

@@ -15,6 +15,7 @@ import {
   type SectionReportData,
 } from './sectionReportModel';
 import { SealedSectionReportView, SectionReportView, type SectionReportViewProps } from './SectionReportView';
+import { SectionReplayEntry } from './SectionReplayPlayer';
 
 function SectionReportWithPopularity(props: SectionReportViewProps) {
   const questionIds = props.data.stats
@@ -230,6 +231,14 @@ export function SectionReport({
   return (
     <ReportView
       data={data}
+      replay={row.id === historyId && !row.practiceTestRunId ? (
+        <SectionReplayEntry
+          key={row.id}
+          eventsJson={row.eventsJson}
+          questions={row.questions.map(({ qid, qnum }) => ({ qid, qnum }))}
+          savedTimeMs={row.totalTimeMs}
+        />
+      ) : undefined}
       onBack={onBack}
       backLabel={backLabel}
       onReviewSection={onReviewSection ? (qid, trigger) => onReviewSection(qid, row, trigger) : undefined}
