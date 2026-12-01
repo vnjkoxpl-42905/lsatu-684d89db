@@ -20,6 +20,7 @@ interface Props {
    * mark, so it says nothing about whether an answer was right.
    */
   flaggedQids?: ReadonlySet<string>;
+  recommendedQids?: ReadonlySet<string>;
   onJumpTo: (index: number) => void;
 }
 
@@ -47,12 +48,26 @@ export default function AnswerOvals({
   jumpDisabledReason,
   useOfficialQuestionNumbers = false,
   flaggedQids,
+  recommendedQids,
   onJumpTo,
 }: Props) {
+  const stripRef = React.useRef<HTMLOListElement>(null);
+  const followCurrent = Boolean(recommendedQids);
+  React.useLayoutEffect(() => {
+    if (!followCurrent) return;
+    const strip = stripRef.current;
+    const current = strip?.querySelector('[aria-current="true"]');
+    if (!strip || !current) return;
+    const stripBounds = strip.getBoundingClientRect();
+    const ovalBounds = current.getBoundingClientRect();
+    if (ovalBounds.left < stripBounds.left) strip.scrollLeft -= stripBounds.left - ovalBounds.left;
+    if (ovalBounds.right > stripBounds.right) strip.scrollLeft += ovalBounds.right - stripBounds.right;
+  }, [currentIndex, followCurrent]);
+
   if (questionQueue.length === 0) return null;
 
   return (
-    <ol className="flex items-end gap-2 flex-nowrap overflow-x-auto min-w-0 flex-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+    <ol ref={stripRef} className="flex items-end gap-2 flex-nowrap overflow-x-auto min-w-0 flex-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
       {questionQueue.map((qid, i) => {
         const officialNumber = Number(/-Q(\d+)$/.exec(qid)?.[1]);
         const displayNumber = useOfficialQuestionNumbers && Number.isFinite(officialNumber)
@@ -61,6 +76,7 @@ export default function AnswerOvals({
         const isCurrent = i === currentIndex;
         const isAnswered = attemptedQids.has(qid);
         const isFlagged = flaggedQids?.has(qid) ?? false;
+        const isRecommended = recommendedQids?.has(qid) ?? false;
         const isClickable = jumpEnabled && i !== currentIndex;
         return (
           <li key={qid} className="relative flex flex-col items-center shrink-0 pt-2">
@@ -85,7 +101,7 @@ export default function AnswerOvals({
               onClick={() => isClickable && onJumpTo(i)}
               disabled={!isClickable}
               aria-current={isCurrent ? "true" : undefined}
-              aria-label={`Question ${displayNumber}${isFlagged ? ", flagged" : ""}${isAnswered ? ", answered" : ""}${isCurrent ? ", current" : ""}${
+              aria-label={`Question ${displayNumber}${isFlagged ? ", flagged" : ""}${isAnswered ? ", answered" : ""}${isRecommended ? ", recommended" : ""}${isCurrent ? ", current" : ""}${
                 !isClickable && !isCurrent && jumpDisabledReason ? `, ${jumpDisabledReason}` : ""
               }`}
               title={
@@ -94,7 +110,7 @@ export default function AnswerOvals({
               className={cn(
                 "w-[28px] h-[15px] rounded-full border transition-colors",
                 isAnswered ? "bg-slate-400" : "bg-white",
-                "border-slate-500",
+                isRecommended ? "border-[#8a6f3e] ring-1 ring-inset ring-[#8a6f3e]" : "border-slate-500",
                 isClickable && "hover:bg-slate-200 cursor-pointer",
                 !isClickable && !isCurrent && "cursor-default",
               )}

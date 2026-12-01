@@ -404,6 +404,19 @@ export async function getSessionAttempts(sessionId: string): Promise<RcAttempt[]
   return ((data ?? []) as RcAttemptRow[]).map(toAttempt);
 }
 
+/** First-pass activity for assigned blind review, with no correctness fields. */
+export async function getSessionReviewActivity(sessionId: string, userId: string): Promise<Array<Pick<
+  RcAttemptRow, 'question_id' | 'selected' | 'time_ms' | 'flagged' | 'eliminations'
+>>> {
+  const { data, error } = await rcDb.from(RC_ATTEMPTS_TABLE)
+    .select('question_id,selected,time_ms,flagged,eliminations')
+    .eq('session_id', sessionId)
+    .eq('user_id', userId)
+    .eq('is_first_attempt', true);
+  raise(error);
+  return data ?? [];
+}
+
 /** Sets the flag on every stored attempt for a question in a session. */
 const aidWriteChains = new Map<string, Promise<void>>();
 

@@ -19,6 +19,8 @@ import {
 } from '@/components/section-report/sectionWalkAdapter';
 import SectionReviewWalk from '@/components/drill/SectionReviewWalk';
 import { EnhancedBlindReview } from '@/components/drill/EnhancedBlindReview';
+import { recommend } from '@/lib/blindReviewRecommendations';
+import { sectionReleaseState } from '@/lib/sectionRelease';
 import type { BlindReviewResult, DrillSession } from '@/types/drill';
 
 type BrContext = {
@@ -260,6 +262,15 @@ function SectionReportSession({ historyId, userId }: { historyId?: string; userI
 
   // Active deferred blind review screen.
   if (brContext) {
+    const { row } = brContext;
+    // An unreleased row supplies a question roster only. Do not infer blanks
+    // from the absence of first-pass activity in that response.
+    const recommendations = row ? recommend(row.questions, {
+      sealed: sectionReleaseState(row, undefined) === 'sealed' || Boolean(row.assignmentId),
+      target: storedPaceMsPerQuestion(row),
+      seed: row.id,
+      kind: 'LR',
+    }) : [];
     return (
       <EnhancedBlindReview
         session={brContext.session}
@@ -267,6 +278,7 @@ function SectionReportSession({ historyId, userId }: { historyId?: string; userI
         // The flags and cross-offs the sitting saved (B3). A sealed section has
         // no row here, so it opens with none.
         sittingMarks={brContext.row?.questions ?? null}
+        recommendations={recommendations}
         onComplete={(results) => {
           void submitBlindReview(brContext, results);
         }}

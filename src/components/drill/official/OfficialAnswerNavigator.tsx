@@ -29,6 +29,8 @@ interface Props {
    * never changes which questions the strip shows.
    */
   flaggedQids?: ReadonlySet<string>;
+  recommendedQids?: ReadonlySet<string>;
+  aboveNavigation?: React.ReactNode;
   prevDisabled?: boolean;
   nextDisabled?: boolean;
   nextDisabledReason?: string;
@@ -58,6 +60,8 @@ export default function OfficialAnswerNavigator({
   jumpDisabledReason,
   showQuestionList = true,
   flaggedQids,
+  recommendedQids,
+  aboveNavigation,
   prevDisabled,
   nextDisabled,
   nextDisabledReason,
@@ -72,6 +76,7 @@ export default function OfficialAnswerNavigator({
 
   return (
     <div className="border-t-2 border-slate-300 bg-white shadow-[0_-2px_6px_rgba(0,0,0,0.06)] mt-auto">
+      {aboveNavigation}
       <div className="px-6 py-1.5 flex items-end gap-3">
         {showQuestionList ? (
           <AnswerOvals
@@ -80,6 +85,7 @@ export default function OfficialAnswerNavigator({
             currentIndex={currentIndex}
             attemptedQids={attemptedQids}
             flaggedQids={flaggedQids}
+            recommendedQids={recommendedQids}
             jumpEnabled={jumpEnabled}
             jumpDisabledReason={jumpDisabledReason}
             onJumpTo={onJumpTo}

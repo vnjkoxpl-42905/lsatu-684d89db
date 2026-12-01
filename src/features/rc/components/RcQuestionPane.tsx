@@ -29,6 +29,7 @@ interface Props {
   trainingControls?: React.ReactNode;
   annotationsDisabled?: boolean;
   item: RcSessionItem;
+  reviewReason?: string;
   selected: RcLetter | null;
   eliminations: RcLetter[];
   revealed: boolean;
@@ -76,6 +77,7 @@ export function RcQuestionPane({
   choicesHiddenMessage = 'Choices are hidden while you make a prediction. Open Training options to continue.',
   trainingControls,
   item,
+  reviewReason,
   selected,
   eliminations,
   revealed,
@@ -163,7 +165,7 @@ export function RcQuestionPane({
 
   return (
     <div
-      className="rc-exam-col relative min-w-0 overflow-y-auto px-6 pt-4 pb-3 sm:pl-10 sm:pr-8"
+      className={cn('rc-exam-col relative min-w-0 overflow-y-auto px-6 pt-4 pb-3 sm:pl-10 sm:pr-8', reviewReason && 'ring-1 ring-inset ring-[#8a6f3e]')}
       style={type.question}
       ref={paneRef}
     >
@@ -215,6 +217,7 @@ export function RcQuestionPane({
         </button>
       </div>
 
+      {reviewReason && <p className="mt-2 text-[13px] font-medium text-[#71582e]">{reviewReason}</p>}
       {trainingControls}
       {choicesHidden && <p className="my-2 text-sm" role="status">{choicesHiddenMessage}</p>}
       {showFeedback && (

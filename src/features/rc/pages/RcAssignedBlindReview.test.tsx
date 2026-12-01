@@ -5,11 +5,13 @@ import type { AssignedRcSeal } from '../api/rcAssignedReview';
 
 const saved = vi.hoisted(() => ({
   navigate: vi.fn(), save: vi.fn(), seal: null as unknown as AssignedRcSeal,
+  activity: vi.fn(),
 }));
 vi.mock('react-router-dom', async () => ({ ...await vi.importActual('react-router-dom'), useNavigate: () => saved.navigate }));
 vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: { id: 'owner' } }) }));
 vi.mock('../api/rcProgress', () => ({
-  getSession: async () => ({ id: 'assigned-child', userId: 'owner', status: 'completed', passageIds: [1188], config: { timedSectionSittingId: 'sitting-1' } }),
+  getSession: async () => ({ id: 'assigned-child', userId: 'owner', status: 'completed', passageIds: [1188], config: { timedSectionSittingId: 'sitting-1', timing: { mode: 'unlimited' } } }),
+  getSessionReviewActivity: (...args: unknown[]) => saved.activity(...args),
 }));
 vi.mock('../api/rcAssignedReview', () => ({
   loadAssignedRcSeal: async () => saved.seal,
@@ -20,8 +22,9 @@ vi.mock('../lib/rcBank', () => ({ loadPassages: async () => [{ passageId: 1188, 
     choices: [{ letter: 'A', text: 'a' }, { letter: 'B', text: 'b' }] })) }] }));
 // The real reader is covered by its own tests; this stand-in exposes what the page passes it.
 vi.mock('@/components/timed/RcTimedReader', () => ({
-  RcTimedReader: (props: { item: { question: { questionId: number } }; answer: { selected: string | null }; onSelect(letter: string): void }) =>
+  RcTimedReader: (props: { item: { question: { questionId: number } }; answer: { selected: string | null }; reviewReason?: string; onSelect(letter: string): void }) =>
     <div data-testid="reader">Q{props.item.question.questionId} picked {props.answer.selected ?? 'none'}
+      {props.reviewReason && <p>{props.reviewReason}</p>}
       <button onClick={() => props.onSelect('B')}>Pick B</button></div>,
 }));
 import RcAssignedBlindReview from './RcAssignedBlindReview';
@@ -32,6 +35,7 @@ const open = () => render(<MemoryRouter initialEntries={['/rc/blind-review/assig
 describe('assigned RC blind review page (B7)', () => {
   beforeEach(() => {
     saved.navigate.mockClear(); saved.save.mockReset();
+    saved.activity.mockReset().mockResolvedValue([]);
     saved.save.mockImplementation(async (_s: string, answers: unknown, complete: boolean) => ({ sittingId: 'sitting-1', answers, completedAt: complete ? 'now' : null }));
     saved.seal = { assigned: true, review: null };
   });
@@ -50,6 +54,21 @@ describe('assigned RC blind review page (B7)', () => {
     saved.seal = { assigned: true, review: { sittingId: 'sitting-1', answers: [{ questionId: 10, letter: 'A' }], completedAt: null } };
     open();
     expect(await screen.findByTestId('reader')).toHaveTextContent('Q10 picked A');
+  });
+
+  it('uses saved first-pass activity without making correctness a recommendation', async () => {
+    saved.activity.mockResolvedValue([
+      { question_id: 10, selected: 'B', flagged: false, time_ms: 3_000, eliminations: [] },
+      { question_id: 20, selected: 'A', flagged: true, time_ms: 3_000, eliminations: [] },
+    ]);
+    open();
+    expect(await screen.findByText('1 question worth a second look.')).toBeTruthy();
+    expect(saved.activity).toHaveBeenCalledWith('assigned-child', 'owner');
+    expect(screen.queryByRole('button', { name: 'Question 1, recommended' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Question 2, recommended' })).toBeTruthy();
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Next' })));
+    expect(screen.getByText('You flagged this.')).toBeTruthy();
+    expect(screen.getByTestId('reader')).toHaveTextContent('Q20 picked none');
   });
 
   it('finishes only after confirming, then opens the results', async () => {
