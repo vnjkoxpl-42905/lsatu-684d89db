@@ -1,6 +1,50 @@
 -- NOT RUN. Requires Joshua's confirmation before managed execution.
 begin;
 
+-- Check the production starting state before changing any database object.
+do $preflight$
+declare
+  target record;
+  function_owner name;
+begin
+  if current_user <> 'postgres' then
+    raise exception 'Section event log migration requires the postgres role';
+  end if;
+  if exists (
+    select 1 from pg_attribute
+    where attrelid = 'public.section_history'::regclass
+      and attname = 'events_json' and attnum > 0 and not attisdropped
+  ) then
+    raise exception 'public.section_history.events_json already exists';
+  end if;
+  if to_regprocedure('public.append_section_events_v1(jsonb,jsonb,jsonb,text[])') is not null then
+    raise exception 'public.append_section_events_v1 already exists';
+  end if;
+
+  for target in select * from (values
+    ('public.close_standalone_section_v1(uuid,jsonb)', 'postgres'),
+    ('public.commit_timed_section_v1(jsonb)', 'timed_section_executor'),
+    ('public.timed_section_close_v1(public.timed_section_sittings_v1,jsonb,timestamptz)', 'timed_section_executor'),
+    ('public.timed_section_capability_v1()', 'timed_section_executor')
+  ) as targets(signature, expected_owner) loop
+    select pg_get_userbyid(proowner) into function_owner
+      from pg_proc where oid = to_regprocedure(target.signature);
+    if function_owner::text is distinct from target.expected_owner then
+      raise exception 'Unexpected owner for %: expected %, found %',
+        target.signature, target.expected_owner, coalesce(function_owner::text, '(function missing)');
+    end if;
+  end loop;
+
+  if not pg_has_role(session_user, 'timed_section_executor', 'SET') then
+    raise exception 'The session role cannot SET ROLE timed_section_executor';
+  end if;
+  if not has_schema_privilege('timed_section_executor', 'public', 'CREATE')
+     and not has_schema_privilege(current_user, 'public', 'CREATE WITH GRANT OPTION') then
+    raise exception 'The postgres role cannot temporarily grant CREATE on schema public';
+  end if;
+end
+$preflight$;
+
 alter table public.section_history add column events_json jsonb;
 
 -- SQL NULL rejects the telemetry only. The existing answer command still applies.
@@ -77,8 +121,15 @@ declare
   edit record;
   definition text;
   pending_signature text;
+  function_owner name;
   owner_name name;
+  migration_role name := current_user;
+  needs_create_grant boolean := not has_schema_privilege('timed_section_executor', 'public', 'CREATE');
 begin
+  if needs_create_grant then
+    grant create on schema public to timed_section_executor;
+  end if;
+
   for edit in select * from (values
     ('public.close_standalone_section_v1(uuid,jsonb)',
       $old$pg_column_size(p_payload) > 1000000$old$,
@@ -120,8 +171,17 @@ begin
       $new$jsonb_build_object('contractVersion',1,'workKind','standalone-section','sectionEvents',true,$new$)
   ) as edits(signature, old_text, new_text) order by signature loop
     if pending_signature is distinct from edit.signature then
-      if definition is not null then execute definition; end if;
-      definition := pg_get_functiondef(edit.signature::regprocedure);
+      if definition is not null then
+        execute format('set local role %I', function_owner);
+        execute definition;
+        reset role;
+        if current_user <> migration_role then
+          execute format('set local role %I', migration_role);
+        end if;
+      end if;
+      select pg_get_functiondef(oid), pg_get_userbyid(proowner)
+        into strict definition, function_owner
+        from pg_proc where oid = edit.signature::regprocedure;
       pending_signature := edit.signature;
     end if;
     if length(definition) - length(replace(definition, edit.old_text, '')) <> length(edit.old_text) then
@@ -129,7 +189,16 @@ begin
     end if;
     definition := replace(definition, edit.old_text, edit.new_text);
   end loop;
+  execute format('set local role %I', function_owner);
   execute definition;
+  reset role;
+  if current_user <> migration_role then
+    execute format('set local role %I', migration_role);
+  end if;
+
+  if needs_create_grant then
+    revoke create on schema public from timed_section_executor;
+  end if;
 
   for owner_name in select distinct pg_get_userbyid(proowner) from pg_proc where oid in (
     'public.close_standalone_section_v1(uuid,jsonb)'::regprocedure,
