@@ -21,6 +21,7 @@ import './RcTimedReader.css';
  */
 export interface RcTimedReaderProps {
   item: RcSessionItem;
+  reviewReason?: string;
   answer: TimedChildAnswer;
   /** True while the section is saving, paused, expired or otherwise not accepting input. */
   blocked: boolean;
@@ -45,7 +46,7 @@ export interface RcTimedReaderProps {
 }
 
 export function RcTimedReader({
-  item, answer, blocked, annotationsDisabled = false, fontScale, extraLeading = 0, schemeClassName = '', paragraphFocus = false, find, marker, color, onColorChange, passageOnly, marks, onMarksChange,
+  item, answer, reviewReason, blocked, annotationsDisabled = false, fontScale, extraLeading = 0, schemeClassName = '', paragraphFocus = false, find, marker, color, onColorChange, passageOnly, marks, onMarksChange,
   scrollTop, onScrollTop, onSelect, onToggleElimination, onToggleFlag,
 }: RcTimedReaderProps) {
   const type = rcTypeStyles(fontScale, extraLeading);
@@ -70,7 +71,7 @@ export function RcTimedReader({
       onAddHighlight={(start, end, c, annotation) => addMark('passage', start, end, c, annotation)}
       onRemoveHighlight={offset => !marksBlocked && onMarksChange(marks.filter(value => value.target !== 'passage' || offset < value.start || offset >= value.end))}
       onRemoveRange={(start, end) => !marksBlocked && onMarksChange(marks.filter(value => value.target !== 'passage' || value.end <= start || value.start >= end))} />;
-  const question = <RcQuestionPane annotationsDisabled={marksBlocked} item={item} selected={answer.selected} eliminations={answer.eliminations} flagged={answer.flagged} revealed={false}
+  const question = <RcQuestionPane annotationsDisabled={marksBlocked} item={item} reviewReason={reviewReason} selected={answer.selected} eliminations={answer.eliminations} flagged={answer.flagged} revealed={false}
       reattemptMode={false} reattemptPick={null} interactionDisabled={blocked} onSelect={onSelect} onToggleElimination={onToggleElimination}
       onToggleFlag={onToggleFlag} onSkipToAnswer={() => undefined} type={type} highlights={marks} color={color} onColorChange={onColorChange}
       highlightMode={marker as RcHighlightMode} onAddHighlight={addMark}

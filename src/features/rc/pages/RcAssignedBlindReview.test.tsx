@@ -5,23 +5,26 @@ import type { AssignedRcSeal } from '../api/rcAssignedReview';
 
 const saved = vi.hoisted(() => ({
   navigate: vi.fn(), save: vi.fn(), seal: null as unknown as AssignedRcSeal,
+  activity: vi.fn(),
 }));
 vi.mock('react-router-dom', async () => ({ ...await vi.importActual('react-router-dom'), useNavigate: () => saved.navigate }));
 vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: { id: 'owner' } }) }));
 vi.mock('../api/rcProgress', () => ({
-  getSession: async () => ({ id: 'assigned-child', userId: 'owner', status: 'completed', passageIds: [1188], config: { timedSectionSittingId: 'sitting-1' } }),
+  getSession: async () => ({ id: 'assigned-child', userId: 'owner', status: 'completed', passageIds: [1188], config: { timedSectionSittingId: 'sitting-1', timing: { mode: 'unlimited' } } }),
+  getSessionReviewActivity: (...args: unknown[]) => saved.activity(...args),
 }));
 vi.mock('../api/rcAssignedReview', () => ({
   loadAssignedRcSeal: async () => saved.seal,
   saveAssignedRcReview: (...args: unknown[]) => saved.save(...args),
 }));
 vi.mock('../lib/rcBank', () => ({ loadPassages: async () => [{ passageId: 1188, title: 'P', frameworks: [], difficulty: 3,
-  questions: [10, 20].map((questionId, index) => ({ questionId, position: index + 1, correctAnswer: 'A', questionType: 'Main point', difficulty: 3, prompt: `Question ${questionId}`,
+  questions: [10, 20, 30, 40, 50].map((questionId, index) => ({ questionId, position: index + 1, correctAnswer: 'A', questionType: 'Main point', difficulty: 3, prompt: `Question ${questionId}`,
     choices: [{ letter: 'A', text: 'a' }, { letter: 'B', text: 'b' }] })) }] }));
 // The real reader is covered by its own tests; this stand-in exposes what the page passes it.
 vi.mock('@/components/timed/RcTimedReader', () => ({
-  RcTimedReader: (props: { item: { question: { questionId: number } }; answer: { selected: string | null }; onSelect(letter: string): void }) =>
+  RcTimedReader: (props: { item: { question: { questionId: number } }; answer: { selected: string | null }; reviewReason?: string; onSelect(letter: string): void }) =>
     <div data-testid="reader">Q{props.item.question.questionId} picked {props.answer.selected ?? 'none'}
+      {props.reviewReason && <p>{props.reviewReason}</p>}
       <button onClick={() => props.onSelect('B')}>Pick B</button></div>,
 }));
 import RcAssignedBlindReview from './RcAssignedBlindReview';
@@ -32,6 +35,7 @@ const open = () => render(<MemoryRouter initialEntries={['/rc/blind-review/assig
 describe('assigned RC blind review page (B7)', () => {
   beforeEach(() => {
     saved.navigate.mockClear(); saved.save.mockReset();
+    saved.activity.mockReset().mockResolvedValue([]);
     saved.save.mockImplementation(async (_s: string, answers: unknown, complete: boolean) => ({ sittingId: 'sitting-1', answers, completedAt: complete ? 'now' : null }));
     saved.seal = { assigned: true, review: null };
   });
@@ -52,11 +56,58 @@ describe('assigned RC blind review page (B7)', () => {
     expect(await screen.findByTestId('reader')).toHaveTextContent('Q10 picked A');
   });
 
+  it('uses saved first-pass activity without making correctness a recommendation', async () => {
+    saved.activity.mockResolvedValue([
+      { question_id: 10, selected: 'B', flagged: false, time_ms: 3_000, eliminations: [] },
+      { question_id: 20, selected: 'A', flagged: true, time_ms: 3_000, eliminations: [] },
+    ]);
+    open();
+    expect(await screen.findByText('1 question worth a second look.')).toBeTruthy();
+    expect(saved.activity).toHaveBeenCalledWith('assigned-child', 'owner');
+    expect(screen.queryByRole('button', { name: 'Question 1, recommended' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Question 2, recommended' })).toBeTruthy();
+    expect(screen.getByText('You flagged this.')).toBeTruthy();
+    expect(screen.getByTestId('reader')).toHaveTextContent('Q20 picked none');
+  });
+
+  it('opens on the first recommendation, explains the end of the skip path, and keeps all question buttons usable', async () => {
+    saved.activity.mockResolvedValue([20, 40].map((question_id) => ({
+      question_id, selected: 'A', flagged: true, time_ms: 3_000, eliminations: [],
+    })));
+    open();
+    const reader = await screen.findByTestId('reader');
+    const toggle = screen.getByRole('checkbox', { name: 'Skip to recommended' });
+    const next = screen.getByRole('button', { name: 'Next' });
+    const notice = 'No more recommended questions. Turn off Skip to see the rest.';
+    expect(reader).toHaveTextContent('Q20 picked none');
+    expect(toggle).toBeChecked();
+    expect(screen.queryByText(notice)).not.toBeInTheDocument();
+
+    await act(async () => fireEvent.click(next));
+    expect(reader).toHaveTextContent('Q40 picked none');
+    expect(next).toBeDisabled();
+    expect(screen.getByRole('status')).toHaveTextContent(notice);
+    fireEvent.click(toggle);
+    expect(reader).toHaveTextContent('Q40 picked none');
+    expect(screen.queryByText(notice)).not.toBeInTheDocument();
+
+    await act(async () => fireEvent.click(next));
+    expect(reader).toHaveTextContent('Q50 picked none');
+    fireEvent.click(toggle);
+    expect(next).toBeDisabled();
+    expect(screen.queryByText(notice)).not.toBeInTheDocument();
+    for (const number of [1, 2, 3, 4, 5]) {
+      const name = number === 2 || number === 4 ? `Question ${number}, recommended` : String(number);
+      await act(async () => fireEvent.click(screen.getByRole('button', { name })));
+      expect(reader).toHaveTextContent(`Q${number * 10} picked none`);
+    }
+  });
+
   it('finishes only after confirming, then opens the results', async () => {
     open();
     await screen.findByTestId('reader');
     fireEvent.click(screen.getByRole('button', { name: 'Finish blind review' }));
-    expect(screen.getByRole('dialog', { name: 'Finish blind review' })).toHaveTextContent('0 of 2 answered.');
+    expect(screen.getByRole('dialog', { name: 'Finish blind review' })).toHaveTextContent('0 of 5 answered.');
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Finish' })));
     await waitFor(() => expect(saved.navigate).toHaveBeenCalledWith('/rc/results/assigned-child', { replace: true }));
     expect(saved.save).toHaveBeenLastCalledWith('sitting-1', [], true);

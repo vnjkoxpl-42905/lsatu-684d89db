@@ -12,14 +12,13 @@ import { useAuth } from '@/contexts/AuthContext';
 import type { DrillSession, BlindReviewResult } from '@/types/drill';
 import type { HighlightMode } from '@/lib/highlightUtils';
 import { useQuestionHighlights } from '@/hooks/useQuestionHighlights';
+import { NO_MORE_RECOMMENDATIONS, type BlindReviewRecommendation } from '@/lib/blindReviewRecommendations';
 
 interface EnhancedBlindReviewProps {
   session: DrillSession;
   /**
-   * Every question in the section, in order. Blind review is a second pass over
-   * the WHOLE section, not over a shortlist: a pass containing only the
-   * questions we suspect tells the student which ones they got wrong, which is
-   * the one thing a blind review must not do.
+   * Every question in the section, in order. All questions stay accessible
+   * even when Next is set to skip to recommendations.
    */
   reviewQids: string[];
   /**
@@ -29,6 +28,7 @@ interface EnhancedBlindReviewProps {
    * changes there stay in the review. Omitted: read from the session attempts.
    */
   sittingMarks?: ReadonlyArray<{ qid: string; flagged?: boolean; eliminations?: string[] }> | null;
+  recommendations?: readonly BlindReviewRecommendation[];
   onComplete: (results: BlindReviewResult[]) => void;
   onBack: () => void;
 }
@@ -65,13 +65,18 @@ export function EnhancedBlindReview({
   session,
   reviewQids,
   sittingMarks,
+  recommendations = [],
   onComplete,
   onBack,
 }: EnhancedBlindReviewProps) {
   const { user } = useAuth();
   // Read once: the sitting is finished, so its marks cannot change under us.
   const [sitting] = React.useState(() => readSittingMarks(session, sittingMarks));
-  const [currentIndex, setCurrentIndex] = React.useState(0);
+  const recommendationByQid = new Map(recommendations.map(({ qid, reason }) => [qid, reason]));
+  const [currentIndex, setCurrentIndex] = React.useState(() =>
+    Math.max(0, reviewQids.findIndex((qid) => recommendationByQid.has(qid))),
+  );
+  const [skipToRecommended, setSkipToRecommended] = React.useState(true);
   const [brAnswers, setBrAnswers] = React.useState<Map<string, string>>(new Map());
   const [brRationales, setBrRationales] = React.useState<Map<string, string>>(new Map());
   // The BR pass starts from the sitting's cross-offs. Copies, so a change here
@@ -100,6 +105,13 @@ export function EnhancedBlindReview({
   const [longPressTimer, setLongPressTimer] = React.useState<ReturnType<typeof setTimeout> | null>(null);
 
   const currentQid = reviewQids[currentIndex];
+  const recommendedQids = new Set(reviewQids.filter((qid) => recommendationByQid.has(qid)));
+  const recommendationCount = recommendedQids.size;
+  const nextIndex = skipToRecommended && recommendationCount > 0
+    ? reviewQids.findIndex((qid, index) => index > currentIndex && recommendedQids.has(qid))
+    : currentIndex + 1;
+  const hasNext = nextIndex >= 0 && nextIndex < reviewQids.length;
+  const noMoreRecommended = nextIndex < 0 && currentIndex < reviewQids.length - 1;
   const currentQuestion = questionBank.getQuestion(currentQid);
   const previousAttempt = session.attempts.get(currentQid);
   const progress = ((currentIndex + 1) / reviewQids.length) * 100;
@@ -135,9 +147,9 @@ export function EnhancedBlindReview({
   };
 
   const handleNext = () => {
-    if (currentIndex < reviewQids.length - 1) {
+    if (hasNext) {
       timerRef.current.pause();
-      setCurrentIndex(currentIndex + 1);
+      setCurrentIndex(nextIndex);
     }
   };
 
@@ -290,17 +302,17 @@ export function EnhancedBlindReview({
 
   const headerNode = (
     <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 w-full text-[14px]">
-      <nav aria-label="Breadcrumb" className="flex items-center gap-2 min-w-0 flex-1 truncate text-[15px]">
+      <nav aria-label="Breadcrumb" className="flex min-w-0 basis-full flex-wrap items-center gap-x-2 gap-y-0.5 text-[13px] leading-tight md:flex-1 md:flex-nowrap md:text-[15px]">
         <button
           type="button"
           onClick={onBack}
-          className="text-blue-700 hover:text-blue-800 font-semibold transition-colors"
+          className="shrink-0 text-blue-700 hover:text-blue-800 font-semibold transition-colors"
         >
           Section complete
         </button>
-        <span aria-hidden className="text-slate-300">/</span>
-        <span className="text-[#7f1d1d] font-semibold" aria-current="page">
-          Blind Review · Question {currentIndex + 1} of {reviewQids.length}
+        <span aria-hidden className="hidden text-slate-300 md:inline">/</span>
+        <span className="whitespace-nowrap text-[#7f1d1d] font-semibold" aria-current="page">
+          Blind Review · <span className="sr-only md:not-sr-only">Question </span>{currentIndex + 1} of {reviewQids.length}
         </span>
       </nav>
       <div className="flex items-center gap-2 shrink-0">
@@ -321,10 +333,28 @@ export function EnhancedBlindReview({
       currentIndex={currentIndex}
       attemptedQids={attemptedQids}
       flaggedQids={flaggedQuestions}
+      recommendedQids={recommendationCount > 0 ? recommendedQids : undefined}
+      aboveNavigation={recommendationCount > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 pt-2 text-[13px] text-slate-700 sm:px-6">
+          <p>{recommendationCount} {recommendationCount === 1 ? 'question' : 'questions'} worth a second look.</p>
+          <label className="inline-flex min-h-8 cursor-pointer items-center gap-2">
+            <input
+              type="checkbox"
+              checked={skipToRecommended}
+              onChange={(event) => setSkipToRecommended(event.target.checked)}
+              className="size-4 accent-[#8a6f3e]"
+            />
+            Skip to recommended
+          </label>
+          {noMoreRecommended && (
+            <p role="status" className="basis-full text-pretty text-right text-xs">{NO_MORE_RECOMMENDATIONS}</p>
+          )}
+        </div>
+      )}
       jumpEnabled
       showQuestionList
       prevDisabled={currentIndex === 0}
-      nextDisabled={currentIndex >= reviewQids.length - 1}
+      nextDisabled={!hasNext}
       onJumpTo={(idx) => {
         timerRef.current.pause();
         setCurrentIndex(idx);
@@ -349,7 +379,7 @@ export function EnhancedBlindReview({
                 : ''}
             </p>
             <div className="pt-2 flex items-center justify-center gap-2">
-              {currentIndex < reviewQids.length - 1 ? (
+              {hasNext ? (
                 <button
                   type="button"
                   onClick={handleNext}
@@ -393,6 +423,7 @@ export function EnhancedBlindReview({
       />
 
       <OfficialQuestionPane
+        key={currentQid}
         question={{
           qid: currentQuestion.qid,
           qnum: currentQuestion.qnum,
@@ -401,6 +432,7 @@ export function EnhancedBlindReview({
           answerChoices: currentQuestion.answerChoices,
         }}
         displayNumber={currentIndex + 1}
+        reviewReason={recommendationByQid.get(currentQid)}
         selectedAnswer={readOnly ? previousAttempt?.selectedAnswer || '' : currentAnswer}
         eliminatedAnswers={
           readOnly ? new Set(sitting.eliminations.get(currentQid) ?? []) : currentEliminated

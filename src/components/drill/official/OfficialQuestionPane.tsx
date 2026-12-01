@@ -30,6 +30,7 @@ interface Question {
 interface Props {
   question: Question;
   displayNumber: number;
+  reviewReason?: string;
   selectedAnswer: string;
   eliminatedAnswers: Set<string>;
   isFlagged: boolean;
@@ -125,6 +126,7 @@ function cleanAnswerChoice(key: string, text: string): string {
 export default function OfficialQuestionPane({
   question,
   displayNumber,
+  reviewReason,
   selectedAnswer,
   eliminatedAnswers,
   isFlagged,
@@ -301,7 +303,14 @@ export default function OfficialQuestionPane({
         }
         right={
           // Question column
-          <div ref={questionColumnRef} className="min-w-0 px-6 pt-3 pb-3 sm:pl-10 sm:pr-8 bg-white overflow-y-auto" style={stemStyle}>
+          <div
+            ref={questionColumnRef}
+            className={cn(
+              'min-w-0 px-6 pt-3 pb-3 sm:pl-10 sm:pr-8 bg-white overflow-y-auto',
+              reviewReason && 'ring-1 ring-inset ring-[#8a6f3e]',
+            )}
+            style={stemStyle}
+          >
             <div className="flex items-start justify-between gap-3">
               <div className="flex-1 flex items-start gap-2">
                 <span className="font-bold tabular-nums shrink-0 min-w-[20px] text-slate-950">
@@ -338,6 +347,7 @@ export default function OfficialQuestionPane({
               </button>
             </div>
 
+            {reviewReason && <p className="mt-2 text-[13px] font-medium text-[#71582e]">{reviewReason}</p>}
             {aboveChoices && <div className="mt-4">{aboveChoices}</div>}
 
             <ul className="mt-3 space-y-1">

@@ -6,7 +6,9 @@ import { RcTimedReader } from '@/components/timed/RcTimedReader';
 import type { TimedChildAnswer } from '@/lib/timedChildController';
 import type { TimedLetter } from '@/lib/timedWorkClient';
 import type { HighlightMode } from '@/lib/highlightUtils';
-import { getSession } from '../api/rcProgress';
+import { getSession, getSessionReviewActivity } from '../api/rcProgress';
+import { NO_MORE_RECOMMENDATIONS, recommend, type BlindReviewRecommendation } from '@/lib/blindReviewRecommendations';
+import { cn } from '@/lib/utils';
 import {
   loadAssignedRcSeal,
   saveAssignedRcReview,
@@ -46,6 +48,8 @@ export default function RcAssignedBlindReview() {
   const [answers, setAnswers] = React.useState<Record<number, ReviewAnswer>>({});
   const answersRef = React.useRef(answers);
   const [index, setIndex] = React.useState(0);
+  const [recommendations, setRecommendations] = React.useState<BlindReviewRecommendation[]>([]);
+  const [skipToRecommended, setSkipToRecommended] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
   const [saveError, setSaveError] = React.useState<string | null>(null);
   const [confirming, setConfirming] = React.useState(false);
@@ -69,10 +73,38 @@ export default function RcAssignedBlindReview() {
         const seal = await loadAssignedRcSeal(sitting);
         if (!seal.assigned) throw new Error('Blind review here is for assigned sections.');
         if (seal.review?.completedAt) { navigate(`/rc/results/${encodeURIComponent(sessionId)}`, { replace: true }); return; }
-        const built = buildItems(await loadPassages(session.passageIds));
+        const [passages, activity] = await Promise.all([
+          loadPassages(session.passageIds),
+          getSessionReviewActivity(sessionId, user.id).catch((error): [] => {
+            console.error('[rcBlindReview] activity unavailable', error);
+            return [];
+          }),
+        ]);
+        const built = buildItems(passages);
         const restored: Record<number, ReviewAnswer> = {};
         for (const saved of seal.review?.answers ?? []) restored[saved.questionId] = { ...blank(), selected: saved.letter, timeMs: saved.timeMs ?? 0 };
         if (cancelled) return;
+        const activityById = new Map(activity.map((row) => [row.question_id, row] as const));
+        const questions = built.flatMap((item, position) => {
+          const row = activityById.get(item.question.questionId);
+          return row ? [{
+            qid: String(item.question.questionId),
+            initialAnswer: row.selected ?? '',
+            timeMs: row.time_ms,
+            flagged: row.flagged,
+            eliminations: row.eliminations,
+            firstInPassage: built[position - 1]?.passage.passageId !== item.passage.passageId,
+          }] : [];
+        });
+        const recommended = recommend(questions, {
+          sealed: true,
+          target: session.config.timing.mode === 'per_passage_budget' ? session.config.timing.secondsPerPassage * 1000 : null,
+          seed: null,
+          kind: 'RC',
+        });
+        setRecommendations(recommended);
+        setIndex(Math.max(0, built.findIndex((item) => String(item.question.questionId) === recommended[0]?.qid)));
+        setSkipToRecommended(true);
         answersRef.current = restored;
         setAnswers(restored); setItems(built); setSittingId(sitting);
         questionStart.current = performance.now();
@@ -132,6 +164,11 @@ export default function RcAssignedBlindReview() {
 
   const answered = items.filter(value => answersRef.current[value.question.questionId]?.selected).length;
   const passageId = item.passage.passageId;
+  const reasons = new Map(recommendations.map(({ qid, reason }) => [qid, reason]));
+  const next = skipToRecommended && reasons.size
+    ? items.findIndex((value, position) => position > index && reasons.has(String(value.question.questionId)))
+    : index + 1;
+  const noMoreRecommended = next < 0 && index < items.length - 1;
 
   return <div className="light flex min-h-screen flex-col bg-white text-slate-900">
     <header className="flex flex-wrap items-center gap-3 border-b px-4 py-3">
@@ -144,7 +181,7 @@ export default function RcAssignedBlindReview() {
         </select>
       </label>
     </header>
-    <RcTimedReader item={item} answer={current} blocked={finishing} fontScale={1} find="" marker={marker} color={color} onColorChange={setColor}
+    <RcTimedReader item={item} answer={current} reviewReason={reasons.get(String(item.question.questionId))} blocked={finishing} fontScale={1} find="" marker={marker} color={color} onColorChange={setColor}
       passageOnly={false} marks={marks[passageId] ?? []} onMarksChange={next => setMarks(previous => ({ ...previous, [passageId]: next }))}
       scrollTop={scrollTops[passageId] ?? 0} onScrollTop={top => setScrollTops(previous => ({ ...previous, [passageId]: top }))}
       onSelect={(letter: TimedLetter) => update(answer => ({ ...answer, selected: letter, switchCount: answer.selected && answer.selected !== letter ? answer.switchCount + 1 : answer.switchCount }))}
@@ -160,15 +197,27 @@ export default function RcAssignedBlindReview() {
       <Button variant="outline" disabled={finishing} onClick={() => setConfirming(false)}>Keep reviewing</Button>
     </div>}
     <footer className="flex flex-wrap gap-2 border-t p-3">
+      {reasons.size > 0 && <div className="flex w-full flex-wrap items-center justify-between gap-x-4 gap-y-1 text-sm text-slate-700">
+        <p>{reasons.size} {reasons.size === 1 ? 'question' : 'questions'} worth a second look.</p>
+        <label className="inline-flex min-h-8 cursor-pointer items-center gap-2">
+          <input type="checkbox" checked={skipToRecommended} onChange={event => setSkipToRecommended(event.target.checked)} className="size-4 accent-[#8a6f3e]" />
+          Skip to recommended
+        </label>
+        {noMoreRecommended && <p role="status" className="basis-full text-pretty text-right text-xs">{NO_MORE_RECOMMENDATIONS}</p>}
+      </div>}
       <Button variant="outline" disabled={index === 0 || finishing} onClick={() => go(index - 1)}>Previous</Button>
       <nav aria-label="Review questions" className="flex flex-1 flex-wrap gap-1">
-        {items.map((value, position) => <button key={value.question.questionId} type="button" disabled={finishing}
+        {items.map((value, position) => {
+          const recommended = reasons.has(String(value.question.questionId));
+          return <button key={value.question.questionId} type="button" disabled={finishing}
           aria-current={position === index ? 'step' : undefined} onClick={() => go(position)}
-          className="rounded border px-2 py-1 aria-[current=step]:border-slate-900">
+          aria-label={recommended ? `Question ${value.number}, recommended` : undefined}
+          className={cn('rounded border px-2 py-1 aria-[current=step]:border-slate-900', recommended && 'border-[#8a6f3e] ring-1 ring-inset ring-[#8a6f3e]')}>
           {value.number}{answers[value.question.questionId]?.selected ? ' •' : ''}
-        </button>)}
+        </button>;
+        })}
       </nav>
-      <Button variant="outline" disabled={index === items.length - 1 || finishing} onClick={() => go(index + 1)}>Next</Button>
+      <Button variant="outline" disabled={next < 0 || next >= items.length || finishing} onClick={() => go(next)}>Next</Button>
       <Button disabled={finishing} onClick={() => setConfirming(true)}>Finish blind review</Button>
     </footer>
   </div>;

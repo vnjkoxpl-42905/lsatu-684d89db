@@ -57,6 +57,9 @@ import { ScorePrediction } from '@/components/drill/ScorePrediction';
 import { ScoreReport } from '@/components/drill/ScoreReport';
 import { LRSectionResults } from '@/components/drill/LRSectionResults';
 import { EnhancedBlindReview } from '@/components/drill/EnhancedBlindReview';
+import { sectionClockFromSession } from '@/components/section-report/sectionReportModel';
+import { recommend } from '@/lib/blindReviewRecommendations';
+import { sectionReleaseState } from '@/lib/sectionRelease';
 import { PracticeSetResults } from '@/components/drill/PracticeSetResults';
 import { TimerProvider, useTimerContextSafe } from '@/contexts/TimerContext';
 import { useQuestionBank } from '@/contexts/QuestionBankContext';
@@ -4051,15 +4054,26 @@ function DrillContent() {
   };
 
   if (postSectionScreen === 'review' && session) {
+    const sittingStats = session.mode === 'full-section'
+      ? savedCloseoutStatsRef.current ?? buildSectionStats(session)
+      : null;
+    const sealed = sectionReleaseState({ releaseRequiresBr: Boolean(assignmentId), practiceTestRunId: ptRun?.runId }, undefined) === 'sealed';
+    // Only unassigned sections use correctness for their recommendations.
+    const recommendations = recommend(sittingStats ?? [], {
+      sealed,
+      target: sectionClockFromSession(session, session.questionQueue.length)?.perQuestionMs ?? null,
+      // A non-atomic closeout may leave this null. An unassigned review needs
+      // the saved ID before it can suggest any questions.
+      seed: sectionHistoryId,
+      kind: 'LR',
+    });
     return (
       <EnhancedBlindReview
         session={session}
-        // The pass is the whole section and it carries no marks. Blind review
-        // runs before the score, so anything drawn from correctness announces
-        // which ones they missed, which is the one thing it must not do.
         reviewQids={brPassQids ?? session.questionQueue}
         // The flags and cross-offs as the section saved them (B3).
-        sittingMarks={savedCloseoutStatsRef.current}
+        sittingMarks={sittingStats}
+        recommendations={recommendations}
         onComplete={async (results: DrillBlindReviewResult[]) => {
           if (sectionHistoryId) {
             // Its own record, graded on the server from the saved answer key.

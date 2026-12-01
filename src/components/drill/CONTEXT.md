@@ -55,14 +55,21 @@ _Avoid_: pager (that is the RC per-question control that lives in the bar's
 and using "bubble" for an A-E answer choice.
 
 **Oval State**:
-What one oval in the Answer Navigator communicates. Today there are exactly three,
-and they are orthogonal: **current** (which question you are on), **answered** (a
+What one oval in the Answer Navigator communicates: **current** (which question you are on), **answered** (a
 qid present in `attemptedQids`, meaning at least one recorded attempt), and
-**jumpable** (clicking moves you there, governed by `jumpEnabled`). Notably there
-is no correct/incorrect state: a section never reveals, so the strip has never had
-to say whether an answer was right.
+**jumpable** (clicking moves you there, governed by `jumpEnabled`). Blind review
+also marks **flagged** and **recommended** questions. None of these states gives a verdict.
 _Avoid_: "completed" or "done" (answered does not mean finished or correct),
 "selected" (that is an answer choice, not an oval).
+
+**Recommendation**:
+A question worth revisiting in blind review. A sealed section uses the first-pass
+activity alone. An unassigned section also includes misses and a stable selection
+of up to two otherwise unmarked correct answers. Every question remains accessible.
+
+**Recommendation Reason**:
+The single line beneath a recommended question's header. A question added by the
+unassigned mix gets the same wording whether the timed answer was right or wrong.
 
 **Drill Launch**:
 Everything the runner needs to be told in order to start a drill: which kind of
