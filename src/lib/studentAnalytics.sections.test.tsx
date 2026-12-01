@@ -41,6 +41,8 @@ vi.mock('@/integrations/supabase/client', () => ({
           },
           contains: () => chain,
           not: () => chain,
+          neq: () => chain,
+          or: () => chain,
           in: (col: string, vals: unknown[]) => {
             inFilter = { col, vals };
             if (outcomeProjection) db.outcomeRequests.push(vals);

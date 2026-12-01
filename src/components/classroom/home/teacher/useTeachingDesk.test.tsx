@@ -67,6 +67,27 @@ beforeEach(() => {
   }));
 });
 describe("Teacher desk data boundaries", () => {
+  it("labels a Training Sitting result as training and shows no score", async () => {
+    mocks.rpc.mockImplementation(async (name) => ({
+      data:
+        name === "teacher_home_results"
+          ? [
+              { id: "t", pt: 140, section: 3, mode: "training", initial_score: 22, initial_total: 25 },
+              { id: "s", pt: 141, section: 2, mode: "full-section", initial_score: 20, initial_total: 25 },
+            ]
+          : name === "teacher_home_payments"
+            ? { recent: [], attention: [], attention_count: 0 }
+            : { items: [], total: 0, next_cursor: null },
+      error: null,
+    }));
+    const { wrapper } = fixture();
+    const { result } = renderHook(() => useTeachingDesk("actor", true), { wrapper });
+    await waitFor(() => expect(result.current.results.state).toBe("ready"));
+    const rows = result.current.results.data as Array<{ id: string; score: unknown }>;
+    expect(rows.find((r) => r.id === "t")?.score).toBe("Training");
+    expect(rows.find((r) => r.id === "s")?.score).toBe("20/25");
+  });
+
   it("refreshes booking and account snapshots only for the current authorized actor", async () => {
     const {client,wrapper}=fixture();
     const {result,rerender}=renderHook(({actor})=>useTeachingDesk(actor,true),{wrapper,initialProps:{actor:'first'}});

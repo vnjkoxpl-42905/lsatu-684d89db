@@ -12,7 +12,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { supabase } from "@/integrations/supabase/client";
-import { excludeBlindReviewAttempts } from "@/lib/attemptsFilter";
+import { excludeUncountedAttempts } from "@/lib/attemptsFilter";
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -135,12 +135,12 @@ async function main() {
   }
 
   // Question-bank work
-  const { count: attempts } = await excludeBlindReviewAttempts(supabase
+  const { count: attempts } = await excludeUncountedAttempts(supabase
     .from("attempts")
     .select("*", { count: "exact", head: true }))
     .eq("user_id", id)
     .gte("timestamp_iso", since);
-  const { count: correct } = await excludeBlindReviewAttempts(supabase
+  const { count: correct } = await excludeUncountedAttempts(supabase
     .from("attempts")
     .select("*", { count: "exact", head: true }))
     .eq("user_id", id)

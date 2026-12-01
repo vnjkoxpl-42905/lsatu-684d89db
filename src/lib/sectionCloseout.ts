@@ -24,6 +24,7 @@ import {
 import { UNANSWERED } from '@/lib/sectionAnswer';
 import type { DrillSession } from '@/types/drill';
 import { toSectionEventLog, type SectionEvent } from '@/lib/sectionEvents';
+import { TRAINING_MODE, isTrainingSitting } from '@/lib/trainingSittings';
 
 type Rpc = (fn: string, args: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string; code?: string } | null }>;
 const rpc = (fn: string, args: Record<string, unknown>) =>
@@ -271,6 +272,8 @@ export interface CloseoutPayload {
   pt: number;
   section: number;
   assignment_id?: string;
+  /** Present only on a Training Sitting. Absent means 'full-section'. */
+  mode?: 'training';
   history: Record<string, unknown>;
   questions: SectionQuestionStat[];
   analysis: unknown;
@@ -333,6 +336,8 @@ export function buildCloseoutPayload(
     pt: session.fullSectionConfig?.pt || 0,
     section: session.fullSectionConfig?.section || 0,
     ...(options.assignmentId ? { assignment_id: options.assignmentId } : {}),
+    // Assigned work is never training, and the server rejects the pair.
+    ...(isTrainingSitting(session.training) && !options.assignmentId ? { mode: TRAINING_MODE } : {}),
     history: {
       initial_score: totals.initialScore,
       initial_percent: totals.initialPercent,

@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { supabase } from "@/integrations/supabase/client";
-import { excludeBlindReviewAttempts } from "@/lib/attemptsFilter";
+import { excludeUncountedAttempts } from "@/lib/attemptsFilter";
 import { formatLastActiveLabel, isUserOnline } from "@/lib/presence";
 import { formatRelativeShort } from "@/lib/time";
 import { getWAJEntries } from "@/lib/wajService";
@@ -72,7 +72,7 @@ export default function StudentOverview({ studentId }: Props) {
     queryKey: ["hub-overview-attempts", studentId],
     enabled: !!studentId,
     queryFn: async () => {
-      const { count, error } = await excludeBlindReviewAttempts(
+      const { count, error } = await excludeUncountedAttempts(
         supabase
           .from("attempts")
           .select("*", { count: "exact", head: true }),

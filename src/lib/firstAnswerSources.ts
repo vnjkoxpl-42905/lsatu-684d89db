@@ -1,5 +1,5 @@
 import { supabase } from '@/integrations/supabase/client';
-import { excludeBlindReviewAttempts } from '@/lib/attemptsFilter';
+import { excludeUncountedAttempts } from '@/lib/attemptsFilter';
 import { readReleasedSectionRows } from '@/lib/sectionRelease';
 import {
   adaptLrAttempts,
@@ -34,7 +34,7 @@ async function allPages<T>(read: (from: number, to: number) => Promise<{ data: T
 }
 
 const readLrAttempts = (studentId: string) => allPages<LrAttemptSourceRow>(async (from, to) => {
-  const result = await excludeBlindReviewAttempts(
+  const result = await excludeUncountedAttempts(
     supabase.from('attempts')
       .select('id,user_id,qid,qtype,mode,correct,selected_answer,timestamp_iso,time_ms'),
   ).eq('user_id', studentId).order('id').range(from, to);

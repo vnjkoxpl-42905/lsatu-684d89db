@@ -1,7 +1,7 @@
 // Advanced drill intelligence and pattern detection
 
 import { supabase } from '@/integrations/supabase/client';
-import { excludeBlindReviewAttempts } from '@/lib/attemptsFilter';
+import { excludeUncountedAttempts } from '@/lib/attemptsFilter';
 
 export interface DrillRecommendation {
   title: string;
@@ -37,7 +37,7 @@ export class DrillIntelligence {
    * Detect patterns in user performance
    */
   async detectPatterns(userId: string): Promise<LearningPattern[]> {
-    const { data: attempts, error } = await excludeBlindReviewAttempts(
+    const { data: attempts, error } = await excludeUncountedAttempts(
       supabase
         .from('attempts')
         .select('*'),
@@ -75,7 +75,7 @@ export class DrillIntelligence {
    * Generate personalized drill recommendations
    */
   async generateRecommendations(userId: string): Promise<DrillRecommendation[]> {
-    const { data: attempts, error } = await excludeBlindReviewAttempts(
+    const { data: attempts, error } = await excludeUncountedAttempts(
       supabase
         .from('attempts')
         .select('*'),
@@ -142,7 +142,7 @@ export class DrillIntelligence {
    * Track learning velocity per question type
    */
   async trackLearningVelocity(userId: string): Promise<LearningVelocity[]> {
-    const { data: attempts, error } = await excludeBlindReviewAttempts(
+    const { data: attempts, error } = await excludeUncountedAttempts(
       supabase
         .from('attempts')
         .select('*'),

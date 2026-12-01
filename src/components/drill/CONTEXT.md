@@ -175,6 +175,19 @@ _Avoid_: tutor mode (the code's flag name), Joshua (the chat's persona; a
 student reading "Joshua is having trouble" thinks the person is), coach (one of
 its tabs).
 
+**Training Sitting**:
+An unassigned LR section sat with one or both reveal aids chosen on the setup
+screen: **Predict first** (`anticipation`: the choices stay hidden until the
+student shows them) and **One sentence at a time** (`lineByLine`: the stimulus
+opens a sentence at a time). The runner treats it as a full section
+(`session.mode` stays `'full-section'`); only the saved `mode` is `'training'`,
+on the history row and its attempts. It is listed and labelled "Training", and
+counts nowhere else: every measuring reader drops it (`excludeUncountedAttempts`,
+`readReleasedSectionRows` by default), while freshness keeps it because the
+questions were seen. Offered only when `standalone_section_capability_v1()`
+reports `trainingSittings`.
+_Avoid_: practice mode (practice-set is a different mode), drill.
+
 ## Section Close-out, Report, and Review Ownership (2026-11-23)
 
 - **Sitting identity and close-out**: `open_section_sitting_v1` owns the sitting id and generation; `close_standalone_section_v1` (`src/lib/sectionCloseout.ts`) writes `section_history`, `attempts`, and wrong-answer journal entries (tagged with `sitting_id`) in one transaction before post-section screens mount.

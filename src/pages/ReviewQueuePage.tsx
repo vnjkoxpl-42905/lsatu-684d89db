@@ -23,6 +23,7 @@ import { loadNativeLabReviewResult } from "@/components/review/nativeLabReviewSo
 import { createReviewEpisodeService } from "@/lib/reviewEpisodes";
 import { projectReviewEpisodes } from "@/lib/scopedReviewEpisodes";
 import { fetchSectionHistory } from "@/lib/sectionHistory";
+import { isTrainingMode } from "@/lib/trainingSittings";
 import {
   listAssignmentsForStudent,
   listResponsesForAssignments,
@@ -142,7 +143,8 @@ export default function ReviewQueuePage() {
     enabled: canSection && !!user,
     staleTime: 60_000,
     queryFn: async () => {
-      const rows = await fetchSectionHistory(user!.id);
+      // Training Sittings are practice, so their misses stay out of the queue.
+      const rows = (await fetchSectionHistory(user!.id)).filter((row) => !isTrainingMode(row.mode));
       return { rows, items: buildSectionReviewQueue(rows) };
     },
   });

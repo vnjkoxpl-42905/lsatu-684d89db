@@ -22,6 +22,7 @@ import {
 } from '@/lib/sectionHistory';
 import { UNANSWERED } from '@/lib/sectionHistorySave';
 import { SectionDiagnosisBlock } from '@/components/section-report/SectionDiagnosisBlock';
+import { isTrainingMode } from '@/lib/trainingSittings';
 
 function Tile({ label, value, sub }: { label: string; value: string; sub?: string }) {
   return (
@@ -191,6 +192,11 @@ export default function SectionHistoryList({ rows }: { rows: SectionHistoryRow[]
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-medium text-foreground">
                     {sectionLabel(row)}
+                    {isTrainingMode(row.mode) && (
+                      <span className="ml-2 rounded-sm border border-border px-1.5 py-0.5 align-middle text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                        Training
+                      </span>
+                    )}
                   </p>
                   <p className="truncate text-xs text-muted-foreground">
                     {dateLabel(row.completedAt)}

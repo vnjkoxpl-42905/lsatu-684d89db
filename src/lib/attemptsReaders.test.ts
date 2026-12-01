@@ -4,10 +4,15 @@ import { join } from 'node:path';
 import ts from 'typescript';
 
 // Historic blind review rows sit in `attempts` with br_selected = true (audit
-// F4). Every reader query in `src/` must wrap its query with the shared
-// `excludeBlindReviewAttempts` helper from `@/lib/attemptsFilter` rather than
-// exempting files wholesale (F9). Only explicit `.insert(` writes are exempt on
-// a per-query basis.
+// F4), and Training Sitting rows with mode = 'training' (PR 6). Every reader
+// query in `src/` must wrap its query with the shared `excludeUncountedAttempts`
+// helper from `@/lib/attemptsFilter` rather than exempting files wholesale
+// (F9). Only explicit `.insert(` writes are exempt on a per-query basis.
+//
+// Freshness alone counts a training answer, because a question sat in training
+// has been seen. It may use `excludeBlindReviewAttempts`, and no other file may.
+
+const BLIND_REVIEW_ONLY_READERS = new Set(['src/lib/sectionFreshness.ts']);
 
 function walk(dir: string, out: string[] = []): string[] {
   for (const name of readdirSync(dir)) {
@@ -28,7 +33,11 @@ function unfilteredLines(text: string, file = 'fixture.ts'): number[] {
     const names = statement.importClause?.namedBindings;
     if (!names || !ts.isNamedImports(names)) continue;
     for (const specifier of names.elements) {
-      if ((specifier.propertyName ?? specifier.name).text === 'excludeBlindReviewAttempts') helpers.add(specifier.name.text);
+      const imported = (specifier.propertyName ?? specifier.name).text;
+      if (imported === 'excludeUncountedAttempts'
+        || (imported === 'excludeBlindReviewAttempts' && BLIND_REVIEW_ONLY_READERS.has(file))) {
+        helpers.add(specifier.name.text);
+      }
     }
   }
 
@@ -67,11 +76,20 @@ function unfilteredLines(text: string, file = 'fixture.ts'): number[] {
 describe('attempts readers', () => {
   it('detects an unfiltered read immediately beside a wrapped read and an insert', () => {
     expect(unfilteredLines([
-      "import { excludeBlindReviewAttempts } from '@/lib/attemptsFilter';",
-      "const first = excludeBlindReviewAttempts(client.from('attempts').select('id'));",
+      "import { excludeUncountedAttempts } from '@/lib/attemptsFilter';",
+      "const first = excludeUncountedAttempts(client.from('attempts').select('id'));",
       "const second = client.from('attempts').select('id');",
       "const third = client.from('attempts').insert(payload).select('id');",
     ].join('\n'))).toEqual([3]);
+  });
+
+  it('treats the blind-review-only helper as unfiltered outside freshness', () => {
+    const lines = [
+      "import { excludeBlindReviewAttempts } from '@/lib/attemptsFilter';",
+      "const first = excludeBlindReviewAttempts(client.from('attempts').select('id'));",
+    ].join('\n');
+    expect(unfilteredLines(lines, 'src/lib/drillHistory.ts')).toEqual([2]);
+    expect(unfilteredLines(lines, 'src/lib/sectionFreshness.ts')).toEqual([]);
   });
 
   it('exclude blind review rows via the shared attemptsFilter helper on every non-insert query', () => {

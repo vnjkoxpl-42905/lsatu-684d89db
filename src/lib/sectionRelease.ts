@@ -10,6 +10,7 @@
  *   and behave as today.
  */
 import { supabase } from '@/integrations/supabase/client';
+import { NOT_TRAINING_SECTION_FILTER } from '@/lib/trainingSittings';
 import { hasCompletedBlindReview, type SectionReviewRecord } from '@/lib/sectionReviewRecord';
 
 export type ReleaseState = 'sealed' | 'released';
@@ -123,6 +124,12 @@ interface SectionReadScope {
   standalone?: boolean;
   limit?: number;
   completedRuns?: ReadonlySet<string>;
+  /**
+   * Training Sittings are practice, not evidence, so every reader leaves them
+   * out unless it says otherwise. Only the student's section list and the
+   * teacher's view of it opt in, and both label the row.
+   */
+  includeTraining?: boolean;
 }
 
 interface SectionReleaseMetadata {
@@ -144,6 +151,9 @@ export async function readReleasedSectionRows<T extends { id: string }>(
       .eq(scope.column, scope.value);
     if (scope.standalone) {
       metadataQuery = metadataQuery.eq('mode', 'full-section').is('practice_test_run_id', null);
+    }
+    if (!scope.includeTraining) {
+      metadataQuery = metadataQuery.or(NOT_TRAINING_SECTION_FILTER);
     }
     const { data, error } = await metadataQuery
       .order(scope.order, { ascending: scope.order === 'id' })

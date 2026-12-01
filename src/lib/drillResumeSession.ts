@@ -327,6 +327,7 @@ function makeSectionBackup(
     timer_custom_minutes: snapshot.timerCustomMinutes ?? previous?.timer_custom_minutes,
     regulation_answered_qids: snapshot.regulationAnsweredQids ?? previous?.regulation_answered_qids,
     section_events: snapshot.sectionEvents ?? previous?.section_events,
+    training: snapshot.training ?? previous?.training,
     started_at: previous?.started_at ?? time,
     updated_at: time,
   });

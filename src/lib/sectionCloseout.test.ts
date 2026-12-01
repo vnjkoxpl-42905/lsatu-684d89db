@@ -96,6 +96,19 @@ describe('buildCloseoutPayload', () => {
     expect('assignment_id' in buildCloseoutPayload(s)).toBe(false);
     expect(buildCloseoutPayload(s, { assignmentId: 'a-1' }).assignment_id).toBe('a-1');
   });
+
+  it('marks a Training Sitting as training, and nothing else', () => {
+    const training = { ...(s as object), training: { anticipation: true, lineByLine: false } } as never;
+    expect(buildCloseoutPayload(training).mode).toBe('training');
+    expect('mode' in buildCloseoutPayload(s)).toBe(false);
+    const off = { ...(s as object), training: { anticipation: false, lineByLine: false } } as never;
+    expect('mode' in buildCloseoutPayload(off)).toBe(false);
+  });
+
+  it('never sends training with an assignment, which the server rejects', () => {
+    const training = { ...(s as object), training: { anticipation: true, lineByLine: true } } as never;
+    expect('mode' in buildCloseoutPayload(training, { assignmentId: 'a-1' })).toBe(false);
+  });
 });
 
 describe('runStandaloneCloseout', () => {

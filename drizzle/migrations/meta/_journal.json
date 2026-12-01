@@ -393,6 +393,13 @@
       "when": 1796114751427,
       "tag": "0055_section_event_log",
       "breakpoints": true
+    },
+    {
+      "idx": 56,
+      "version": "7",
+      "when": 1796131840870,
+      "tag": "0056_training_sittings",
+      "breakpoints": true
     }
   ]
 }

@@ -1,4 +1,6 @@
 import { recordSectionEvent, type SectionEvent, type SectionEventAction } from '@/lib/sectionEvents';
+import { TRAINING_MODE, toTrainingOptions, type TrainingOptions } from '@/lib/trainingSittings';
+import { ChoicesGate, SentenceRevealBar, revealStimulus } from '@/components/drill/TrainingReveal';
 import { validateHubOriginOrOrdinary } from '@/lib/reviewHubReturn';
 import * as React from "react";
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -431,6 +433,11 @@ function DrillContent() {
   const [selectedAnswer, setSelectedAnswer] = React.useState<string>('');
   const [showSolution, setShowSolution] = React.useState(false);
   const [tutorChatOpen, setTutorChatOpen] = React.useState(false);
+  // Training Sitting reveal state, per question. Neither is saved: a question
+  // with an answer always shows in full, so a reload loses nothing.
+  const [choicesShown, setChoicesShown] = React.useState<ReadonlySet<string>>(() => new Set());
+  const [sentencesShown, setSentencesShown] = React.useState<ReadonlyMap<string, number>>(() => new Map());
+  const choicesHiddenRef = React.useRef(false);
   // The authored LSAT Lab explanation. Distinct from the AI tutor: this shows
   // transcribed source content, the tutor generates. Authored wins when it
   // exists; the tutor is the fallback for questions that have none. It renders
@@ -968,6 +975,16 @@ function DrillContent() {
       let restoredRegulationMark: DrillSession['regulationMark'] | undefined;
       let restoredSectionEvents: SectionEvent[] = [];
       let restoredSectionElapsed = 0;
+      // A Training Sitting is chosen on the setup screen, and a resumed sitting
+      // keeps whatever it was started as. Only an unassigned standalone LR
+      // section can be one, because only its close-out can save 'training'.
+      const trainingAllowed = mode === 'full-section' && isStandaloneSection && !assignmentId
+        && !!baseGenericResumeKey?.startsWith('drill::section::');
+      const launchTraining = trainingAllowed
+        ? toTrainingOptions((state.config as FullSectionConfig | undefined)?.training)
+        : undefined;
+      let resumedSitting = false;
+      let restoredTraining: TrainingOptions | undefined;
 
       // Intro to LR practice sets resume from durable storage, not from the URL.
       // A student who closed the tab, signed out, or moved to another device
@@ -1219,6 +1236,8 @@ function DrillContent() {
         }
         const pendingDeviceBackup = hasPendingSectionDeviceBackup(user.id, activeResumeKey);
         if (isResumableDrillSession(stored)) {
+          resumedSitting = true;
+          restoredTraining = trainingAllowed ? toTrainingOptions(stored?.training) : undefined;
           if (mode === 'full-section' && pendingDeviceBackup) {
             // The newest device copy has not been acknowledged by the account.
             // Keep the student on that exact question until a retry succeeds.
@@ -1282,8 +1301,13 @@ function DrillContent() {
         start: performance.now(),
         resumedMs: Math.max(restoredSectionElapsed, restoredSectionEvents.at(-1)?.t ?? 0),
       };
+      const sessionTraining = resumedSitting ? restoredTraining : launchTraining;
+      if (resumedSitting && launchTraining && !restoredTraining) {
+        toast.info('You already had this section open. It continues as a regular section.');
+      }
       setSession({
         mode,
+        ...(sessionTraining ? { training: sessionTraining } : {}),
         regulationMark: restoredRegulationMark,
         fullSectionConfig: mode === 'full-section' ? (state.config as FullSectionConfig) : undefined,
         typeDrillConfig: (mode === 'type-drill' || mode === 'natural-drill') ? (state.config as TypeDrillConfig) : undefined,
@@ -1422,6 +1446,7 @@ function DrillContent() {
         timerMode: source.fullSectionConfig?.timer.mode,
         timerCustomMinutes: source.fullSectionConfig?.timer.customMinutes,
         regulationAnsweredQids: source.regulationMark?.answeredQids,
+        ...(source.training ? { training: source.training } : {}),
         sectionEvents: source.mode === 'full-section' && isStandaloneSection && sectionEventsRef.current.length
           ? (includeSectionEvents ? [...sectionEventsRef.current] : [])
           : undefined,
@@ -3554,7 +3579,8 @@ function DrillContent() {
         if (reply.conflict) {
           toast.info('This section was already submitted from another tab. Showing the saved result.');
         }
-        if (!assignmentId) void emailSectionReport(reply.historyId);
+        // A Training Sitting is practice: no section report email.
+        if (!assignmentId && !updatedSession.training) void emailSectionReport(reply.historyId);
         if (reply.status === 'replayed') {
           navigate(`/review/section/${encodeURIComponent(reply.historyId)}`, { replace: true });
           return;
@@ -3698,6 +3724,8 @@ function DrillContent() {
       // Number keys 1-5 for selecting A-E
       else if (['1', '2', '3', '4', '5'].includes(e.key)) {
         e.preventDefault();
+        // Predict first: no choice can be picked before the choices are shown.
+        if (choicesHiddenRef.current) return;
         const answerKeys = Object.keys(currentQuestion.answerChoices);
         const answerIndex = parseInt(e.key) - 1;
         if (answerIndex < answerKeys.length) {
@@ -4034,7 +4062,7 @@ function DrillContent() {
           level: question.difficulty,
           correct: result.correct,
           time_ms: result.brTimeMs,
-          mode: session.mode,
+          mode: session.training ? TRAINING_MODE : session.mode,
           br_marked: brMarked.has(result.qid),
           pre_answer: result.preAnswer,
           br_selected: true,
@@ -5852,10 +5880,21 @@ function DrillContent() {
                 <div className="p-6 sm:p-8">
                   {currentQuestion.stimulus && (() => {
                     const fullText = normalizeText(currentQuestion.stimulus);
+                    // One sentence at a time: the stimulus is shown up to the
+                    // last revealed sentence. An answered question shows it all.
+                    const { visibleText, shown, total } = revealStimulus(
+                      fullText,
+                      !!session?.training?.lineByLine,
+                      !!selectedAnswer,
+                      sentencesShown.get(currentQuestion.qid),
+                    );
+                    const revealTo = (count: number) =>
+                      setSentencesShown((prev) => new Map(prev).set(currentQuestion.qid, count));
                     const stimulusHighlights = questionHighlights
                       .highlightsFor(currentQuestion.qid)
-                      .filter(h => h.section === 'stimulus');
+                      .filter(h => h.section === 'stimulus' && h.end <= visibleText.length);
                     return (
+                      <>
                       <div
                         className={cn(
                           "prose prose-lg max-w-none",
@@ -5864,17 +5903,20 @@ function DrillContent() {
                         )}
                         onMouseUp={(e) =>
                           handleTextSelection([
-                            { section: 'stimulus', container: e.currentTarget, source: fullText },
+                            { section: 'stimulus', container: e.currentTarget, source: visibleText },
                           ])
                         }
+                        aria-live={total ? 'polite' : undefined}
                       >
                         <HighlightedText
-                          text={fullText}
+                          text={visibleText}
                           highlights={stimulusHighlights}
                           onHighlightClick={handleHighlightClick}
                           eraserMode={highlightMode === 'erase'}
                         />
                       </div>
+                      <SentenceRevealBar shown={shown} total={total} onReveal={revealTo} />
+                      </>
                     );
                   })()}
 
@@ -5914,7 +5956,21 @@ function DrillContent() {
                 </div>
 
                 {/* Answer choices */}
-                {tutorChatOpen ? (
+                {(() => {
+                  // Predict first: the choices wait behind one button until
+                  // the student asks for them. An answered question shows them.
+                  const hidden = !!session?.training?.anticipation && !selectedAnswer
+                    && !choicesShown.has(currentQuestion.qid);
+                  choicesHiddenRef.current = hidden;
+                  return hidden;
+                })() ? (
+                  <ChoicesGate
+                    onShow={() => {
+                      choicesHiddenRef.current = false;
+                      setChoicesShown((prev) => new Set(prev).add(currentQuestion.qid));
+                    }}
+                  />
+                ) : tutorChatOpen ? (
                   <div className="space-y-0">
                     {(() => {
                       const { before, selected, after } = getAnswerGroups();

@@ -19,6 +19,7 @@
  */
 
 import type { SectionEvent } from '@/lib/sectionEvents';
+import type { TrainingOptions } from '@/lib/trainingSittings';
 import { getPersistence } from '@/bootcamps/main-conclusion/persistence/factory';
 import { TABLES, PracticeSession, type PracticeSessionAttempt } from '@/bootcamps/main-conclusion/persistence/records';
 import { now } from '@/bootcamps/main-conclusion/lib/ids';
@@ -152,6 +153,8 @@ export interface PracticeSessionSnapshot {
   /** Answers that were already down when the clock ran out, if it did. */
   regulationAnsweredQids?: string[];
   sectionEvents?: SectionEvent[];
+  /** Reveal aids of a Training Sitting. */
+  training?: TrainingOptions;
 }
 
 /**
@@ -256,6 +259,7 @@ export async function savePracticeSessionSnapshot(
       regulation_answered_qids:
         snapshot.regulationAnsweredQids ?? existing?.regulation_answered_qids,
       section_events: snapshot.sectionEvents ?? existing?.section_events,
+      training: snapshot.training ?? existing?.training,
       started_at: existing?.started_at ?? now(),
       updated_at: now(),
     });
@@ -298,6 +302,7 @@ export async function completePracticeSession(
       regulation_answered_qids:
         snapshot.regulationAnsweredQids ?? existing?.regulation_answered_qids,
       section_events: snapshot.sectionEvents ?? existing?.section_events,
+      training: snapshot.training ?? existing?.training,
       started_at: existing?.started_at ?? now(),
       updated_at: now(),
     });

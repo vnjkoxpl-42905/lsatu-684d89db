@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { excludeBlindReviewAttempts } from "@/lib/attemptsFilter";
+import { excludeUncountedAttempts } from "@/lib/attemptsFilter";
 import { useClassId } from "@/hooks/useClassId";
 import { questionBank } from "@/lib/questionLoader";
 import { localDayISO } from "@/lib/localDate";
@@ -40,7 +40,7 @@ export function useStudentAnalytics(): StudentAnalyticsResult {
     enabled: !!classId,
     queryFn: async () => {
       const [attemptsRes, profileRes, todayRes] = await Promise.all([
-        excludeBlindReviewAttempts(
+        excludeUncountedAttempts(
           supabase
             .from("attempts")
             .select("qid, qtype, level, correct, mode, time_ms, timestamp_iso"),

@@ -21,6 +21,8 @@ vi.mock('@/integrations/supabase/client', () => ({
           return chain;
         },
         not: () => chain,
+        neq: () => chain,
+        or: () => chain,
         contains: () => chain,
         then: (resolve: (value: unknown) => unknown) => Promise.resolve({
           data: table === 'section_history' ? state.sectionRows.filter(row => ids.includes(String(row.id)))

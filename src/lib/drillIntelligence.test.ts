@@ -13,6 +13,7 @@ vi.mock('@/integrations/supabase/client', () => ({
       const b: any = {
         select: () => b,
         not: () => b,
+        neq: () => b,
         eq: () => b,
         order: () => b,
         limit: () => Promise.resolve({ data: attemptsData, error: attemptsError }),

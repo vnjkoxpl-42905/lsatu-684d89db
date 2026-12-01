@@ -1,5 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
-import { excludeBlindReviewAttempts } from '@/lib/attemptsFilter';
+import { excludeUncountedAttempts } from '@/lib/attemptsFilter';
 import { isPracticeTestRunComplete, readReleasedSectionRows } from '@/lib/sectionRelease';
 import { fetchSectionReviewRecords, hasCompletedBlindReview, type SectionReviewRecord } from '@/lib/sectionReviewRecord';
 import { parseOwnedDrillRun, type StandaloneDrillRun } from "@/lib/drillRunLedger";
@@ -73,7 +73,7 @@ export interface StudentPractice {
 /** A student's id in LSAT U is profiles.class_id, which is their auth user id. */
 export async function loadStudentPractice(studentId: string): Promise<StudentPractice> {
   const [attempts, practiceTests, drills] = await Promise.all([
-    excludeBlindReviewAttempts(
+    excludeUncountedAttempts(
       supabase.from("attempts")
         .select("qid,pt,section,qnum,qtype,level,mode,selected_answer,correct,time_ms,timestamp_iso,br_answer,br_outcome"),
     )
