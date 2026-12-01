@@ -128,6 +128,17 @@ describe('SectionReport', () => {
     mockToast.info.mockReset();
   });
 
+  it('omits replay and its availability line from a sealed assigned report', async () => {
+    mockFetchOwnedSectionReport.mockResolvedValue({
+      state: 'sealed', reason: 'blind-review', id: 'hist-1', pt: 130, section: 2,
+      completedAt: '2026-12-01T10:00:00Z', questionQids: [baseRow.questions[0].qid],
+    });
+    render(<MemoryRouter><SectionReport historyId="hist-1" onBack={vi.fn()} /></MemoryRouter>);
+    expect(await screen.findByText('Section complete')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Replay' })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Replay is available/)).not.toBeInTheDocument();
+  });
+
   it('shows score, explicit no prediction saved, first-pass diagnosis label, overtime split, and Do blind review', async () => {
     mockFetchOwnedSectionReport.mockResolvedValue({ state: 'released', row: baseRow });
     render(
@@ -199,6 +210,26 @@ describe('SectionReport', () => {
     expect(screen.getByText(/You guessed 22/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Do blind review' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Open review walk' })).toHaveClass(primaryReviewFill);
+  });
+
+  it('shows replay for a recorded Training Sitting and nothing for a null log', async () => {
+    const eventsJson = [
+      { t: 0, k: 'visit', q: baseRow.questions[0].qid },
+      { t: 3000, k: 'pick', q: baseRow.questions[0].qid, v: 'B' },
+    ];
+    mockFetchOwnedSectionReport.mockResolvedValueOnce({
+      state: 'released',
+      row: { ...baseRow, mode: 'training', eventsJson },
+    });
+    const { unmount } = render(<MemoryRouter><SectionReport historyId="hist-1" onBack={vi.fn()} /></MemoryRouter>);
+    expect(await screen.findByRole('button', { name: 'Replay' })).toBeEnabled();
+    unmount();
+
+    mockFetchOwnedSectionReport.mockResolvedValueOnce({ state: 'released', row: { ...baseRow, eventsJson: null } });
+    render(<MemoryRouter><SectionReport historyId="hist-1" onBack={vi.fn()} /></MemoryRouter>);
+    expect(await screen.findByText(/At time:/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Replay' })).not.toBeInTheDocument();
+    expect(screen.queryByText(/replay/i)).not.toBeInTheDocument();
   });
 
   it('hides score, first answers, and credited answers for a sealed assigned section', async () => {

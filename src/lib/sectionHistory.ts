@@ -69,6 +69,8 @@ export interface SectionHistoryRow {
   /** Blind review answers from the review record, when one was completed. */
   brResults?: SectionReviewRecord['brResults'];
   completedAt: string;
+  /** Loaded by the owner-scoped report reader only, after release. */
+  eventsJson?: unknown;
 }
 
 /** Did this row keep its question-by-question record? */
@@ -277,7 +279,9 @@ export async function fetchOwnedSectionReport(
   if (fullError) throw fullError;
   if (!data) return { state: 'not-found' };
 
-  const merged = applySavedReview(toHistoryRow(data as Record<string, any>), record);
+  const raw = data as Record<string, any>;
+  const merged = applySavedReview(toHistoryRow(raw), record);
+  merged.eventsJson = raw.events_json ?? null;
 
   return { state: 'released', row: merged };
 }

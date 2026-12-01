@@ -90,6 +90,7 @@ function TestTakerBars({ percentages }: { percentages?: Record<string, number> }
 
 export interface SectionReportViewProps {
   popularity?: PopularityMap;
+  replay?: React.ReactNode;
   data: SectionReportData;
   onBack: () => void;
   backLabel?: string;
@@ -193,6 +194,7 @@ export function SealedSectionReportView({
 export function SectionReportView({
   data,
   popularity,
+  replay,
   onBack,
   backLabel = 'Back to Home',
   onReviewSection,
@@ -338,6 +340,7 @@ export function SectionReportView({
           </Button>
           <h1 className="min-w-0 font-serif text-xl font-semibold sm:text-2xl">{heading}</h1>
           <div className="flex flex-wrap items-center gap-2">
+            {replay}
             {canStartBlindReview && (
               <Button size="sm" className={reviewActionClass} onClick={onStartBlindReview}>
                 Do blind review
