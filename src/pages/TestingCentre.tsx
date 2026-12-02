@@ -59,6 +59,7 @@ import { practiceTestPath } from "@/lib/practiceTestRunner";
 import { PracticeExamsNav } from "./PracticeExamsNav";
 import { listPracticeSectionAttempts, type PracticeSectionAttempt } from "@/lib/practiceSectionAttempts";
 import { newSectionStartIntent } from "@/lib/timedSectionAdoption";
+import { readTrainingRetake } from "@/lib/trainingSittings";
 import "./testing-centre.css";
 
 type Door = null | "section" | "test";
@@ -498,6 +499,7 @@ export default function TestingCentre() {
   // An assigned-only student has one door: the sittings they were given. The
   // section door runs through Drill, which is a switch they do not have.
   const view = searchParams.get("view");
+  const retake = React.useMemo(() => readTrainingRetake(searchParams), [searchParams]);
   const requestedDoor: Door = assignedOnly || selectedPt || view === "test" ? "test" : view === "section" ? "section" : null;
   const [door, setDoor] = React.useState<Door>(requestedDoor);
   React.useEffect(() => {
@@ -601,7 +603,7 @@ export default function TestingCentre() {
     }
   };
 
-  const [selection, setSelection] = React.useState<"specific" | "random" | null>(null);
+  const [selection, setSelection] = React.useState<"specific" | "random" | null>(() => (retake ? "specific" : null));
   const [randomPt, setRandomPt] = React.useState<number | null>(null);
   const [dialogHost, setDialogHost] = React.useState<HTMLDivElement | null>(null);
   const launchButton = React.useRef<HTMLButtonElement | null>(null);
@@ -736,6 +738,7 @@ export default function TestingCentre() {
                       hideStatus
                       ownerId={user?.id}
                       randomizeOnOpen={selection === "random"}
+                      initialSection={selection === "specific" ? retake ?? undefined : undefined}
                       onStartSection={(config) =>
                         navigate("/drill", {
                           state: {

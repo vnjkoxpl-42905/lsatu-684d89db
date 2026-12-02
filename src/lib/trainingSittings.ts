@@ -73,3 +73,20 @@ export function sentenceEnds(text: string): number[] {
   if (ends.at(-1) !== text.length) ends.push(text.length);
   return ends.filter((end, i) => end > 0 && end !== ends[i - 1]);
 }
+
+/**
+ * Start over on a Training Sitting goes back to the LR section setup screen
+ * with the same section chosen, so the student picks the aids again. The saved
+ * row does not record which aids were on (decided by Joshua, 2026-12-01).
+ */
+export function trainingRetakeSetupPath(pt: number, section: number): string {
+  return `/practice/exams?view=section&retakePt=${pt}&retakeSection=${section}`;
+}
+
+/** Reads the section that trainingRetakeSetupPath preselects, if any. */
+export function readTrainingRetake(params: URLSearchParams): { pt: number; section: number } | null {
+  if (params.get('view') !== 'section') return null;
+  const pt = Number(params.get('retakePt'));
+  const section = Number(params.get('retakeSection'));
+  return Number.isSafeInteger(pt) && pt > 0 && Number.isSafeInteger(section) && section > 0 ? { pt, section } : null;
+}

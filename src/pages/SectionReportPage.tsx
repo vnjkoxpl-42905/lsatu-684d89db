@@ -22,7 +22,7 @@ import { EnhancedBlindReview } from '@/components/drill/EnhancedBlindReview';
 import { recommend } from '@/lib/blindReviewRecommendations';
 import { sectionReleaseState } from '@/lib/sectionRelease';
 import type { BlindReviewResult, DrillSession } from '@/types/drill';
-import { isTrainingMode } from '@/lib/trainingSittings';
+import { isTrainingMode, trainingRetakeSetupPath } from '@/lib/trainingSittings';
 
 type BrContext = {
   historyId: string;
@@ -356,16 +356,15 @@ function SectionReportSession({ historyId, userId }: { historyId?: string; userI
           }}
           onStartOver={async (row) => {
             if (!userId || startingOver.current) return;
+            // The saved row does not record which aids were on, so a Training
+            // Sitting goes back to setup, where the student picks them again.
+            if (isTrainingMode(row.mode)) {
+              navigate(trainingRetakeSetupPath(row.pt, row.section));
+              return;
+            }
             startingOver.current = true;
             try {
-              // A Training Sitting retakes as training, on the legacy runner. The
-              // saved row does not record which aids were on, so both are.
-              const launch = launchDrill({
-                kind: 'section',
-                pt: row.pt,
-                section: row.section,
-                ...(isTrainingMode(row.mode) ? { training: { anticipation: true, lineByLine: true } } : {}),
-              });
+              const launch = launchDrill({ kind: 'section', pt: row.pt, section: row.section });
               const intent = row.clientSittingId
                 ? `restart=1&gen=${await fetchSectionSittingGeneration(userId, row.clientSittingId)}`
                 : 'historicalRetake=1';

@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { PracticeSession } from '@/bootcamps/main-conclusion/persistence/records';
-import { isTrainingMode, isTrainingSitting, sentenceEnds, toTrainingOptions, trainingLinkValue } from './trainingSittings';
+import {
+  isTrainingMode, isTrainingSitting, readTrainingRetake, sentenceEnds, toTrainingOptions, trainingLinkValue,
+  trainingRetakeSetupPath,
+} from './trainingSittings';
 
 const slices = (text: string) => {
   const ends = sentenceEnds(text);
@@ -85,5 +88,22 @@ describe('the resume row', () => {
     expect(PracticeSession.parse(base).training).toBeUndefined();
     expect(PracticeSession.parse({ ...base, training: { anticipation: false, lineByLine: false } }).training).toBeUndefined();
     expect(PracticeSession.parse({ ...base, training: 'on' }).training).toBeUndefined();
+  });
+});
+
+describe('training retake setup path', () => {
+  it('opens the LR section setup on the same section, and reads it back', () => {
+    const path = trainingRetakeSetupPath(140, 1);
+    expect(path).toBe('/practice/exams?view=section&retakePt=140&retakeSection=1');
+    expect(readTrainingRetake(new URL(path, 'https://x.test').searchParams)).toEqual({ pt: 140, section: 1 });
+  });
+
+  it('ignores a retake outside the section view or with a malformed section', () => {
+    const read = (query: string) => readTrainingRetake(new URLSearchParams(query));
+    expect(read('view=test&retakePt=140&retakeSection=1')).toBeNull();
+    expect(read('view=section&retakePt=140')).toBeNull();
+    expect(read('view=section&retakePt=0&retakeSection=1')).toBeNull();
+    expect(read('view=section&retakePt=1.5&retakeSection=1')).toBeNull();
+    expect(read('view=section&retakePt=abc&retakeSection=1')).toBeNull();
   });
 });
