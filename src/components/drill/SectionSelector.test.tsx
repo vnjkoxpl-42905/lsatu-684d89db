@@ -258,6 +258,14 @@ describe('SectionSelector', () => {
     expect(sections).toEqual(['Section 1', 'Section 3']);
   });
 
+  it('opens on a preselected LR section, such as a training retake', async () => {
+    const onStartSection = vi.fn();
+    renderSelector({ onStartSection, hideStatus: true, initialSection: { pt: 130, section: 3 } });
+    expect(await screen.findByRole('combobox', { name: /PREPTEST/i })).toHaveTextContent('PrepTest 130');
+    expect(screen.queryByText(/Select a section/)).toBeNull();
+    expect(screen.getByText(/^\d+ questions$/)).toBeInTheDocument();
+  });
+
   it('promises nothing before a section is chosen', async () => {
     renderSelector();
     await screen.findByText(/Select a PrepTest/);

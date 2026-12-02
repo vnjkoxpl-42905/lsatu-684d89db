@@ -1,5 +1,5 @@
 import { recordSectionEvent, type SectionEvent, type SectionEventAction } from '@/lib/sectionEvents';
-import { TRAINING_MODE, toTrainingOptions, type TrainingOptions } from '@/lib/trainingSittings';
+import { TRAINING_MODE, toTrainingOptions, trainingRetakeSetupPath, type TrainingOptions } from '@/lib/trainingSittings';
 import { ChoicesGate, SentenceRevealBar, revealStimulus } from '@/components/drill/TrainingReveal';
 import { validateHubOriginOrOrdinary } from '@/lib/reviewHubReturn';
 import * as React from "react";
@@ -4292,7 +4292,9 @@ function DrillContent() {
           }
           onStartOver={
             !assignmentId && !ptRun && isStandaloneSection
-              ? handleStartOver
+              ? session.training && session.fullSectionConfig
+                ? () => navigate(trainingRetakeSetupPath(session.fullSectionConfig!.pt, session.fullSectionConfig!.section))
+                : handleStartOver
               : undefined
           }
           onBack={() => navigate(drillReturnTo || '/classroom')}

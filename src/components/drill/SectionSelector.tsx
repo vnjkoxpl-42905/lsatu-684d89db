@@ -60,6 +60,8 @@ interface SectionSelectorProps {
   initialKind?: SectionKind;
   /** Optional initial timing state for testing or pre-selected pace. */
   initialTiming?: SectionTiming;
+  /** An LR section to open with already chosen, such as a training retake. */
+  initialSection?: { pt: number; section: number };
   onCancel: () => void;
 }
 
@@ -72,12 +74,14 @@ export function SectionSelector({
   randomizeOnOpen = false,
   initialKind = 'lr',
   initialTiming,
+  initialSection,
   onCancel,
 }: SectionSelectorProps) {
   const { settings, profileTimingStatus } = useUserSettings();
   const [kind, setKind] = useState<SectionKind>(initialKind);
-  const [selectedPT, setSelectedPT] = useState<number | null>(null);
-  const [selectedSection, setSelectedSection] = useState<number | null>(null);
+  const preselected = initialKind === 'lr' ? initialSection : undefined;
+  const [selectedPT, setSelectedPT] = useState<number | null>(preselected?.pt ?? null);
+  const [selectedSection, setSelectedSection] = useState<number | null>(preselected?.section ?? null);
   const [selectedTiming, setTiming] = useState<SectionTiming>(() => initialTiming ?? (settings.defaultTimingMode === 'unlimited' ? { mode: 'unlimited' } : STANDARD_TIMING));
   const profileBaseMinutes =
     settings.defaultTimingMode === '52.5' ? 52.5 : settings.defaultTimingMode === '70' ? 70 : 35;

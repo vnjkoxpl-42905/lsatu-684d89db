@@ -122,7 +122,9 @@ vi.mock("@/features/rc/lib/rcBank", () => ({
 }));
 
 vi.mock("@/components/drill/SectionSelector", () => ({
-  SectionSelector: () => <div data-testid="section-selector" />,
+  SectionSelector: ({ initialSection }: { initialSection?: { pt: number; section: number } }) => (
+    <div data-testid="section-selector" data-initial-section={initialSection ? `${initialSection.pt}.${initialSection.section}` : ""} />
+  ),
 }));
 
 /**
@@ -138,11 +140,11 @@ beforeAll(() => {
   proto.scrollIntoView = () => undefined;
 });
 
-const renderPage = () => {
+const renderPage = (path = "/") => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const ui = () => (
     <QueryClientProvider client={client}>
-      <MemoryRouter>
+      <MemoryRouter initialEntries={[path]}>
         <TestingCentre />
       </MemoryRouter>
     </QueryClientProvider>
@@ -210,6 +212,18 @@ describe("Testing Centre", () => {
       expect(begin.hasAttribute("aria-describedby")).toBe(false);
       expect(screen.queryByText(/Choose a PrepTest above to begin/)).toBeNull();
     });
+  });
+
+  it("opens a training retake on the section setup with that section chosen", () => {
+    renderPage("/practice/exams?view=section&retakePt=140&retakeSection=1");
+    expect(screen.queryByRole("button", { name: "Let me choose for you" })).toBeNull();
+    expect(screen.getByTestId("section-selector")).toHaveAttribute("data-initial-section", "140.1");
+  });
+
+  it("chooses nothing for the student on an ordinary section setup", () => {
+    renderPage("/practice/exams?view=section");
+    fireEvent.click(screen.getByRole("button", { name: "Pick a PrepTest and section" }));
+    expect(screen.getByTestId("section-selector")).toHaveAttribute("data-initial-section", "");
   });
 
   it("offers exactly two doors", () => {
