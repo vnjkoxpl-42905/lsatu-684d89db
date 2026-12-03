@@ -1,9 +1,14 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
 import { OpeningCourseContent } from './OpeningCourseContent';
 import { DrillOneEntry } from './DrillOneExperience';
 import { CourseProgressProvider, type CourseProgressStore } from '../courseProgress';
+
+// These tests click through whole 24-question drills with real components.
+// Each step is cheap; the walkthroughs are long, and under the full parallel
+// suite they ran past the 15s default (and one past 60s). Slow, not stuck.
+vi.setConfig({ testTimeout: 120_000 });
 
 afterEach(cleanup);
 

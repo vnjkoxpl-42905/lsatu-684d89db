@@ -6,6 +6,11 @@ import { OpeningMixedDrill, openingDiagramItems } from './OpeningMixedDrill';
 import { completeConditionItems, equivalenceItems, transferItems, confirmationItemsByError, obligationConfirmationItem } from '../content/mixedDrillItems';
 import { mixedFamilyItems } from './MixedFamilyPractice';
 
+// These tests click through whole 24-question drills with real components.
+// Each step is cheap; the walkthroughs are long, and under the full parallel
+// suite they ran past the 15s default (and one past 60s). Slow, not stuck.
+vi.setConfig({ testTimeout: 120_000 });
+
 // Real event-loop turns let the worker receive runner acknowledgements during long UI traversals.
 beforeEach(async () => { await yieldToWorker(); });
 afterEach(async () => { cleanup(); vi.restoreAllMocks(); await yieldToWorker(); });
@@ -126,7 +131,7 @@ it('freezes first checks and treats a repaired fresh answer differently from an 
   expect(active().getByLabelText('Your diagram')).toHaveValue(`${mixedFamilyItems[0].left} → ${mixedFamilyItems[0].right}`);
   expect(active().getByLabelText('Read it in English')).toHaveValue(mixedFamilyItems[0].readback);
   expect(active().getByText(`Read it back: ${mixedFamilyItems[0].readback}`)).toBeVisible();
-}, 60000);
+});
 
 it('groups a wrong role choice with a new direction question instead of a qualification question', async () => {
   renderPractice();
@@ -190,7 +195,7 @@ it('offers review directly when no first-attempt errors need a fresh case', asyn
   next();
   expect(screen.getByRole('heading', { name: 'Review your practice' })).toBeVisible();
   expect(screen.queryByRole('heading', { name: 'How the new sentences went' })).toBeNull();
-}, 60000);
+});
 
 it('returns focus to the first answer when an incorrect choice is retried', async () => {
   renderPractice();

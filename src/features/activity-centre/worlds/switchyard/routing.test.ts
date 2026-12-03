@@ -46,7 +46,8 @@ describe("parseRouting", () => {
     // the plain prompt and the authored answers, which are correct -- and the
     // count is asserted so a second refusal cannot appear unnoticed.
     const unroutable = conditional.items.filter((i) => !parseRouting(i.credited_answers[0]));
-    expect(unroutable.map((i) => i.order)).toEqual([62]);
+    // Item 48 joined 62 when its credited answers became full biconditionals.
+    expect(unroutable.map((i) => i.order)).toEqual([48, 62]);
   });
 
   it("refuses a sentence carrying two conditionals rather than guessing its clauses", () => {
