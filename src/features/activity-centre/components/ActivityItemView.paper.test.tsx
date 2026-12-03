@@ -25,7 +25,7 @@ const item: ActivityItem = {
 describe("the paper-first conditional response", () => {
   beforeEach(() => invoke.mockReset());
 
-  it("requires paper work before revealing exactly five diagrams", () => {
+  it("requires paper work before revealing exactly four diagram pairs", () => {
     render(
       <ActivityItemView
         item={item}
@@ -40,9 +40,9 @@ describe("the paper-first conditional response", () => {
 
     expect(screen.queryAllByRole("radio")).toHaveLength(0);
     fireEvent.click(screen.getByRole("button", { name: "I’ve diagrammed it" }));
-    expect(screen.getAllByRole("radio")).toHaveLength(5);
+    expect(screen.getAllByRole("radio")).toHaveLength(4);
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
-    expect(screen.getAllByRole("img", { name: /^Not:/ }).length).toBeGreaterThan(0);
+    expect(screen.getAllByRole("img", { name: /^not / }).length).toBeGreaterThan(0);
     expect(screen.queryByText("NOT")).not.toBeInTheDocument();
   });
 
@@ -80,7 +80,7 @@ describe("the paper-first conditional response", () => {
 
   it("gives rule-specific retry feedback for a wrong route without calling the Coach", async () => {
     const choices = buildPaperDiagramChoices(item.credited_answers, item.order);
-    const wrongIndex = choices.findIndex((choice) => choice.id === "reversal");
+    const wrongIndex = choices.findIndex((choice) => choice.id === "paired-translation-only");
     const onResolved = vi.fn();
     render(
       <ActivityItemView
@@ -98,7 +98,7 @@ describe("the paper-first conditional response", () => {
     fireEvent.click(screen.getAllByRole("radio")[wrongIndex]);
     fireEvent.click(screen.getByRole("button", { name: "Check my diagram" }));
 
-    expect(await screen.findByText(/runs the arrow backwards/i)).toBeInTheDocument();
+    expect(await screen.findByText(/the contrapositive does not/i)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
     expect(onResolved).not.toHaveBeenCalled();
     expect(invoke).not.toHaveBeenCalled();

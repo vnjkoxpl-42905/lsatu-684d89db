@@ -277,3 +277,15 @@ it('counts unread work without treating incomplete work as unread', async () => 
  try {await renderShell('/my-work/to-do');expect(within(rail()).getByRole('button',{name:/My Work.*1.*unread notes and assignments/})).toBeInTheDocument();}
  finally {unreadFeed.rows=[];}
 });
+
+// Moved here from StudentDestination on 2026-11-17: the exam sub-row lives in
+// the sidebar's Testing Centre menu now.
+it("opens the Testing Centre menu on an exam detail page and marks All Exams current", async () => {
+  await renderShell("/practice/exams/101");
+  const allExams = within(rail()).getByRole("button", { name: "All Exams" });
+  expect(allExams).toHaveAttribute("aria-current", "page");
+  const attempts = within(rail()).getByRole("button", { name: "Attempts" });
+  expect(attempts).not.toHaveAttribute("aria-current");
+  fireEvent.click(attempts);
+  await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent("/practice/exams/attempts"));
+});
