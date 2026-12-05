@@ -3142,6 +3142,22 @@ export type Database = {
           },
         ]
       }
+      keyword_workbook_content: {
+        Row: {
+          payload: NonNullable<Json>
+          singleton: boolean
+        }
+        ComputedFields: never
+        Insert: {
+          payload: NonNullable<Json>
+          singleton?: boolean
+        }
+        Update: {
+          payload?: NonNullable<Json>
+          singleton?: boolean
+        }
+        Relationships: []
+      }
       lr_answer_choices: {
         Row: {
           choice_text: string
@@ -8403,6 +8419,8 @@ export type Database = {
           completed_at: string | null
           data: NonNullable<Json>
           id: string
+          last_request_id: string | null
+          revision: number
           total: number
           updated_at: string
           user_id: string
@@ -8414,6 +8432,8 @@ export type Database = {
           completed_at?: string | null
           data?: NonNullable<Json>
           id?: string
+          last_request_id?: string | null
+          revision?: number
           total?: number
           updated_at?: string
           user_id: string
@@ -8424,6 +8444,8 @@ export type Database = {
           completed_at?: string | null
           data?: NonNullable<Json>
           id?: string
+          last_request_id?: string | null
+          revision?: number
           total?: number
           updated_at?: string
           user_id?: string
@@ -9135,6 +9157,10 @@ export type Database = {
       bump_booking_hit: {
         Args: { _action: string; _ip_hash: string; _slug: string }
         Returns: number
+      }
+      can_open_keyword_workbook: {
+        Args: { p_assignment_id: string; p_preview: boolean }
+        Returns: boolean
       }
       can_sit_practice_test: {
         Args: { _pt: number; _user: string }
@@ -9864,6 +9890,14 @@ export type Database = {
           url: string
         }[]
       }
+      get_keyword_workbook_content: {
+        Args: { p_assignment_id: string; p_preview: boolean }
+        Returns: Json
+      }
+      get_keyword_workbook_teacher_prompts: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       get_latest_messages: {
         Args: { conv_ids: string[] }
         Returns: {
@@ -10060,6 +10094,10 @@ export type Database = {
         Args: { _conv_id: string; _user_id: string }
         Returns: boolean
       }
+      is_keyword_workbook_drill: {
+        Args: { p_drill_id: string }
+        Returns: boolean
+      }
       is_single_session_slot_bookable: {
         Args: { _event_slug?: string; _now?: string; _start_at: string }
         Returns: boolean
@@ -10078,6 +10116,10 @@ export type Database = {
           stimulus_count: number
           title: string
         }[]
+      }
+      load_keyword_workbook_progress: {
+        Args: { p_assignment_id: string }
+        Returns: Json
       }
       manage_booking_pass: {
         Args: {
@@ -10669,6 +10711,15 @@ export type Database = {
           student_id: string
           student_name: string
         }[]
+      }
+      save_keyword_workbook_progress: {
+        Args: {
+          p_assignment_id: string
+          p_data: Json
+          p_request_id: string
+          p_revision: number
+        }
+        Returns: Json
       }
       save_rc_recall_passage_progress: {
         Args: {
