@@ -42,7 +42,7 @@ interface ProgressRow {
 }
 
 /** Resolve the dossier's class_id to the auth user id the progress tables use. */
-function useStudentUserId(classId: string | undefined, actorId: string | undefined) {
+export function useStudentUserId(classId: string | undefined, actorId: string | undefined) {
   return useQuery<string | null>({
     queryKey: ['dossier-student-user-id', classId, actorId],
     enabled: !!classId && !!actorId,

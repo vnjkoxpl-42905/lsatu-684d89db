@@ -9,7 +9,7 @@ import { MAIN_CONCLUSION_PRACTICE_POOLS } from '@/bootcamps/main-conclusion/data
 
 describe('guidedDrillHtmlManifest', () => {
   it('contains one entry for each approved guided drill HTML file', () => {
-    expect(guidedDrillHtmlManifest).toHaveLength(109);
+    expect(guidedDrillHtmlManifest).toHaveLength(110);
     expect(guidedDrillHtmlManifest[0]).toMatchObject({
       order: 1,
       title: 'First Sentence Conclusions',
@@ -23,6 +23,12 @@ describe('guidedDrillHtmlManifest', () => {
       order: 109,
       slug: 'missing-links-sufficient-assumption-mastery',
       mode: 'interactive',
+    });
+    expect(guidedDrillHtmlManifest[109]).toMatchObject({
+      order: 110,
+      slug: 'keyword-extraction-workbook',
+      mode: 'interactive',
+      workbook: 'keyword-extraction',
     });
   });
 
@@ -41,9 +47,9 @@ describe('guidedDrillHtmlManifest', () => {
       );
     }
 
-    expect(orders.size).toBe(109);
-    expect(slugs.size).toBe(109);
-    expect(sourceFiles.size).toBe(109);
+    expect(orders.size).toBe(110);
+    expect(slugs.size).toBe(110);
+    expect(sourceFiles.size).toBe(110);
   });
 
   it('can resolve live guided drill records by slug, title, or source filename', () => {

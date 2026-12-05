@@ -14,7 +14,7 @@ import { LibraryViews, type LibraryItem } from '@/components/teacher/desk/librar
 import { LibraryFilterSelect } from '@/components/teacher/desk/library/LibraryFilterSelect';
 import type { LibraryView } from '@/hooks/useDeskLibraryView';
 import type { AssignWorkSheetItem } from '@/components/teacher/library/AssignWorkSheet';
-import { TEACHER_GUIDED_DRILLS_RETURN_TO } from '@/lib/guidedDrillNavigation';
+import { guidedDrillTeacherOpenPath } from '@/lib/guidedDrillNavigation';
 import { cn, openRoute } from '@/lib/utils';
 
 const REASONING_TYPES = ['Conditional Reasoning', 'Causation', 'Comparative Reasoning'];
@@ -111,7 +111,8 @@ export function DeskLibraryGuidedDrillsSurface({
           <LibraryViews
             view={view}
             items={filtered.map((d): LibraryItem => {
-              const interactive = findGuidedDrillHtmlByDrill(d)?.mode === 'interactive';
+              const entry = findGuidedDrillHtmlByDrill(d);
+              const interactive = entry?.mode === 'interactive';
               const ps = interactive ? null : poolSize(d);
               const need = d.question_count ?? 0;
               const poolBad = !interactive && ps != null && need > 0 && ps < need;
@@ -136,10 +137,10 @@ export function DeskLibraryGuidedDrillsSurface({
                   <>
                     <button
                       type="button"
-                      onClick={() => openRoute(`/guided-drills/${d.slug}?returnTo=${encodeURIComponent(TEACHER_GUIDED_DRILLS_RETURN_TO)}`)}
+                      onClick={() => openRoute(guidedDrillTeacherOpenPath(d.slug))}
                       className="inline-flex items-center gap-1.5 border border-black/15 bg-white/40 px-2.5 py-1 text-xs font-semibold text-black/65 transition hover:border-black/35 hover:text-black"
                     >
-                      <Play className="h-3 w-3" /> Open
+                      <Play className="h-3 w-3" /> {entry?.workbook ? 'Preview workbook' : 'Open'}
                     </button>
                     <button
                       type="button"

@@ -18,6 +18,7 @@ import {
 } from '@/data/guidedDrillHtmlManifest';
 import { GuidedDrillLaunchFrame } from '@/components/drill/GuidedDrillLaunchFrame';
 import { InteractiveGuidedDrillFrame } from '@/components/drill/InteractiveGuidedDrillFrame';
+import { ProtectedKeywordWorkbook } from '@/components/drill/ProtectedKeywordWorkbook';
 import { guidedDrillRunnerMode } from '@/lib/interactiveGuidedDrill';
 import { buildGuidedDrillLaunchHtml } from '@/lib/guidedDrillLaunch';
 import { toast } from 'sonner';
@@ -294,10 +295,10 @@ export default function GuidedDrillStart({
   }, [assignmentId, slug]);
 
   const drill = assignment?.guided_drill ?? directDrill;
-  useLoadedStudentWorkAcknowledgment({sourceTable:'guided_drill_assignments',sourceId:assignment?.id,studentId:assignment?.student_id,ready:!!assignment && !!drill && !loading && !qbLoading});
   const launchPage = React.useMemo(() => (
     findGuidedDrillHtmlByDrill(drill) ?? findGuidedDrillHtmlBySlug(slug)
   ), [drill, slug]);
+  useLoadedStudentWorkAcknowledgment({sourceTable:'guided_drill_assignments',sourceId:assignment?.id,studentId:assignment?.student_id,ready:!launchPage?.workbook && !!assignment && !!drill && !loading && !qbLoading});
 
   // Pool size for the native launch fallback (drills without a curated HTML page).
   const fallbackPoolSize = React.useMemo(() => {
@@ -423,6 +424,21 @@ export default function GuidedDrillStart({
 
   if (loading) {
     return <div className="min-h-screen bg-background text-foreground p-8">Loading...</div>;
+  }
+
+  if (launchPage?.workbook) {
+    return (
+      <ProtectedKeywordWorkbook
+        assignmentId={assignment?.id === assignmentId ? assignmentId ?? null : null}
+        assignmentStatus={assignment?.status ?? null}
+        studentId={assignment?.student_id ?? null}
+        assetPath={launchPage.htmlPath}
+        title={launchPage.title}
+        workbook={launchPage.workbook}
+        preview={!assignmentId && searchParams.get('preview') === '1'}
+        onReturn={handleReturn}
+      />
+    );
   }
 
   if (!drill && !bootcampOverride) {

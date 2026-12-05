@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Keyword Manual | LSAT U</title>
+<link rel="icon" type="image/png" sizes="16x16" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAJcEhZcwAADsMAAA7DAcdvqGQAAAKzSURBVDhPrY5JSJRxHIbjG8vI6mCRIHUIoksbRRFDGJVpptMsTeWe4zKO23zzfSNYWRrRoSI7RBARmQQRBBIkRUReKoxWWkwZ8JBZaGpq5sJ8y/99wymKGTp06IHf7fc8vLNm/S9gTVotdicAeXFEpYWolYgjEmP//gqs1q3ctoxwJBBFcRSyBNRJFPUScPQfIkhJB1KXA3sXUBTHAQELcchC1EucCYij0mSsEwW3u8mdqwhXIuGJJ/wWziz4HaiXEOtEwXQfkbYFcCwl8udT+GYDwV8rDkuRi3WiQNYJcrebsK0D9idReBKAyjmEHEeolsjFOlEI11XCVkvasgjnGooDyRCFC4HSeYQ3PnLCEw+ROxfCngBsTyyJCoRz2mm4L0HYawm7E3RuItwriOxkImcxkZ1IsXcRYFtCpi4lrSuJ9Rv/rBou6sJkXjv1/c00XQ0UjmLCkUXYtxD2DYRtLZCxDkjdSDMlBaY1k/rmAoat6kQkEPIO4HNxiF8LHnMip5XT+y5Acx2n7pBp7CmlkXkQRkYR9bQyhlP9nNxxDKM7mzC4q0WPBB5UTohnvmF0l/Wy1/OW/YUPOZR7G6MHrvOb+zK/uS5yzHmRX+2X+cV+DX3OVvS47xvvsjt+Lrgia9rNmincqxrnI98QX3g/8m1JiF2eNwwdfM5QwRN253WwM/8pX+a/Qkfhe6Pd0zPVVtLXHwk0BoyJMwFdvyCH0VwTxo3qKbRWjrOtYoR3fEO8W/6Fbd4B3vIOihu+YaOlYmT6UtXY4Pmq7+8igQrV/KQo5nhdwNAaFMM8KRs4FdDRFNDQJGs4J4dx1h8WpwOaftKvTTYG9IF6xeg8HDSDkUBuULwoVMWHkqAY8anmVJVian7FMGXFEIpiGopq6rJiTNeo5li1Kvp8qnhdHjSPz7g/AM2L4tAttK4UAAAAAElFTkSuQmCC" />
+<style>
+@font-face { font-family: "Newsreader"; src: url("newsreader-roman.ttf") format("truetype"); font-weight: 200 800; font-style: normal; font-display: swap; }
+@font-face { font-family: "Newsreader"; src: url("newsreader-italic.ttf") format("truetype"); font-weight: 200 800; font-style: italic; font-display: swap; }
+@font-face { font-family: "Manrope"; src: url("manrope.ttf") format("truetype"); font-weight: 200 800; font-display: swap; }
+:root {
+  --ink: #17191c; --ink-2: #3b3f45; --muted: #6a6e74; --rule: #dcdcd6; --page: #fdfdfb; --desk: #f1f1ed;
+  --serif: "Newsreader", Georgia, serif; --sans: "Manrope", system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+html { background: var(--desk); }
+body { margin: 0; color: var(--ink); font-family: var(--serif); font-optical-sizing: auto; -webkit-font-smoothing: antialiased; }
+.bar { max-width: 1080px; margin: 0 auto; padding: 22px 28px; display: flex; justify-content: space-between; align-items: center; font: 500 13px/1 var(--sans); }
+.brand { display: flex; align-items: center; gap: 10px; color: var(--ink); text-decoration: none; }
+.brand span:first-child { display: grid; place-items: center; width: 26px; height: 26px; border: 1px solid var(--ink); border-radius: 50%; font: 400 11px/1 var(--serif); }
+.bar a.back { color: var(--muted); text-decoration: none; }
+.bar a.back:hover { color: var(--ink); }
+
+.sheet { max-width: 1080px; margin: 0 auto 64px; background: var(--page); border: 1px solid var(--rule); box-shadow: 0 1px 0 rgba(0,0,0,.02), 0 24px 60px -30px rgba(20,22,26,.22); display: grid; grid-template-columns: 340px minmax(0, 1fr); }
+.cover { background: var(--ink); color: #f4f4f1; padding: 56px 40px; display: flex; flex-direction: column; justify-content: space-between; min-height: 100%; }
+.cover .kicker { font: 500 12px/1.3 var(--sans); color: #a9acb1; }
+.cover h1 { margin: 18px 0 0; font: 400 54px/0.98 var(--serif); letter-spacing: -0.025em; }
+.cover h1 em { font-style: italic; color: #d9dad6; }
+.cover p { margin: 22px 0 0; font: 400 17px/1.5 var(--serif); color: #c9cbc7; max-width: 24ch; }
+ 
+.body { padding: 56px 64px 48px; }
+.phase { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 24px; padding: 28px 0; border-top: 1px solid var(--rule); }
+.phase:first-child { border-top: 0; padding-top: 0; }
+.phase h2 { margin: 2px 0 0; font: 600 12px/1.4 var(--sans); color: var(--muted); }
+.phase h2 b { display: block; margin-bottom: 6px; font: 400 15px/1 var(--serif); color: var(--ink); font-style: italic; }
+.step { display: grid; grid-template-columns: 2.1em minmax(0, 1fr); gap: 0 14px; align-items: baseline; }
+.step + .step { margin-top: 18px; }
+.n { font: 300 34px/0.9 var(--serif); font-variant-numeric: lining-nums; color: var(--ink); }
+.step p { margin: 0; font: 400 19px/1.55 var(--serif); color: var(--ink-2); }
+.step b { font-weight: 600; color: var(--ink); }
+.pos { display: inline-block; margin-right: 6px; padding: 1px 7px; border: 1px solid var(--rule); border-radius: 999px; font: 600 11px/1.6 var(--sans); color: var(--muted); vertical-align: 2px; }
+
+.trap { margin-top: 12px; background: var(--ink); color: #eeeeea; border-radius: 4px; padding: 28px 32px; display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 24px; }
+.trap h2 { margin: 3px 0 0; font: 600 12px/1.4 var(--sans); color: #a9acb1; }
+.trap p { margin: 0; font: 400 19px/1.55 var(--serif); }
+.foot { margin-top: 28px; display: flex; justify-content: space-between; gap: 16px; font: 500 12px/1.4 var(--sans); color: var(--muted); }
+
+@media (max-width: 860px) {
+  .sheet { grid-template-columns: 1fr; margin: 0 0 40px; border-left: 0; border-right: 0; }
+  .cover { padding: 40px 28px; } .cover h1 { font-size: 44px; }   .body { padding: 36px 24px; }
+  .phase, .trap { grid-template-columns: 1fr; gap: 14px; }
+  .step p, .trap p { font-size: 18px; }
+}
+@media print {
+  html { background: #fff; } .bar { display: none; }
+  .sheet { box-shadow: none; border: 0; margin: 0; }
+}
+</style>
+</head>
+<body>
+<header class="bar">
+  <a class="brand" href="./"><span>LU</span><span>LSAT U</span></a>
+  <a class="back" href="./">Back to the workbook</a>
+</header>
+
+<main class="sheet">
+  <section class="cover">
+    <div>
+      <p class="kicker">Logical Reasoning · Chapter I</p>
+      <h1>The Keyword <em>Manual</em></h1>
+      <p>Seven steps for reading an answer choice word by word, and checking it against the stimulus.</p>
+    </div>
+  </section>
+
+  <section class="body">
+    <div class="phase">
+      <h2><b>Find</b>Pull out the words</h2>
+      <div>
+        <div class="step"><span class="n">1</span><p>Read the answer choice over, <b>extract any keywords</b> that stand out to you.</p></div>
+        <div class="step"><span class="n">2</span><p><b>Think what these keywords mean in a LSAT specific setting.</b></p></div>
+      </div>
+    </div>
+
+    <div class="phase">
+      <h2><b>Test</b>Check each word against the stimulus</h2>
+      <div>
+        <div class="step"><span class="n">3</span><p>If it’s a <b>noun</b>, ask yourself, does this concept appear in the stimulus?</p></div>
+        <div class="step"><span class="n">4</span><p>If it’s a <b>verb</b>, ask yourself, does the author do this in the argument?</p></div>
+        <div class="step"><span class="n">5</span><p>If it’s an <b>adjective/adverb</b>, does it correctly describe the tone or strength of the author’s argument?</p></div>
+      </div>
+    </div>
+
+    <div class="phase">
+      <h2><b>Match</b>Put the answer back together</h2>
+      <div>
+        <div class="step"><span class="n">6</span><p>Read the answer choice again and see if you can <b>match up what the answer is describing with the stimulus’ structure.</b></p></div>
+        <div class="step"><span class="n">7</span><p>Don’t be afraid to go back and forth between the answer choice and the stimulus, the more you practice this skill, the easier it will be.</p></div>
+      </div>
+    </div>
+
+    <aside class="trap">
+      <h2>The trap to watch for</h2>
+      <p>Lastly, a common trick employed by the authors of the test is to have an almost perfect answer with a glaring error, usually due to one single word placed right next to the correct answer, which is worded vaguely. This is a trap to be aware of during practice.</p>
+    </aside>
+
+    <div class="foot">
+      <span>LSAT U · Keyword Extraction</span>
+    </div>
+  </section>
+</main>
+</body>
+</html>

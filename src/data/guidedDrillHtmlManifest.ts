@@ -1,3 +1,5 @@
+import { KEYWORD_WORKBOOK_REQUIRED, KEYWORD_WORKBOOK_SLUG } from './keywordExtractionWorkbook';
+
 export interface GuidedDrillHtmlManifestEntry {
   order: number;
   title: string;
@@ -12,6 +14,11 @@ export interface GuidedDrillHtmlManifestEntry {
    * launch page that starts the native runner.
    */
   mode?: 'launch' | 'interactive';
+  /**
+   * Set when the interactive HTML keeps the student's writing (2026-12-05). The frame then loads
+   * and saves the workbook's state on the student's account (`workbook_progress`), keyed by this id.
+   */
+  workbook?: string;
 }
 
 export const guidedDrillHtmlManifest: GuidedDrillHtmlManifestEntry[] = [
@@ -996,6 +1003,17 @@ export const guidedDrillHtmlManifest: GuidedDrillHtmlManifestEntry[] = [
     time: "20 min",
     questions: 12,
     mode: "interactive",
+  },
+  {
+    order: 110,
+    title: "Keyword Extraction",
+    slug: KEYWORD_WORKBOOK_SLUG,
+    htmlPath: "/guided-drill-html/110_keyword_extraction/index.html",
+    sourceFile: "110_keyword_extraction/index.html",
+    time: "60 min",
+    questions: KEYWORD_WORKBOOK_REQUIRED,
+    mode: "interactive",
+    workbook: "keyword-extraction",
   },
 ];
 
