@@ -5790,6 +5790,16 @@ html:not(.light) .drill-setup-preview {
   border-bottom: 0;
   padding-bottom: 4px;
 }
+/* Outline buttons fill with --background (cream); on the paper sheet they
+   take the paper instead, so nothing on the sheet is cream. */
+.drill-observatory-root .drill-history-workspace button:not(.bg-primary):not(.bg-destructive) {
+  background-color: var(--history-paper);
+  border-color: var(--history-hair);
+}
+.drill-observatory-root .drill-history-workspace button:not(.bg-primary):not(.bg-destructive):hover {
+  background-color: hsl(45 20% 95%);
+  border-color: hsl(60 5% 60%);
+}
 .drill-observatory-root .drill-history-title {
   color: var(--history-ink);
   font-size: 16px;

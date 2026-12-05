@@ -156,12 +156,15 @@ export function RcPager({
 
   return (
     <div className="relative flex flex-wrap items-center gap-3 pb-3">
-      <details ref={overviewRef} className="rc-overview group shrink-0">
+      <details ref={overviewRef} className="rc-overview group shrink-0 basis-full md:basis-auto">
         <summary className="flex h-8 cursor-pointer list-none items-center gap-2 rounded-full border border-slate-400 bg-white px-3 text-[13px] font-medium text-slate-800 transition-colors hover:bg-slate-100 group-open:border-slate-900 group-open:bg-slate-900 group-open:text-white [&::-webkit-details-marker]:hidden">
           <LayoutGrid size={14} aria-hidden />
           Question overview
         </summary>
-        <div className="absolute bottom-full left-0 z-40 mb-2 max-h-[min(28rem,60vh)] w-[min(34rem,calc(100vw-2rem))] overflow-y-auto rounded-lg border border-slate-300 bg-white text-slate-900 shadow-[0_12px_32px_rgba(15,23,42,0.16)]">
+        {/* Phones: a sheet fixed to the bottom of the screen, because the
+            player's frame clips anything positioned inside it at that width.
+            From md up: a panel resting on the pager. */}
+        <div className="fixed inset-x-3 bottom-3 z-50 max-h-[70vh] overflow-y-auto rounded-lg md:absolute md:inset-x-auto md:bottom-full md:left-0 md:z-40 md:mb-2 md:max-h-[min(28rem,60vh)] md:w-[min(34rem,calc(100vw-2rem))] border border-slate-300 bg-white text-slate-900 shadow-[0_12px_32px_rgba(15,23,42,0.16)]">
           <div className="sticky top-0 z-10 flex items-baseline justify-between gap-4 border-b border-slate-200 bg-white px-4 py-3">
             <p className="text-sm font-semibold">Question overview</p>
             <p className="text-xs tabular-nums text-slate-600">
