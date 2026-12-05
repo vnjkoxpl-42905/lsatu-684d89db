@@ -67,6 +67,10 @@ export function useInbox() {
   const inboxIdentity = useRef(user?.id);
   inboxIdentity.current = user?.id;
   const inboxRequest = useRef(0);
+  // Whose list is already on screen. A background refresh (a read receipt, a
+  // new message anywhere) must not swap a loaded list for the skeleton: that
+  // blink is what made leaving a thread look like it had not registered.
+  const loadedFor = useRef<string | null>(null);
 
   const loadConversations = useCallback(async () => {
     if (!user) {
@@ -77,7 +81,7 @@ export function useInbox() {
     const viewerId = user.id;
     const sequence = ++inboxRequest.current;
     const isCurrent = () => inboxIdentity.current === viewerId && inboxRequest.current === sequence;
-    setLoading(true);
+    if (loadedFor.current !== viewerId) setLoading(true);
 
     // Get conversations the user participates in. A swallowed error here (and
     // in each read below) yielded null -> an empty inbox rendered as if the
@@ -100,6 +104,7 @@ export function useInbox() {
       setError(null);
       setConversations([]);
       setConversationOwner(viewerId);
+      loadedFor.current = viewerId;
       setLoading(false);
       return;
     }
@@ -280,6 +285,7 @@ export function useInbox() {
     setError(null);
     setConversationOwner(viewerId);
     setConversations(enriched);
+    loadedFor.current = viewerId;
     setLoading(false);
   }, [user]);
 
@@ -311,14 +317,31 @@ export function useInbox() {
   // hook's list after that write so the Unread filter clears immediately in
   // the same tab, even if Realtime is delayed.
   useEffect(() => {
-    const handleRead = () => void loadConversations();
+    const handleRead = (event: Event) => {
+      // The read is already saved when this fires. Clear the row now, then
+      // reconcile with the server, so leaving the thread shows it read at once
+      // instead of after the full reload.
+      const detail = (event as CustomEvent<{ userId?: string; conversationId?: string; readThrough?: string }>).detail;
+      if (detail?.conversationId && detail.readThrough && detail.userId === user?.id) {
+        const through = new Date(detail.readThrough).getTime();
+        setConversations((prev) => prev.map((c) => {
+          if (c.id !== detail.conversationId || !c.unread) return c;
+          const newest = c.latest_unread_at ? new Date(c.latest_unread_at).getTime() : 0;
+          // A message newer than what was read stays unread.
+          if (newest > through) return c;
+          return { ...c, unread: false, latest_unread_message: null, latest_unread_at: null };
+        }));
+      }
+      void loadConversations();
+    };
+    const handleParticipants = () => void loadConversations();
     window.addEventListener('inbox:read', handleRead);
-    window.addEventListener('inbox:participants', handleRead);
+    window.addEventListener('inbox:participants', handleParticipants);
     return () => {
       window.removeEventListener('inbox:read', handleRead);
-      window.removeEventListener('inbox:participants', handleRead);
+      window.removeEventListener('inbox:participants', handleParticipants);
     };
-  }, [loadConversations]);
+  }, [loadConversations, user?.id]);
 
   const deleteConversation = useCallback(async (conversationId: string) => {
     // Optimistic remove; messages + participants cascade off the conversation row.
