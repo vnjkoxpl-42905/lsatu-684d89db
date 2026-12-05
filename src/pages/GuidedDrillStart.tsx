@@ -438,6 +438,7 @@ export default function GuidedDrillStart({
         title={launchPage.title}
         assignmentId={assignment?.id ?? null}
         assignmentStatus={assignment?.status ?? null}
+        workbook={launchPage.workbook ?? null}
         onReturn={handleReturn}
       />
     );

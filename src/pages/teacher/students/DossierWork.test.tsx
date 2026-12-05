@@ -14,6 +14,7 @@ vi.mock('@/hooks/useScopedStudentWork', () => ({ useScopedStudentWork: () => ({
 }) }));
 vi.mock('@/components/hub/HubAssignments', () => ({ default: () => null }));
 vi.mock('@/components/teacher/bootcamps/BootcampLessonProgress', () => ({ BootcampLessonProgress: () => null }));
+vi.mock('@/components/teacher/WorkbookProgressPanel', () => ({ WorkbookProgressPanel: () => null }));
 vi.mock('@/features/activity-centre/components/StudentIndicatorLedger', () => ({ StudentIndicatorLedger: () => null }));
 beforeEach(() => {
   state.available = false;

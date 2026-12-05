@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import HubAssignments from '@/components/hub/HubAssignments';
 import { BootcampLessonProgress } from '@/components/teacher/bootcamps/BootcampLessonProgress';
+import { WorkbookProgressPanel } from '@/components/teacher/WorkbookProgressPanel';
 import { StudentIndicatorLedger } from '@/features/activity-centre/components/StudentIndicatorLedger';
 import { useScopedStudentWork } from '@/hooks/useScopedStudentWork';
 import { useDossier } from './StudentDossier';
@@ -141,6 +142,10 @@ export default function DossierWork() {
       {/* Renders nothing when there is no stored progress, so it never adds an
           empty block. */}
       <BootcampLessonProgress studentClassId={studentId} />
+
+      {/* What the student wrote in a workbook (Keyword Extraction), drill by drill. Also renders
+          nothing when there is no saved workbook. */}
+      <WorkbookProgressPanel studentClassId={studentId} />
 
       {/* What their Activity work says to teach next, read from the attempts
           they have already made. Also renders nothing when there are none. */}
