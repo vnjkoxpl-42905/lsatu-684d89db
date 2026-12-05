@@ -1,20 +1,129 @@
--- Workbook progress must be read through an available assignment. Saves compare the version
--- the student actually restored and update the assignment in the same transaction.
-begin;
+-- Protect workbook delivery and saves for both the original 0058 and a fresh installation.
+
+-- Drizzle owns the transaction. Wrap the complete file in one transaction for a manual apply.
+
+-- Keep delivery off until the private content and compatible frontend have been verified.
+update public.guided_drills
+set is_published = false, question_count = 13, updated_at = now()
+where slug = 'keyword-extraction-workbook'
+  and (is_published is distinct from false or question_count is distinct from 13);
+--> statement-breakpoint
 
 alter table public.workbook_progress
   add column if not exists revision bigint not null default 1,
   add column if not exists last_request_id uuid;
+--> statement-breakpoint
 
 drop policy if exists "own workbook progress select" on public.workbook_progress;
+--> statement-breakpoint
 drop policy if exists "own workbook progress insert" on public.workbook_progress;
+--> statement-breakpoint
 drop policy if exists "own workbook progress update" on public.workbook_progress;
+--> statement-breakpoint
 drop policy if exists "admin read workbook progress" on public.workbook_progress;
+--> statement-breakpoint
 create policy "admin read workbook progress" on public.workbook_progress
   for select to authenticated using (public.has_role(auth.uid(), 'admin'));
+--> statement-breakpoint
 
 revoke all on public.workbook_progress from public, anon, authenticated;
+--> statement-breakpoint
 grant select on public.workbook_progress to authenticated;
+--> statement-breakpoint
+grant all on public.workbook_progress to service_role;
+--> statement-breakpoint
+
+create table if not exists public.keyword_workbook_content (
+  singleton boolean primary key default true check (singleton),
+  payload jsonb not null check (
+    jsonb_typeof(payload -> 'drill' -> 'items') is not distinct from 'array'
+    and jsonb_typeof(payload -> 'answerKey') is not distinct from 'array'
+  )
+);
+--> statement-breakpoint
+alter table public.keyword_workbook_content enable row level security;
+--> statement-breakpoint
+revoke all on public.keyword_workbook_content from public, anon, authenticated;
+--> statement-breakpoint
+grant all on public.keyword_workbook_content to service_role;
+--> statement-breakpoint
+
+create or replace function public.can_open_keyword_workbook(p_assignment_id uuid, p_preview boolean)
+returns boolean language plpgsql stable security definer set search_path = pg_catalog, public as $$
+declare
+  actor uuid := auth.uid();
+begin
+  if actor is null then
+    return false;
+  end if;
+  if p_preview is true then
+    return p_assignment_id is null and coalesce(public.has_role(actor, 'admin'), false);
+  end if;
+  if p_preview is null or p_assignment_id is null then
+    return false;
+  end if;
+
+  return exists (
+    select 1
+    from public.guided_drill_assignments assignment
+    join public.guided_drills drill on drill.id = assignment.guided_drill_id
+    where assignment.id = p_assignment_id
+      and assignment.student_id = actor
+      and drill.slug = 'keyword-extraction-workbook'
+      and drill.is_published
+      and coalesce(
+        (public.student_work_state('guided_drill_assignments', assignment.id, actor) ->> 'available')::boolean,
+        false
+      )
+  );
+end $$;
+--> statement-breakpoint
+
+create or replace function public.get_keyword_workbook_content(p_assignment_id uuid, p_preview boolean)
+returns jsonb language plpgsql stable security definer set search_path = pg_catalog, public as $$
+declare
+  content jsonb;
+begin
+  if not public.can_open_keyword_workbook(p_assignment_id, p_preview) then
+    raise exception 'Workbook access is unavailable' using errcode = '42501';
+  end if;
+
+  select payload into content from public.keyword_workbook_content where singleton;
+  if content is null then
+    raise exception 'Workbook content has not been installed' using errcode = 'P0002';
+  end if;
+  return content;
+end $$;
+--> statement-breakpoint
+
+create or replace function public.get_keyword_workbook_teacher_prompts()
+returns jsonb language plpgsql stable security definer set search_path = pg_catalog, public as $$
+declare
+  prompts jsonb;
+begin
+  if auth.uid() is null or not coalesce(public.has_role(auth.uid(), 'admin'), false) then
+    raise exception 'Teacher workbook access is unavailable' using errcode = '42501';
+  end if;
+
+  select jsonb_object_agg(item ->> 'number', item ->> 'prompt') into prompts
+  from public.keyword_workbook_content content
+  cross join lateral jsonb_array_elements(content.payload -> 'drill' -> 'items') item
+  where content.singleton;
+
+  return coalesce(prompts, '{}'::jsonb);
+end $$;
+--> statement-breakpoint
+
+revoke all on function public.can_open_keyword_workbook(uuid, boolean) from public, anon, authenticated;
+--> statement-breakpoint
+revoke all on function public.get_keyword_workbook_content(uuid, boolean) from public, anon, authenticated;
+--> statement-breakpoint
+revoke all on function public.get_keyword_workbook_teacher_prompts() from public, anon, authenticated;
+--> statement-breakpoint
+grant execute on function public.get_keyword_workbook_content(uuid, boolean) to authenticated;
+--> statement-breakpoint
+grant execute on function public.get_keyword_workbook_teacher_prompts() to authenticated;
+--> statement-breakpoint
 
 -- Other guided drills may still advance directly through their existing progress endpoints.
 -- A security definer lookup also recognizes the workbook while its catalogue row is hidden.
@@ -27,15 +136,20 @@ as $$
     where id = p_drill_id and slug = 'keyword-extraction-workbook'
   )
 $$;
+--> statement-breakpoint
 
 revoke all on function public.is_keyword_workbook_drill(uuid) from public, anon;
+--> statement-breakpoint
 grant execute on function public.is_keyword_workbook_drill(uuid) to authenticated;
+--> statement-breakpoint
 
 drop policy if exists "keyword workbook progress requires save" on public.guided_drill_assignments;
+--> statement-breakpoint
 create policy "keyword workbook progress requires save" on public.guided_drill_assignments
   as restrictive for update to authenticated
   using (public.has_role(auth.uid(), 'admin') or not public.is_keyword_workbook_drill(guided_drill_id))
   with check (public.has_role(auth.uid(), 'admin') or not public.is_keyword_workbook_drill(guided_drill_id));
+--> statement-breakpoint
 
 create or replace function public.load_keyword_workbook_progress(p_assignment_id uuid)
 returns jsonb
@@ -56,6 +170,7 @@ begin
   );
 end;
 $$;
+--> statement-breakpoint
 
 create or replace function public.save_keyword_workbook_progress(
   p_assignment_id uuid,
@@ -158,10 +273,12 @@ begin
   return jsonb_build_object('status', 'saved', 'revision', saved_revision, 'completed', assignment_done);
 end;
 $$;
+--> statement-breakpoint
 
 revoke all on function public.load_keyword_workbook_progress(uuid) from public, anon;
+--> statement-breakpoint
 revoke all on function public.save_keyword_workbook_progress(uuid, bigint, uuid, jsonb) from public, anon;
+--> statement-breakpoint
 grant execute on function public.load_keyword_workbook_progress(uuid) to authenticated;
+--> statement-breakpoint
 grant execute on function public.save_keyword_workbook_progress(uuid, bigint, uuid, jsonb) to authenticated;
-
-commit;

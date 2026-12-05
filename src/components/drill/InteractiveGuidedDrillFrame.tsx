@@ -125,7 +125,6 @@ export function InteractiveGuidedDrillFrame({ src, srcDoc, title, assignmentId, 
       // A workbook's assignment advances in the same server transaction as its save.
       const task = workbook ? onWorkbookMessage(event.data) : handle(event.data);
       task.catch((e: unknown) => {
-        // eslint-disable-next-line no-console
         console.warn('[interactive-guided-drill] message handling failed', e);
       });
     };
