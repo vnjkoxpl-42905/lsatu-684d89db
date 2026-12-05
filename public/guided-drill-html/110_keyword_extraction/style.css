@@ -53,7 +53,7 @@ p { margin: 0; }
 .bar-title { font-weight: 600; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .bar-actions { display: flex; gap: 6px; flex: none; }
 .bar-link {
-  display: inline-flex; align-items: center; min-height: 40px; padding: 0 14px; border-radius: 999px;
+  display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border-radius: 999px;
   border: 1px solid transparent; background: none; font-size: 14px; font-weight: 600; text-decoration: none; cursor: pointer;
 }
 .bar-link:hover { border-color: var(--rule); }
@@ -156,7 +156,14 @@ h1 .tag, .row-name .tag { vertical-align: middle; }
 .write:focus, .lines textarea:focus, .chip-add input:focus {
   outline: none; background: #fff; border-color: var(--ink-2); box-shadow: 0 0 0 3px #17191c12;
 }
-.write::placeholder, .lines textarea::placeholder, .chip-add input::placeholder { color: #8a8d92; opacity: 1; }
+.write::placeholder, .lines textarea::placeholder, .chip-add input::placeholder { color: var(--muted); opacity: 1; }
+.writing-actions { display: flex; justify-content: flex-end; gap: 4px; }
+.writing-actions button {
+  min-width: 44px; min-height: 44px; padding: 0 6px; border: 0; border-radius: 4px;
+  background: none; color: var(--ink-2); font-size: 13px; font-weight: 650; cursor: pointer;
+}
+.writing-actions button:not([aria-disabled="true"]):hover { background: var(--tint); color: var(--ink); }
+.writing-actions button[aria-disabled="true"] { color: var(--muted); cursor: default; font-weight: 500; }
 
 /* Keywords: the words themselves, one chip each. Underlined ones keep their underline, so they read
    as the same words as in the answer choice; typed ones are plain. */
@@ -184,8 +191,9 @@ h1 .tag, .row-name .tag { vertical-align: middle; }
 .lines li { display: grid; grid-template-columns: 1.7rem minmax(0, 1fr); align-items: start; }
 .line-n { padding-top: 10px; font: 400 18px/1.6 var(--serif); color: var(--muted); font-variant-numeric: lining-nums tabular-nums; }
 .lines textarea { padding: 8px 12px; min-height: calc(1.6em + 18px); }
+.points-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 8px; margin-top: 8px; }
 .add-line {
-  margin: 8px 0 0 1.7rem; min-height: 40px; padding: 0 4px; border: 0; background: none;
+  margin: 0 0 0 1.7rem; min-height: 44px; padding: 0 4px; border: 0; background: none;
   font-size: 14px; font-weight: 700; color: var(--ink-2); cursor: pointer; text-decoration: underline; text-decoration-color: var(--rule); text-underline-offset: 4px;
 }
 .add-line:hover { color: var(--ink); text-decoration-color: var(--ink-2); }
@@ -196,8 +204,19 @@ h1 .tag, .row-name .tag { vertical-align: middle; }
 
 .actions { margin-top: 30px; display: grid; gap: 14px; justify-items: start; }
 .actions:empty { display: none; }
-.nudge { font: 400 1rem/1.5 var(--serif); color: var(--ink); padding: 14px 16px; background: var(--tint); border: 1px solid var(--rule); border-radius: 4px; max-width: 34rem; }
-.nudge .text { display: block; padding-bottom: 0; font-family: var(--sans); font-size: 14px; }
+.nudge { font: 400 1rem/1.5 var(--serif); color: var(--ink-2); padding: 0 0 12px; border-bottom: 1px solid var(--rule); max-width: 34rem; }
+.nudge .text { display: inline-block; min-height: 44px; margin-inline-end: 14px; font-family: var(--sans); font-size: 14px; }
+[hidden] { display: none !important; }
+.save-notice { display: flex; flex-wrap: wrap; align-items: center; min-height: 44px; gap: 0 16px; padding: 4px clamp(16px, 4vw, 42px); border-bottom: 1px solid var(--rule); color: var(--muted); font-size: 14px; }
+.save-notice:is([data-state^="save-error"], [data-state^="conflict"], [data-state="local-error"]) { position: sticky; top: var(--bar); z-index: 19; background: var(--sheet); }
+html:has(.save-notice:is([data-state^="save-error"], [data-state^="conflict"], [data-state="local-error"])) { scroll-padding-top: calc(var(--bar) + 96px); }
+.save-actions { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
+.save-actions .text { min-height: 44px; }
+.draft-dialog { width: min(34rem, calc(100vw - 2rem)); max-height: calc(100dvh - 2rem); padding: clamp(16px, 4vw, 28px); border: 1px solid var(--rule); border-radius: 6px; background: var(--sheet); color: var(--ink); }
+.draft-dialog::backdrop { background: rgb(24 26 25 / 48%); }
+.draft-dialog form { display: grid; gap: 12px; }
+.draft-dialog h2 { margin: 0; font: 400 2rem/1.1 var(--serif); }
+.draft-dialog textarea { width: 100%; padding: 10px; color: var(--ink); background: var(--tint); border: 1px solid var(--rule); font: inherit; resize: vertical; }
 
 /* ---------- The check, in place ---------- */
 .check { margin-top: 40px; padding-top: 24px; border-top: 2px solid var(--ink); }

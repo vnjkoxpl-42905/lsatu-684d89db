@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
-import { render, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 const calls = vi.hoisted(() => ({
   load: vi.fn(),
@@ -10,22 +10,27 @@ const calls = vi.hoisted(() => ({
 }));
 
 vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: { id: 'student-1' } }) }));
-vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock('sonner', () => ({ toast: { success: vi.fn() } }));
 vi.mock('@/lib/guidedDrills', () => ({
   markCardRead: calls.markCardRead,
   markStarted: calls.markStarted,
   markCompleted: calls.markCompleted,
 }));
-vi.mock('@/lib/workbookProgress', async (importOriginal) => {
-  const real = await importOriginal<typeof import('@/lib/workbookProgress')>();
-  return {
-    ...real,
-    loadWorkbook: (...args: unknown[]) => calls.load(...args),
-    createWorkbookSaver: () => (...args: unknown[]) => calls.save(...args),
-  };
-});
+vi.mock('@/lib/workbookProgress', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@/lib/workbookProgress')>(),
+  loadWorkbook: calls.load,
+  saveWorkbook: calls.save,
+}));
 
 import { InteractiveGuidedDrillFrame } from './InteractiveGuidedDrillFrame';
+
+const workbook = 'keyword-extraction';
+const requestId = '99429848-8c5c-456c-b899-2e76328a8dfe';
+const ready = { type: 'lsatu:workbook-ready', workbook };
+const save = {
+  type: 'lsatu:workbook-save', workbook, requestId, revision: 4,
+  data: { fields: { '2-means': 'An example of a premise.' }, checked: { 2: true } },
+};
 
 function mount(props: Partial<React.ComponentProps<typeof InteractiveGuidedDrillFrame>> = {}) {
   const view = render(
@@ -34,68 +39,147 @@ function mount(props: Partial<React.ComponentProps<typeof InteractiveGuidedDrill
       title="Keyword Extraction"
       assignmentId="assignment-1"
       assignmentStatus="assigned"
-      workbook="keyword-extraction"
+      workbook={workbook}
       onReturn={() => undefined}
       {...props}
     />,
   );
   const frame = view.container.querySelector('iframe') as HTMLIFrameElement;
   const post = vi.spyOn(frame.contentWindow as Window, 'postMessage');
-  const send = (data: unknown) =>
-    window.dispatchEvent(new MessageEvent('message', { data, origin: window.location.origin, source: frame.contentWindow }));
+  const send = (data: unknown, source = frame.contentWindow, origin = window.location.origin) =>
+    window.dispatchEvent(new MessageEvent('message', { data, origin, source }));
   return { frame, post, send };
 }
 
 describe('InteractiveGuidedDrillFrame with a workbook', () => {
   beforeEach(() => {
     Object.values(calls).forEach((fn) => fn.mockClear());
-    calls.load.mockResolvedValue({ fields: { '2-means': 'saved' }, savedAt: 5 });
-    calls.save.mockResolvedValue(true);
+    calls.load.mockResolvedValue({ status: 'ready', data: { fields: { '2-means': 'saved' } }, revision: 4 });
+    calls.save.mockResolvedValue({ status: 'saved', revision: 5, completed: true });
   });
 
-  it('answers the workbook with the student\'s saved work', async () => {
+  it('blocks saves while a restore is pending, then delivers even a delayed restore', async () => {
+    let sendRestore: (value: unknown) => void;
+    calls.load.mockReturnValueOnce(new Promise(resolve => { sendRestore = resolve; }));
     const { post, send } = mount();
-    send({ type: 'lsatu:workbook-ready', workbook: 'keyword-extraction' });
-    await waitFor(() => expect(post).toHaveBeenCalled());
-    expect(calls.load).toHaveBeenCalledWith('student-1', 'keyword-extraction');
-    expect(post.mock.calls.at(-1)?.[0]).toEqual({
-      type: 'lsatu:workbook-state',
-      workbook: 'keyword-extraction',
-      user: 'student-1',
-      data: { fields: { '2-means': 'saved' }, savedAt: 5 },
-    });
-  });
+    send(ready);
+    send(ready);
+    send(save);
+    expect(calls.load).toHaveBeenCalledExactlyOnceWith('assignment-1');
+    expect(calls.save).not.toHaveBeenCalled();
+    expect(post).toHaveBeenLastCalledWith({
+      type: 'lsatu:workbook-save-result', workbook, requestId, status: 'unavailable',
+    }, window.location.origin);
 
-  it('saves each change to the account and marks the assignment started', async () => {
-    const { send } = mount();
-    send({ type: 'lsatu:workbook-save', workbook: 'keyword-extraction', data: { fields: {} }, checked: 3, total: 14 });
-    await waitFor(() => expect(calls.markStarted).toHaveBeenCalledWith('assignment-1'));
-    expect(calls.save).toHaveBeenCalledWith({ fields: {} }, 3, 14);
-    expect(calls.markCompleted).not.toHaveBeenCalled();
-  });
-
-  it('completes the assignment once every practice drill is checked', async () => {
-    const { send } = mount();
-    send({ type: 'lsatu:workbook-save', workbook: 'keyword-extraction', data: {}, checked: 14, total: 14 });
-    await waitFor(() => expect(calls.markCompleted).toHaveBeenCalledWith('assignment-1'));
-  });
-
-  it('ignores messages from anywhere but its own frame, and for another workbook', async () => {
-    const { send } = mount();
-    window.dispatchEvent(new MessageEvent('message', {
-      data: { type: 'lsatu:workbook-save', workbook: 'keyword-extraction', data: {}, checked: 1, total: 14 },
-      origin: window.location.origin,
-      source: window,
-    }));
-    send({ type: 'lsatu:workbook-save', workbook: 'other', data: {}, checked: 1, total: 14 });
-    await new Promise((r) => setTimeout(r, 20));
+    await act(async () => sendRestore({ status: 'ready', data: { fields: { '2-means': 'saved' } }, revision: 4 }));
+    expect(post).toHaveBeenLastCalledWith({
+      type: 'lsatu:workbook-state', workbook, user: 'student-1', status: 'ready',
+      data: { fields: { '2-means': 'saved' } }, revision: 4,
+    }, window.location.origin);
     expect(calls.save).not.toHaveBeenCalled();
   });
 
-  it('saves nothing for a drill that is not a workbook', async () => {
+  it('never opens writes after a failed restore and can retry a confirmed empty account', async () => {
+    calls.load.mockResolvedValueOnce({ status: 'unavailable' }).mockResolvedValueOnce({ status: 'ready', revision: 0, data: null });
+    const { post, send } = mount();
+    send(ready);
+    await waitFor(() => expect(post).toHaveBeenLastCalledWith({
+      type: 'lsatu:workbook-state', workbook, user: 'student-1', status: 'unavailable',
+    }, window.location.origin));
+    send(save);
+    expect(calls.save).not.toHaveBeenCalled();
+
+    send(ready);
+    await waitFor(() => expect(post).toHaveBeenLastCalledWith({
+      type: 'lsatu:workbook-state', workbook, user: 'student-1', status: 'ready', data: null, revision: 0,
+    }, window.location.origin));
+  });
+
+  it.each([
+    { status: 'saved', revision: 5, completed: true },
+    { status: 'conflict', revision: 7 },
+    { status: 'unavailable' },
+  ])('relays $status without issuing separate assignment mutations', async result => {
+    calls.save.mockResolvedValueOnce(result);
+    const { post, send } = mount();
+    send(ready);
+    await waitFor(() => expect(post).toHaveBeenCalled());
+    send(save);
+    send({ type: 'lsatu:interactive-guided-complete', score: 13, total: 13 });
+    await waitFor(() => expect(post).toHaveBeenLastCalledWith({
+      ...result, type: 'lsatu:workbook-save-result', workbook, requestId,
+    }, window.location.origin));
+    expect(calls.save).toHaveBeenCalledWith('assignment-1', {
+      kind: 'save', workbook, requestId, revision: 4, data: save.data,
+    });
+    expect(calls.markCardRead).not.toHaveBeenCalled();
+    expect(calls.markStarted).not.toHaveBeenCalled();
+    expect(calls.markCompleted).not.toHaveBeenCalled();
+  });
+
+  it('provides an account-free srcDoc preview', async () => {
+    const { frame, post, send } = mount({ srcDoc: '<!doctype html><title>Workbook</title>', preview: true });
+    expect(frame.getAttribute('src')).toBeNull();
+    expect(frame.getAttribute('srcDoc')).toContain('<title>Workbook</title>');
+    send(ready);
+    expect(post).toHaveBeenLastCalledWith({
+      type: 'lsatu:workbook-state', workbook, user: 'student-1', status: 'preview',
+    }, window.location.origin);
+    send(save);
+    expect(calls.load).not.toHaveBeenCalled();
+    expect(calls.save).not.toHaveBeenCalled();
+  });
+
+  it('ignores requests from a different frame, origin, or workbook', () => {
+    const { post, send } = mount();
+    send(ready, window);
+    send(ready, undefined, 'https://different.example');
+    send({ ...ready, workbook: 'other' });
+    expect(calls.load).not.toHaveBeenCalled();
+    expect(post).not.toHaveBeenCalled();
+  });
+
+  it('waits for the matching exit acknowledgement before returning', async () => {
+    const onReturn = vi.fn();
+    const { post, send } = mount({ onReturn });
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    const request = post.mock.calls.at(-1)?.[0];
+    expect(request).toMatchObject({ type: 'lsatu:workbook-exit-request', workbook });
+    expect(screen.getByRole('status')).toHaveTextContent('Saving your workbook');
+    const reply = { ...request, type: 'lsatu:workbook-exit-result', status: 'ready' };
+    send({ ...reply, requestId: 'incorrect' });
+    send(reply, window);
+    expect(onReturn).not.toHaveBeenCalled();
+    await act(async () => send(reply));
+    expect(onReturn).toHaveBeenCalledOnce();
+  });
+
+  it('gives the student a choice when leaving before the account save is confirmed', async () => {
+    const onReturn = vi.fn();
+    const { post, send } = mount({ onReturn });
+    const back = screen.getByRole('button', { name: 'Back' });
+    const requestBack = async () => {
+      fireEvent.click(back);
+      const request = post.mock.calls.at(-1)?.[0];
+      await act(async () => send({ ...request, type: 'lsatu:workbook-exit-result', status: 'unsaved' }));
+    };
+    await requestBack();
+    expect(screen.getByRole('alertdialog')).toHaveAccessibleName('Leave the workbook?');
+    expect(screen.getByRole('button', { name: 'Stay' })).toHaveFocus();
+    fireEvent.click(screen.getByRole('button', { name: 'Stay' }));
+    expect(onReturn).not.toHaveBeenCalled();
+    await requestBack();
+    fireEvent.click(screen.getByRole('button', { name: 'Leave workbook' }));
+    expect(onReturn).toHaveBeenCalledOnce();
+  });
+
+  it('still handles the assignment lifecycle of a non-workbook interactive drill', async () => {
     const { send } = mount({ workbook: null });
-    send({ type: 'lsatu:workbook-save', workbook: 'keyword-extraction', data: {}, checked: 1, total: 14 });
-    await new Promise((r) => setTimeout(r, 20));
+    send(ready);
+    send(save);
+    send({ type: 'lsatu:interactive-guided-complete', score: 1, total: 1 });
+    await waitFor(() => expect(calls.markCompleted).toHaveBeenCalledWith('assignment-1'));
+    expect(calls.load).not.toHaveBeenCalled();
     expect(calls.save).not.toHaveBeenCalled();
   });
 });

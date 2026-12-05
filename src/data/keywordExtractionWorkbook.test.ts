@@ -26,4 +26,15 @@ describe('workbookDrillAnswers', () => {
     expect(workbookDrillAnswers(null)).toEqual([]);
     expect(workbookDrillAnswers({ fields: 'nope' })).toEqual([]);
   });
+
+  it('counts only written checks and takes choice text from the teacher response', () => {
+    const answers = workbookDrillAnswers({
+      fields: { '2-keys': 'keywords only', '15-must': 'An optional requirement.' },
+      checked: { 2: true, 3: true, 15: true },
+    }, { 2: 'Teacher prompt', 15: 'Optional prompt' });
+    expect(answers.map(({ drill, choice, checked }) => ({ drill, choice, checked }))).toEqual([
+      { drill: 2, choice: 'Teacher prompt', checked: false },
+      { drill: 15, choice: 'Optional prompt', checked: true },
+    ]);
+  });
 });

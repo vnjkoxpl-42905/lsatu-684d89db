@@ -1,3 +1,5 @@
+import { KEYWORD_WORKBOOK_REQUIRED, KEYWORD_WORKBOOK_SLUG } from './keywordExtractionWorkbook';
+
 export interface GuidedDrillHtmlManifestEntry {
   order: number;
   title: string;
@@ -1005,11 +1007,11 @@ export const guidedDrillHtmlManifest: GuidedDrillHtmlManifestEntry[] = [
   {
     order: 110,
     title: "Keyword Extraction",
-    slug: "keyword-extraction-workbook",
+    slug: KEYWORD_WORKBOOK_SLUG,
     htmlPath: "/guided-drill-html/110_keyword_extraction/index.html",
     sourceFile: "110_keyword_extraction/index.html",
     time: "60 min",
-    questions: 14,
+    questions: KEYWORD_WORKBOOK_REQUIRED,
     mode: "interactive",
     workbook: "keyword-extraction",
   },

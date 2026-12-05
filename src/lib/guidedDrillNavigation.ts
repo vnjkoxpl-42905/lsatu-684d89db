@@ -1,4 +1,12 @@
+import { KEYWORD_WORKBOOK_SLUG } from '@/data/keywordExtractionWorkbook';
+
 export const TEACHER_GUIDED_DRILLS_RETURN_TO = '/teacher/library/guided-drills';
+
+export function guidedDrillTeacherOpenPath(slug: string) {
+  const params = new URLSearchParams({ returnTo: TEACHER_GUIDED_DRILLS_RETURN_TO });
+  if (slug === KEYWORD_WORKBOOK_SLUG) params.set('preview', '1');
+  return '/guided-drills/' + encodeURIComponent(slug) + '?' + params.toString();
+}
 
 /**
  * Where Return goes when the launch URL carries no `returnTo`. Home, not the

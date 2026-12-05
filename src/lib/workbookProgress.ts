@@ -3,12 +3,8 @@
  *
  * The workbook runs inside InteractiveGuidedDrillFrame and keeps its whole state as one record.
  * It asks for that record when it loads (`lsatu:workbook-ready`), and sends the record up after
- * each change (`lsatu:workbook-save`). This module checks those messages and reads and writes the
- * student's row in `workbook_progress` (one row per student and workbook).
- *
- * Nothing here invents progress: a message that does not match is ignored, and a write that fails
- * reports failure. The workbook also keeps a copy in the browser, per student, and sends it again
- * when the account copy is older, so a dropped connection does not cost the student their writing.
+ * each change (`lsatu:workbook-save`). A server-issued revision identifies the exact account
+ * snapshot the student edited. A request ID allows an interrupted save to be retried safely.
  *
  * `workbook_progress` is not in the generated Supabase types yet, so the client is cast at the
  * call site, as for other tables ahead of a types regeneration.
@@ -18,80 +14,89 @@ import { supabase } from '@/integrations/supabase/client';
 
 export type WorkbookData = Record<string, unknown>;
 
+type WorkbookSaveMessage = {
+  kind: 'save';
+  workbook: string;
+  data: WorkbookData;
+  revision: number;
+  requestId: string;
+};
+
 export type WorkbookMessage =
   | { kind: 'ready'; workbook: string }
-  | { kind: 'save'; workbook: string; data: WorkbookData; checked: number; total: number };
+  | WorkbookSaveMessage;
+
+export type WorkbookRestore =
+  | { status: 'ready'; data: WorkbookData | null; revision: number; lastRequestId?: string }
+  | { status: 'unavailable' };
+
+export type WorkbookSaveResult =
+  | { status: 'saved'; revision: number; completed: boolean }
+  | { status: 'conflict'; revision: number }
+  | { status: 'unavailable' };
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
-const count = (value: unknown): number | null =>
-  typeof value === 'number' && Number.isInteger(value) && value >= 0 ? value : null;
+const readRevision = (value: unknown): number | null =>
+  typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : null;
+
+const requestIdPattern = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 
 /** Reads a message from the workbook frame, for the workbook this frame hosts. Anything else is null. */
 export function parseWorkbookMessage(raw: unknown, workbook: string): WorkbookMessage | null {
   if (!isRecord(raw) || raw.workbook !== workbook) return null;
   if (raw.type === 'lsatu:workbook-ready') return { kind: 'ready', workbook };
   if (raw.type !== 'lsatu:workbook-save' || !isRecord(raw.data)) return null;
-  const checked = count(raw.checked);
-  const total = count(raw.total);
-  if (checked === null || total === null || checked > total) return null;
-  return { kind: 'save', workbook, data: raw.data, checked, total };
+  const revision = readRevision(raw.revision);
+  if (revision === null || typeof raw.requestId !== 'string' || !requestIdPattern.test(raw.requestId)) return null;
+  return { kind: 'save', workbook, data: raw.data, revision, requestId: raw.requestId };
 }
 
-/**
- * What a save means for the guided drill assignment: started once anything is saved, completed
- * once every practice drill has been checked against the key.
- */
-export function workbookMilestone(checked: number, total: number): 'started' | 'completed' {
-  return total > 0 && checked >= total ? 'completed' : 'started';
-}
+const client = () => supabase as unknown as SupabaseClient;
 
-const table = () => (supabase as unknown as SupabaseClient).from('workbook_progress');
-
-/** The student's saved record for this workbook, or null when there is none or it cannot be read. */
-export async function loadWorkbook(userId: string, workbook: string): Promise<WorkbookData | null> {
+/** A confirmed empty account has revision zero. A failed read has no usable revision. */
+export async function loadWorkbook(assignmentId: string): Promise<WorkbookRestore> {
   try {
-    const { data, error } = await table()
-      .select('data')
-      .eq('user_id', userId)
-      .eq('workbook_id', workbook)
-      .maybeSingle();
-    if (error || !data || !isRecord(data.data)) return null;
-    return data.data;
+    const { data, error } = await client().rpc('load_keyword_workbook_progress', {
+      p_assignment_id: assignmentId,
+    });
+    if (!error && isRecord(data)) {
+      const revision = readRevision(data.revision);
+      if (revision === 0 && data.data === null) return { status: 'ready', revision, data: null };
+      if (revision && isRecord(data.data)) {
+        const lastRequestId = data.last_request_id;
+        return typeof lastRequestId === 'string' && requestIdPattern.test(lastRequestId)
+          ? { status: 'ready', revision, data: data.data, lastRequestId }
+          : { status: 'ready', revision, data: data.data };
+      }
+    }
   } catch {
-    return null;
+    // A network interruption leaves account state unknown.
   }
+  return { status: 'unavailable' };
 }
 
-/**
- * Writes are kept in order, so a slow older save can never land after a newer one and move the
- * student backwards.
- */
-export function createWorkbookSaver(userId: string, workbook: string) {
-  let queue: Promise<boolean> = Promise.resolve(true);
-  return function save(data: WorkbookData, checked: number, total: number): Promise<boolean> {
-    queue = queue.then(async () => {
-      try {
-        const { error } = await table().upsert(
-          {
-            user_id: userId,
-            workbook_id: workbook,
-            data,
-            checked,
-            total,
-            completed_at: workbookMilestone(checked, total) === 'completed' ? new Date().toISOString() : null,
-            updated_at: new Date().toISOString(),
-          },
-          { onConflict: 'user_id,workbook_id' },
-        );
-        return !error;
-      } catch {
-        return false;
-      }
+/** The server compares revisions and persists workbook and assignment progress in one transaction. */
+export async function saveWorkbook(assignmentId: string, message: WorkbookSaveMessage): Promise<WorkbookSaveResult> {
+  try {
+    const { data, error } = await client().rpc('save_keyword_workbook_progress', {
+      p_assignment_id: assignmentId,
+      p_revision: message.revision,
+      p_request_id: message.requestId,
+      p_data: message.data,
     });
-    return queue;
-  };
+    if (!error && isRecord(data)) {
+      const revision = readRevision(data.revision);
+      if (data.status === 'saved' && revision === message.revision + 1 && typeof data.completed === 'boolean') {
+        return { status: 'saved', revision, completed: data.completed };
+      }
+      if (data.status === 'conflict' && revision !== null) return { status: 'conflict', revision };
+    }
+  } catch {
+    // The server may have committed before the connection failed. Retry with the same request ID.
+  }
+  return { status: 'unavailable' };
 }
 
 export interface WorkbookProgressRow {
@@ -106,7 +111,7 @@ export interface WorkbookProgressRow {
 
 /** Admin read: one student's saved workbooks. Row-level security returns nothing to anyone else. */
 export async function loadStudentWorkbooks(userId: string): Promise<WorkbookProgressRow[]> {
-  const { data, error } = await table()
+  const { data, error } = await client().from('workbook_progress')
     .select('user_id, workbook_id, data, checked, total, completed_at, updated_at')
     .eq('user_id', userId)
     .order('updated_at', { ascending: false });

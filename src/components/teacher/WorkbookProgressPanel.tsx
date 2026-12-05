@@ -14,19 +14,30 @@ import { ChevronDown, ChevronRight } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { formatRelativeShort } from '@/lib/time';
 import { loadStudentWorkbooks, type WorkbookProgressRow } from '@/lib/workbookProgress';
-import { KEYWORD_EXTRACTION_WORKBOOK, workbookDrillAnswers } from '@/data/keywordExtractionWorkbook';
+import { loadKeywordWorkbookTeacherPrompts, type WorkbookPrompts } from '@/lib/keywordWorkbookContent';
+import {
+  KEYWORD_EXTRACTION_WORKBOOK,
+  KEYWORD_WORKBOOK_OPTIONAL,
+  KEYWORD_WORKBOOK_REQUIRED,
+  workbookDrillAnswers,
+} from '@/data/keywordExtractionWorkbook';
 import { useStudentUserId } from '@/components/teacher/bootcamps/BootcampLessonProgress';
 
 const TITLES: Record<string, string> = { [KEYWORD_EXTRACTION_WORKBOOK]: 'Keyword Extraction' };
 
 function Meta({ children }: { children: React.ReactNode }) {
-  return <span className="text-[10px] uppercase tracking-wider text-black/45">{children}</span>;
+  return <span className="text-[10px] uppercase tracking-wider text-black/65">{children}</span>;
 }
 
-function WorkbookCard({ row }: { row: WorkbookProgressRow }) {
+function WorkbookCard({ row, prompts }: { row: WorkbookProgressRow; prompts: WorkbookPrompts }) {
   const [open, setOpen] = useState(false);
-  const answers = row.workbook_id === KEYWORD_EXTRACTION_WORKBOOK ? workbookDrillAnswers(row.data) : [];
-  const complete = !!row.completed_at;
+  const isKeywordWorkbook = row.workbook_id === KEYWORD_EXTRACTION_WORKBOOK;
+  const answers = isKeywordWorkbook ? workbookDrillAnswers(row.data, prompts) : [];
+  const total = isKeywordWorkbook ? KEYWORD_WORKBOOK_REQUIRED : row.total;
+  const checked = isKeywordWorkbook
+    ? answers.filter((answer) => answer.drill < KEYWORD_WORKBOOK_OPTIONAL && answer.checked).length
+    : row.checked;
+  const complete = total > 0 && checked >= total;
 
   return (
     <li className="overflow-hidden rounded-lg border border-black/12 bg-white/30">
@@ -38,17 +49,17 @@ function WorkbookCard({ row }: { row: WorkbookProgressRow }) {
           </div>
           <div className="shrink-0 text-right">
             {complete ? (
-              <span className="text-[10px] uppercase tracking-wider text-emerald-600">Complete</span>
+              <span className="text-[10px] uppercase tracking-wider text-emerald-800">Complete</span>
             ) : (
               <span className="text-sm tabular-nums text-[#11181c]">
-                {row.checked} of {row.total} checked
+                {checked} of {total} checked
               </span>
             )}
           </div>
         </div>
-        {row.total > 0 && !complete ? (
+        {total > 0 && !complete ? (
           <div className="h-[3px] w-full overflow-hidden rounded-full bg-black/10">
-            <div className="h-full rounded-full bg-black/30" style={{ width: `${Math.round((row.checked / row.total) * 100)}%` }} />
+            <div className="h-full rounded-full bg-black/45" style={{ width: `${Math.round((checked / total) * 100)}%` }} />
           </div>
         ) : null}
         <div className="flex flex-wrap items-center gap-3">
@@ -59,7 +70,7 @@ function WorkbookCard({ row }: { row: WorkbookProgressRow }) {
             type="button"
             onClick={() => setOpen((v) => !v)}
             aria-expanded={open}
-            className="flex items-center gap-1.5 text-[11px] uppercase tracking-wider text-black/55 transition-colors hover:text-black"
+            className="flex items-center gap-1.5 text-[11px] uppercase tracking-wider text-black/65 transition-colors hover:text-black"
           >
             {open ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
             {answers.length} {answers.length === 1 ? 'drill' : 'drills'} with writing
@@ -74,28 +85,28 @@ function WorkbookCard({ row }: { row: WorkbookProgressRow }) {
           {answers.map((a) => (
             <li key={a.drill} className="space-y-2 px-4 py-3">
               <div className="flex items-baseline justify-between gap-3">
-                <Meta>Drill {a.drill}</Meta>
+                <Meta>Drill {a.drill}{a.drill === KEYWORD_WORKBOOK_OPTIONAL ? ' · Optional' : ''}</Meta>
                 <Meta>{a.checked ? 'Checked against the key' : 'Not checked yet'}</Meta>
               </div>
-              <p className="text-xs leading-relaxed text-black/55">{a.choice}</p>
+              {a.choice && <p className="text-xs leading-relaxed text-black/65">{a.choice}</p>}
               <dl className="space-y-1.5 text-sm leading-relaxed text-[#11181c]">
                 <div>
-                  <dt className="text-[11px] font-semibold text-black/55">Keywords</dt>
-                  <dd>{a.keywords || <span className="text-black/40">None</span>}</dd>
+                  <dt className="text-[11px] font-semibold text-black/65">Keywords</dt>
+                  <dd>{a.keywords || <span className="text-black/65">None</span>}</dd>
                 </div>
                 <div>
-                  <dt className="text-[11px] font-semibold text-black/55">Translation</dt>
-                  <dd className="whitespace-pre-wrap">{a.translation || <span className="text-black/40">None</span>}</dd>
+                  <dt className="text-[11px] font-semibold text-black/65">Translation</dt>
+                  <dd className="whitespace-pre-wrap">{a.translation || <span className="text-black/65">None</span>}</dd>
                 </div>
                 <div>
-                  <dt className="text-[11px] font-semibold text-black/55">What must be true for it to be right</dt>
+                  <dt className="text-[11px] font-semibold text-black/65">What must be true for it to be right</dt>
                   <dd>
                     {a.mustBeTrue.length > 0 ? (
                       <ol className="list-decimal space-y-0.5 pl-5">
                         {a.mustBeTrue.map((point, i) => <li key={i}>{point}</li>)}
                       </ol>
                     ) : (
-                      <span className="text-black/40">None</span>
+                      <span className="text-black/65">None</span>
                     )}
                   </dd>
                 </div>
@@ -117,12 +128,17 @@ export function WorkbookProgressPanel({ studentClassId }: { studentClassId: stri
     enabled: !!userId && !!user?.id,
     queryFn: () => loadStudentWorkbooks(userId as string),
   });
+  const prompts = useQuery({
+    queryKey: ['dossier-keyword-workbook-prompts', user?.id],
+    enabled: !!user?.id && !!rows.data?.some((row) => row.workbook_id === KEYWORD_EXTRACTION_WORKBOOK),
+    queryFn: loadKeywordWorkbookTeacherPrompts,
+  });
 
   if (!studentClassId || !userId) return null;
   if (rows.error) {
     return (
       <section className="space-y-2 pt-2">
-        <div className="text-[10px] uppercase tracking-wider text-black/45">Workbooks</div>
+        <div className="text-[10px] uppercase tracking-wider text-black/65">Workbooks</div>
         <div role="alert" className="text-xs text-destructive">
           Could not load this student’s workbook writing.
           <button type="button" className="ml-2 underline" onClick={() => void rows.refetch()}>Try again</button>
@@ -130,13 +146,19 @@ export function WorkbookProgressPanel({ studentClassId }: { studentClassId: stri
       </section>
     );
   }
-  if (!rows.data || rows.data.length === 0) return null;
+  if (!rows.data?.length) return null;
 
   return (
     <section className="space-y-2 pt-2">
-      <div className="text-[10px] uppercase tracking-wider text-black/45">Workbooks</div>
+      <h2 className="text-[10px] uppercase tracking-wider text-black/65">Workbooks</h2>
+      {prompts.isError && (
+        <div role="alert" className="text-xs text-destructive">
+          Could not load the answer choices.
+          <button type="button" className="ml-2 underline" onClick={() => void prompts.refetch()}>Try again</button>
+        </div>
+      )}
       <ul className="space-y-2">
-        {rows.data.map((row) => <WorkbookCard key={row.workbook_id} row={row} />)}
+        {rows.data.map((row) => <WorkbookCard key={row.workbook_id} row={row} prompts={prompts.data ?? {}} />)}
       </ul>
     </section>
   );

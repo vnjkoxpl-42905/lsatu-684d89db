@@ -10,7 +10,7 @@
 
 // Its own record, so this prototype never mixes with work saved in the chapter book.
 const STORE = 'keyword-drills-first-v1';
-const blank = () => ({ fields: {}, marks: {}, keysOwn: {}, extra: {}, checked: {}, last: 0 });
+const blank = () => ({ fields: {}, marks: {}, keysOwn: {}, extra: {}, checked: {}, viewed: {}, last: 0 });
 
 /* Work saved in the chapter book (2026-12-05). On the first open, before this workbook has a record of
    its own, the book's answers, underlines and own keyword lists are copied in, read the way the book's
@@ -54,39 +54,113 @@ let state = HOSTED ? blank() : (() => {
   return blank();
 })();
 let saveOk = true;
-let account = null;   // { user } once LSAT U has sent the student's work
-const localKey = () => account ? `${STORE}:user:${account.user}` : STORE;
+let account = null;
 function save() {
   state.savedAt = Date.now();
-  try { localStorage.setItem(localKey(), JSON.stringify(state)); saveOk = true; } catch { saveOk = false; }
-  if (account) sendUp();
+  if (HOSTED) {
+    if (!account || account.preview) return;
+    dirty = true;
+    keepDraft();
+    if (!conflict && !saveFailed) sendUp();
+    return;
+  }
+  try { localStorage.setItem(STORE, JSON.stringify(state)); saveOk = true; } catch { saveOk = false; }
+  if (document.querySelector('.save-notice')) showSaveStatus();
 }
 
-/* ---------- Saving to the student's account (LSAT U, 2026-12-05) ----------
-   The frame says it is ready; LSAT U answers with the work saved on the student's account. Of that
-   and this browser's copy for the same student, the newer one is used. Every save then goes to the
-   account as well, a moment after the student stops typing, and at once when the page is closed.
-   This browser's copy is kept per student, so two students on one computer never see each other's work. */
+/* ---------- Saving to the student's account ----------
+   Only the server's revision orders saves. Keep the current writing and any unacknowledged
+   request together so a refresh or a lost reply cannot discard it or submit it over newer work. */
 const WORKBOOK = 'keyword-extraction';
+const hostOrigin = window.origin;
+const manualUrl = new URL('manual.html', document.currentScript?.src || location.href).href;
 let upTimer = 0;
-const checkedCount = () => PRACTICE.filter(n => state.checked[n]).length;
+let replyTimer = 0;
+let pending = null;
+let dirty = false;
+let saveFailed = false;
+let conflict = false;
+let exitRequest = null;
+let archivedDraft = null;
+const accountKey = () => `${STORE}:user:${account.user}`;
+const draftKey = () => `${accountKey()}:draft`;
+const archiveKey = () => `${accountKey()}:recovery`;
+const postHost = (type, data = {}) => parent.postMessage({ type, workbook: WORKBOOK, ...data }, hostOrigin);
+const checkedCount = () => REQUIRED.filter(isChecked).length;
+function keepDraft() {
+  try {
+    if (dirty || pending || conflict) {
+      localStorage.setItem(draftKey(), JSON.stringify({ revision: account.revision, state, pending, dirty }));
+    } else {
+      localStorage.removeItem(draftKey());
+    }
+    saveOk = true;
+  } catch { saveOk = false; }
+}
 function postUp() {
   upTimer = 0;
-  parent.postMessage({ type: 'lsatu:workbook-save', workbook: WORKBOOK, data: state, checked: checkedCount(), total: PRACTICE.length }, location.origin);
+  if (!account || account.preview || conflict || replyTimer || (!dirty && !pending)) return;
+  if (!pending) {
+    pending = {
+      requestId: crypto.randomUUID(),
+      revision: account.revision,
+      data: JSON.parse(JSON.stringify(state)),
+      checked: checkedCount(),
+      total: REQUIRED.length
+    };
+    dirty = false;
+    keepDraft();
+  }
+  saveFailed = false;
+  postHost('lsatu:workbook-save', pending);
+  replyTimer = setTimeout(() => {
+    replyTimer = 0;
+    saveFailed = true;
+    showSaveStatus();
+    resolveExit();
+  }, 10000);
+  showSaveStatus();
+}
+
+function resolveExit() {
+  if (!exitRequest) return;
+  if (conflict || saveFailed || (restoring && (dirty || pending))) {
+    postHost('lsatu:workbook-exit-result', { requestId: exitRequest, status: 'unsaved' });
+  } else if (pending || dirty) {
+    clearTimeout(upTimer);
+    postUp();
+    return;
+  } else {
+    postHost('lsatu:workbook-exit-result', { requestId: exitRequest, status: 'ready' });
+  }
+  exitRequest = null;
 }
 function sendUp() {
   clearTimeout(upTimer);
   upTimer = setTimeout(postUp, 700);
+  showSaveStatus();
 }
-addEventListener('pagehide', () => { if (upTimer) { clearTimeout(upTimer); postUp(); } });
-function adopt(message) {
-  account = { user: String(message.user || 'student') };
-  const local = readJson(localKey());
-  const remote = message.data && typeof message.data === 'object' ? message.data : null;
-  const newest = [remote, local].filter(Boolean).sort((a, b) => (b.savedAt || 0) - (a.savedAt || 0))[0];
-  if (newest) state = { ...blank(), ...newest, keywordsV2: true };
-  // Work saved here that never reached the account (the page closed while offline) is sent now.
-  if (local && (local.savedAt || 0) > (remote?.savedAt || 0)) sendUp();
+addEventListener('pagehide', () => {
+  if (upTimer) { clearTimeout(upTimer); postUp(); }
+});
+function receiveSave(message) {
+  if (message.requestId !== pending?.requestId) return;
+  clearTimeout(replyTimer);
+  replyTimer = 0;
+  if (message.status === 'saved' && Number.isSafeInteger(message.revision) && message.revision > pending.revision) {
+    account.revision = message.revision;
+    pending = null;
+    saveFailed = false;
+    keepDraft();
+    if (dirty) sendUp();
+  } else if (message.status === 'conflict') {
+    conflict = true;
+    keepDraft();
+  } else {
+    saveFailed = true;
+  }
+  showSaveStatus();
+  resolveExit();
 }
 
 /* ---------- Display text (shared with the chapter book) ---------- */
@@ -141,8 +215,10 @@ const FIELDS = [
 ];
 
 const EXAMPLE = 1;
+const BONUS = 15;
 const isPractice = n => n !== EXAMPLE;
 const PRACTICE = ITEMS.filter(i => isPractice(i.number)).map(i => i.number);
+const REQUIRED = PRACTICE.filter(n => n !== BONUS);
 const itemOf = n => ITEMS.find(i => i.number === n);
 const keyOf = n => KEY[ITEMS.findIndex(i => i.number === n)];
 const touch = matchMedia('(pointer: coarse)').matches;
@@ -151,19 +227,21 @@ const verb = touch ? 'Tap' : 'Select';
 /* ---------- Progress ---------- */
 
 const hasWritten = n => ['means', 'must'].some(id => state.fields[`${n}-${id}`]?.trim());
+const isChecked = n => Boolean(state.checked[n] && hasWritten(n));
+const keyWasSeen = n => Boolean(state.checked[n] || state.viewed[n]);
 const hasStarted = n => FIELDS.some(f => state.fields[`${n}-${f.id}`]?.trim()) || Object.keys(state.marks).some(k => k.startsWith(`${n}-`) && state.marks[k]);
 function status(n) {
   if (!isPractice(n)) return state.checked[n] ? 'read' : 'unread';
-  if (state.checked[n]) return 'checked';
+  if (isChecked(n)) return 'checked';
+  if (keyWasSeen(n)) return 'viewed';
   return hasStarted(n) ? 'progress' : 'new';
 }
-const STATUS_TEXT = { checked: 'Checked', progress: 'In progress', new: 'Not started', read: 'Read', unread: 'Read this first' };
+const STATUS_TEXT = { checked: 'Checked', viewed: 'Key viewed', progress: 'In progress', new: 'Not started', read: 'Read', unread: 'Read this first' };
 // Where "Continue" goes: the drill last opened if it is not checked yet, else the next unchecked drill.
 function nextUp() {
   if (!state.checked[EXAMPLE] && !PRACTICE.some(hasStarted)) return EXAMPLE;
-  if (state.last && isPractice(state.last) && !state.checked[state.last]) return state.last;
-  const after = PRACTICE.filter(n => n > (state.last || 0) && !state.checked[n]);
-  return after[0] ?? PRACTICE.find(n => !state.checked[n]) ?? 0;
+  if (REQUIRED.includes(state.last) && !isChecked(state.last)) return state.last;
+  return REQUIRED.find(n => n > state.last && !isChecked(n)) ?? REQUIRED.find(n => !isChecked(n)) ?? 0;
 }
 const labelOf = n => isPractice(n) ? `Drill ${n}` : `Example ${n}`;
 
@@ -223,6 +301,98 @@ function removeKeyword(n, i) {
   syncKeys(n);
 }
 
+/* Keep writing history for this session when returning to a rebuilt form. */
+const writingHistory = new Map();
+const nativeWriting = new WeakSet();
+const MAX_WRITING_STEPS = 24;
+let typing = null;
+
+function rememberWriting(stack, ...values) {
+  stack.push(...values);
+  if (stack.length > MAX_WRITING_STEPS) stack.splice(0, stack.length - MAX_WRITING_STEPS);
+}
+function updateWritingActions(id) {
+  const actions = main.querySelector(`[data-writing-actions="${id}"]`);
+  if (!actions) return;
+  const history = writingHistory.get(id);
+  actions.hidden = !history || !(history.undo.length || history.redo.length);
+  for (const button of actions.querySelectorAll('[data-writing-step]')) {
+    const available = Boolean(history?.[button.dataset.writingStep].length);
+    button.setAttribute('aria-disabled', String(!available));
+    button.tabIndex = available ? 0 : -1;
+  }
+}
+function editWriting(id, value, event = null) {
+  const previous = state.fields[id] || '';
+  if (previous === value) return false;
+  const history = writingHistory.get(id) || { undo: [], redo: [] };
+  writingHistory.set(id, history);
+  const kind = event?.inputType;
+  const target = event?.target;
+  if (kind === 'historyUndo' || kind === 'historyRedo') {
+    // Native undo can gather several typing groups into one step.
+    const from = kind === 'historyUndo' ? history.undo : history.redo;
+    const to = kind === 'historyUndo' ? history.redo : history.undo;
+    const match = from.lastIndexOf(value);
+    rememberWriting(to, previous, ...(match < 0 ? [] : from.splice(match).slice(1).reverse()));
+    typing = null;
+  } else {
+    const burst = (kind === 'insertText' && event.data?.length === 1)
+      || kind === 'insertCompositionText' || kind === 'deleteContentBackward' || kind === 'deleteContentForward';
+    const now = performance.now();
+    const caret = target?.selectionStart;
+    const moved = kind === 'deleteContentForward' ? 0 : value.length - previous.length;
+    const continuing = burst && typing?.target === target && typing.kind === kind
+      && now - typing.time < 750 && (event.isComposing || caret === typing.caret + moved);
+    if (!continuing) rememberWriting(history.undo, previous);
+    history.redo.length = 0;
+    typing = burst ? { target, kind, caret, time: now } : null;
+    if (target) nativeWriting.add(target);
+  }
+  state.fields[id] = value;
+  updateWritingActions(id);
+  return true;
+}
+function writingActions(id, label) {
+  const history = writingHistory.get(id);
+  const hidden = !history || !(history.undo.length || history.redo.length);
+  return `<div class="writing-actions" role="group" aria-label="${label} edits" data-writing-actions="${id}"${hidden ? ' hidden' : ''}>
+    ${['undo', 'redo'].map(step => {
+      const text = step === 'undo' ? 'Undo' : 'Redo';
+      const available = Boolean(history?.[step].length);
+      return `<button type="button" data-writing-step="${step}" aria-label="${text} ${label.toLowerCase()}" aria-disabled="${!available}"${available ? '' : ' tabindex="-1"'}>${text}</button>`;
+    }).join('')}
+    <span class="sr-only" role="status" data-writing-status></span>
+  </div>`;
+}
+function applyWritingStep(id, step, editor = null) {
+  const history = writingHistory.get(id);
+  if (!history?.[step].length) return false;
+  rememberWriting(history[step === 'undo' ? 'redo' : 'undo'], state.fields[id] || '');
+  state.fields[id] = history[step].pop();
+  typing = null;
+  const n = Number(id.split('-')[0]);
+  if (id.endsWith('-must')) {
+    const index = editor ? Number(editor.dataset.i) : null;
+    const last = linesOf(n).length - 1;
+    const caret = index > last ? linesOf(n)[last].length : editor?.selectionStart;
+    paintLines(n, index === null ? null : Math.min(index, last), caret);
+  } else {
+    const translation = main.querySelector(`[data-field="${id}"]`);
+    const caret = translation.selectionStart;
+    translation.value = state.fields[id];
+    translation.setSelectionRange(caret, caret);
+    nativeWriting.delete(translation);
+    grow(translation);
+  }
+  updateWritingActions(id);
+  const feedback = main.querySelector(`[data-writing-actions="${id}"] [data-writing-status]`);
+  feedback.textContent = step === 'undo' ? 'Edit undone.' : 'Edit redone.';
+  save();
+  afterEdit(n);
+  return true;
+}
+
 /* What must be true is a numbered list, one point per line, kept as lines in fields["n-must"]. */
 const linesOf = n => (state.fields[`${n}-must`] || '').split('\n');
 function linesHtml(n) {
@@ -239,7 +409,7 @@ function paintLines(n, focus = null, caret = 0) {
     if (t) { t.focus(); t.setSelectionRange(caret, caret); }
   }
 }
-function setLines(n, lines) { state.fields[`${n}-must`] = lines.join('\n'); }
+function setLines(n, lines, event) { editWriting(`${n}-must`, lines.join('\n'), event); }
 const wordsOf = s => s.toLowerCase().replace(/[’']/g, '').split(/[^a-z]+/).filter(Boolean);
 const keywordFound = (keyword, written) =>
   wordsOf(keyword).every(k => written.some(w => w.startsWith(k.slice(0, Math.min(5, k.length)))));
@@ -253,8 +423,8 @@ const scrim = document.querySelector('.scrim');
 function stemWords(item) {
   const n = item.number;
   const words = item.prompt.split(' ').map((word, i) =>
-    `${i ? '<span class="gap" aria-hidden="true"> </span>' : ''}<button type="button" class="word${state.marks[`${n}-${i}`] ? ' is-marked' : ''}" aria-pressed="${Boolean(state.marks[`${n}-${i}`])}" data-mark="${n}-${i}">${escapeHtml(word)}</button>`).join('');
-  return `<p class="choice"><span class="sr-only">${escapeHtml(item.prompt)}</span><span class="choice-words" role="group" aria-label="Words in the answer choice. ${verb} a word to underline it.">${words}</span></p>`;
+    `${i ? '<span class="gap" aria-hidden="true"> </span>' : ''}<button type="button" class="word${state.marks[`${n}-${i}`] ? ' is-marked' : ''}" tabindex="${i ? -1 : 0}" aria-pressed="${Boolean(state.marks[`${n}-${i}`])}" data-mark="${n}-${i}">${escapeHtml(word)}</button>`).join('');
+  return `<p class="choice"><span class="sr-only">${escapeHtml(item.prompt)}</span><span class="choice-words" role="group" aria-label="Words in the answer choice" aria-description="Use the arrow keys to move between words. Press Space to underline a word.">${words}</span></p>`;
 }
 function keyMarks(item) {
   const symbols = /[.*+?^${}()|[\]\\]/g;
@@ -283,22 +453,26 @@ function field(f, n) {
     return `<div class="field field-must" role="group" aria-labelledby="l-${n}-must">
         ${top(`<p class="label" id="l-${n}-must">${f.label}</p>`)}
         <ol class="lines" data-lines="${n}">${linesHtml(n)}</ol>
-        <button type="button" class="add-line" data-action="add-line"><span aria-hidden="true">+</span> Add another point</button>
+        <div class="points-actions">
+          <button type="button" class="add-line" data-action="add-line"><span aria-hidden="true">+</span> Add another point</button>
+          ${writingActions(`${n}-must`, 'Numbered points')}
+        </div>
       </div>`;
   }
   return `<div class="field field-${f.id}">
       ${top(`<label class="label" for="f-${n}-${f.id}">${f.label}</label>`)}
       <textarea id="f-${n}-${f.id}" class="write" data-field="${n}-${f.id}" rows="${f.rows}" spellcheck="false" placeholder="Say what the answer choice means, in your own plain words.">${escapeHtml(state.fields[`${n}-${f.id}`] || '')}</textarea>
+      ${writingActions(`${n}-${f.id}`, 'Translation')}
     </div>`;
 }
 
 function home() {
   document.title = 'Keyword Extraction | LSAT U';
   const up = nextUp();
-  const checked = PRACTICE.filter(n => state.checked[n]).length;
-  const started = PRACTICE.some(hasStarted) || state.checked[EXAMPLE];
+  const checked = checkedCount();
+  const started = PRACTICE.some(n => hasStarted(n) || keyWasSeen(n)) || state.checked[EXAMPLE];
   const primary = up === 0
-    ? `<a class="primary" href="#/drill/${PRACTICE[0]}">Review your drills</a>`
+    ? '<a class="primary" href="#/finish">See your progress</a>'
     : `<a class="primary" href="#/drill/${up}">${!started ? 'Start with Example 1' : `Continue ${labelOf(up)}`}</a>`;
   const row = item => {
     const n = item.number;
@@ -306,7 +480,7 @@ function home() {
     return `<li class="row is-${s}">
         <a href="#/drill/${n}">
           <span class="row-no">${n}</span>
-          <span class="row-text"><span class="row-name">${labelOf(n)}${n === 15 ? ' <span class="tag">Bonus</span>' : ''}</span>
+          <span class="row-text"><span class="row-name">${labelOf(n)}${n === BONUS ? ' <span class="tag">Optional bonus</span>' : ''}</span>
             <span class="row-choice">${escapeHtml(item.prompt)}</span></span>
           <span class="row-status"><span class="dot" aria-hidden="true"></span>${STATUS_TEXT[s]}</span>
         </a>
@@ -320,20 +494,29 @@ function home() {
         ${primary}
         <button type="button" class="secondary" data-action="manual">Read the Keyword Manual</button>
       </div>
-      <p class="progress" aria-live="polite">${checked ? `${checked} of ${PRACTICE.length} drills checked` : `${PRACTICE.length} practice drills`}</p>
+      <p class="progress">${checked} of ${REQUIRED.length} required drills checked</p>
       <ol class="rows" aria-label="Drills">${ITEMS.map(row).join('')}</ol>
-      ${saveOk ? '' : '<p class="warn">This browser is not saving your work. It will be lost when you close the page.</p>'}
     </section>`;
+}
+
+function finish() {
+  const checked = checkedCount();
+  if (checked !== REQUIRED.length) { home(); return; }
+  document.title = 'Workbook complete | Keyword Extraction';
+  main.innerHTML = `<section class="home finish">
+    <p class="crumb"><a href="#/">All drills</a></p>
+    <h1 tabindex="-1">Required drills complete</h1>
+    <p class="lede">You checked all ${REQUIRED.length} required drills. Review your answers or try one more.</p>
+    <div class="home-actions">
+      <a class="primary" href="#/drill/${BONUS}">${keyWasSeen(BONUS) ? 'Review the bonus drill' : 'Try the bonus drill'}</a>
+      <a class="secondary" href="#/">Review all drills</a>
+    </div>
+  </section>`;
 }
 
 function exampleScreen(item) {
   const key = keyOf(item.number);
-  // Plain-language glosses from Answer Key Extraction.pdf, page 1, in the choice's word order.
-  const glosses = [
-    ['illustrate', 'Show by example.'],
-    ['general principle', 'A rule about what we should or shouldn’t do in many cases.'],
-    ['presupposes', 'Requires. The argument can’t work unless this is true.']
-  ];
+  const glosses = item.glosses;
   return `<p class="crumb"><a href="#/">All drills</a></p>
     <h1 tabindex="-1">Example 1</h1>
     <p class="lede">A finished drill. Read it before you try Drill 2.</p>
@@ -383,8 +566,9 @@ function checkHtml(item) {
       <div class="cmp-key"><p class="who">Key</p>${keyHtml}${extra}</div>
     </div>`;
   return `<section class="check" aria-labelledby="check-title-${n}">
-      <h2 id="check-title-${n}" tabindex="-1">Check your answer</h2>
-      <p class="verdict">Yours is right when it means the same thing as the key. The words do not have to match.</p>
+      <h2 id="check-title-${n}" tabindex="-1">${isChecked(n) ? 'Compare your answer' : 'Answer key'}</h2>
+      <p class="verdict">${isChecked(n) ? 'Yours is right when it means the same thing as the key. The words do not have to match.' : 'You can still write an answer above and check it here.'}</p>
+      ${isChecked(n) ? '' : '<button type="button" class="text" data-action="return-to-writing">Back to writing</button>'}
       ${row('keys', 'Keywords', `<p class="keys">${item.keywords.map(k => `<span class="kw" data-kw="${escapeHtml(k)}">${escapeHtml(k)}</span>`).join(', ')}</p>`, `<p class="miss" data-miss="${n}" hidden></p>`)}
       ${row('means', 'Translation', `<p class="key-serif">${escapeHtml(key.answer)}</p>`)}
       ${row('must', 'What must be true for it to be right', key.requirements.map((r, i) => `<p class="req"><span>${i + 1}.</span>${escapeHtml(r)}</p>`).join(''))}
@@ -393,38 +577,42 @@ function checkHtml(item) {
 }
 
 function nextLink(n) {
-  const later = PRACTICE.find(x => x > n && !state.checked[x]) ?? PRACTICE.find(x => x > n);
-  return later
-    ? `<a class="primary" href="#/drill/${later}">Next: Drill ${later}</a><a class="secondary" href="#/">All drills</a>`
-    : `<a class="primary" href="#/">All drills</a>`;
+  const remaining = REQUIRED.filter(x => x !== n && !isChecked(x));
+  const next = remaining.find(x => x > n) ?? remaining[0];
+  if (next) return `<a class="primary" href="#/drill/${next}">Go to Drill ${next}</a><a class="secondary" href="#/">All drills</a>`;
+  if (checkedCount() === REQUIRED.length) return '<a class="primary" href="#/finish">See your progress</a><a class="secondary" href="#/">All drills</a>';
+  return '<a class="secondary" href="#/">All drills</a>';
 }
+
+const checkButton = n => isChecked(n) ? '' : '<button type="button" class="primary" data-action="check">Check my answer</button>';
 
 function drillScreen(n) {
   const item = itemOf(n);
   if (!item) { location.hash = '#/'; return; }
-  state.last = n; save();
+  state.last = n;
   document.title = `${labelOf(n)} | Keyword Extraction`;
   if (!isPractice(n)) {
     main.innerHTML = `<article class="drill">${exampleScreen(item)}</article>`;
     return;
   }
-  const checked = state.checked[n];
+  const seen = keyWasSeen(n);
   main.innerHTML = `<article class="drill" data-n="${n}">
-      <p class="crumb"><a href="#/">All drills</a><span aria-hidden="true">/</span><span>${n - 1} of ${PRACTICE.length}</span></p>
-      <h1 tabindex="-1">Drill ${n}${n === 15 ? ' <span class="tag">Bonus</span>' : ''}</h1>
+      <p class="crumb"><a href="#/">All drills</a><span aria-hidden="true">/</span><span>${n === BONUS ? 'Optional bonus' : `Practice ${REQUIRED.indexOf(n) + 1} of ${REQUIRED.length}`}</span></p>
+      <h1 tabindex="-1">Drill ${n}</h1>
       ${stemWords(item)}
       <p class="hint">${verb} the words that carry the meaning. They go into your keywords.</p>
       <div class="fields">${FIELDS.map(f => field(f, n)).join('')}</div>
       <div class="actions" data-actions>
-        ${checked ? '' : `<button type="button" class="primary" data-action="check">Check my answer</button>`}
-        <p class="nudge" data-nudge hidden>Write a translation or what must be true first. Checking is how this sticks.
-          <button type="button" class="text" data-action="reveal">Show the key anyway</button></p>
+        ${checkButton(n)}
+        <p class="nudge" data-nudge hidden tabindex="-1">Write a translation or one point first so you can compare it with the key.
+          <button type="button" class="text" data-action="return-to-writing">Back to writing</button>
+          ${seen ? '' : '<button type="button" class="text" data-action="reveal">Show the key now</button>'}</p>
       </div>
-      <div data-check>${checked ? checkHtml(item) : ''}</div>
-      <div class="after" data-after${checked ? '' : ' hidden'}>${nextLink(n)}</div>
+      <div data-check>${seen ? checkHtml(item) : ''}</div>
+      <div class="after" data-after${seen ? '' : ' hidden'}>${nextLink(n)}</div>
     </article>`;
   main.querySelectorAll('textarea').forEach(grow);
-  if (checked) paintCheck(n);
+  if (seen) paintCheck(n);
 }
 
 function paintCheck(n) {
@@ -454,10 +642,16 @@ function paintCheck(n) {
     : '';
 }
 
-function reveal(n) {
-  state.checked[n] = true; save();
+function reveal(n, checked) {
+  state.viewed[n] = true;
+  if (checked) state.checked[n] = true;
+  save();
   const item = itemOf(n);
-  main.querySelector('[data-actions]').innerHTML = '';
+  const actions = main.querySelector('[data-actions]');
+  actions.querySelector('[data-nudge]').hidden = true;
+  actions.querySelector('[data-action="reveal"]')?.remove();
+  if (checked) actions.querySelector('[data-action="check"]')?.remove();
+  main.querySelector('[data-after]').innerHTML = nextLink(n);
   main.querySelector('[data-check]').innerHTML = checkHtml(item);
   main.querySelector('[data-after]').hidden = false;
   paintCheck(n);
@@ -480,7 +674,22 @@ function manualHtml(focus = []) {
       ${ph.steps.map(n => `<div class="mstep${focus.includes(n) ? ' is-focus' : ''}" data-step="${n}"><span class="mnum" aria-hidden="true">${n}</span><p><span class="sr-only">Step ${n}: </span>${MANUAL[n - 1]}</p></div>`).join('')}
     </section>`).join('')}
     <aside class="trap"><p class="trap-label">The trap to watch for</p><p>${TRAP}</p></aside>
-    <a class="source" href="manual.html" target="_blank" rel="noopener">Open the full manual</a></div>`;
+    <a class="source" href="${escapeHtml(manualUrl)}" target="_blank" rel="noopener">Open the full manual</a></div>`;
+}
+
+function fitManual() {
+  const modal = !manual.hidden && !wide();
+  scrim.hidden = !modal;
+  main.inert = modal;
+  document.querySelector('.bar').inert = modal;
+  document.querySelector('.save-notice').inert = modal;
+  if (modal) {
+    manual.setAttribute('role', 'dialog');
+    manual.setAttribute('aria-modal', 'true');
+  } else {
+    manual.removeAttribute('role');
+    manual.removeAttribute('aria-modal');
+  }
 }
 const wide = () => matchMedia('(min-width: 1100px)').matches;
 let lastOpener = null;
@@ -494,15 +703,15 @@ function openManual(steps = [], opener = null) {
   if (n) context.textContent = `Drill ${n}: ${itemOf(n).prompt}`;
   manual.hidden = false;
   document.body.classList.add('manual-open');
-  scrim.hidden = wide();
+  fitManual();
   document.querySelector('.manual-toggle').setAttribute('aria-expanded', 'true');
   const first = manual.querySelector('.mstep.is-focus');
   if (first) first.scrollIntoView({ block: 'nearest' });
-  if (!wide()) manual.querySelector('.close').focus();
+  if (opener || !wide()) manual.querySelector('.close').focus();
 }
 function closeManual() {
   manual.hidden = true;
-  scrim.hidden = true;
+  fitManual();
   document.body.classList.remove('manual-open');
   document.querySelector('.manual-toggle').setAttribute('aria-expanded', 'false');
   lastOpener?.focus?.({ preventScroll: true });
@@ -512,20 +721,32 @@ function closeManual() {
 /* ---------- Routing ---------- */
 
 function route() {
+  if (HOSTED && restoring) return;
   const m = /^#\/drill\/(\d+)$/.exec(location.hash);
-  if (m) drillScreen(Number(m[1])); else home();
+  if (m && itemOf(Number(m[1]))) drillScreen(Number(m[1]));
+  else if (location.hash === '#/finish') finish();
+  else home();
   document.querySelectorAll('[data-nav="home"]').forEach(a => a.toggleAttribute('aria-current', !m));
   window.scrollTo(0, 0);
-  main.querySelector('h1')?.focus({ preventScroll: true });
   if (!wide()) closeManual();
+  main.querySelector('h1')?.focus({ preventScroll: true });
+  showSaveStatus();
 }
 addEventListener('hashchange', route);
 
 /* ---------- Events ---------- */
 
 document.addEventListener('click', event => {
+  const skip = event.target.closest('.skip');
+  if (skip) {
+    event.preventDefault();
+    main.focus();
+    return;
+  }
   const word = event.target.closest('[data-mark]');
   if (word) {
+    word.closest('.choice-words').querySelector('[tabindex="0"]').tabIndex = -1;
+    word.tabIndex = 0;
     const id = word.dataset.mark;
     state.marks[id] = !state.marks[id];
     word.classList.toggle('is-marked', state.marks[id]);
@@ -548,6 +769,11 @@ document.addEventListener('click', event => {
   }
   const done = event.target.closest('[data-done]');
   if (done) { state.checked[done.dataset.done] = true; save(); }
+  const writingStep = event.target.closest('[data-writing-step]');
+  if (writingStep) {
+    applyWritingStep(writingStep.parentElement.dataset.writingActions, writingStep.dataset.writingStep);
+    return;
+  }
   const action = event.target.closest('[data-action]')?.dataset.action;
   if (!action) return;
   const n = Number(main.querySelector('.drill')?.dataset.n);
@@ -558,15 +784,14 @@ document.addEventListener('click', event => {
     else openManual(steps, button);
   } else if (action === 'manual-close') closeManual();
   else if (action === 'check') {
-    if (hasWritten(n)) reveal(n);
+    if (hasWritten(n)) reveal(n, true);
     else {
       const nudge = main.querySelector('[data-nudge]');
       nudge.hidden = false;
-      // The note is what the student needs to read, so it is brought into view; the cursor waits in Translation.
-      nudge.scrollIntoView({ block: 'nearest' });
-      main.querySelector(`[data-field="${n}-means"]`).focus({ preventScroll: true });
+      nudge.focus();
     }
-  } else if (action === 'reveal') reveal(n);
+  } else if (action === 'reveal') reveal(n, false);
+  else if (action === 'return-to-writing') main.querySelector(`[data-field="${n}-means"]`).focus();
   else if (action === 'add-key') commitKeyword(n);
   else if (action === 'add-line') {
     const lines = linesOf(n);
@@ -577,7 +802,14 @@ document.addEventListener('click', event => {
 
 function afterEdit(n) {
   if (hasWritten(n)) main.querySelector('[data-nudge]')?.setAttribute('hidden', '');
-  if (state.checked[n]) paintCheck(n);
+  if (keyWasSeen(n)) {
+    if (!isChecked(n)) {
+      const actions = main.querySelector('[data-actions]');
+      if (!actions.querySelector('[data-action="check"]')) actions.insertAdjacentHTML('afterbegin', checkButton(n));
+    }
+    main.querySelector('[data-after]').innerHTML = nextLink(n);
+    paintCheck(n);
+  }
 }
 function commitKeyword(n) {
   const input = main.querySelector(`[data-keys-input="${n}"]`);
@@ -615,11 +847,11 @@ document.addEventListener('input', event => {
       // Pasted lines become points of their own.
       const parts = line.value.split('\n');
       lines.splice(i, 1, ...parts);
-      setLines(n, lines);
+      setLines(n, lines, event);
       paintLines(n, i + parts.length - 1, parts[parts.length - 1].length);
     } else {
       lines[i] = line.value;
-      setLines(n, lines);
+      setLines(n, lines, event);
       grow(line);
     }
     save();
@@ -628,7 +860,7 @@ document.addEventListener('input', event => {
   }
   const t = event.target.closest('textarea[data-field]');
   if (!t) return;
-  state.fields[t.dataset.field] = t.value;
+  if (!editWriting(t.dataset.field, t.value, event)) return;
   grow(t);
   save();
   afterEdit(Number(t.dataset.field.split('-')[0]));
@@ -637,9 +869,42 @@ document.addEventListener('input', event => {
 document.addEventListener('keydown', event => {
   if (event.key === 'Escape' && !manual.hidden) { closeManual(); return; }
   if (event.isComposing) return;
+  if (event.key === 'Tab' && !manual.hidden && !wide()) {
+    const controls = Array.from(manual.querySelectorAll('button, a[href]'));
+    const first = controls[0];
+    const last = controls.at(-1);
+    if ((event.shiftKey && event.target === first) || (!event.shiftKey && event.target === last)) {
+      event.preventDefault();
+      (event.shiftKey ? last : first).focus();
+    }
+    return;
+  }
+  const word = event.target.closest?.('[data-mark]');
+  if (word && ['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) {
+    event.preventDefault();
+    const words = Array.from(word.closest('.choice-words').querySelectorAll('[data-mark]'));
+    const i = words.indexOf(word);
+    const next = {
+      ArrowLeft: words[Math.max(0, i - 1)], ArrowRight: words[Math.min(words.length - 1, i + 1)],
+      Home: words[0], End: words.at(-1)
+    }[event.key];
+    word.tabIndex = -1;
+    next.tabIndex = 0;
+    next.focus();
+    return;
+  }
   const keys = event.target.closest?.('[data-keys-input]');
   if (keys && event.key === 'Enter') { event.preventDefault(); commitKeyword(Number(keys.dataset.keysInput)); return; }
   const line = event.target.closest?.('textarea[data-line]');
+  const editor = line || event.target.closest?.('textarea[data-field]');
+  const key = event.key.toLowerCase();
+  const shortcut = editor && (event.ctrlKey || event.metaKey) && !event.altKey && (key === 'z' || (event.ctrlKey && key === 'y'));
+  if (shortcut && !nativeWriting.has(editor)) {
+    const id = line ? `${line.dataset.line}-must` : editor.dataset.field;
+    const step = key === 'y' || event.shiftKey ? 'redo' : 'undo';
+    if (applyWritingStep(id, step, editor)) event.preventDefault();
+    return;
+  }
   if (!line) return;
   const n = Number(line.dataset.line);
   const i = Number(line.dataset.i);
@@ -651,6 +916,7 @@ document.addEventListener('keydown', event => {
     lines.splice(i, 1, line.value.slice(0, at), line.value.slice(line.selectionEnd));
     setLines(n, lines); save();
     paintLines(n, i + 1, 0);
+    afterEdit(n);
   // Backspace at the start of a point joins it to the one above.
   } else if (event.key === 'Backspace' && i > 0 && at === 0 && line.selectionEnd === 0) {
     event.preventDefault();
@@ -661,7 +927,7 @@ document.addEventListener('keydown', event => {
     afterEdit(n);
   }
 });
-addEventListener('resize', () => { if (!manual.hidden) scrim.hidden = wide(); });
+addEventListener('resize', () => { if (!manual.hidden) fitManual(); });
 
 // Keyword lists saved before 2026-12-05 (here or in the chapter book) were one line of text. Once,
 // each word in it that is not an underlined phrase becomes a typed keyword, so nothing written is
@@ -686,22 +952,186 @@ if (!state.keywordsV2) {
 
 function start() {
   // The Manual opens beside the drill on a wide screen, so it starts open there.
-  if (wide() && localStorage.getItem(`${STORE}:manual`) !== 'closed') openManual();
+  try { if (wide() && localStorage.getItem(`${STORE}:manual`) !== 'closed') openManual(); } catch { /* Continue without the saved preference. */ }
   manual.addEventListener('click', e => { if (e.target.closest('.close')) try { localStorage.setItem(`${STORE}:manual`, 'closed'); } catch {} });
   document.querySelector('.manual-toggle').addEventListener('click', () => { try { localStorage.setItem(`${STORE}:manual`, manual.hidden ? 'open' : 'closed'); } catch {} });
   route();
 }
+
+const notices = document.createElement('section');
+notices.className = 'save-notice';
+notices.hidden = true;
+notices.innerHTML = '<p role="status"></p><div class="save-actions"></div>';
+document.querySelector('.layout').before(notices);
+const draftDialog = document.createElement('dialog');
+draftDialog.className = 'draft-dialog';
+draftDialog.setAttribute('aria-labelledby', 'draft-title');
+draftDialog.innerHTML = `<form method="dialog">
+    <h2 id="draft-title">Your draft from this device</h2>
+    <p>Copy any writing you want to keep, then compare it with the work saved to your account.</p>
+    <label for="draft-writing">Draft answers</label><textarea id="draft-writing" readonly rows="9"></textarea>
+    <div class="save-actions"><button type="button" class="secondary" data-copy-draft>Copy draft</button>
+    <button class="primary" value="close">Close</button></div><p role="status" data-copy-status></p>
+  </form>`;
+document.body.append(draftDialog);
+const draftText = (draft) => ITEMS.flatMap(({ number: n }) => {
+  const answers = FIELDS.flatMap(f => {
+    const value = draft.fields?.[`${n}-${f.id}`]?.trim();
+    return value ? [`${f.label}:\n${value}`] : [];
+  });
+  return answers.length ? [`${labelOf(n)}\n${answers.join('\n\n')}`] : [];
+}).join('\n\n');
+function showDraft() {
+  draftDialog.querySelector('textarea').value = draftText(conflict ? state : archivedDraft);
+  draftDialog.querySelector('[data-copy-status]').textContent = '';
+  draftDialog.showModal();
+  draftDialog.querySelector('textarea').focus();
+}
+draftDialog.querySelector('[data-copy-draft]').addEventListener('click', async () => {
+  const text = draftDialog.querySelector('textarea');
+  const status = draftDialog.querySelector('[data-copy-status]');
+  try {
+    await navigator.clipboard.writeText(text.value);
+    status.textContent = 'Draft copied.';
+  } catch {
+    text.focus();
+    text.select();
+    status.textContent = 'Draft selected. Copy the selected text.';
+  }
+});
+
+let noticeKey = '';
+function showSaveStatus() {
+  const set = (key, message, actions = []) => {
+    if (noticeKey === key) return;
+    noticeKey = key;
+    notices.dataset.state = key;
+    notices.hidden = !message;
+    notices.querySelector('p').textContent = message;
+    notices.querySelector('.save-actions').replaceChildren(...actions.map(([label, act]) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'text';
+      button.textContent = label;
+      button.addEventListener('click', act);
+      return button;
+    }));
+  };
+  if (!HOSTED) {
+    set(saveOk ? 'local' : 'local-error', saveOk ? '' : 'This browser could not save your work. Keep this page open and copy your writing before leaving.');
+    return;
+  }
+  if (!account || restoring) { set('restore', ''); return; }
+  if (account.preview) { set('preview', 'Teacher preview. Changes are not saved.'); return; }
+  const recovery = archivedDraft ? [['View your earlier draft', showDraft]] : [];
+  if (conflict) {
+    set(`conflict-${saveOk}`, 'Your account has newer work. Your writing on this device is still here.', [
+      ['View your draft', showDraft], ['Open saved work', openLatest]
+    ]);
+  } else if (saveFailed) {
+    set(`save-error-${saveOk}`, saveOk ? 'Your work has not reached your account. Retry before switching devices.'
+      : 'Your work could not be saved. Keep this page open and retry.', [['Retry save', postUp], ...recovery]);
+  } else if (pending || dirty) {
+    set('saving', 'Saving your work…', recovery);
+  } else {
+    set(`saved-${Boolean(archivedDraft)}`, account.revision ? 'Saved to your account.' : 'Your work will save as you write.', recovery);
+  }
+}
+
+let restoring = HOSTED;
+let restoreTimer = 0;
+let started = false;
+let replacingDraft = false;
+function restoreScreen(failed) {
+  document.querySelector('.bar').hidden = true;
+  main.innerHTML = `<section class="home" aria-labelledby="restore-title">
+    <h1 id="restore-title" tabindex="-1">Keyword Extraction</h1>
+    <p class="lede" role="status">${failed ? 'We could not open your saved work. Try again to continue.' : 'Opening your saved work…'}</p>
+    ${failed ? '<button class="primary" type="button" data-retry-restore>Try again</button>' : ''}
+  </section>`;
+  if (failed) {
+    const retry = main.querySelector('[data-retry-restore]');
+    retry.addEventListener('click', requestRestore);
+    retry.focus();
+  }
+}
+function requestRestore() {
+  clearTimeout(restoreTimer);
+  restoreScreen(false);
+  postHost('lsatu:workbook-ready');
+  restoreTimer = setTimeout(() => restoreScreen(true), 5000);
+}
+function openLatest() {
+  if (!conflict || restoring) return;
+  try { localStorage.setItem(archiveKey(), JSON.stringify(state)); } catch {
+    showDraft();
+    return;
+  }
+  archivedDraft = state;
+  replacingDraft = true;
+  restoring = true;
+  if (!manual.hidden) closeManual();
+  showSaveStatus();
+  requestRestore();
+}
+function receiveRestore(message) {
+  if (!restoring) return;
+  clearTimeout(restoreTimer);
+  if (message.status === 'unavailable') { restoreScreen(true); return; }
+  const preview = message.status === 'preview';
+  if (!preview && (message.status !== 'ready' || !message.user || !Number.isSafeInteger(message.revision) || message.revision < 0)) {
+    restoreScreen(true);
+    return;
+  }
+  account = { user: message.user, revision: message.revision, preview };
+  writingHistory.clear();
+  typing = null;
+  state = { ...blank(), ...message.data, keywordsV2: true };
+  pending = null;
+  dirty = false;
+  conflict = false;
+  saveFailed = false;
+  if (!preview) {
+    archivedDraft = readJson(archiveKey());
+    const draft = !replacingDraft && readJson(draftKey());
+    if (draft?.state) {
+      const wasSaved = draft.pending && draft.pending.requestId === message.lastRequestId;
+      if (draft.revision === account.revision || (wasSaved && draft.dirty)) {
+        state = { ...blank(), ...draft.state, keywordsV2: true };
+        pending = wasSaved ? null : draft.pending;
+        dirty = draft.dirty;
+      } else if (!wasSaved) {
+        state = { ...blank(), ...draft.state, keywordsV2: true };
+        conflict = true;
+      }
+    } else if (!archivedDraft) {
+      // Older local-only copies have no server revision. Offer them for recovery without uploading them.
+      const legacy = readJson(accountKey());
+      if (legacy?.fields && legacy.savedAt > (message.data?.savedAt || 0)) archivedDraft = legacy;
+    }
+    keepDraft();
+  }
+  replacingDraft = false;
+  restoring = false;
+  document.querySelector('.bar').hidden = false;
+  if (started) route();
+  else {
+    started = true;
+    start();
+  }
+  if (!conflict && (dirty || pending)) sendUp();
+}
+
 if (HOSTED) {
-  // Nothing is shown until the saved work arrives, so nothing typed can be replaced by it.
-  let shown = false;
-  const show = () => { if (!shown) { shown = true; start(); } };
   addEventListener('message', event => {
     const m = event.data;
-    if (event.origin !== location.origin || event.source !== parent || m?.type !== 'lsatu:workbook-state' || m.workbook !== WORKBOOK) return;
-    if (!shown) adopt(m);
-    show();
+    if (event.origin !== hostOrigin || event.source !== parent || m?.workbook !== WORKBOOK) return;
+    if (m.type === 'lsatu:workbook-state') receiveRestore(m);
+    if (m.type === 'lsatu:workbook-save-result') receiveSave(m);
+    if (m.type === 'lsatu:workbook-exit-request' && typeof m.requestId === 'string') {
+      exitRequest = m.requestId;
+      resolveExit();
+    }
   });
-  parent.postMessage({ type: 'lsatu:workbook-ready', workbook: WORKBOOK }, location.origin);
-  // Opened in some other frame with no LSAT U around it: show the workbook anyway.
-  setTimeout(show, 5000);
+  requestRestore();
 } else start();
