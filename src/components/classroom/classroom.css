@@ -5751,6 +5751,60 @@ html:not(.light) .drill-setup-preview {
 .drill-observatory-root .rc-create-workspace {
   color: hsl(var(--foreground));
 }
+
+/* In progress and Completed. The list is one near-white sheet on the cream
+   stage, so there is exactly one contrast step: stage, then paper. Rows are
+   divided by hairlines, never boxed, because boxed rows inside the card were
+   cream on cream on cream and read as nothing (Joshua, 2026-12-05). */
+.drill-observatory-root .drill-history-workspace {
+  --history-paper: hsl(45 30% 99.2%);
+  --history-ink: hsl(130 8% 12%);
+  --history-muted: hsl(60 5% 34%);
+  --history-hair: hsl(50 10% 84%);
+  background: var(--history-paper);
+  border-color: var(--history-hair);
+  box-shadow: 0 1px 2px hsl(130 10% 10% / 0.04), 0 10px 28px hsl(130 10% 10% / 0.06);
+}
+.drill-observatory-root .drill-history-workspace > div > p,
+.drill-observatory-root .drill-history-workspace > p {
+  color: var(--history-muted);
+}
+.drill-observatory-root .drill-history-filters select {
+  min-height: 40px;
+  border: 1px solid var(--history-hair);
+  border-radius: 8px;
+  background: hsl(0 0% 100% / 0.9);
+  color: var(--history-ink);
+}
+.drill-observatory-root .drill-history-filters select:hover {
+  border-color: hsl(60 5% 60%);
+}
+.drill-observatory-root .drill-history-list {
+  border-top: 1px solid var(--history-hair);
+}
+.drill-observatory-root .drill-history-row {
+  padding: 18px 4px;
+  border-bottom: 1px solid var(--history-hair);
+}
+.drill-observatory-root .drill-history-row:last-child {
+  border-bottom: 0;
+  padding-bottom: 4px;
+}
+.drill-observatory-root .drill-history-title {
+  color: var(--history-ink);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.drill-observatory-root .drill-history-detail {
+  color: var(--history-ink);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.drill-observatory-root .drill-history-meta {
+  color: var(--history-muted);
+  font-size: 13px;
+}
 .drill-observatory-root .rc-practice-create {
   display: flex;
   flex-wrap: wrap;

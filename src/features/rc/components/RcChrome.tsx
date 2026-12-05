@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { Check, ChevronLeft, ChevronRight, X } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, Flag, LayoutGrid, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { RcPagerEntry } from '../lib/rcSession';
 
@@ -81,6 +81,14 @@ const PILL_STATUS_LABEL: Record<'correct' | 'incorrect' | 'answered' | 'unanswer
   unanswered: ', unanswered',
 };
 
+/** The word each overview row shows under its question number. */
+const OVERVIEW_STATUS: Record<'correct' | 'incorrect' | 'answered' | 'unanswered', { word: string; tone: string }> = {
+  correct: { word: 'Correct', tone: 'text-green-700' },
+  incorrect: { word: 'Incorrect', tone: 'text-red-700' },
+  answered: { word: 'Answered', tone: 'text-slate-700' },
+  unanswered: { word: 'Not answered', tone: 'text-slate-500' },
+};
+
 interface PagerProps {
   entries: RcPagerEntry[];
   currentIndex: number;
@@ -118,20 +126,99 @@ export function RcPager({
   canPrev,
   canNext,
 }: PagerProps) {
-  const questionCount = entries.filter((entry) => entry.kind === 'question').length;
+  const questions = entries.filter((entry) => entry.kind === 'question');
+  const questionCount = questions.length;
+  const answeredCount = questions.filter((entry) => pillStatus(entry) !== 'unanswered').length;
+  const flaggedCount = questions.filter((entry) => isFlagged(entry)).length;
+  const overviewRef = React.useRef<HTMLDetailsElement>(null);
+  const closeOverview = () => { if (overviewRef.current) overviewRef.current.open = false; };
+
+  // The panel floats over the passage, so it closes the way a menu does:
+  // Escape, or a press anywhere outside it.
+  React.useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && overviewRef.current?.open) {
+        closeOverview();
+        overviewRef.current.querySelector('summary')?.focus();
+      }
+    };
+    const onPointer = (event: PointerEvent) => {
+      const el = overviewRef.current;
+      if (el?.open && !el.contains(event.target as Node)) closeOverview();
+    };
+    document.addEventListener('keydown', onKey);
+    document.addEventListener('pointerdown', onPointer);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.removeEventListener('pointerdown', onPointer);
+    };
+  }, []);
+
   return (
-    <div className="flex flex-wrap items-center gap-3 pb-3">
-      <details className="w-full rounded border border-slate-300 bg-white p-2 text-slate-900">
-        <summary className="cursor-pointer text-sm font-medium">Question overview</summary>
-        {Array.from(new Set(entries.filter((entry) => entry.kind === 'question').map((entry) => entry.passageId))).map((passageId) => {
-          const group = entries.filter((entry) => entry.kind === 'question' && entry.passageId === passageId);
-          return <section key={passageId} aria-label={group[0]?.passageLabel ?? `Passage ${passageId}`} className="mt-3 border-t border-slate-300 pt-3">
-            <h3 className="rounded bg-slate-100 p-2 text-sm font-semibold">{group[0]?.passageLabel ?? `Passage ${passageId}`}</h3>
-            <div className="flex flex-wrap gap-2 py-2">{group.map((entry) => <button type="button" key={entry.questionId} onClick={() => onNavigate(entry.index)} aria-current={entry.index === currentIndex ? 'true' : undefined} className={cn('rounded border px-3 py-2 text-sm', entry.index === currentIndex ? 'border-slate-900 bg-slate-900 text-white' : pillState(entry))}>
-              {entry.sourceLabel ? `${entry.sourceLabel} (${entry.label} of ${questionCount})` : `Question ${entry.label} of ${questionCount}`}{PILL_STATUS_LABEL[pillStatus(entry)]}{isFlagged(entry) ? ', flagged' : ''}
-            </button>)}</div>
-          </section>;
-        })}
+    <div className="relative flex flex-wrap items-center gap-3 pb-3">
+      <details ref={overviewRef} className="rc-overview group shrink-0">
+        <summary className="flex h-8 cursor-pointer list-none items-center gap-2 rounded-full border border-slate-400 bg-white px-3 text-[13px] font-medium text-slate-800 transition-colors hover:bg-slate-100 group-open:border-slate-900 group-open:bg-slate-900 group-open:text-white [&::-webkit-details-marker]:hidden">
+          <LayoutGrid size={14} aria-hidden />
+          Question overview
+        </summary>
+        <div className="absolute bottom-full left-0 z-40 mb-2 max-h-[min(28rem,60vh)] w-[min(34rem,calc(100vw-2rem))] overflow-y-auto rounded-lg border border-slate-300 bg-white text-slate-900 shadow-[0_12px_32px_rgba(15,23,42,0.16)]">
+          <div className="sticky top-0 z-10 flex items-baseline justify-between gap-4 border-b border-slate-200 bg-white px-4 py-3">
+            <p className="text-sm font-semibold">Question overview</p>
+            <p className="text-xs tabular-nums text-slate-600">
+              {answeredCount} of {questionCount} answered{flaggedCount > 0 ? ` · ${flaggedCount} flagged` : ''}
+            </p>
+          </div>
+          {Array.from(new Set(questions.map((entry) => entry.passageId))).map((passageId) => {
+            const group = questions.filter((entry) => entry.passageId === passageId);
+            const passageLabel = group[0]?.passageLabel ?? `Passage ${passageId}`;
+            return (
+              <section key={passageId} aria-label={passageLabel} className="border-b border-slate-200 px-4 py-3 last:border-b-0">
+                <h3 className="mb-2 text-[13px] font-semibold leading-snug text-slate-900">{passageLabel}</h3>
+                <ul className="grid grid-cols-2 gap-1 sm:grid-cols-3">
+                  {group.map((entry) => {
+                    const status = pillStatus(entry);
+                    const flagged = isFlagged(entry);
+                    const current = entry.index === currentIndex;
+                    const sourceNumber = entry.sourceLabel?.match(/Question (\d+)$/)?.[1];
+                    return (
+                      <li key={entry.questionId}>
+                        <button
+                          type="button"
+                          onClick={() => { onNavigate(entry.index); closeOverview(); }}
+                          aria-current={current ? 'true' : undefined}
+                          aria-label={`${entry.sourceLabel ? `${entry.sourceLabel} (${entry.label} of ${questionCount})` : `Question ${entry.label} of ${questionCount}`}${PILL_STATUS_LABEL[status]}${flagged ? ', flagged' : ''}`}
+                          className={cn(
+                            'flex w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-left transition-colors hover:bg-slate-100',
+                            current && 'bg-slate-100 ring-1 ring-inset ring-slate-900',
+                          )}
+                        >
+                          <span
+                            aria-hidden
+                            className={cn(
+                              'flex h-7 w-7 shrink-0 items-center justify-center rounded-full border text-[12px] font-medium tabular-nums',
+                              current ? 'border-slate-900 bg-slate-900 text-white' : pillState(entry) || 'border-slate-400 bg-white text-slate-700',
+                            )}
+                          >
+                            {entry.label}
+                          </span>
+                          <span aria-hidden className="min-w-0 flex-1 leading-tight">
+                            <span className="block text-[13px] font-medium text-slate-900">
+                              {sourceNumber ? `Question ${sourceNumber}` : `Question ${entry.label}`}
+                            </span>
+                            <span className={cn('block text-[12px]', OVERVIEW_STATUS[status].tone)}>
+                              {OVERVIEW_STATUS[status].word}
+                            </span>
+                          </span>
+                          {flagged && <Flag aria-hidden size={13} className="shrink-0 fill-amber-500 text-amber-600" />}
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+            );
+          })}
+        </div>
       </details>
       <div className="flex flex-1 flex-wrap items-center justify-center gap-1.5">
         {entries.map((entry, i) => {

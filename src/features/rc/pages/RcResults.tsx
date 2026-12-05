@@ -96,15 +96,15 @@ export default function RcResults() {
     return () => { if (activeIdentity.current === identity) activeIdentity.current = null; };
   }, [identity]);
 
-  // Force dark mode, as the drill pages do. This route is mounted outside
-  // Drill.tsx, so without it a student on the light theme would get a light
-  // results screen while the LR one stays dark.
+  // Results are light, like the LR score screens in Drill.tsx and the rest of
+  // the classroom. This route is mounted outside the classroom shell, so it
+  // sets the class itself and puts the root back exactly as it found it.
   React.useEffect(() => {
     const root = document.documentElement;
     const wasLight = root.classList.contains('light');
-    root.classList.remove('light');
+    root.classList.add('light');
     return () => {
-      if (wasLight) root.classList.add('light');
+      root.classList.toggle('light', wasLight);
     };
   }, []);
 
