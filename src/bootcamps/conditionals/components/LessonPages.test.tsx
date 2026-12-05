@@ -8,6 +8,11 @@ import { CounterexampleLab } from './CounterexampleLab';
 import { LessonPages } from './LessonPages';
 import { StudyDeck } from './StudyDeck';
 
+// These tests click through whole 24-question drills with real components.
+// Each step is cheap; the walkthroughs are long, and under the full parallel
+// suite they ran past the 15s default (and one past 60s). Slow, not stuck.
+vi.setConfig({ testTimeout: 120_000 });
+
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 function jumpTo(title: string) {

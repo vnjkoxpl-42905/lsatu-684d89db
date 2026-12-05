@@ -20,6 +20,11 @@ export default defineConfig({
     // cycles. Under the full parallel run the default 5s is too tight and they
     // time out despite passing in isolation. Give heavy component tests headroom.
     testTimeout: 15000,
+    // At the default (one worker per core but one) the main process saturates
+    // and a worker's "onTaskUpdate" RPC times out: every test passes, but the
+    // run reports an unhandled error and exits 1. Half the cores keeps the
+    // full suite clean, at roughly 90s more on a 16-core laptop (2026-12-03).
+    maxWorkers: "50%",
   },
   resolve: {
     alias: { "@": path.resolve(__dirname, "./src") },

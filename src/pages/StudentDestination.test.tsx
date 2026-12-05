@@ -141,13 +141,14 @@ describe("Admissions", () => {
   });
 });
 
-describe("Practice Exams sub-row", () => {
-  it("marks All Exams on an exam detail page and keeps Attempts open without practice access", () => {
+// The Practice Exams sub-row (Overview / All Exams / Attempts) moved out of
+// this page into the Classroom sidebar's Testing Centre menu on 2026-11-17
+// (6f3c01b0). Its current-page marking is pinned in ClassroomLayout.test.tsx.
+describe("Practice Exams pages", () => {
+  it("render no second exam nav inside the destination page", () => {
     render(<MemoryRouter initialEntries={["/practice/exams/pt101"]}><StudentDestination destination="practice" /></MemoryRouter>);
-    const sub = screen.getByRole("navigation", { name: "Practice Exams pages" });
-    expect(sub).toHaveTextContent("All Exams");
-    expect(screen.getByText("All Exams")).toHaveAttribute("aria-current", "page");
-    expect(screen.getByRole("link", { name: "Attempts" })).toHaveAttribute("href", "/practice/exams/attempts");
+    expect(screen.queryByRole("navigation", { name: "Practice Exams pages" })).toBeNull();
+    expect(screen.queryByRole("navigation", { name: /Practice sections/ })).toBeNull();
   });
 });
 
@@ -177,24 +178,6 @@ describe("bare destination URLs", () => {
   });
 });
 
-
-describe("Practice Exams primary landing", () => {
-  it("keeps the assignment-aware exam gate reachable with Classroom access", () => {
-    permissions.has_classroom_access = true;
-    render(<MemoryRouter initialEntries={["/practice/drills"]}><StudentDestination destination="practice" /></MemoryRouter>);
-    expect(screen.getByRole("link", { name: "Practice Exams" })).toHaveAttribute("href", "/practice/exams");
-  });
-  it("keeps Overview for an entitled student", () => {
-    permissions.has_practice_access = true;
-    render(<MemoryRouter initialEntries={["/practice/drills"]}><StudentDestination destination="practice" /></MemoryRouter>);
-    expect(screen.getByRole("link", { name: "Practice Exams" })).toHaveAttribute("href", "/practice/exams");
-  });
-  it("keeps Overview for an administrator", () => {
-    permissions.is_admin = true;
-    render(<MemoryRouter initialEntries={["/practice/drills"]}><StudentDestination destination="practice" /></MemoryRouter>);
-    expect(screen.getByRole("link", { name: "Practice Exams" })).toHaveAttribute("href", "/practice/exams");
-  });
-});
 
 describe('review view URLs', () => {
   it('opens the Progress overview when its actual tab is clicked from legacy question-type mode', () => {

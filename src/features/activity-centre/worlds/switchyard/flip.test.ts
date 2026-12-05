@@ -37,16 +37,18 @@ describe("finding D — a sentence carrying two conditionals is not two clauses"
 
   it("costs no other item its diagram", () => {
     const unparsed = items.filter((i) => !parseRouting(i.credited_answers[0])).map((i) => i.order);
-    expect(unparsed).toEqual([62]);
+    // Item 48 joined 62 when its credited answers became full biconditionals
+    // (both directions in one sentence, 2026-09-16).
+    expect(unparsed).toEqual([48, 62]);
   });
 });
 
 describe("the derivability gate", () => {
   it("admits a real share of the bank, and publishes it", () => {
-    // 24 of 62 as of this commit. The number is asserted so that a change to
+    // 23 of 62 as of this commit (48 left when it became a biconditional). The number is asserted so that a change to
     // any rule shows up as a diff rather than as silence.
     expect(derivable.map((i) => i.order)).toEqual([
-      1, 3, 4, 5, 6, 8, 11, 18, 19, 21, 22, 24, 27, 30, 31, 33, 34, 40, 47, 48, 49, 50, 51, 54,
+      1, 3, 4, 5, 6, 8, 11, 18, 19, 21, 22, 24, 27, 30, 31, 33, 34, 40, 47, 49, 50, 51, 54,
     ]);
   });
 

@@ -10,7 +10,8 @@ vi.mock('./TimedPracticeTestRun', () => ({ default: () => <p>Protected parent</p
 vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: { id: 'owner' } }) }));
 vi.mock('@/contexts/QuestionBankContext', () => ({ useQuestionBank: () => ({ isLoading: false }) }));
 vi.mock('@/hooks/useUserPermissions', () => ({ useUserPermissions: () => ({ loading: false }) }));
-vi.mock('@/lib/questionLoader', () => ({ questionBank: { getQuestion: () => null } }));
+// Partial: the page's import graph now reads other questionLoader exports (CANONICAL_QTYPES) at load.
+vi.mock('@/lib/questionLoader', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/questionLoader')>()), questionBank: { getQuestion: () => null } }));
 vi.mock('@/lib/practiceTestReview', () => ({ loadPracticeTestReview: mocks.review }));
 import PracticeTestRunPage from './PracticeTestRun';
 const run = { id: 'run', userId: 'owner', pt: 101, pace: 'standard', sectionSeconds: 2100, legs: [{ kind: 'lr', section: 1, questionCount: 1, correct: 1, completedAt: '2026-09-30T00:00:00Z' }], currentLeg: 1, status: 'complete', breakAfterLeg: 2, breakTaken: true, createdAt: '2026-09-30T00:00:00Z' };

@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { MemoryRouter } from 'react-router-dom';
 const { saveNativeLabSubmission } = vi.hoisted(() => ({ saveNativeLabSubmission: vi.fn() }));
 vi.mock('@/bootcamps/main-conclusion/lib/nativeLabAttempt', () => ({ saveNativeLabSubmission }));
 import { RebuttalVsFirstReplicaTemplate } from './RebuttalVsFirstReplicaTemplate';
@@ -36,7 +37,7 @@ it('retains saved answer and retries rejected completion without inserting anoth
 it('holds Main Conclusion feedback and advancement until its selected answer is acknowledged', async () => {
   vi.useFakeTimers(); saveNativeLabSubmission.mockRejectedValueOnce(new Error('offline'));
   const question = ORDERED_CANONICAL_MAIN_CONCLUSION_QUESTIONS[0]; const complete = vi.fn().mockResolvedValue(undefined);
-  const view = render(<MainConclusionReplicaTemplate title="Main Conclusion" questions={[question]} saveNativeAnswers nativeUserId="student" onComplete={complete} />);
+  const view = render(<MemoryRouter><MainConclusionReplicaTemplate title="Main Conclusion" questions={[question]} saveNativeAnswers nativeUserId="student" onComplete={complete} /></MemoryRouter>);
   fireEvent.click(view.container.querySelectorAll('[aria-pressed]')[question.correctMainConclusionIndex]);
   act(() => { vi.advanceTimersByTime(350); });
   await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'ANALYZE SELECTION' })); });

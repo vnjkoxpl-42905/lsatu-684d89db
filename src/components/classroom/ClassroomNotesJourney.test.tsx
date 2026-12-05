@@ -28,7 +28,11 @@ vi.mock('@/hooks/useStudentWorkState', async () => {
     }, [client, sourceTable, sourceId, studentId, ready]);
   } };
 });
-vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: { id: 'reader' } }) }));
+vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: { id: 'reader' }, signOut: vi.fn().mockResolvedValue(undefined) }) }));
+// Unmocked, the real hook queried Supabase with no session, raised
+// SessionExpiredError, and its redirect crashed on a missing signOut: the
+// suite passed only because that redirect never ran.
+vi.mock('@/hooks/useUserPermissions', () => ({ useUserPermissions: () => ({ loading: false, is_admin: false, has_classroom_access: true }) }));
 vi.mock('@/hooks/useStudentAssignments', () => ({ useStudentAssignments: () => ({ assignments: [] }), useStudentTAAssignments: () => ({ assignments: [] }), useStudentAssignment: vi.fn(), useStudentTAAssignment: vi.fn(), markTAAssignmentCompleted: vi.fn(), markTAAssignmentViewed: vi.fn() }));
 vi.mock('@/hooks/useFlagged', () => ({ useFlagged: () => ({ data: [] }) }));
 vi.mock('@/hooks/useAssignedTodoFeed', () => ({ useAssignedTodoFeed: () => ({ rows: [] }), routeWithReturnTo: (route: string) => route }));

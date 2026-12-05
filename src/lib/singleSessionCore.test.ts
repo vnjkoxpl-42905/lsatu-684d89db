@@ -1,4 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
+// singleSessionCore -> bookingCore -> sendAppEmail, which imports the Deno-only
+// "npm:@supabase/supabase-js@2" specifier that Vite cannot resolve. None of the
+// pure helpers under test send email, so stand the module in.
+vi.mock("../../supabase/functions/_shared/sendAppEmail.ts", () => ({ sendAppEmail: vi.fn() }));
 
 import {
   buildCheckoutFingerprint,

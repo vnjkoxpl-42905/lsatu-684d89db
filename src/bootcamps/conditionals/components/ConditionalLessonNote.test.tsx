@@ -5,6 +5,11 @@ import { setImmediate as yieldToWorker } from 'node:timers/promises';
 import { conditionalUnits } from '../content';
 import { ConditionalLessonNote } from './ConditionalLessonNote';
 import { diagramExamples, flashcardExamples } from './ConditionalOpeningLesson';
+
+// These tests click through whole 24-question drills with real components.
+// Each step is cheap; the walkthroughs are long, and under the full parallel
+// suite they ran past the 15s default (and one past 60s). Slow, not stuck.
+vi.setConfig({ testTimeout: 120_000 });
 vi.mock('@/components/ui/dynamic-island-toc', () => ({ DynamicIslandTOC: () => null }));
 // Yield real macrotasks so exhaustive formative-choice checks do not starve Vitest RPC.
 beforeEach(async () => { await yieldToWorker(); });

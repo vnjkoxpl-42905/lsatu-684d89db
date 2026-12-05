@@ -1,6 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { SEED_ACTIVITIES } from "../content";
+import { ActivityEditorialIntro } from "./ActivityEditorialIntro";
 import { ActivityIntro } from "./ActivityIntro";
 
 // Placement, not just presence. The exit first shipped next to "Start
@@ -46,12 +47,14 @@ describe("ActivityIntro worked example", () => {
   it("shows each Activity's own answer in the after orb, never a fixed string", () => {
     // Regression: the after orb hardcoded Negation Station's gloss, so every
     // Activity's intro claimed the same answer while the before orb beside it
-    // showed that Activity's real statement.
+    // showed that Activity's real statement. Rendered through the editorial
+    // intro directly, which owns the orbs: some Activities (Spot the
+    // Relationship, Conditional Rephrase) now open on their own door instead.
     for (const a of SEED_ACTIVITIES) {
       const ex = a.instructions.worked_example;
       if (!ex) continue;
       const { unmount } = render(
-        <ActivityIntro
+        <ActivityEditorialIntro
           title={a.title}
           subtitle={a.subtitle}
           instructions={a.instructions}

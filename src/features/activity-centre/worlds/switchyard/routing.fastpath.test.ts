@@ -47,7 +47,8 @@ describe("matchesAnyCredited", () => {
     // confident wrong parse, and the Coach takes that item.
     for (const item of items) {
       if (!parseRouting(item.credited_answers[0])) {
-        expect(item.order).toBe(62);
+        // Item 48 too, since its credited answers became full biconditionals.
+        expect([48, 62]).toContain(item.order);
         continue;
       }
       expect(matchesAnyCredited(item.credited_answers, item.credited_answers[0])).toBe(true);
@@ -59,9 +60,10 @@ describe("matchesAnyCredited", () => {
     expect(matchesAnyCredited(item.credited_answers, item.credited_answers[1])).toBe(true);
   });
 
-  // 46, 47 and 48 author both logical directions as credited answers. Grading
-  // against slot 0 alone marks the second one wrong.
-  it.each([46, 47, 48])("credits both authored directions on item %i", (order) => {
+  // 46 and 47 author both logical directions as credited answers. Grading
+  // against slot 0 alone marks the second one wrong. (48 now states both
+  // directions in each answer, so the parser refuses it and the Coach grades.)
+  it.each([46, 47])("credits both authored directions on item %i", (order) => {
     const item = itemAt(order);
     expect(item.credited_answers.filter((c) => parseRouting(c))).toHaveLength(2);
     for (const credited of item.credited_answers) {
