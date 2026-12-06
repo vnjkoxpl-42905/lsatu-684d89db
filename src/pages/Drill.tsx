@@ -401,13 +401,17 @@ function DrillContent() {
     if (!user) navigate('/auth');
   }, [user, navigate]);
 
-  // ── Force dark mode: drilling pages always use the dark reading surface ──
+  // ── Dark reading surface while the clock runs ──
+  // Everything after the section (prediction, Section complete, blind review,
+  // the read-back walk, the score report) is light; the effect after
+  // `postSectionScreen` handles that. On leaving the page the root class is
+  // put back exactly as it was found.
   React.useEffect(() => {
     const root = document.documentElement;
     const wasLight = root.classList.contains('light');
     root.classList.remove('light');
     return () => {
-      if (wasLight) root.classList.add('light');
+      root.classList.toggle('light', wasLight);
     };
   }, []);
 
@@ -595,6 +599,13 @@ function DrillContent() {
   
   // New post-section flow states
   const [postSectionScreen, setPostSectionScreen] = React.useState<'predict' | 'complete' | 'review' | 'review-walk' | 'score-report' | null>(null);
+  // Post-section screens, blind review included, are light like the rest of
+  // the classroom. Only the timed reading surface stays dark (Joshua,
+  // 2026-12-05: "it should not be black").
+  React.useEffect(() => {
+    const afterSection = postSectionScreen !== null || showBRSelection || showBRFlow;
+    document.documentElement.classList.toggle('light', afterSection);
+  }, [postSectionScreen, showBRSelection, showBRFlow]);
   // The saved section_history row for a standalone section closed out
   // atomically. Null on every other path (results screen saves as before).
   const [sectionHistoryId, setSectionHistoryId] = React.useState<string | null>(null);

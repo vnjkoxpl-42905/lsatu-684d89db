@@ -64,6 +64,9 @@ interface FocusArea {
   accuracy: number;
 }
 
+/** Scoped paper for every bg-card surface on the results page. */
+const RESULTS_PAPER = { '--card': '45 30% 99.2%' } as React.CSSProperties;
+
 export default function RcResults() {
   const { sessionId } = useParams();
   const { user } = useAuth();
@@ -96,15 +99,15 @@ export default function RcResults() {
     return () => { if (activeIdentity.current === identity) activeIdentity.current = null; };
   }, [identity]);
 
-  // Force dark mode, as the drill pages do. This route is mounted outside
-  // Drill.tsx, so without it a student on the light theme would get a light
-  // results screen while the LR one stays dark.
+  // Results are light, like the LR score screens in Drill.tsx and the rest of
+  // the classroom. This route is mounted outside the classroom shell, so it
+  // sets the class itself and puts the root back exactly as it found it.
   React.useEffect(() => {
     const root = document.documentElement;
     const wasLight = root.classList.contains('light');
-    root.classList.remove('light');
+    root.classList.add('light');
     return () => {
-      if (wasLight) root.classList.add('light');
+      root.classList.toggle('light', wasLight);
     };
   }, []);
 
@@ -324,7 +327,9 @@ export default function RcResults() {
     setActiveFilter((prev) => (prev === key ? null : key));
 
   return (
-    <div className="min-h-screen bg-background pb-12">
+    // Cards and the summary band take a near-white paper; the page stays the
+    // classroom's cream. One contrast step, never cream on cream.
+    <div className="min-h-screen bg-background pb-12" style={RESULTS_PAPER}>
       <div className="border-b bg-card shadow-sm">
         <div className="mx-auto max-w-7xl px-6 py-4">
           <div className="mb-6 flex items-center justify-between">
@@ -487,9 +492,9 @@ export default function RcResults() {
             <div className="mx-auto flex max-w-xl items-center gap-3">
               {(
                 [
-                  ['easy', 'Easy', difficultyDist.easy, 'bg-green-900/30 ring-2 ring-green-600'],
-                  ['medium', 'Medium', difficultyDist.medium, 'bg-yellow-900/30 ring-2 ring-yellow-600'],
-                  ['hard', 'Hard', difficultyDist.hard, 'bg-red-900/30 ring-2 ring-red-600'],
+                  ['easy', 'Easy', difficultyDist.easy, 'bg-green-50 text-green-900 ring-2 ring-green-600'],
+                  ['medium', 'Medium', difficultyDist.medium, 'bg-amber-50 text-amber-900 ring-2 ring-yellow-600'],
+                  ['hard', 'Hard', difficultyDist.hard, 'bg-red-50 text-red-900 ring-2 ring-red-600'],
                 ] as const
               ).map(([key, label, count, activeClass]) => (
                 <button
@@ -596,10 +601,10 @@ export default function RcResults() {
                   className={cn(
                     'flex h-8 w-8 items-center justify-center rounded-full font-mono text-sm',
                     isRight
-                      ? 'border-green-600 bg-green-900/30 text-green-400'
+                      ? 'border-green-600 bg-green-50 text-green-800'
                       : picked === '—'
                         ? 'bg-muted'
-                        : 'border-red-600 bg-red-900/30 text-red-400',
+                        : 'border-red-600 bg-red-50 text-red-800',
                   )}
                 >
                   {picked}
