@@ -26,6 +26,16 @@ function sources(over: Record<string, unknown> = {}) {
 }
 
 describe('selected-student owned Work projection', () => {
+  it('drops work whose Classroom card was unassigned and carries the card due date', () => {
+    const { rows } = projectScopedOwnedRows(sources({ items: ready([
+      { id: 'card-old', type: 'drill', source_table: 'guided_drill_assignments', source_id: 'guided-old', status: 'archived', title: 'Reasoning drill', created_at: '2026-09-27T00:00:00Z', due_at: '2026-09-28T03:59:59Z', visible_to_student: false },
+      { id: 'card-new', type: 'drill', source_table: 'guided_drill_assignments', source_id: 'guided-new', status: 'assigned', title: 'Reasoning drill', created_at: '2026-09-28T00:00:00Z', due_at: '2026-09-29T03:59:59Z', visible_to_student: true },
+    ]) }));
+    expect(rows.map((row) => row.refId)).not.toContain('guided-old');
+    expect(rows.map((row) => row.refId)).toContain('guided-new');
+    expect(rows.find((row) => row.refId === 'guided-new')?.dueAt).toBe('2026-09-29T03:59:59Z');
+  });
+
   it('omits revoked issued sources and their retained mirrors from actionable work', () => {
     const data = sources({ activities: ready([
       { id: 'activity-owned', title: 'Revoked', status: 'in_progress', created_at: '2026-09-29T00:00:00Z', revoked_at: '2026-09-30T00:00:00Z' },

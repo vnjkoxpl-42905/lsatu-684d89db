@@ -4,8 +4,9 @@ import { claimAssignmentNotificationChannels, finalizeAssignmentDelivery, publis
 
 /**
  * Notify a student that a new classroom_items row has been created for them.
- * Posts a message to the 1:1 admin↔student inbox thread (creating it if
- * needed), inserts a bell notifications row, and emails the student.
+ * Inserts a bell notifications row and emails the student. Only the 'message'
+ * and 'plan' channels (recaps, announcements, weekly plans) also post to the
+ * 1:1 admin↔student inbox thread; assigned work never does.
  *
  * Non-throwing. Returns granular flags so callers can surface partial-success
  * states truthfully ("Assigned, but email failed").
@@ -16,6 +17,8 @@ import { claimAssignmentNotificationChannels, finalizeAssignmentDelivery, publis
  */
 export interface NotifyResult {
   inbox_ok: boolean;
+  /** Assigned work does not post to the message thread. */
+  inbox_skipped?: boolean;
   bell_ok: boolean;
   email_ok: boolean;
   /** The caller preserves a channel set that does not include email. */
@@ -128,7 +131,13 @@ export async function notifyStudentOfClassroomItem(
     return { ...result, inbox_error: detail, email_error: params.sendEmail === false ? undefined : detail, email_skipped: params.sendEmail === false };
   }
 
-  try {
+  // Assigned work is announced by the bell and email only. The message thread
+  // stays for real conversation; recaps and announcements still post there.
+  const postToThread = !!params.notificationChannel && params.notificationChannel !== 'assignment';
+  if (!postToThread) {
+    result.inbox_ok = true;
+    result.inbox_skipped = true;
+  } else try {
     const conversationId = await findOrCreateThread(adminUserId, studentId);
     const body =
       (params.notificationChannel && params.notificationChannel !== 'assignment' ? `${title}\n\n` : `New assignment: ${title}\n\n`) +

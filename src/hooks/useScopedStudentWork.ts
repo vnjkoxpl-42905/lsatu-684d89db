@@ -60,7 +60,15 @@ export function projectScopedOwnedRows(sources: OwnedSources): {
     assignmentEvidenceUnavailable: assignmentEvidence.state !== 'ready',
     activityEvidenceUnavailable: activityEvidence?.state !== 'ready',
   }).filter((row) => ownedIds.has(`${row.sourceTable}:${row.refId}`) && !mirroredInHub.has(`${row.sourceTable}:${row.refId}`));
-  return { rows, failedSources };
+  // The Classroom card is what the teacher unassigns and dates. An archived
+  // card means the work was taken back, so it leaves the teacher's list too.
+  const mirrorBySource = new Map(classroomItems
+    .filter((item) => item.source_table && item.source_id)
+    .map((item) => [`${item.source_table}:${item.source_id}`, item]));
+  const visibleRows = rows
+    .filter((row) => mirrorBySource.get(`${row.sourceTable}:${row.refId}`)?.status !== 'archived')
+    .map((row) => ({ ...row, dueAt: row.dueAt ?? mirrorBySource.get(`${row.sourceTable}:${row.refId}`)?.due_at ?? null }));
+  return { rows: visibleRows, failedSources };
 }
 
 /**
