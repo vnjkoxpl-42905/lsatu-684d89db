@@ -37,4 +37,30 @@ describe('workbookDrillAnswers', () => {
       { drill: 15, choice: 'Optional prompt', checked: true },
     ]);
   });
+
+  it('shows the first checked answer, the later revision and the student mark', () => {
+    const [answer] = workbookDrillAnswers({
+      fields: { '7-keys': 'denies, assumed', '7-means': 'Rewritten after the key.', '7-must': 'One.\nTwo.' },
+      checked: { 7: true },
+      verdict: { 7: 'missed' },
+      atCheck: { 7: { keys: 'denies, assumed', means: 'My first try.', must: 'One.\nTwo.' } },
+    });
+    expect(answer).toMatchObject({
+      drill: 7,
+      translation: 'My first try.',
+      mustBeTrue: ['One.', 'Two.'],
+      verdict: 'missed',
+      revised: { translation: 'Rewritten after the key.' },
+    });
+  });
+
+  it('reads older records with no snapshot or mark exactly as before', () => {
+    const [answer] = workbookDrillAnswers({ fields: { '3-means': 'Old work.' }, checked: { 3: true }, verdict: { 3: 'nonsense' } });
+    expect(answer).toMatchObject({ translation: 'Old work.', verdict: null, revised: null, checked: true });
+  });
+
+  it('ignores a mark on a drill that is not checked', () => {
+    const [answer] = workbookDrillAnswers({ fields: { '4-means': 'Draft.' }, verdict: { 4: 'match' } });
+    expect(answer.verdict).toBeNull();
+  });
 });

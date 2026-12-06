@@ -29,6 +29,17 @@ function Meta({ children }: { children: React.ReactNode }) {
   return <span className="text-[10px] uppercase tracking-wider text-black/65">{children}</span>;
 }
 
+/** A change the student made after the key was shown; the answer above stays the one they checked. */
+function Revised({ value }: { value: string | undefined }) {
+  if (value === undefined) return null;
+  return (
+    <dd className="mt-1 border-t border-dashed border-black/15 pt-1 whitespace-pre-wrap">
+      <span className="text-[11px] font-semibold text-black/65">Revised after the key: </span>
+      {value || <span className="text-black/65">Removed</span>}
+    </dd>
+  );
+}
+
 function WorkbookCard({ row, prompts }: { row: WorkbookProgressRow; prompts: WorkbookPrompts }) {
   const [open, setOpen] = useState(false);
   const isKeywordWorkbook = row.workbook_id === KEYWORD_EXTRACTION_WORKBOOK;
@@ -86,17 +97,19 @@ function WorkbookCard({ row, prompts }: { row: WorkbookProgressRow; prompts: Wor
             <li key={a.drill} className="space-y-2 px-4 py-3">
               <div className="flex items-baseline justify-between gap-3">
                 <Meta>Drill {a.drill}{a.drill === KEYWORD_WORKBOOK_OPTIONAL ? ' · Optional' : ''}</Meta>
-                <Meta>{a.checked ? 'Checked against the key' : 'Not checked yet'}</Meta>
+                <Meta>{!a.checked ? 'Not checked yet' : a.verdict === 'match' ? 'Checked · Matches the key' : a.verdict === 'missed' ? 'Checked · Missed something' : 'Checked against the key'}</Meta>
               </div>
               {a.choice && <p className="text-xs leading-relaxed text-black/65">{a.choice}</p>}
               <dl className="space-y-1.5 text-sm leading-relaxed text-[#11181c]">
                 <div>
                   <dt className="text-[11px] font-semibold text-black/65">Keywords</dt>
                   <dd>{a.keywords || <span className="text-black/65">None</span>}</dd>
+                  <Revised value={a.revised?.keywords} />
                 </div>
                 <div>
                   <dt className="text-[11px] font-semibold text-black/65">Translation</dt>
                   <dd className="whitespace-pre-wrap">{a.translation || <span className="text-black/65">None</span>}</dd>
+                  <Revised value={a.revised?.translation} />
                 </div>
                 <div>
                   <dt className="text-[11px] font-semibold text-black/65">What must be true for it to be right</dt>
@@ -109,6 +122,7 @@ function WorkbookCard({ row, prompts }: { row: WorkbookProgressRow; prompts: Wor
                       <span className="text-black/65">None</span>
                     )}
                   </dd>
+                  <Revised value={a.revised?.mustBeTrue?.map((point, i) => `${i + 1}. ${point}`).join('\n')} />
                 </div>
               </dl>
             </li>
