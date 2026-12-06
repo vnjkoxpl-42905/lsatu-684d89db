@@ -10,7 +10,7 @@
 
 // Its own record, so this prototype never mixes with work saved in the chapter book.
 const STORE = 'keyword-drills-first-v1';
-const blank = () => ({ fields: {}, marks: {}, keysOwn: {}, extra: {}, checked: {}, viewed: {}, last: 0 });
+const blank = () => ({ fields: {}, marks: {}, keysOwn: {}, extra: {}, checked: {}, viewed: {}, verdict: {}, atCheck: {}, last: 0 });
 
 /* Work saved in the chapter book (2026-12-05). On the first open, before this workbook has a record of
    its own, the book's answers, underlines and own keyword lists are copied in, read the way the book's
@@ -232,11 +232,11 @@ const keyWasSeen = n => Boolean(state.checked[n] || state.viewed[n]);
 const hasStarted = n => FIELDS.some(f => state.fields[`${n}-${f.id}`]?.trim()) || Object.keys(state.marks).some(k => k.startsWith(`${n}-`) && state.marks[k]);
 function status(n) {
   if (!isPractice(n)) return state.checked[n] ? 'read' : 'unread';
-  if (isChecked(n)) return 'checked';
+  if (isChecked(n)) return { match: 'matched', missed: 'revisit' }[state.verdict?.[n]] || 'checked';
   if (keyWasSeen(n)) return 'viewed';
   return hasStarted(n) ? 'progress' : 'new';
 }
-const STATUS_TEXT = { checked: 'Checked', viewed: 'Key viewed', progress: 'In progress', new: 'Not started', read: 'Read', unread: 'Read this first' };
+const STATUS_TEXT = { matched: 'Matches the key', revisit: 'Revisit', checked: 'Checked', viewed: 'Key viewed', progress: 'In progress', new: 'Not started', read: 'Read', unread: 'Read this first' };
 // Where "Continue" goes: the drill last opened if it is not checked yet, else the next unchecked drill.
 function nextUp() {
   if (!state.checked[EXAMPLE] && !PRACTICE.some(hasStarted)) return EXAMPLE;
@@ -562,7 +562,7 @@ function checkHtml(item) {
   const key = keyOf(n);
   const row = (id, label, keyHtml, extra = '') => `<div class="cmp">
       <p class="cmp-label">${label}</p>
-      <div class="cmp-yours"><p class="who">Yours</p><p class="yours" data-echo="${n}-${id}"></p><button type="button" class="text" data-edit-response="${id}" hidden>${{ keys: 'Add a keyword', means: 'Write your translation', must: 'Write your point' }[id]}</button></div>
+      <div class="cmp-yours"><p class="who">Yours</p><p class="yours" data-echo="${n}-${id}"></p><div class="revised" data-revised="${n}-${id}" hidden></div><button type="button" class="text" data-edit-response="${id}" hidden>${{ keys: 'Add a keyword', means: 'Write your translation', must: 'Write your point' }[id]}</button></div>
       <div class="cmp-key"><p class="who">Key</p>${keyHtml}${extra}</div>
     </div>`;
   return `<section class="check" aria-labelledby="check-title-${n}">
@@ -572,6 +572,7 @@ function checkHtml(item) {
       ${row('keys', 'Keywords', `<p class="keys">${item.keywords.map(k => `<span class="kw" data-kw="${escapeHtml(k)}">${escapeHtml(k)}</span>`).join(', ')}</p>`, `<p class="miss" data-miss="${n}" hidden></p>`)}
       ${row('means', 'Translation', `<p class="key-serif">${escapeHtml(key.answer)}</p>`)}
       ${row('must', 'What must be true for it to be right', key.requirements.map((r, i) => `<p class="req"><span>${i + 1}.</span>${escapeHtml(r)}</p>`).join(''))}
+      ${isChecked(n) ? selfMark(n) : ''}
       ${breakdown(n)}
     </section>`;
 }
@@ -615,22 +616,58 @@ function drillScreen(n) {
   if (seen) paintCheck(n);
 }
 
+/* The answer as it stood when the student first checked it (2026-12-06). Editing after the key is
+   still allowed, but "Yours" keeps showing the first attempt and any later change is shown beneath it
+   as a revision, so the attempt made before seeing the key is never lost. Drills checked before this
+   record existed have no snapshot and show the current writing, as before. */
+const firstAnswer = n => state.atCheck?.[n] || null;
+const answerOf = (n, id) => {
+  const snap = firstAnswer(n);
+  return String((snap ? snap[id] : state.fields[`${n}-${id}`]) || '').trim();
+};
+function answerHtml(id, text) {
+  // Points read as a numbered list, the way the key sets its requirements beside them.
+  if (id !== 'must') return escapeHtml(text);
+  return text.split('\n').map(s => s.trim()).filter(Boolean).map((s, i) => `<span class="req"><span>${i + 1}.</span>${escapeHtml(s)}</span>`).join('');
+}
+
+function selfMark(n) {
+  return `<div class="self-mark" role="group" aria-labelledby="self-mark-q-${n}">
+      <p class="self-mark-q" id="self-mark-q-${n}">Does yours mean the same thing as the key?</p>
+      <div class="self-mark-buttons">
+        <button type="button" class="secondary" data-verdict="match" aria-pressed="false">Mine matches</button>
+        <button type="button" class="secondary" data-verdict="missed" aria-pressed="false">I missed something</button>
+      </div>
+      <p class="self-mark-note" role="status" data-verdict-note></p>
+    </div>`;
+}
+function paintVerdict(n) {
+  const mark = state.verdict?.[n] || '';
+  main.querySelectorAll('[data-verdict]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.verdict === mark)));
+  const note = main.querySelector('[data-verdict-note]');
+  if (note) note.textContent = { match: 'Marked as matching the key.', missed: 'Marked to revisit. It shows as Revisit on your drill list.' }[mark] || '';
+}
+
 function paintCheck(n) {
   main.querySelectorAll('[data-echo]').forEach(p => {
     const id = p.dataset.echo.split('-')[1];
-    const text = (state.fields[p.dataset.echo] || '').trim();
-    p.nextElementSibling.hidden = Boolean(text);
+    const current = (state.fields[p.dataset.echo] || '').trim();
+    const text = answerOf(n, id);
+    p.nextElementSibling.nextElementSibling.hidden = Boolean(current || text);
     p.classList.toggle('is-empty', !text);
-    if (!text) { p.textContent = 'Nothing written yet.'; return; }
-    // Points read as a numbered list, the way the key sets its requirements beside them.
-    if (id === 'must') {
-      const points = text.split('\n').map(s => s.trim()).filter(Boolean);
-      p.innerHTML = points.map((s, i) => `<span class="req"><span>${i + 1}.</span>${escapeHtml(s)}</span>`).join('');
-    } else p.textContent = text;
+    if (!text) p.textContent = firstAnswer(n) ? 'Nothing written when you checked.' : 'Nothing written yet.';
+    else p.innerHTML = answerHtml(id, text);
+    const revised = p.nextElementSibling;
+    const changed = Boolean(firstAnswer(n)) && current !== text;
+    revised.hidden = !changed;
+    revised.innerHTML = changed
+      ? `<p class="revised-label">Revised after the key</p><p class="revised-text">${current ? answerHtml(id, current) : 'Removed.'}</p>`
+      : '';
   });
+  paintVerdict(n);
   const note = main.querySelector(`[data-miss="${n}"]`);
   if (!note) return;
-  const written = wordsOf(state.fields[`${n}-keys`] || '');
+  const written = wordsOf(answerOf(n, 'keys'));
   const missed = [];
   main.querySelectorAll('.kw').forEach(kw => {
     const miss = written.length > 0 && !keywordFound(kw.dataset.kw, written);
@@ -645,7 +682,11 @@ function paintCheck(n) {
 
 function reveal(n, checked) {
   state.viewed[n] = true;
-  if (checked) state.checked[n] = true;
+  if (checked) {
+    state.checked[n] = true;
+    state.atCheck ||= {};
+    if (!state.atCheck[n]) state.atCheck[n] = Object.fromEntries(FIELDS.map(f => [f.id, state.fields[`${n}-${f.id}`] || '']));
+  }
   save();
   const item = itemOf(n);
   const actions = main.querySelector('[data-actions]');
@@ -779,6 +820,16 @@ document.addEventListener('click', event => {
   if (editResponse) {
     const selector = { keys: '[data-keys-input]', means: 'textarea[data-field]', must: '.lines textarea' }[editResponse];
     main.querySelector(selector)?.focus();
+    return;
+  }
+  const verdict = event.target.closest('[data-verdict]');
+  if (verdict) {
+    const vn = Number(main.querySelector('.drill')?.dataset.n);
+    if (!isChecked(vn)) return;
+    state.verdict ||= {};
+    state.verdict[vn] = verdict.dataset.verdict;
+    save();
+    paintVerdict(vn);
     return;
   }
   const action = event.target.closest('[data-action]')?.dataset.action;
