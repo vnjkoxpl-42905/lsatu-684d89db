@@ -209,9 +209,9 @@ const PHASES = [
 ];
 
 const FIELDS = [
-  { id: 'keys', label: 'Keywords', steps: [1], ref: 'Step 1', rows: 2 },
-  { id: 'means', label: 'Translation', steps: [2, 6], ref: 'Steps 2 and 6', rows: 3 },
-  { id: 'must', label: 'What must be true for it to be right', steps: [3, 4, 5], ref: 'Steps 3 to 5', rows: 4 }
+  { id: 'keys', label: 'Keywords', steps: [1], ref: 'Keyword help', rows: 2 },
+  { id: 'means', label: 'Translation', steps: [2, 6], ref: 'Translation help', rows: 3 },
+  { id: 'must', label: 'What must be true for it to be right', steps: [3, 4, 5], ref: 'Requirements help', rows: 4 }
 ];
 
 const EXAMPLE = 1;
@@ -522,17 +522,17 @@ function exampleScreen(item) {
     <p class="lede">A finished drill. Read it before you try Drill 2.</p>
     <p class="choice is-example">${keyMarks(item)}</p>
     <ol class="done-steps">
-      <li><div class="field-top"><p class="label">Keywords and what they mean</p>${stepButton([1, 2], 'Steps 1 and 2')}</div>
+      <li><div class="field-top"><p class="label">Keywords and what they mean</p>${stepButton([1, 2], 'Keyword help')}</div>
         <dl class="glosses">${glosses.map(([w, m]) => `<div><dt>${escapeHtml(w)}</dt><dd>${escapeHtml(m)}</dd></div>`).join('')}</dl></li>
-      <li><div class="field-top"><p class="label">Translation</p>${stepButton([2, 6], 'Steps 2 and 6')}</div>
+      <li><div class="field-top"><p class="label">Translation</p>${stepButton([2, 6], 'Translation help')}</div>
         <p class="done">${escapeHtml(key.answer)}</p></li>
-      <li><div class="field-top"><p class="label">What must be true for it to be right</p>${stepButton([3, 4, 5], 'Steps 3 to 5')}</div>
+      <li><div class="field-top"><p class="label">What must be true for it to be right</p>${stepButton([3, 4, 5], 'Requirements help')}</div>
         ${key.requirements.map((r, i) => `<p class="req"><span>${i + 1}.</span>${escapeHtml(r)}</p>`).join('')}</li>
     </ol>
-    ${breakdown(item.number, false)}
     <div class="after">
       <a class="primary" href="#/drill/${PRACTICE[0]}" data-done="${item.number}">Start Drill ${PRACTICE[0]}</a>
-    </div>`;
+    </div>
+    ${breakdown(item.number)}`;
 }
 
 function breakdown(n, closed = true) {
@@ -562,7 +562,7 @@ function checkHtml(item) {
   const key = keyOf(n);
   const row = (id, label, keyHtml, extra = '') => `<div class="cmp">
       <p class="cmp-label">${label}</p>
-      <div class="cmp-yours"><p class="who">Yours</p><p class="yours" data-echo="${n}-${id}"></p></div>
+      <div class="cmp-yours"><p class="who">Yours</p><p class="yours" data-echo="${n}-${id}"></p><button type="button" class="text" data-edit-response="${id}" hidden>${{ keys: 'Add a keyword', means: 'Write your translation', must: 'Write your point' }[id]}</button></div>
       <div class="cmp-key"><p class="who">Key</p>${keyHtml}${extra}</div>
     </div>`;
   return `<section class="check" aria-labelledby="check-title-${n}">
@@ -619,6 +619,7 @@ function paintCheck(n) {
   main.querySelectorAll('[data-echo]').forEach(p => {
     const id = p.dataset.echo.split('-')[1];
     const text = (state.fields[p.dataset.echo] || '').trim();
+    p.nextElementSibling.hidden = Boolean(text);
     p.classList.toggle('is-empty', !text);
     if (!text) { p.textContent = 'Nothing written yet.'; return; }
     // Points read as a numbered list, the way the key sets its requirements beside them.
@@ -772,6 +773,12 @@ document.addEventListener('click', event => {
   const writingStep = event.target.closest('[data-writing-step]');
   if (writingStep) {
     applyWritingStep(writingStep.parentElement.dataset.writingActions, writingStep.dataset.writingStep);
+    return;
+  }
+  const editResponse = event.target.closest('[data-edit-response]')?.dataset.editResponse;
+  if (editResponse) {
+    const selector = { keys: '[data-keys-input]', means: 'textarea[data-field]', must: '.lines textarea' }[editResponse];
+    main.querySelector(selector)?.focus();
     return;
   }
   const action = event.target.closest('[data-action]')?.dataset.action;
