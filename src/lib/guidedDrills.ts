@@ -263,4 +263,21 @@ export async function markCompleted(assignmentId: string) {
     .eq('id', assignmentId);
   if (error) throw error;
   await completeLinkedTodo(assignmentId);
+  await completeClassroomCard(assignmentId);
+}
+
+/**
+ * Finishing a drill also closes its Classroom card, so every list (student
+ * Classroom, teacher views, reports) agrees it is done. An unassigned
+ * (archived) card stays archived. A failure here must not undo the drill's
+ * own completion, which is already saved.
+ */
+async function completeClassroomCard(assignmentId: string) {
+  const { error } = await supabase
+    .from('classroom_items')
+    .update({ status: 'completed', completed_at: new Date().toISOString() })
+    .eq('source_table', 'guided_drill_assignments')
+    .eq('source_id', assignmentId)
+    .not('status', 'in', '(completed,archived)');
+  if (error) console.warn('[markCompleted] classroom card update failed', error.message);
 }

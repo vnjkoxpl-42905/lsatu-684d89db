@@ -20,6 +20,8 @@ import { Button } from '@/components/ui/button';
  * The owned-work panel adds issued guided and Activity assignments that are
  * absent from Hub, using the student's My Work projection for their status.
  */
+const formatDue = (iso: string) => new Date(iso).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+
 export default function DossierWork() {
   const { studentId, openAssign } = useDossier();
   const ownedWork = useScopedStudentWork(studentId);
@@ -48,6 +50,35 @@ export default function DossierWork() {
       toast.error('Could not confirm Activity unassignment', { description: 'Refresh the work list before retrying.' });
     } finally { setRevoking(false); }
   }
+
+  // Open work first, soonest due on top; finished work below it.
+  const dueTime = (row: (typeof ownedWork.rows)[number]) => row.dueAt ? new Date(row.dueAt).getTime() : Number.POSITIVE_INFINITY;
+  const toDo = ownedWork.rows.filter((row) => row.status !== 'completed').sort((a, b) => dueTime(a) - dueTime(b));
+  const done = ownedWork.rows.filter((row) => row.status === 'completed');
+
+  const renderRow = (row: (typeof ownedWork.rows)[number]) => (
+    <li key={`${row.sourceTable}:${row.refId}`} className="flex items-start justify-between gap-3 rounded-lg border border-border/40 bg-card/40 px-3 py-2.5">
+      <div className="min-w-0">
+        <div className="truncate text-sm font-medium">{row.title}</div>
+        <div className="mt-0.5 text-[11px] text-muted-foreground">
+          {row.kind === 'guided' ? 'Guided drill' : 'Activity'} · {row.subtitle}
+        </div>
+      </div>
+      <span className="shrink-0 text-[10px] uppercase tracking-wider text-muted-foreground">
+        {row.progressUnverified ? 'Progress unverified' : row.status.replace('_', ' ')}
+        {row.status !== 'completed' && row.dueAt && <span className="block text-right normal-case tracking-normal">Due {formatDue(row.dueAt)}</span>}
+      </span>
+      {row.sourceTable === 'activity_assignments' && (
+        <button type="button" disabled={!canRevokeActivity}
+          aria-label={canRevokeActivity ? `Unassign ${row.title}` : `Unassign ${row.title} unavailable`}
+          title={canRevokeActivity ? 'Unassign Activity and keep saved work' : 'Activity unassignment is unavailable. The assignment has been kept.'}
+          onClick={() => setPending({ id: row.refId, title: row.title, studentId })}
+          className="shrink-0 rounded p-1 text-muted-foreground hover:bg-destructive/10 hover:text-destructive disabled:opacity-40">
+          <Trash2 className="h-3.5 w-3.5" />
+        </button>
+      )}
+    </li>
+  );
 
   return (
     <div className="space-y-4 p-5">
@@ -87,30 +118,16 @@ export default function DossierWork() {
             {ownedWork.loading && ownedWork.rows.length === 0 ? (
               <p role="status" className="text-xs text-muted-foreground">Loading guided drills and Activities…</p>
             ) : ownedWork.rows.length > 0 ? (
-              <ul className="space-y-1.5">
-                {ownedWork.rows.map((row) => (
-                  <li key={`${row.sourceTable}:${row.refId}`} className="flex items-start justify-between gap-3 rounded-lg border border-border/40 bg-card/40 px-3 py-2.5">
-                    <div className="min-w-0">
-                      <div className="truncate text-sm font-medium">{row.title}</div>
-                      <div className="mt-0.5 text-[11px] text-muted-foreground">
-                        {row.kind === 'guided' ? 'Guided drill' : 'Activity'} · {row.subtitle}
-                      </div>
-                    </div>
-                    <span className="shrink-0 text-[10px] uppercase tracking-wider text-muted-foreground">
-                      {row.progressUnverified ? 'Progress unverified' : row.status.replace('_', ' ')}
-                    </span>
-                    {row.sourceTable === 'activity_assignments' && (
-                      <button type="button" disabled={!canRevokeActivity}
-                        aria-label={canRevokeActivity ? `Unassign ${row.title}` : `Unassign ${row.title} unavailable`}
-                        title={canRevokeActivity ? 'Unassign Activity and keep saved work' : 'Activity unassignment is unavailable. The assignment has been kept.'}
-                        onClick={() => setPending({ id: row.refId, title: row.title, studentId })}
-                        className="shrink-0 rounded p-1 text-muted-foreground hover:bg-destructive/10 hover:text-destructive disabled:opacity-40">
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
-                    )}
-                  </li>
+              <>
+                {([['To do', toDo], ['Done', done]] as const).map(([label, list]) => (
+                  <div key={label} className="space-y-1.5">
+                    <h3 className="pt-1 text-[11px] font-medium text-muted-foreground">{label} · {list.length}</h3>
+                    {list.length > 0
+                      ? <ul className="space-y-1.5">{list.map(renderRow)}</ul>
+                      : <p className="text-xs text-muted-foreground">{label === 'To do' ? 'Nothing open.' : 'Nothing finished yet.'}</p>}
+                  </div>
                 ))}
-              </ul>
+              </>
             ) : ownedWork.failedSources.length === 0 && !ownedWork.error ? (
               <p className="text-xs text-muted-foreground">No other guided drills or Activities.</p>
             ) : null}
