@@ -9,7 +9,8 @@ describe('redacted actual-source replay against executed pre-unification adapter
   const answers = [...adaptLrAttempts(raw.lrAttempts as LrAttemptSourceRow[], baseline.ownerId), ...adaptLrSections(raw.lrSections, baseline.ownerId, runs), ...adaptRcAttempts(raw.rcAttempts, raw.rcSessions as RcSessionSourceRow[], baseline.ownerId, runs)];
   const coverage = { includedSources: [], missingSources: [], excludedRows: {} };
   it('preserves actual persisted identities, chronology and global first-answer identity', () => {
-    expect(answers.map(({ correct, resultVisibility, provenance, ...identity }) => identity)).toEqual(baseline.answers.map(({ correct, ...identity }) => identity));
+    // selectedAnswer and timeMs are Insights evidence added 2026-11-08, not identity.
+    expect(answers.map(({ correct, resultVisibility, provenance, selectedAnswer, timeMs, ...identity }) => identity)).toEqual(baseline.answers.map(({ correct, ...identity }) => identity));
     const first = new Map<string, string>();
     for (const row of orderedDistinctAnswers(answers)) if (!first.has(row.questionKey)) first.set(row.questionKey, row.attemptId);
     expect([...first]).toEqual(baseline.firstIdentities);

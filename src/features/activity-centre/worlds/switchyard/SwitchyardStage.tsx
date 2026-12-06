@@ -421,7 +421,9 @@ export function SwitchyardStage({
         <Plate label="Perfect answer" active={routed}>
           {`If ${routing.ifClause.text}, then ${routing.thenClause.text}.`}
         </Plate>
-        <Plate label="Contrapositive" active={turned}>
+        {/* An item that failed the gate never turns, so its plate carries the
+            authored contrapositive as soon as the answer is routed. */}
+        <Plate label="Contrapositive" active={turned || (routed && !canFlip)}>
           {contrapositive}
         </Plate>
       </div>

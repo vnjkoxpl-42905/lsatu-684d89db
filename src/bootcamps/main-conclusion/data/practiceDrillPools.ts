@@ -43,10 +43,11 @@ export const MAIN_CONCLUSION_PRACTICE_POOLS = {
     qids: [
       'PT118-S1-Q1',
       'PT118-S4-Q1',
-      'PT128-S2-Q13',
       'PT131-S3-Q9',
       'PT138-S3-Q11',
       'PT139-S4-Q1',
+      // Difficulty 4 in the bank, so it closes the easy-to-hard run.
+      'PT128-S2-Q13',
     ],
     returnTo: '/bootcamp/intro-to-lr',
     source: 'intro-to-lr-practice-drills',

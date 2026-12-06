@@ -86,8 +86,9 @@ describe("BookingOfferHub", () => {
       />,
     );
 
-    expect(screen.getByRole("link", { name: /Book one session/i })).toHaveAttribute("href", "https://cal.com/student-specific");
-    expect(screen.queryByRole("link", { name: /book one session/i })?.getAttribute("href")).not.toBe("/book/session");
+    // An external Single Session reads "Book and pay for one session" (2026-09-04).
+    expect(screen.getByRole("link", { name: /Book and pay for one session/i })).toHaveAttribute("href", "https://cal.com/student-specific");
+    expect(screen.queryByRole("link", { name: /^book one session$/i })).toBeNull();
     expect(screen.getAllByRole("link")).toHaveLength(2);
   });
 });

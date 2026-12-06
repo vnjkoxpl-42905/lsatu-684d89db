@@ -118,7 +118,11 @@ describe("Spot feedback disclosure", () => {
   it("reveals the credited answer only when requested", () => {
     render(<CoachFeedback activitySlug="spot-the-relationship" item={first} verdict="incorrect" feedback="" revealed resolved />);
     expect(screen.getByText("Credited answer")).toBeVisible();
-    expect(screen.getByText(first.credited_answers[0])).toBeVisible();
+    // Since 2026-10-25 Spot reveals one quotation line per relationship type
+    // rather than the raw key string ('conditional, "only if"').
+    expect(screen.getByText("Conditional")).toBeVisible();
+    expect(screen.getByText("“only if”")).toBeVisible();
+    expect(screen.queryByText(first.credited_answers[0])).toBeNull();
   });
 });
 

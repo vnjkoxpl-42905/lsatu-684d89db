@@ -148,10 +148,18 @@ describe('legacy and protected close-out conformance (Phase 5.2 / F10)', () => {
       id: work,
       owner_id: owner,
       kind: 'lr',
+      // Every field the client fingerprints must be present, as the server
+      // always sends it. A missing one makes the close command non-JSON.
+      source_kind: 'manual-canonical',
+      source_key: `lr::pt${blueprint.pt}-s${lrSource.section}`,
       pt: blueprint.pt,
       section: lrSource.section,
+      manifest_sha256: 'a'.repeat(64),
       frozen_source: lrSource,
       frozen_qids: qids,
+      pace: 'standard',
+      lease_ms: 90_000,
+      created_at: '2026-11-23T09:50:00Z',
       phase: 'running',
       budget_ms: 35 * 60_000,
       elapsed_ms: 180_000,
