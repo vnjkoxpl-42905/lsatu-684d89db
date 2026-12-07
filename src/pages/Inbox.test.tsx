@@ -108,6 +108,17 @@ describe("Inbox", () => {
     expect(screen.queryByTestId("conversation")).toBeNull();
   });
 
+  it("puts the admin list in its own scroll container, since the messages stage clips", () => {
+    currentUserId = ADMIN_ID;
+    isAdmin = true;
+    renderInbox("/inbox");
+
+    const scroller = screen.getByTestId("inbox-list-scroll");
+    expect(scroller.className).toContain("overflow-y-auto");
+    expect(scroller.className).toContain("h-full");
+    expect(scroller.contains(screen.getByTestId("thread-list"))).toBe(true);
+  });
+
   it("opens the routed thread for an admin, with a way back to the list", () => {
     currentUserId = ADMIN_ID;
     isAdmin = true;
