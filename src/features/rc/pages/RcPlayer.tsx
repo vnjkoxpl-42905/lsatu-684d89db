@@ -1418,7 +1418,7 @@ function RcPlayerRunner() {
           }
         />
 
-        {playerExposure.error && <div role="alert" className="border-b bg-white p-2 text-sm text-slate-900">This passage is shown, but its exposure has not reached your account. Freshness is unknown.<button type="button" className="min-h-11 px-3 underline" onClick={playerExposure.retry}>Retry exposure save</button></div>}
+        {playerExposure.error && <div role="alert" className="border-b bg-white p-2 text-sm text-slate-900">This passage didn't save as seen to your account.<button type="button" className="min-h-11 px-3 underline" onClick={playerExposure.retry}>Try again</button></div>}
         <RcLearningStatus training={training} />
         {reviewOnly && !protectedReview && (priorReviewAttempts.get(questionId)?.length ?? 0) > 0 && <div className="border-b bg-white p-2 text-slate-900">
           <details><summary className="cursor-pointer text-sm">Saved review answers</summary>

@@ -442,7 +442,7 @@ export function NaturalDrillCreator({ onStartDrill, onCancel }: NaturalDrillCrea
           </div>
           <div className="text-[11px] text-muted-foreground">
             {candidates.length} questions match these filters
-            {config.skipRecent ? ' after recent-exposure exclusion' : ''}.
+            {config.skipRecent ? ' after leaving out questions you saw recently' : ''}.
           </div>
         </Card>
       )}

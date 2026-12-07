@@ -11,7 +11,7 @@ export function isRcExposureRequest(value: unknown): value is RcExposureRequest 
 }
 export function createRcExposureRequest(actorId: string, passageId: number, source: RcExposureSource): RcExposureRequest {
   const request = { id: crypto.randomUUID(), actorId, passageId, source };
-  if (!isRcExposureRequest(request)) throw new Error('The passage exposure could not be prepared.');
+  if (!isRcExposureRequest(request)) throw new Error("This passage couldn't be marked as seen.");
   return request;
 }
 const keyFor = (request: RcExposureRequest) => `rc:v1:passage:${request.passageId}:${request.source}`;
@@ -21,24 +21,24 @@ async function verifyActor(actorId: string) {
 }
 /** An exact retry is acknowledged from its UUID; a lost reply cannot insert twice. */
 export async function recordRcPassageExposure(request: RcExposureRequest): Promise<void> {
-  if (!isRcExposureRequest(request)) throw new Error('The passage exposure could not be verified.');
+  if (!isRcExposureRequest(request)) throw new Error("We couldn't confirm this passage was marked as seen.");
   await verifyActor(request.actorId);
   const expected = { id: request.id, user_id: request.actorId, question_id: keyFor(request) };
   const check = (row: Record<string, unknown> | null) => {
-    if (!row || Object.entries(expected).some(([key, value]) => row[key] !== value)) throw new Error('The passage exposure acknowledgment did not match.');
+    if (!row || Object.entries(expected).some(([key, value]) => row[key] !== value)) throw new Error("We couldn't confirm this passage was marked as seen.");
   };
   const { data: prior, error: priorError } = await rcDb.from('question_exposures').select('id,user_id,question_id')
     .eq('id', request.id).eq('user_id', request.actorId).maybeSingle();
-  if (priorError) throw new Error('Passage exposure history is unavailable. Retry before revealing the text.');
+  if (priorError) throw new Error("We couldn't check whether you've seen this passage. Try again to show the text.");
   if (prior) { check(prior); await verifyActor(request.actorId); return; }
   await verifyActor(request.actorId);
   const { data, error } = await rcDb.from('question_exposures').insert(expected).select('id,user_id,question_id').single();
   if (error?.code === '23505') {
     const retry = await rcDb.from('question_exposures').select('id,user_id,question_id').eq('id', request.id).eq('user_id', request.actorId).maybeSingle();
-    if (retry.error) throw new Error('The passage exposure save could not be confirmed. Retry this reveal.');
+    if (retry.error) throw new Error("We couldn't confirm this passage was marked as seen. Try again.");
     check(retry.data);
   } else {
-    if (error) throw new Error('The passage exposure did not save. Retry before revealing the text.');
+    if (error) throw new Error("This passage couldn't be marked as seen. Try again to show the text.");
     check(data);
   }
   await verifyActor(request.actorId);
@@ -47,18 +47,18 @@ export async function recordRcPassageExposure(request: RcExposureRequest): Promi
 /** All recorded RC exposures. Errors, including missing tables, are unknown rather than empty. */
 export async function getRcExposureHistory(expectedActorId?: string): Promise<Set<number>> {
   const actorId = expectedActorId ?? (await rcDb.auth.getUser()).data?.user?.id;
-  if (!actorId) throw new Error('Sign in to check passage exposure history.');
+  if (!actorId) throw new Error("Sign in to see which passages you've read.");
   await verifyActor(actorId);
   const result = new Set<number>();
   for (let offset = 0; ; offset += 1000) {
     const { data, error } = await rcDb.from('question_exposures').select('id,user_id,question_id')
       .eq('user_id', actorId).like('question_id', 'rc:v1:passage:%')
       .order('shown_at', { ascending: true }).order('id', { ascending: true }).range(offset, offset + 999);
-    if (error) throw new Error('Passage exposure history could not be checked. Freshness is unknown.');
+    if (error) throw new Error("We couldn't check which passages you've seen.");
     for (const row of data ?? []) {
-      if (row.user_id !== actorId) throw new Error('Passage exposure history could not be verified.');
+      if (row.user_id !== actorId) throw new Error("We couldn't confirm which passages you've seen.");
       const match = /^rc:v1:passage:([1-9]\d*):(preview|builder-preview|player|timed-reader)$/.exec(row.question_id);
-      if (!match || !Number.isSafeInteger(Number(match[1]))) throw new Error('Passage exposure history could not be verified.');
+      if (!match || !Number.isSafeInteger(Number(match[1]))) throw new Error("We couldn't confirm which passages you've seen.");
       result.add(Number(match[1]));
     }
     if ((data?.length ?? 0) < 1000) break;

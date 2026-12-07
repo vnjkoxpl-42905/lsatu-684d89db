@@ -147,8 +147,8 @@ export default function RcQuestionPreview() {
       <h2 className="my-4 font-semibold">PT {passage.preptest} · Section {passage.section} · Passage {passage.setNumber}{question ? ` · Question ${question.position}` : ''}</h2>
       <p>{passage.title ?? 'Untitled passage'} · {passage.topic ?? 'Topic not recorded'} · {passage.format ?? 'Format not recorded'} · {passage.difficulty == null ? 'Difficulty not recorded' : `Difficulty ${passage.difficulty}`} · {passage.questions.length} questions</p>
       {!textRevealed && <div className="my-4"><p>{question ? 'The passage, question stem, and choices stay hidden until you reveal them.' : 'The passage text stays hidden until you reveal it. Questions, answers and explanations stay hidden.'}</p>
-        <button type="button" className="min-h-11 rounded border px-4 py-2" disabled={!user || revealing} onClick={() => void revealText()}>{revealing ? 'Recording exposure…' : revealError ? 'Retry text reveal' : question ? 'Reveal passage and question' : 'Reveal passage'}</button>
-        {!user && <p>Sign in to reveal text and keep your exposure history accurate.</p>}
+        <button type="button" className="min-h-11 rounded border px-4 py-2" disabled={!user || revealing} onClick={() => void revealText()}>{revealing ? 'Saving…' : revealError ? 'Retry text reveal' : question ? 'Reveal passage and question' : 'Reveal passage'}</button>
+        {!user && <p>Sign in to show the text.</p>}
       </div>}
       {revealError && <p role="alert">{revealError}</p>}
       {textRevealed && <>
