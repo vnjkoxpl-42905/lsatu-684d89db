@@ -272,7 +272,7 @@ export async function markCompleted(assignmentId: string) {
  * (archived) card stays archived. A failure here must not undo the drill's
  * own completion, which is already saved.
  */
-async function completeClassroomCard(assignmentId: string) {
+export async function completeClassroomCard(assignmentId: string) {
   const { error } = await supabase
     .from('classroom_items')
     .update({ status: 'completed', completed_at: new Date().toISOString() })

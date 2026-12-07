@@ -124,6 +124,7 @@ import { ArrowLeft, CheckCircle, X, XCircle, ChevronLeft, ChevronRight, Pause, P
 import { cn } from '@/lib/utils';
 import { supabase } from '@/integrations/supabase/client';
 import { completeLinkedTodo } from '@/lib/todoActions';
+import { completeClassroomCard } from '@/lib/guidedDrills';
 import type { Json } from '@/integrations/supabase/types';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import {
@@ -3208,6 +3209,7 @@ function DrillContent() {
         .eq('student_id', user.id);
       if (error) throw error;
       await completeLinkedTodo(guidedAssignmentId);
+      await completeClassroomCard(guidedAssignmentId);
     } catch (err) {
       console.error('[drill:guided-assignment:complete] update failed', {
         userId: user.id,
