@@ -252,14 +252,19 @@ export default function Inbox() {
 
   if (!is_admin && !loading && conversations.length === 0) {
     return (
+      <div className="h-full min-h-0 overflow-y-auto">
       <div className="mx-auto w-full max-w-3xl px-4 py-6">
         <StudentEmptyState onStart={handleStartJoshua} isStarting={starting} />
+      </div>
       </div>
     );
   }
 
-  // List: ordinary page content in the stage.
+  // List: the messages stage clips its content (overflow: hidden) so the open
+  // thread can pin its composer. The list therefore scrolls itself; without
+  // this wrapper every conversation below the fold is unreachable.
   return (
+    <div data-testid="inbox-list-scroll" className="h-full min-h-0 overflow-y-auto">
     <div className="mx-auto w-full max-w-3xl px-4 py-6">
       {is_admin && (
         <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center">
@@ -333,6 +338,7 @@ export default function Inbox() {
           onDelete={is_admin ? deleteConversation : undefined}
         />
       )}
+    </div>
     </div>
   );
 }
