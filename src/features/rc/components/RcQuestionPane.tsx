@@ -301,13 +301,10 @@ export function RcQuestionPane({
         onRemove={() => popover?.surfaces.forEach((s) => s.removePending())}
         onDismiss={() => setPopover(null)}
       />
-      {/* Last child on purpose: the cue is a zero-height sticky anchor. */}
+      {/* Last child on purpose: the cue is a bar pinned to the bottom edge. */}
       <ScrollMoreCue
         scrollRef={paneRef}
-        fadeStyle={{
-          background:
-            "linear-gradient(to top, var(--rc-bg, #fff) 40%, transparent)",
-        }}
+        background="var(--rc-bg, #fff)"
       />
     </div>
   );
