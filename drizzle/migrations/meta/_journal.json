@@ -421,6 +421,13 @@
       "when": 1796500861565,
       "tag": "0059_keyword_workbook_progress",
       "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "7",
+      "when": 1796670000000,
+      "tag": "0060_self_chosen_rc_review",
+      "breakpoints": true
     }
   ]
 }

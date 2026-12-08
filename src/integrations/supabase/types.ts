@@ -5812,6 +5812,48 @@ export type Database = {
           },
         ]
       }
+      self_chosen_rc_reviews_v1: {
+        Row: {
+          answers: NonNullable<Json>
+          completed_at: string | null
+          last_writer: string | null
+          owner_id: string
+          revision: number
+          sitting_id: string
+          state: string
+          workspace: NonNullable<Json>
+        }
+        ComputedFields: never
+        Insert: {
+          answers?: NonNullable<Json>
+          completed_at?: string | null
+          last_writer?: string | null
+          owner_id: string
+          revision?: number
+          sitting_id: string
+          state?: string
+          workspace?: NonNullable<Json>
+        }
+        Update: {
+          answers?: NonNullable<Json>
+          completed_at?: string | null
+          last_writer?: string | null
+          owner_id?: string
+          revision?: number
+          sitting_id?: string
+          state?: string
+          workspace?: NonNullable<Json>
+        }
+        Relationships: [
+          {
+            foreignKeyName: "self_chosen_rc_reviews_v1_sitting_id_fkey"
+            columns: ["sitting_id"]
+            isOneToOne: true
+            referencedRelation: "timed_section_sittings_v1"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       session_ingestions: {
         Row: {
           attempt_count: number
@@ -10753,6 +10795,17 @@ export type Database = {
       }
       save_section_prediction_v1: {
         Args: { p_history_id: string; p_score: number }
+        Returns: Json
+      }
+      save_self_chosen_rc_review_v1: {
+        Args: {
+          p_action: string
+          p_answers: Json
+          p_expected_revision: number
+          p_sitting_id: string
+          p_workspace?: Json
+          p_writer: string
+        }
         Returns: Json
       }
       save_timed_rc_review_v1: {
