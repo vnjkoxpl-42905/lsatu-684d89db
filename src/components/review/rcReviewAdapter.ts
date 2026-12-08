@@ -3,14 +3,14 @@ import type { RcQuestionIndexEntry } from "@/features/rc/lib/rcTypes";
 import type { ReviewQueueItem } from "./reviewQueueModel";
 import { rcResultReleased, resolveRcPracticeTestParent, type RcSessionSourceRow } from '@/lib/firstAnswerProgress';
 
-function standaloneSession(session: RcDrillSessionRow): boolean {
+function standaloneSession(session: RcDrillSessionRow, pendingSittingIds: ReadonlySet<string>): boolean {
   const source = { ...session, practice_test_run_id: session.practice_test_run_id ?? null } as RcSessionSourceRow;
   if (resolveRcPracticeTestParent(source).kind !== 'none') return false;
   const config = session.config && typeof session.config === 'object' && !Array.isArray(session.config) ? session.config as Record<string, unknown> : {};
   const timed = (session as RcDrillSessionRow & { timed_section_sitting_id?: unknown }).timed_section_sitting_id || config.timedSectionSittingId;
   // Active protected work cannot resume through a standalone drill link. A completed
   // timed sitting follows the existing player release rule, including legacy config.
-  return !timed || rcResultReleased(source, new Set());
+  return !timed || rcResultReleased(source, new Set(), pendingSittingIds);
 }
 
 /** Completed and active standalone drills. Active flags resume practice without opening answer review. */
@@ -18,9 +18,11 @@ export function buildRcReviewQueue(
   attempts: RcAttemptRow[],
   sessions: RcDrillSessionRow[],
   questionIndex: RcQuestionIndexEntry[],
+  /** Timed sittings whose self-chosen blind review is pending or in draft. */
+  pendingSittingIds: ReadonlySet<string> = new Set(),
 ): ReviewQueueItem[] {
   const validSessions = new Map(sessions
-    .filter((session) => (session.status === "completed" || session.status === "in_progress") && standaloneSession(session))
+    .filter((session) => (session.status === "completed" || session.status === "in_progress") && standaloneSession(session, pendingSittingIds))
     .map((session) => [session.id, session]));
   const questions = new Map(questionIndex.map((question) => [question.questionId, question]));
   const groups = new Map<string, RcAttemptRow[]>();
@@ -42,7 +44,7 @@ export function buildRcReviewQueue(
     const last = group.at(-1)!;
     const session = validSessions.get(first.session_id)!;
     const completed = session.status === "completed";
-    const released = rcResultReleased({ ...session, practice_test_run_id: session.practice_test_run_id ?? null }, new Set());
+    const released = rcResultReleased({ ...session, practice_test_run_id: session.practice_test_run_id ?? null }, new Set(), pendingSittingIds);
     const firstMiss = released ? group.find((attempt) => attempt.selected && attempt.is_correct === false) : undefined;
     const flagged = last.flagged === true;
     if (!(completed && firstMiss) && !flagged) continue;

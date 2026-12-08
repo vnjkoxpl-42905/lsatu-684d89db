@@ -172,6 +172,12 @@ function RcBlindReviewReader({ owner, sessionId }: { owner: string; sessionId: s
       await save(sittingId, !later);
       navigate(reportUrl, { replace: true });
     } catch (err) {
+      // The finish may have committed with its response lost, or another tab
+      // may have finished this review. If it is finished, open the report.
+      if (selfChosen) {
+        const seal = await loadAssignedRcSeal(sittingId).catch(() => null);
+        if (seal && (seal.skipped || seal.review?.completedAt)) { navigate(reportUrl, { replace: true }); return; }
+      }
       setSaveError(err instanceof Error ? err.message : "Your blind review didn't save. Try again.");
       setFinishing(false);
     }

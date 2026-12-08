@@ -6,6 +6,7 @@ import {
   adaptLrSections,
   adaptRcAttempts,
   completedPracticeTestIds,
+  rcTimedSittingIds,
   projectFirstAnswerProgress,
   type FirstAnswerProgress,
   type GradedQuestionAnswer,
@@ -20,6 +21,7 @@ import {
 import { assertActiveStudentScope } from '@/lib/studentScopedWork';
 import type { StudentSubjectScope } from '@/lib/studentSubjectScope';
 import { resolveStudentAccountId } from '@/lib/studentAccountScope';
+import { pendingRcReviews } from '@/features/rc/api/rcPendingReviews';
 
 const PAGE_SIZE = 500;
 
@@ -126,9 +128,16 @@ export async function loadFirstAnswerLedger(scope: StudentSubjectScope): Promise
   const rcSessions = rcSessionsResult.status === 'fulfilled' ? rcSessionsResult.value : [];
   if (rcAttemptsResult.status === 'rejected') coverage.missingSources.push({ source: 'rc_attempts', reason: errorReason(rcAttemptsResult.reason) });
   if (rcSessionsResult.status === 'rejected') coverage.missingSources.push({ source: 'rc_sessions', reason: errorReason(rcSessionsResult.reason) });
-  const rcReady = rcAttemptsResult.status === 'fulfilled' && rcSessionsResult.status === 'fulfilled';
+  // A self-chosen section awaiting blind review stays withheld. If its state
+  // cannot be read, RC is reported missing rather than counted early.
+  let pendingReviews: Set<string> | null = new Set();
+  if (rcAttemptsResult.status === 'fulfilled' && rcSessionsResult.status === 'fulfilled') {
+    try { pendingReviews = await pendingRcReviews(rcTimedSittingIds(rcSessions)); }
+    catch (error) { pendingReviews = null; coverage.missingSources.push({ source: 'rc_attempts', reason: errorReason(error) }); }
+  }
+  const rcReady = rcAttemptsResult.status === 'fulfilled' && rcSessionsResult.status === 'fulfilled' && pendingReviews !== null;
   if (rcReady) coverage.includedSources.push('rc_attempts');
-  const rc = rcReady ? adaptRcAttempts(rcRows, rcSessions, studentId, completedRuns) : [];
+  const rc = rcReady ? adaptRcAttempts(rcRows, rcSessions, studentId, completedRuns, pendingReviews ?? undefined) : [];
   coverage.excludedRows.rc_attempts = rcReady ? rcRows.length - rc.length : 0;
 
   await assertActiveStudentScope(scope);

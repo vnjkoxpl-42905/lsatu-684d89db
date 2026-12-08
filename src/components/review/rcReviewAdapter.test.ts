@@ -37,6 +37,14 @@ describe("RC Review adapter", () => {
     expect(buildRcReviewQueue([attempt({ flagged: true })], [{ ...timedSession, practice_test_run_id: 'parent' }], [question])).toEqual([]);
     expect(buildRcReviewQueue([attempt({ flagged: true })], [{ ...timedSession, config: { ...timedSession.config as object, practiceTestRunId: 'parent' } }], [question])).toEqual([]);
   });
+  it('keeps a self-chosen section out of the queue until its blind review decision', () => {
+    const timedSession = { ...session, config: {}, timed_section_sitting_id: 'timed' } as RcDrillSessionRow;
+    const pending = new Set(['timed']);
+    expect(buildRcReviewQueue([attempt()], [timedSession], [question], pending)).toEqual([]);
+    expect(buildRcReviewQueue([attempt({ flagged: true })], [timedSession], [question], pending)).toEqual([]);
+    expect(buildRcReviewQueue([attempt()], [{ ...timedSession, timed_section_sitting_id: null, config: { timedSectionSittingId: 'timed' } } as RcDrillSessionRow], [question], pending)).toEqual([]);
+    expect(buildRcReviewQueue([attempt()], [timedSession], [question], new Set())).toMatchObject([{ reasons: ['missed'], firstAnswer: 'C' }]);
+  });
   it('fails closed for malformed timed provenance even when a flag exists', () => {
     expect(buildRcReviewQueue([attempt({ flagged: true })], [{ ...session, config: { timedSectionSittingId: 42 } }], [question])).toEqual([]);
     const legacy = { ...session, status: 'in_progress', timed_section_sitting_id: '', config: { timedSectionSittingId: 'timed' } } as RcDrillSessionRow;

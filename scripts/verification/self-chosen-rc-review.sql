@@ -54,6 +54,13 @@ begin
   result := public.save_self_chosen_rc_review_v1(sid,answers,'complete');
   assert result->'review'->>'state'='completed';
   assert result=public.save_self_chosen_rc_review_v1(sid,answers,'complete'), 'terminal retry';
+  -- A lost-response retry resends the same choices with more review time.
+  assert result=public.save_self_chosen_rc_review_v1(sid,
+    '[{"questionId":2,"letter":"C","timeMs":40},{"questionId":1,"letter":"E","timeMs":7}]','complete'), 'retry with added time';
+  begin
+    perform public.save_self_chosen_rc_review_v1(sid,'[{"questionId":1,"letter":"D"},{"questionId":2,"letter":"C"}]','complete');
+    raise exception 'changed choice accepted after finish';
+  exception when raise_exception then if sqlerrm <> 'Review already finished' then raise; end if; end;
   begin
     perform public.save_self_chosen_rc_review_v1(sid,'[]','save');
     raise exception 'terminal rewrite succeeded';

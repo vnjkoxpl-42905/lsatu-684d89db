@@ -46,7 +46,15 @@ begin
     then raise exception 'Invalid review'; end if;
   next_state := case p_action when 'save' then 'draft' when 'complete' then 'completed' else 'skipped' end;
   if review.state in ('completed','skipped') then
-    if next_state = review.state and review.answers = p_answers then return jsonb_build_object('review', to_jsonb(review)); end if;
+    -- A retried finish carries a few more milliseconds of review time. The
+    -- same action with the same choices is the same finish, so return it.
+    if next_state = review.state and (
+      select coalesce(jsonb_agg(jsonb_build_array(e->'questionId', e->'letter') order by e->>'questionId'), '[]'::jsonb)
+      from jsonb_array_elements(review.answers) e
+    ) = (
+      select coalesce(jsonb_agg(jsonb_build_array(e->'questionId', e->'letter') order by e->>'questionId'), '[]'::jsonb)
+      from jsonb_array_elements(p_answers) e
+    ) then return jsonb_build_object('review', to_jsonb(review)); end if;
     raise exception 'Review already finished';
   end if;
   select frozen_qids into strict roster from public.timed_section_sittings_v1

@@ -204,19 +204,38 @@ export function resolveRcPracticeTestParent(session: Pick<RcSessionSourceRow, 'p
 }
 
 /** Timed-sitting provenance only labels the mode; completion is the session's own. */
+/** Timed sitting IDs of completed RC sessions, for the pending blind-review lookup. */
+export function rcTimedSittingIds(sessions: RcSessionSourceRow[]): string[] {
+  return sessions.flatMap((session) => {
+    if (session.status !== 'completed') return [];
+    const timed = stringIdentity(session.timed_section_sitting_id, configRecord(session.config)?.timedSectionSittingId);
+    return timed.kind === 'id' ? [timed.id] : [];
+  });
+}
+
 function hasTimedSitting(session: Pick<RcSessionSourceRow, 'timed_section_sitting_id' | 'config'>): boolean {
   return stringIdentity(session.timed_section_sitting_id, configRecord(session.config)?.timedSectionSittingId).kind === 'id';
 }
 
 /** Ordinary completed drills require the same explicit disclosure marker as the player. */
-export function rcResultReleased(session: RcSessionSourceRow, completedRunIds: ReadonlySet<string>): boolean {
+const NO_PENDING_REVIEWS: ReadonlySet<string> = new Set();
+
+/**
+ * A completed timed sitting is released unless its self-chosen blind review is
+ * still pending or in draft. Pass those sitting IDs as pendingSittingIds.
+ */
+export function rcResultReleased(
+  session: RcSessionSourceRow,
+  completedRunIds: ReadonlySet<string>,
+  pendingSittingIds: ReadonlySet<string> = NO_PENDING_REVIEWS,
+): boolean {
   if (session.status !== 'completed' || !validDate(session.completed_at)) return false;
   const parent = resolveRcPracticeTestParent(session);
   if (parent.kind === 'malformed') return false;
   if (parent.kind === 'run') return completedRunIds.has(parent.id) && !rcLegConflict(session);
   const timed = stringIdentity(session.timed_section_sitting_id, configRecord(session.config)?.timedSectionSittingId);
   if (timed.kind === 'malformed') return false;
-  if (timed.kind === 'id') return true;
+  if (timed.kind === 'id') return !pendingSittingIds.has(timed.id);
   const marker = configRecord(session.config)?.resultsRevealedAt;
   return typeof marker === 'string' && validDate(marker);
 }
@@ -245,6 +264,7 @@ export function adaptRcAttempts(
   sessions: RcSessionSourceRow[],
   studentId: string,
   completedRunIds: ReadonlySet<string>,
+  pendingSittingIds: ReadonlySet<string> = NO_PENDING_REVIEWS,
 ): GradedQuestionAnswer[] {
   const sessionsById = new Map(sessions.filter((session) => session.user_id === studentId).map((session) => [session.id, session]));
   return attempts.flatMap((attempt) => {
@@ -258,7 +278,7 @@ export function adaptRcAttempts(
     // completion; a later review attempt keeps the date it was actually saved.
     const saved = validDate(attempt.created_at) ? attempt.created_at : null;
     const gradedAt = saved && Date.parse(saved) > Date.parse(session.completed_at) ? saved : session.completed_at;
-    const released = rcResultReleased(session, completedRunIds);
+    const released = rcResultReleased(session, completedRunIds, pendingSittingIds);
     const timed = stringIdentity(session.timed_section_sitting_id, configRecord(session.config)?.timedSectionSittingId);
     const legIndex = rcLegIndex(session);
     return [{

@@ -127,6 +127,43 @@ describe('assigned RC blind review page (B7)', () => {
     expect(saved.navigate).not.toHaveBeenCalled();
   });
 
+  it('opens the report when a self-chosen finish committed but its response was lost', async () => {
+    saved.seal = { assigned: false, selfChosen: true, review: null };
+    saved.activity.mockResolvedValue([10, 20, 30, 40, 50].map(question_id => ({
+      question_id, selected: 'A', flagged: false, time_ms: 3_000, eliminations: [],
+    })));
+    saved.saveSelfChosen.mockImplementation(async (_s: string, answers: unknown, action: string) => {
+      if (action === 'complete') {
+        saved.seal = { assigned: false, selfChosen: true, review: { sittingId: 'sitting-1', answers: answers as never, completedAt: 'now' } };
+        throw new Error("Your blind review didn't save. Try again.");
+      }
+      return { sittingId: 'sitting-1', answers, completedAt: null };
+    });
+    open();
+    await screen.findByTestId('reader');
+    fireEvent.click(screen.getByRole('button', { name: 'Finish blind review' }));
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Finish' })));
+    await waitFor(() => expect(saved.navigate).toHaveBeenCalledWith('/rc/results/assigned-child', { replace: true }));
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('keeps a self-chosen student here when the finish truly did not save', async () => {
+    saved.seal = { assigned: false, selfChosen: true, review: null };
+    saved.activity.mockResolvedValue([10, 20, 30, 40, 50].map(question_id => ({
+      question_id, selected: 'A', flagged: false, time_ms: 3_000, eliminations: [],
+    })));
+    saved.saveSelfChosen.mockImplementation(async (_s: string, answers: unknown, action: string) => {
+      if (action === 'complete') throw new Error("Your blind review didn't save. Try again.");
+      return { sittingId: 'sitting-1', answers, completedAt: null };
+    });
+    open();
+    await screen.findByTestId('reader');
+    fireEvent.click(screen.getByRole('button', { name: 'Finish blind review' }));
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Finish' })));
+    expect(await screen.findByRole('alert')).toHaveTextContent("didn't save");
+    expect(saved.navigate).not.toHaveBeenCalled();
+  });
+
   it('sends a finished review straight to the results', async () => {
     saved.seal = { assigned: true, review: { sittingId: 'sitting-1', answers: [], completedAt: 'then' } };
     open();
