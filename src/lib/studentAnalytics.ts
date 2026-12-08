@@ -232,6 +232,15 @@ export interface Sitting {
   completed: boolean;
   /** Where the teacher goes to review it, when there is a review to open. */
   drillRunId?: string;
+  /** Saved LR section records (section_history ids) behind a section or PrepTest, in section order. */
+  sectionIds?: string[];
+  /** The PrepTest run, so its Reading Comprehension leg can be found. */
+  practiceTestRunId?: string;
+}
+
+/** A PrepTest or section opens in the sitting review when it has anything saved to read. */
+export function isReviewableSitting(s: Sitting): boolean {
+  return s.kind === "preptest" ? Boolean(s.practiceTestRunId) : (s.sectionIds?.length ?? 0) > 0;
 }
 
 const pct = (a: number, b: number) => (b > 0 ? Math.round((a / b) * 100) : 0);
@@ -245,6 +254,11 @@ export function buildSittings(p: StudentPractice): Sitting[] {
       id: `pt:${t.id}`, kind: "preptest", title: t.pt ? `PT${t.pt}` : "PrepTest", subtitle: "PrepTest",
       date: t.completed_at, score: scaled ? { kind: "scaled", value: scaled } : null, br: null,
       correct: t.raw_correct ?? 0, total: t.raw_total ?? 0, completed: true,
+      practiceTestRunId: t.id,
+      sectionIds: p.sections
+        .filter((s) => s.practice_test_run_id === t.id && s.completed_at)
+        .sort((a, b) => (a.section ?? 0) - (b.section ?? 0))
+        .map((s) => s.id),
     });
   }
   for (const s of p.sections) {
@@ -258,6 +272,7 @@ export function buildSittings(p: StudentPractice): Sitting[] {
       score: total ? { kind: "percent", value: pct(s.initial_score ?? 0, total) } : null,
       br: s.br_used && s.br_total ? { kind: "percent", value: pct(s.br_score ?? 0, s.br_total) } : null,
       correct: s.initial_score ?? 0, total, completed: true,
+      sectionIds: [s.id],
     });
   }
   for (const d of p.drills) {

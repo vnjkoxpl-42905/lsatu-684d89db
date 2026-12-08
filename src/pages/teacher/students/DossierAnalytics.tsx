@@ -1,5 +1,5 @@
 import * as React from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { Brush, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { ArrowUpRight, ChevronDown, ChevronRight, Info, Search, Lightbulb } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
@@ -11,11 +11,12 @@ import { questionBank } from "@/lib/questionLoader";
 import type { AnalyticsReviewTarget } from "./AnalyticsQuestionReview";
 
 const AnalyticsQuestionReview = React.lazy(() => import("./AnalyticsQuestionReview"));
+const SittingReview = React.lazy(() => import("./SittingReview"));
 import { useDossier } from "./StudentDossier";
 import AnalyticsInsights from "./AnalyticsInsights";
 import PracticeRatingCard from "./PracticeRatingCard";
 import {
-  buildSittings, loadStudentPractice, performanceSeries, questionRows, tagAnalytics,
+  buildSittings, isReviewableSitting, loadStudentPractice, performanceSeries, questionRows, tagAnalytics,
   type Priority, type Sitting, type SittingKind, type TagStat, type StudentPractice, type QuestionRow,
 } from "@/lib/studentAnalytics";
 
@@ -74,11 +75,38 @@ export function StudentAnalyticsView({ studentId, studentName, runHref, audience
 
   const sittings = React.useMemo(() => (data ? buildSittings(data) : []), [data]);
   const tags = React.useMemo(() => (data && !bankLoading ? tagAnalytics(data.attempts, goal) : []), [data, goal, bankLoading]);
-  const openSitting = (s: Sitting) => { if (s.drillRunId) navigate(runHref(s.drillRunId)); };
+  const [searchParams, setSearchParams] = useSearchParams();
+  const sittingParam = searchParams.get("sitting");
+  const openSitting = (s: Sitting) => {
+    if (s.drillRunId) { navigate(runHref(s.drillRunId)); return; }
+    if (!isReviewableSitting(s)) return;
+    const next = new URLSearchParams(searchParams);
+    next.set("sitting", s.id);
+    setSearchParams(next);
+  };
+  const closeSitting = () => {
+    const next = new URLSearchParams(searchParams);
+    next.delete("sitting");
+    setSearchParams(next);
+  };
   const name = studentName || "This student";
+  const openedSitting = sittingParam ? sittings.find((s) => s.id === sittingParam && isReviewableSitting(s)) : undefined;
 
   if (isLoading || bankLoading) return <p role="status" className="p-6 text-sm text-black/60">Loading {name}'s analytics…</p>;
   if (error || !data) return <p role="alert" className="p-6 text-sm text-red-700">Analytics could not be loaded. Try again.</p>;
+
+  if (openedSitting) {
+    const backTab = openedSitting.kind === "preptest" ? "preptests" : "sections";
+    return (
+      <div className={cn("mx-auto w-full max-w-6xl px-1 py-5 sm:px-5", className)}>
+        <React.Suspense fallback={<p role="status" className="text-sm text-slate-600">Opening {openedSitting.title}…</p>}>
+          <SittingReview studentId={studentId} sitting={openedSitting} self={audience === "student"}
+            backLabel={tab === "overview" ? "Back to analytics" : `Back to ${openedSitting.kind === "preptest" ? "PrepTests" : "sections"}`}
+            onBack={() => { if (tab !== "overview") setTab(backTab); closeSitting(); }} />
+        </React.Suspense>
+      </div>
+    );
+  }
 
   return (
     <div className={cn("mx-auto w-full max-w-6xl space-y-6 px-1 py-5 sm:space-y-8 sm:px-5", className)} aria-label="Student analytics">
@@ -297,7 +325,7 @@ function PracticeHistory({ sittings, onOpen, only }: { sittings: Sitting[]; onOp
           </div>
         )}
         {rows.length === 0 ? <p className="px-6 py-10 text-center text-sm text-slate-500">Nothing here yet.</p> : rows.map((s) => (
-          <button key={s.id} type="button" onClick={() => onOpen(s)} disabled={!s.drillRunId}
+          <button key={s.id} type="button" onClick={() => onOpen(s)} disabled={!s.drillRunId && !isReviewableSitting(s)}
             className="grid w-full grid-cols-1 items-center gap-3 border-b border-black/10 px-6 py-5 text-left last:border-0 enabled:hover:bg-slate-50 disabled:cursor-default sm:grid-cols-[1fr_auto]">
             <span>
               <span className="font-semibold text-slate-800">{s.title}</span>{" "}
@@ -314,7 +342,7 @@ function PracticeHistory({ sittings, onOpen, only }: { sittings: Sitting[]; onOp
           </button>
         ))}
       </div>
-      <p className="mt-2 text-xs text-slate-500">Open a drill to see its full review. Sections and PrepTests list their questions under Questions & explanations.</p>
+      <p className="mt-2 text-xs text-slate-500">Open any row to review it question by question.</p>
     </section>
   );
 }
