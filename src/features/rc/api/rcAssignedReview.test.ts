@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 const rpc = vi.hoisted(() => vi.fn());
 vi.mock('@/integrations/supabase/client', () => ({ supabase: { rpc } }));
-import { isAssignedRcSealed, saveAssignedRcReview } from './rcAssignedReview';
+import { isAssignedRcSealed, RcReviewConflictError, saveAssignedRcReview, saveSelfChosenRcReview } from './rcAssignedReview';
 import { reviewPayload } from '../pages/RcAssignedBlindReview';
 
 describe('assigned RC blind review API', () => {
@@ -29,6 +29,25 @@ describe('assigned RC blind review API', () => {
     await expect(saveAssignedRcReview('s', [], false)).rejects.toThrow('could not be verified');
     rpc.mockResolvedValue({ data: null, error: { message: 'bad answers' } });
     await expect(saveAssignedRcReview('s', [], false)).rejects.toThrow('save');
+  });
+
+  it('names the revision and writer on a self-chosen save and returns the new revision', async () => {
+    rpc.mockResolvedValue({ data: { review: { sitting_id: 's', answers: [{ questionId: 1, letter: 'B' }], completed_at: null, state: 'draft', revision: 4 } }, error: null });
+    await expect(saveSelfChosenRcReview('s', [{ questionId: 1, letter: 'B' }], 'save', 3, 'tab-1')).resolves.toMatchObject({ revision: 4 });
+    expect(rpc).toHaveBeenCalledWith('save_self_chosen_rc_review_v1', {
+      p_sitting_id: 's', p_answers: [{ questionId: 1, letter: 'B' }], p_action: 'save', p_expected_revision: 3, p_writer: 'tab-1',
+    });
+    rpc.mockResolvedValue({ data: { review: { sitting_id: 's', answers: [], completed_at: null, state: 'draft' } }, error: null });
+    await expect(saveSelfChosenRcReview('s', [], 'save', 3, 'tab-1')).rejects.toThrow('could not be verified');
+  });
+
+  it('tells a stale tab that another tab changed or finished the review', async () => {
+    rpc.mockResolvedValue({ data: null, error: { message: 'Review changed elsewhere' } });
+    const changed = await saveSelfChosenRcReview('s', [], 'save', 0, 'tab-2').catch(error => error);
+    expect(changed).toBeInstanceOf(RcReviewConflictError);
+    expect(changed).toMatchObject({ kind: 'changed' });
+    rpc.mockResolvedValue({ data: null, error: { message: 'Review already finished' } });
+    await expect(saveSelfChosenRcReview('s', [], 'complete', 0, 'tab-2')).rejects.toMatchObject({ kind: 'finished' });
   });
 
   it('builds the payload in section order and leaves unanswered questions out', () => {

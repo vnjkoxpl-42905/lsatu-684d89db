@@ -2,7 +2,7 @@ import * as React from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { canRevealRcResults } from '../lib/rcResultsReveal';
 import { assertRcParentReleased } from '../api/rcProtectedRelease';
-import { isAssignedRcSealed, loadAssignedRcSeal, skipSelfChosenRcReview, type AssignedRcReview } from '../api/rcAssignedReview';
+import { isAssignedRcSealed, loadAssignedRcSeal, RcReviewConflictError, skipSelfChosenRcReview, type AssignedRcReview } from '../api/rcAssignedReview';
 import { RcSelfChosenReport } from '../components/RcSelfChosenReport';
 import { RcReviewSuggestions } from '../components/RcReviewSuggestions';
 import { firstRcAttempts, rcRetryPassageIds } from '../lib/rcRetrySelection';
@@ -93,6 +93,9 @@ export default function RcResults() {
   const [selfChosen, setSelfChosen] = React.useState(false);
   const [confirmSkip, setConfirmSkip] = React.useState(false);
   const [reload, setReload] = React.useState(0);
+  /** Revision of the self-chosen review this page last read, and this page's writer ID. */
+  const reviewRevision = React.useRef(0);
+  const reviewWriter = React.useRef(crypto.randomUUID());
   const [assignedReview, setAssignedReview] = React.useState<AssignedRcReview | null>(null);
   const identity = React.useMemo(() => ({ actorId: user?.id, sessionId }), [user?.id, sessionId]);
   const activeIdentity = React.useRef<typeof identity | null>(identity);
@@ -131,6 +134,7 @@ export default function RcResults() {
           const seal = await loadAssignedRcSeal(s.config.timedSectionSittingId);
           if (cancelled) return;
           setSelfChosen(seal.selfChosen === true);
+          reviewRevision.current = seal.revision ?? 0;
           if (isAssignedRcSealed(seal)) {
             // Sealed: load nothing that carries a result, and show only the way into blind review.
             setSealed(true); setSession(s);
@@ -209,10 +213,20 @@ export default function RcResults() {
       actionLock.current = command;
       setActionBusy(true); setActionError(null);
       try {
-        await skipSelfChosenRcReview(sittingId);
+        await skipSelfChosenRcReview(sittingId, reviewRevision.current, reviewWriter.current);
         if (activeIdentity.current === identity) setReload(value => value + 1);
       } catch (err) {
-        if (activeIdentity.current === identity) setActionError(err instanceof Error ? err.message : 'Your results could not be opened. Try again.');
+        if (activeIdentity.current !== identity) return;
+        if (err instanceof RcReviewConflictError && err.kind === 'finished') { setReload(value => value + 1); return; }
+        if (err instanceof RcReviewConflictError) {
+          // Another tab saved blind review work since this page opened. Read the
+          // newer revision so a second, deliberate click can still skip.
+          const fresh = await loadAssignedRcSeal(sittingId).catch(() => null);
+          if (fresh?.revision !== undefined) reviewRevision.current = fresh.revision;
+          setActionError('You saved blind review changes in another tab or window. Opening results now ends that review.');
+          return;
+        }
+        setActionError(err instanceof Error ? err.message : 'Your results could not be opened. Try again.');
       } finally {
         if (actionLock.current === command) {
           actionLock.current = null;

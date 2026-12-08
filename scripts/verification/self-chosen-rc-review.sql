@@ -28,7 +28,7 @@ set request.jwt.claim.sub='00000000-0000-4000-8000-000000000101';
 do $$ begin
   assert not exists(select 1 from public.self_chosen_rc_reviews_v1), 'other owner RLS';
   begin
-    perform public.save_self_chosen_rc_review_v1('00000000-0000-4000-8000-000000000001','[]','complete');
+    perform public.save_self_chosen_rc_review_v1('00000000-0000-4000-8000-000000000001','[]','complete',0,'00000000-0000-4000-8000-0000000000a1');
     raise exception 'unauthorized write succeeded';
   exception when raise_exception then if sqlerrm <> 'Review unavailable' then raise; end if; end;
 end $$;
@@ -45,28 +45,60 @@ begin
     raise exception 'direct update succeeded';
   exception when insufficient_privilege then null; end;
   begin
-    perform public.save_self_chosen_rc_review_v1(sid,'[{"questionId":4,"letter":"C"}]','save');
+    perform public.save_self_chosen_rc_review_v1(sid,'[{"questionId":4,"letter":"C"}]','save',0,'00000000-0000-4000-8000-0000000000a1');
     raise exception 'unknown question accepted';
   exception when raise_exception then if sqlerrm <> 'Invalid review answers' then raise; end if; end;
-  result := public.save_self_chosen_rc_review_v1(sid, answers, 'save');
+  result := public.save_self_chosen_rc_review_v1(sid, answers, 'save',0,'00000000-0000-4000-8000-0000000000a1');
   assert result->'review'->>'state'='draft';
   assert (select r.answers from public.self_chosen_rc_reviews_v1 r where sitting_id=sid)=answers;
-  result := public.save_self_chosen_rc_review_v1(sid,answers,'complete');
+  result := public.save_self_chosen_rc_review_v1(sid,answers,'complete',1,'00000000-0000-4000-8000-0000000000a1');
   assert result->'review'->>'state'='completed';
-  assert result=public.save_self_chosen_rc_review_v1(sid,answers,'complete'), 'terminal retry';
+  assert result=public.save_self_chosen_rc_review_v1(sid,answers,'complete',1,'00000000-0000-4000-8000-0000000000a1'), 'terminal retry';
   -- A lost-response retry resends the same choices with more review time.
   assert result=public.save_self_chosen_rc_review_v1(sid,
-    '[{"questionId":2,"letter":"C","timeMs":40},{"questionId":1,"letter":"E","timeMs":7}]','complete'), 'retry with added time';
+    '[{"questionId":2,"letter":"C","timeMs":40},{"questionId":1,"letter":"E","timeMs":7}]','complete',1,'00000000-0000-4000-8000-0000000000a1'), 'retry with added time';
   begin
-    perform public.save_self_chosen_rc_review_v1(sid,'[{"questionId":1,"letter":"D"},{"questionId":2,"letter":"C"}]','complete');
+    perform public.save_self_chosen_rc_review_v1(sid,'[{"questionId":1,"letter":"D"},{"questionId":2,"letter":"C"}]','complete',1,'00000000-0000-4000-8000-0000000000a1');
     raise exception 'changed choice accepted after finish';
   exception when raise_exception then if sqlerrm <> 'Review already finished' then raise; end if; end;
   begin
-    perform public.save_self_chosen_rc_review_v1(sid,'[]','save');
+    perform public.save_self_chosen_rc_review_v1(sid,'[]','save',2,'00000000-0000-4000-8000-0000000000a1');
     raise exception 'terminal rewrite succeeded';
   exception when raise_exception then if sqlerrm <> 'Review already finished' then raise; end if; end;
-  result := public.save_self_chosen_rc_review_v1('00000000-0000-4000-8000-000000000005','[]','skip');
+  result := public.save_self_chosen_rc_review_v1('00000000-0000-4000-8000-000000000005','[]','skip',0,'00000000-0000-4000-8000-0000000000a1');
   assert result->'review'->>'state'='skipped';
+end $$;
+-- Two tabs on one review. Each names the revision it last read and its own writer ID.
+do $$
+declare
+  sid uuid := '00000000-0000-4000-8000-000000000006';
+  tab_a uuid := '00000000-0000-4000-8000-0000000000aa';
+  tab_b uuid := '00000000-0000-4000-8000-0000000000bb';
+  a_answers jsonb := '[{"questionId":1,"letter":"E"},{"questionId":2,"letter":"C"}]';
+begin
+  assert (public.save_self_chosen_rc_review_v1(sid, a_answers, 'save', 0, tab_a))->'review'->>'revision' = '1', 'tab A saved';
+  begin
+    perform public.save_self_chosen_rc_review_v1(sid, '[{"questionId":1,"letter":"A"},{"questionId":2,"letter":"D"}]', 'complete', 0, tab_b);
+    raise exception 'stale tab finished over a newer save';
+  exception when raise_exception then if sqlerrm <> 'Review changed elsewhere' then raise; end if; end;
+  begin
+    perform public.save_self_chosen_rc_review_v1(sid, '[]', 'skip', 0, tab_b);
+    raise exception 'stale tab skipped over a newer save';
+  exception when raise_exception then if sqlerrm <> 'Review changed elsewhere' then raise; end if; end;
+  assert (select answers from public.self_chosen_rc_reviews_v1 where sitting_id = sid) = a_answers, 'tab A answers kept';
+  -- Tab A never got its response, so it still names revision 0. Its own write may be replaced.
+  assert (public.save_self_chosen_rc_review_v1(sid, a_answers, 'save', 0, tab_a))->'review'->>'revision' = '2', 'lost-response save';
+  -- Tab B reloads at revision 2, then tab A, now behind tab B, is refused.
+  assert (public.save_self_chosen_rc_review_v1(sid, '[{"questionId":1,"letter":"B"}]', 'save', 2, tab_b))->'review'->>'revision' = '3', 'tab B after reload';
+  begin
+    perform public.save_self_chosen_rc_review_v1(sid, a_answers, 'save', 2, tab_a);
+    raise exception 'tab A overwrote tab B';
+  exception when raise_exception then if sqlerrm <> 'Review changed elsewhere' then raise; end if; end;
+  begin
+    perform public.save_self_chosen_rc_review_v1(sid, a_answers, 'save', null, tab_a);
+    raise exception 'missing revision accepted';
+  exception when raise_exception then if sqlerrm <> 'Invalid review' then raise; end if; end;
+  assert (select answers from public.self_chosen_rc_reviews_v1 where sitting_id = sid) = '[{"questionId":1,"letter":"B"}]'::jsonb, 'tab B answers kept';
 end $$;
 reset role;
 do $$ begin

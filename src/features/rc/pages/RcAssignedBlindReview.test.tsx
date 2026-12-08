@@ -13,7 +13,8 @@ vi.mock('../api/rcProgress', () => ({
   getSession: async () => ({ id: 'assigned-child', userId: 'owner', status: 'completed', passageIds: [1188], config: { timedSectionSittingId: 'sitting-1', timing: { mode: 'unlimited' } } }),
   getSessionReviewActivity: (...args: unknown[]) => saved.activity(...args),
 }));
-vi.mock('../api/rcAssignedReview', () => ({
+vi.mock('../api/rcAssignedReview', async () => ({
+  RcReviewConflictError: (await vi.importActual<typeof import('../api/rcAssignedReview')>('../api/rcAssignedReview')).RcReviewConflictError,
   loadAssignedRcSeal: async () => saved.seal,
   saveAssignedRcReview: (...args: unknown[]) => saved.save(...args),
   saveSelfChosenRcReview: (...args: unknown[]) => saved.saveSelfChosen(...args),
@@ -29,6 +30,7 @@ vi.mock('@/components/timed/RcTimedReader', () => ({
       <button onClick={() => props.onSelect('B')}>Pick B</button></div>,
 }));
 import RcAssignedBlindReview from './RcAssignedBlindReview';
+import { RcReviewConflictError } from '../api/rcAssignedReview';
 
 const open = (query = '') => render(<MemoryRouter initialEntries={[`/rc/blind-review/assigned-child${query}`]}><Routes>
   <Route path="/rc/blind-review/:sessionId" element={<RcAssignedBlindReview />} /></Routes></MemoryRouter>);
@@ -164,6 +166,48 @@ describe('assigned RC blind review page (B7)', () => {
     expect(saved.navigate).not.toHaveBeenCalled();
   });
 
+  it('stops a stale tab from overwriting a newer save and reloads it onto that save', async () => {
+    saved.seal = { assigned: false, selfChosen: true, revision: 2, review: null };
+    saved.activity.mockResolvedValue([10, 20, 30, 40, 50].map(question_id => ({
+      question_id, selected: 'A', flagged: false, time_ms: 3_000, eliminations: [],
+    })));
+    saved.saveSelfChosen.mockImplementation(async () => { throw new RcReviewConflictError('changed'); });
+    open();
+    expect(await screen.findByTestId('reader')).toHaveTextContent('picked A');
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Pick B' })));
+    expect(saved.saveSelfChosen).toHaveBeenCalledWith('sitting-1', expect.any(Array), 'save', 2, expect.any(String));
+    expect(await screen.findByRole('alert')).toHaveTextContent('You changed this review in another tab or window.');
+    expect(screen.queryByRole('button', { name: 'Try saving again' })).toBeNull();
+    const calls = saved.saveSelfChosen.mock.calls.length;
+    fireEvent.click(screen.getByRole('button', { name: 'Finish blind review' }));
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Finish' })));
+    expect(saved.saveSelfChosen).toHaveBeenCalledTimes(calls);
+    expect(saved.navigate).not.toHaveBeenCalled();
+    // The other tab's save: Q20 is B there. Reloading picks it up.
+    saved.seal = { assigned: false, selfChosen: true, revision: 3, review: { sittingId: 'sitting-1', completedAt: null, revision: 3,
+      answers: [10, 20, 30, 40, 50].map(questionId => ({ questionId, letter: questionId === 20 ? 'C' : 'A' })) } };
+    saved.saveSelfChosen.mockImplementation(async (_s: string, answers: unknown) => ({ sittingId: 'sitting-1', answers, completedAt: null, revision: 4 }));
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Reload review' })));
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Pick B' })));
+    expect(saved.saveSelfChosen).toHaveBeenLastCalledWith('sitting-1', expect.any(Array), 'save', 3, expect.any(String));
+  });
+
+  it('sends a stale tab to the results when another tab finished the review', async () => {
+    saved.seal = { assigned: false, selfChosen: true, revision: 1, review: null };
+    saved.activity.mockResolvedValue([10, 20, 30, 40, 50].map(question_id => ({
+      question_id, selected: 'A', flagged: false, time_ms: 3_000, eliminations: [],
+    })));
+    saved.saveSelfChosen.mockImplementation(async () => { throw new RcReviewConflictError('finished'); });
+    open();
+    await screen.findByTestId('reader');
+    fireEvent.click(screen.getByRole('button', { name: 'Finish blind review' }));
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Finish' })));
+    expect(await screen.findByRole('alert')).toHaveTextContent('You finished this review in another tab or window.');
+    fireEvent.click(screen.getByRole('button', { name: 'Open results' }));
+    expect(saved.navigate).toHaveBeenCalledWith('/rc/results/assigned-child', { replace: true });
+  });
+
   it('sends a finished review straight to the results', async () => {
     saved.seal = { assigned: true, review: { sittingId: 'sitting-1', answers: [], completedAt: 'then' } };
     open();
@@ -179,18 +223,18 @@ describe('assigned RC blind review page (B7)', () => {
     expect(await screen.findByTestId('reader')).toHaveTextContent('Q20 picked A');
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Pick B' })));
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Save and leave review' })));
-    expect(saved.navigate).toHaveBeenCalledWith('/rc/results/assigned-child?returnTo=%2Fpractice%2Fexams%2Fattempts', { replace: true });
+    await waitFor(() => expect(saved.navigate).toHaveBeenCalledWith('/rc/results/assigned-child?returnTo=%2Fpractice%2Fexams%2Fattempts', { replace: true }));
     const expected = [10, 20, 30, 40, 50].map(questionId => expect.objectContaining({
       questionId, letter: questionId === 20 ? 'B' : 'A',
     }));
-    expect(saved.saveSelfChosen).toHaveBeenLastCalledWith('sitting-1', expected, 'save');
+    expect(saved.saveSelfChosen).toHaveBeenLastCalledWith('sitting-1', expected, 'save', 0, expect.any(String));
     view.unmount();
     saved.seal.review = { sittingId: 'sitting-1', answers: saved.saveSelfChosen.mock.lastCall![1], completedAt: null };
     open();
     expect(await screen.findByTestId('reader')).toHaveTextContent('Q20 picked B');
     fireEvent.click(screen.getByRole('button', { name: 'Finish blind review' }));
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Finish' })));
-    expect(saved.saveSelfChosen).toHaveBeenLastCalledWith('sitting-1', expected, 'complete');
+    expect(saved.saveSelfChosen).toHaveBeenLastCalledWith('sitting-1', expected, 'complete', 0, expect.any(String));
   });
 
   it('refuses an ineligible sitting', async () => {

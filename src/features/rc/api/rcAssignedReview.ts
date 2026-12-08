@@ -25,12 +25,16 @@ export interface AssignedRcReview {
   sittingId: string;
   answers: AssignedRcReviewAnswer[];
   completedAt: string | null;
+  /** Self-chosen reviews only: the write count the next save must build on. */
+  revision?: number;
 }
 
 export interface AssignedRcSeal {
   assigned: boolean;
   selfChosen?: boolean;
   skipped?: boolean;
+  /** Self-chosen reviews only: the revision a save from this read must name. */
+  revision?: number;
   review: AssignedRcReview | null;
 }
 
@@ -48,7 +52,7 @@ const LETTERS = new Set(['A', 'B', 'C', 'D', 'E']);
 
 function toReview(row: unknown): AssignedRcReview | null {
   if (!row || typeof row !== 'object') return null;
-  const r = row as { sitting_id?: unknown; answers?: unknown; completed_at?: unknown };
+  const r = row as { sitting_id?: unknown; answers?: unknown; completed_at?: unknown; revision?: unknown };
   if (typeof r.sitting_id !== 'string' || !Array.isArray(r.answers)) return null;
   const answers = r.answers.filter((a): a is AssignedRcReviewAnswer =>
     !!a && typeof a === 'object'
@@ -58,7 +62,21 @@ function toReview(row: unknown): AssignedRcReview | null {
     sittingId: r.sitting_id,
     answers,
     completedAt: typeof r.completed_at === 'string' ? r.completed_at : null,
+    ...(Number.isSafeInteger(r.revision) && (r.revision as number) >= 0 ? { revision: r.revision as number } : {}),
   };
+}
+
+/**
+ * Another tab or window wrote this self-chosen review after this one last read
+ * it. `finished` means that write finished or skipped the review.
+ */
+export class RcReviewConflictError extends Error {
+  constructor(readonly kind: 'changed' | 'finished') {
+    super(kind === 'finished'
+      ? "You finished this review in another tab or window. Changes made here weren't saved."
+      : "You changed this review in another tab or window. Reload to continue from your latest save. Changes made here after that weren't saved.");
+    this.name = 'RcReviewConflictError';
+  }
 }
 
 /** Resolve the sitting's review gate, preserving previously revealed manual sections. */
@@ -70,17 +88,17 @@ export async function loadAssignedRcSeal(sittingId: string): Promise<AssignedRcS
   const assigned = s.kind === 'rc' && s.source_kind === 'assigned-canonical';
   if (!assigned) {
     if (s.kind !== 'rc' || s.source_kind !== 'manual-canonical') return { assigned: false, review: null };
-    const row = await db.from('self_chosen_rc_reviews_v1').select('sitting_id,answers,completed_at,state')
+    const row = await db.from('self_chosen_rc_reviews_v1').select('sitting_id,answers,completed_at,state,revision')
       .eq('sitting_id', sittingId).maybeSingle();
     if (row.error) throw new Error('Your blind review could not be loaded. Try again.');
     if (!row.data) return { assigned: false, review: null };
     const state = (row.data as { state?: unknown }).state;
     const review = toReview(row.data);
-    if (!review || review.sittingId !== sittingId || !['pending', 'draft', 'completed', 'skipped'].includes(String(state))
+    if (!review || review.sittingId !== sittingId || review.revision === undefined || !['pending', 'draft', 'completed', 'skipped'].includes(String(state))
       || (state === 'completed' || state === 'skipped') !== Boolean(review.completedAt)) {
       throw new Error('Your blind review could not be verified. Try again.');
     }
-    return { assigned: false, selfChosen: true, skipped: state === 'skipped',
+    return { assigned: false, selfChosen: true, skipped: state === 'skipped', revision: review.revision,
       review: state === 'completed' || state === 'draft' ? review : null };
   }
   const review = await db.from('timed_section_rc_reviews_v1').select('sitting_id,answers,completed_at').eq('sitting_id', sittingId).maybeSingle();
@@ -93,26 +111,36 @@ export function isAssignedRcSealed(seal: AssignedRcSeal): boolean {
   return Boolean((seal.assigned || seal.selfChosen) && !seal.skipped && !seal.review?.completedAt);
 }
 
+/**
+ * Write a self-chosen review. `expectedRevision` is the revision this tab last
+ * read or wrote, and `writer` identifies this tab, so a stale tab is refused
+ * with RcReviewConflictError instead of overwriting a newer save.
+ */
 export async function saveSelfChosenRcReview(
   sittingId: string, answers: AssignedRcReviewAnswer[], action: 'save' | 'complete' | 'skip',
+  expectedRevision: number, writer: string,
 ): Promise<AssignedRcReview> {
   const payload = answers.map(({ questionId, letter, timeMs }) =>
     timeMs === undefined ? { questionId, letter } : { questionId, letter, timeMs: Math.max(0, Math.round(timeMs)) });
   const { data, error } = await db.rpc('save_self_chosen_rc_review_v1', {
     p_sitting_id: sittingId, p_answers: payload, p_action: action,
+    p_expected_revision: expectedRevision, p_writer: writer,
   });
+  if (error?.message?.includes('Review changed elsewhere')) throw new RcReviewConflictError('changed');
+  if (error?.message?.includes('Review already finished')) throw new RcReviewConflictError('finished');
   if (error) throw new Error("Your blind review didn't save. Try again.");
   const row = (data as { review?: { state?: unknown } } | null)?.review;
   const review = toReview(row);
   const expectedState = { save: 'draft', complete: 'completed', skip: 'skipped' }[action];
-  if (!review || review.sittingId !== sittingId || row?.state !== expectedState || Boolean(review.completedAt) !== (action !== 'save')) {
+  if (!review || review.sittingId !== sittingId || review.revision === undefined || row?.state !== expectedState
+    || Boolean(review.completedAt) !== (action !== 'save')) {
     throw new Error('Your blind review could not be verified. Try again.');
   }
   return review;
 }
 
-export function skipSelfChosenRcReview(sittingId: string) {
-  return saveSelfChosenRcReview(sittingId, [], 'skip');
+export function skipSelfChosenRcReview(sittingId: string, expectedRevision: number, writer: string) {
+  return saveSelfChosenRcReview(sittingId, [], 'skip', expectedRevision, writer);
 }
 
 /** Read only the pending IDs needed to suppress premature scores in history. */

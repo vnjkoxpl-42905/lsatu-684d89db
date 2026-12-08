@@ -7,6 +7,10 @@ create table public.self_chosen_rc_reviews_v1 (
   state text not null default 'pending' check (state in ('pending','draft','completed','skipped')),
   answers jsonb not null default '[]'::jsonb check (jsonb_typeof(answers) = 'array'),
   completed_at timestamptz,
+  -- Each accepted write advances revision and records the tab that made it,
+  -- so a stale tab cannot silently overwrite a newer save.
+  revision integer not null default 0 check (revision >= 0),
+  last_writer uuid,
   check ((state in ('completed','skipped')) = (completed_at is not null))
 );
 alter table public.self_chosen_rc_reviews_v1 enable row level security;
@@ -25,7 +29,8 @@ create trigger open_self_chosen_rc_review_v1 after update of phase on public.tim
   for each row when (old.phase <> 'complete' and new.phase = 'complete'
     and new.source_kind = 'manual-canonical' and new.kind = 'rc')
   execute function public.open_self_chosen_rc_review_v1();
-create function public.save_self_chosen_rc_review_v1(p_sitting_id uuid, p_answers jsonb, p_action text)
+create function public.save_self_chosen_rc_review_v1(
+  p_sitting_id uuid, p_answers jsonb, p_action text, p_expected_revision integer, p_writer uuid)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
   review public.self_chosen_rc_reviews_v1%rowtype;
@@ -36,6 +41,7 @@ begin
     where sitting_id = p_sitting_id and owner_id = auth.uid() for update;
   if not found then raise exception 'Review unavailable'; end if;
   if p_action is null or p_action not in ('save','complete','skip') or jsonb_typeof(p_answers) is distinct from 'array'
+    or p_expected_revision is null or p_writer is null
     then raise exception 'Invalid review'; end if;
   next_state := case p_action when 'save' then 'draft' when 'complete' then 'completed' else 'skipped' end;
   if review.state in ('completed','skipped') then
@@ -49,6 +55,11 @@ begin
       from jsonb_array_elements(p_answers) e
     ) then return jsonb_build_object('review', to_jsonb(review)); end if;
     raise exception 'Review already finished';
+  end if;
+  -- A tab may write only over the revision it last read, or over its own last
+  -- write (its earlier response may have been lost). Anything else is stale.
+  if review.revision <> p_expected_revision and review.last_writer is distinct from p_writer then
+    raise exception 'Review changed elsewhere';
   end if;
   select frozen_qids into strict roster from public.timed_section_sittings_v1
     where id = p_sitting_id and owner_id = review.owner_id and kind = 'rc' and source_kind = 'manual-canonical' and phase = 'complete';
@@ -64,11 +75,12 @@ begin
     ) or exists (select 1 from jsonb_array_elements(p_answers) e group by e->>'questionId' having count(*) > 1)
     then raise exception 'Invalid review answers'; end if;
   update public.self_chosen_rc_reviews_v1 set state = next_state, answers = p_answers,
-    completed_at = case when next_state in ('completed','skipped') then now() end
+    completed_at = case when next_state in ('completed','skipped') then now() end,
+    revision = review.revision + 1, last_writer = p_writer
     where sitting_id = p_sitting_id returning * into review;
   return jsonb_build_object('review', to_jsonb(review));
 end $$;
-revoke all on function public.save_self_chosen_rc_review_v1(uuid,jsonb,text) from public, anon, authenticated;
-grant execute on function public.save_self_chosen_rc_review_v1(uuid,jsonb,text) to authenticated;
+revoke all on function public.save_self_chosen_rc_review_v1(uuid,jsonb,text,integer,uuid) from public, anon, authenticated;
+grant execute on function public.save_self_chosen_rc_review_v1(uuid,jsonb,text,integer,uuid) to authenticated;
 
 commit;
