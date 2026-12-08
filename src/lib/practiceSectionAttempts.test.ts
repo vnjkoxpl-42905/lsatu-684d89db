@@ -11,6 +11,8 @@ const HIST_ID = '55555555-5555-4555-8555-555555555555';
 const mockState = vi.hoisted(() => ({
   userId: '11111111-1111-4111-8111-111111111111',
   standaloneSittings: [] as Record<string, unknown>[],
+  timedSittings: [] as Record<string, unknown>[],
+  pending: [] as { sitting_id: string }[],
   bootcampKv: [] as Array<{ data: unknown }>,
   sectionHistory: [] as Record<string, unknown>[],
   localRows: [] as unknown[],
@@ -24,7 +26,10 @@ vi.mock('@/integrations/supabase/client', () => ({
     },
     from: (table: string) => {
       if (table === 'timed_section_sittings_v1') {
-        return { select: () => ({ eq: async () => ({ data: [], error: null }) }) };
+        return { select: () => ({ eq: async () => ({ data: mockState.timedSittings, error: null }) }) };
+      }
+      if (table === 'self_chosen_rc_reviews_v1') {
+        return { select: () => ({ in: () => ({ in: async () => ({ data: mockState.pending, error: null }) }) }) };
       }
       if (table === 'standalone_section_sittings') {
         return { select: () => ({ eq: async () => ({ data: mockState.standaloneSittings, error: null }) }) };
@@ -125,7 +130,17 @@ function makePracticeSession(overrides: Record<string, unknown> = {}) {
 }
 
 describe('listPracticeSectionAttempts adoption & sitting dedupe (Phase 5.1)', () => {
+  it('withholds the timed score during blind review and restores it on release', async () => {
+    mockState.timedSittings = [{ id: SITTING_ID, owner_id: USER_ID, phase: 'complete', kind: 'rc',
+      pt: 103, section: 4, frozen_qids: ['1','2'], result: { correct: 1, answered: 2 } }];
+    mockState.pending = [{ sitting_id: SITTING_ID }];
+    expect(await listPracticeSectionAttempts(USER_ID)).toEqual([expect.objectContaining({ answered: 2, correct: null, href: `/testing/sections/${SITTING_ID}` })]);
+    mockState.pending = [];
+    expect(await listPracticeSectionAttempts(USER_ID)).toEqual([expect.objectContaining({ correct: 1 })]);
+  });
   beforeEach(() => {
+    mockState.pending = [];
+    mockState.timedSittings = [];
     mockState.standaloneSittings = [];
     mockState.bootcampKv = [];
     mockState.sectionHistory = [];

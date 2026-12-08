@@ -7,6 +7,12 @@ vi.mock('@/integrations/supabase/client', () => ({ supabase: { rpc: state.rpc, f
     range: vi.fn(async () => { state.reads.push({ table, owner, columns }); const raw = state.rows[table] ?? (table === 'attempts' ? [{ id: 'a', user_id: owner, qid: 'PT101.S2.Q1', mode: 'adaptive', correct: false, selected_answer: 'B', timestamp_iso: '2026-09-30T12:00:00Z' }] : []); const filtered = table === 'attempts' && excludeBr ? (raw as Array<{ br_selected?: boolean | null }>).filter((r) => r.br_selected !== true) : raw; return { data: filtered, error: null }; }) };
   return chain;
 } } }));
+const pendingReviews = vi.hoisted(() => ({ ids: new Set<string>(), fail: false, asked: [] as string[][] }));
+vi.mock('@/features/rc/api/rcPendingReviews', () => ({ pendingRcReviews: async (ids: Iterable<string>) => {
+  pendingReviews.asked.push([...ids]);
+  if (pendingReviews.fail) throw new Error('Your section review status could not be loaded.');
+  return pendingReviews.ids;
+} }));
 import { loadFirstAnswerLedger } from './firstAnswerSources';
 const actor = '11111111-1111-4111-8111-111111111111', owner = '22222222-2222-4222-8222-222222222222';
 const scope = { mode: 'selected_student' as const, actorId: actor, studentId: owner };
@@ -56,4 +62,27 @@ it.each([42, false, {}, []])('excludes malformed legacy parent %j and accounts f
   // A successfully read source with intentionally excluded rows is not a failed read.
   expect(ledger.coverage.includedSources).toContain('rc_attempts');
   expect(ledger.coverage.missingSources).toEqual([]);
+});
+
+it('withholds a self-chosen RC section while its blind review is pending, and reports RC missing if that state is unreadable', async () => {
+  const sitting = '33333333-3333-4333-8333-333333333333';
+  state.rows.rc_drill_sessions = [{ id: 'timed-session', user_id: owner, status: 'completed', completed_at: '2026-12-08T10:00:00Z', excluded_from_analytics: false, practice_test_run_id: null, timed_section_sitting_id: sitting, config: {} }];
+  state.rows.rc_attempts = [{ id: 'rc-a', user_id: owner, session_id: 'timed-session', passage_id: 5, question_id: 50, selected: 'B', is_correct: false, created_at: '2026-12-08T09:30:00Z', time_ms: 60_000 }];
+  pendingReviews.ids = new Set([sitting]); pendingReviews.fail = false; pendingReviews.asked = [];
+  try {
+    const pending = await loadFirstAnswerLedger({ mode: 'self', actorId: owner, studentId: owner });
+    expect(pendingReviews.asked).toEqual([[sitting]]);
+    expect(pending.answers.find(a => a.attemptId === 'rc_attempts:rc-a')).toMatchObject({ correct: null, resultVisibility: 'withheld' });
+    expect(pending.answers.find(a => a.attemptId === 'rc_attempts:rc-a')).not.toHaveProperty('selectedAnswer');
+    pendingReviews.ids = new Set();
+    const released = await loadFirstAnswerLedger({ mode: 'self', actorId: owner, studentId: owner });
+    expect(released.answers.find(a => a.attemptId === 'rc_attempts:rc-a')).toMatchObject({ correct: false, resultVisibility: 'released', selectedAnswer: 'B' });
+    pendingReviews.fail = true;
+    const unreadable = await loadFirstAnswerLedger({ mode: 'self', actorId: owner, studentId: owner });
+    expect(unreadable.answers.some(a => a.area === 'RC')).toBe(false);
+    expect(unreadable.coverage.missingSources).toContainEqual(expect.objectContaining({ source: 'rc_attempts' }));
+    expect(unreadable.coverage.includedSources).not.toContain('rc_attempts');
+  } finally {
+    pendingReviews.ids = new Set(); pendingReviews.fail = false;
+  }
 });

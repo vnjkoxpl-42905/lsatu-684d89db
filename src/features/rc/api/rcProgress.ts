@@ -26,6 +26,7 @@ import type {
 import { readRcDraftAnswers, readRcTrainingModes } from '../lib/rcTypes';
 import { isActivePracticeTestDevice } from '@/lib/practiceTestStore';
 import { canRevealRcResults } from '../lib/rcResultsReveal';
+import { pendingRcReviews } from './rcPendingReviews';
 
 /** Postgres "relation does not exist" — the migration has not been run. */
 const MISSING_TABLE = '42P01';
@@ -569,6 +570,8 @@ export async function getRcHistorySnapshot(userId?: string): Promise<RcHistorySn
     return id ? [id] : [];
   }));
   const releasedParents = new Set<string>();
+  const pendingReviews = await pendingRcReviews(Array.from(sessionsById.values(), session =>
+    session.timed_section_sitting_id || session.config?.timedSectionSittingId));
   if (parentIds.size > 0) {
     const parents = await fetchHistoryPages<{ id: string; user_id: string; status: string }>(async (from, to) => {
       return await rcDb.from('practice_test_runs').select('id, user_id, status')
@@ -650,10 +653,11 @@ export async function getRcHistorySnapshot(userId?: string): Promise<RcHistorySn
       const parentId = session?.practice_test_run_id || session?.config?.practiceTestRunId;
       // Sessionless legacy work has no pending release; missing linked work is
       // excluded above. Timed sections and exams use their existing release rules.
-      const released = !row.session_id || canRevealRcResults({ status: sessionStatus as RcSessionStatus, config: {
+      const sittingId = session?.timed_section_sitting_id || session?.config?.timedSectionSittingId;
+      const released = !row.session_id || !pendingReviews.has(sittingId ?? '') && canRevealRcResults({ status: sessionStatus as RcSessionStatus, config: {
         ...session?.config,
         practiceTestRunId: parentId ?? undefined,
-        timedSectionSittingId: session?.timed_section_sitting_id || session?.config?.timedSectionSittingId,
+        timedSectionSittingId: sittingId,
       } as RcDrillConfig }, Boolean(parentId && releasedParents.has(parentId)));
       const graded = hasSelected && typeof row.is_correct === 'boolean';
       if (sessionStatus !== 'abandoned' && graded && !released) hiddenQuestions.add(row.question_id);

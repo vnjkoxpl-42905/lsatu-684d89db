@@ -1,6 +1,8 @@
 import { rcDb, RC_ATTEMPTS_TABLE, RC_SESSIONS_TABLE, type RcAttemptRow, type RcDrillSessionRow } from "@/features/rc/api/rcSupabase.types";
 import { loadRcQuestionIndex } from "@/features/rc/lib/rcBank";
 import { buildRcReviewQueue } from "./rcReviewAdapter";
+import { pendingRcReviews } from "@/features/rc/api/rcPendingReviews";
+import { rcTimedSittingIds, type RcSessionSourceRow } from "@/lib/firstAnswerProgress";
 
 const PAGE_SIZE = 500;
 
@@ -26,5 +28,7 @@ export async function loadRcReviewQueue(userId: string) {
     ownedRows<RcAttemptRow>(RC_ATTEMPTS_TABLE, userId, "created_at"),
     loadRcQuestionIndex(),
   ]);
-  return buildRcReviewQueue(attempts, sessions, index.questions);
+  // Sections still awaiting a self-chosen blind review stay out of the queue.
+  const pending = await pendingRcReviews(rcTimedSittingIds(sessions as unknown as RcSessionSourceRow[]));
+  return buildRcReviewQueue(attempts, sessions, index.questions, pending);
 }

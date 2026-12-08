@@ -31,6 +31,7 @@ import { completedRcDestination, rcReviewRedirect } from '../lib/rcSessionDestin
 import { safeRcReturnTo } from '../lib/rcReturnTo';
 import { canRevealRcResults } from '../lib/rcResultsReveal';
 import { assertRcParentReleased } from '../api/rcProtectedRelease';
+import { loadAssignedRcSeal, isAssignedRcSealed } from '../api/rcAssignedReview';
 import { useRcA11y } from '../hooks/useRcA11y';
 import { useRcHighlights } from '../hooks/useRcHighlights';
 import { useRcFlagPersistence } from '../hooks/useRcFlagPersistence';
@@ -70,7 +71,7 @@ import {
   recordAttempt,
   saveSessionClock,
 } from '../api/rcProgress';
-import type { RcAttempt, RcDrillConfig, RcHighlightMode, RcLetter, RcPassage } from '../lib/rcTypes';
+import type { RcAttempt, RcDrillConfig, RcDrillSession, RcHighlightMode, RcLetter, RcPassage } from '../lib/rcTypes';
 import { readRcDraftAnswers } from '../lib/rcTypes';
 // The player owns player.css; rc.css carries the review layer, which mounts
 // inside the player too, so it must not depend on the hub having been visited.
@@ -243,12 +244,23 @@ function RcPlayerRunner() {
           sessionId?: string;
         };
 
+        async function checkReviewAccess(session: RcDrillSession, actorId: string) {
+          await assertRcParentReleased(session, actorId);
+          const sittingId = session.config.timedSectionSittingId;
+          if (session.status === 'completed' && sittingId && !session.config.practiceTestRunId
+            && isAssignedRcSealed(await loadAssignedRcSeal(sittingId))) {
+            if (!cancelled) navigate(completedRcDestination(session.id, returnTo), { replace: true });
+            return false;
+          }
+          return true;
+        }
+
         if (existingId) {
           const session = await getSession(existingId);
           if (!session) throw new Error('That drill could not be found.');
           if (session.status === 'abandoned') throw new Error('This drill was discarded. Start a new drill from Practice.');
           if (!user || session.userId !== user.id) throw new Error('This drill belongs to another account.');
-          if (reviewOnly) await assertRcParentReleased(session, user.id);
+          if (reviewOnly && !(await checkReviewAccess(session, user.id))) return;
           if (cancelled) return;
           if (session.config.timedSectionSittingId && !reviewOnly) {
             if (!cancelled) navigate(timedSectionResumeHref(session.config.timedSectionSittingId), { replace: true });
@@ -302,7 +314,7 @@ function RcPlayerRunner() {
           if (!session) throw new Error('That drill could not be found.');
           if (session.status === 'abandoned') throw new Error('This drill was discarded. Start a new drill from Practice.');
           if (session && (!user || session.userId !== user.id)) throw new Error('This drill belongs to another account.');
-          if (reviewOnly && user) await assertRcParentReleased(session, user.id);
+          if (reviewOnly && user && !(await checkReviewAccess(session, user.id))) return;
           if (cancelled) return;
           if (session.config.timedSectionSittingId && !reviewOnly) {
             navigate(timedSectionResumeHref(session.config.timedSectionSittingId), { replace: true });

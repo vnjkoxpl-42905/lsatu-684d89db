@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { useLocation, useNavigate, useNavigationType, useParams, useSearchParams } from 'react-router-dom';
+import { Navigate, useLocation, useNavigate, useNavigationType, useParams, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { studentAssignmentsQueryKey } from '@/hooks/useStudentAssignments';
 import { ScorePrediction } from '@/components/drill/ScorePrediction';
@@ -20,7 +20,7 @@ import { RcTimedReader } from '@/components/timed/RcTimedReader';
 import { initialState } from '@/features/rc/lib/rcSession';
 import type { RcHighlight, RcHighlightColor } from '@/features/rc/lib/rcTypes';
 import { captureSelectionAcross, eraseRange, replaceOverlappingHighlights, type Highlight, type HighlightMode } from '@/lib/highlightUtils';
-import { validateRcTimedMarks } from './rcTimedReaderStorage';
+import { timedSectionMarksKey, validateRcTimedMarks } from './rcTimedReaderStorage';
 
 export type StandaloneControllerFactory = (owner: string, sitting: string, device: string) => TimedSectionController;
 const factory: StandaloneControllerFactory = (owner, sitting, device) => new TimedSectionController(new TimedSectionClient(owner, sitting), device);
@@ -35,6 +35,12 @@ export function standaloneCreationRequest(params: URLSearchParams): TimedSection
 function format(ms: number | null) { if (ms === null) return 'Untimed'; const seconds = Math.ceil(ms / 1000); return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`; }
 
 /** Dedicated account writer. Only an explicit Start gesture can create and start a section. */
+/** The section report's address, or null while the account has not acknowledged one. */
+function reportLinkFor(controller: TimedSectionController | null | undefined, state: TimedSectionState | null | undefined): string | null {
+  if (!controller || !state) return null;
+  try { return controller.reportHref(state); } catch { return null; }
+}
+
 export default function TimedStandaloneSectionRunner({ controllerFactory = factory }: { controllerFactory?: StandaloneControllerFactory }) {
   const { assignmentId, sittingId = '' } = useParams(); const [params] = useSearchParams(); const { user } = useAuth(); const navigate = useNavigate();
   const { pathname, search, state: routeState } = useLocation();
@@ -88,7 +94,7 @@ export default function TimedStandaloneSectionRunner({ controllerFactory = facto
   const [rcMarks, setRcMarks] = React.useState<Record<string, RcHighlight[]>>({});
   const [lrMarks, setLrMarks] = React.useState<Record<string, Highlight[]>>({});
   const [marksReady, setMarksReady] = React.useState<string | null>(null);
-  const marksKey = `lsatu:timed-section-markers:v1:${encodeURIComponent(owner ?? '')}:${encodeURIComponent(sittingId)}`;
+  const marksKey = timedSectionMarksKey(owner, sittingId);
   const [localSaveError, setLocalSaveError] = React.useState<string | null>(null);
   const [localRetry, setLocalRetry] = React.useState(0);
   React.useEffect(() => {
@@ -406,6 +412,11 @@ export default function TimedStandaloneSectionRunner({ controllerFactory = facto
       </div>
     </main>;
   }
+  // Null until the account has acknowledged this section's report; never thrown during render.
+  const reportLink = reportLinkFor(controller, state);
+  if (!error && !pending && !assignmentId && state?.snapshot.sitting.kind === 'rc' && state.snapshot.sitting.phase === 'complete' && reportLink) {
+    return <Navigate to={reportLink} replace />;
+  }
   const checkingStart = pending?.operation === 'start' || Boolean(error && state?.snapshot.sitting.phase === 'ready');
   const canRetrySave = error && !pending && state?.snapshot.sitting.phase === 'running' && clock?.writer === 'active';
   const canContinueHere = state && !pending && clock?.writer === 'claim-required';
@@ -423,7 +434,9 @@ export default function TimedStandaloneSectionRunner({ controllerFactory = facto
     {canRetrySave && <Button disabled={busy} onClick={() => void perform('save')}>Try saving again</Button>}
     {canReload && <Button disabled={busy} variant="outline" onClick={() => void perform('load')}>Try again</Button>}
     {canContinueHere && <Button disabled={busy} variant="outline" onClick={() => void perform('claim')}>Continue on this device</Button>}
-    {state?.snapshot.sitting.phase === 'complete' && <Button onClick={() => { const href = controller?.reportHref(state); if (href) navigate(href); }}>View section report</Button>}
+    {state?.snapshot.sitting.phase === 'complete' && (reportLink
+      ? <Button onClick={() => navigate(reportLink)}>View section report</Button>
+      : <Button disabled={busy} onClick={() => void perform('load')}>Check for your report</Button>)}
     <Button variant="outline" disabled={busy} onClick={() => navigate(returnRoute)}>{returnText}</Button>
   </main>;
   if (state.snapshot.sitting.phase === 'ready') return <main className="max-w-2xl mx-auto p-8 space-y-4">
@@ -446,8 +459,7 @@ export default function TimedStandaloneSectionRunner({ controllerFactory = facto
     }
   };
   const openReport = (blindReview: boolean) => {
-    const href = controller?.reportHref(state);
-    if (href) navigate(blindReview ? href + '?blindReview=1' : href);
+    if (reportLink) navigate(blindReview ? reportLink + '?blindReview=1' : reportLink);
   };
   const question = state.questions[state.currentIndex]; const answer = answers[question.qid]; const rcItem = rcItems[state.currentIndex];
   return <div className="light text-slate-900"><OfficialDrillFrame isPaused={state.snapshot.sitting.phase === 'paused'} onResume={() => void perform('resume')}

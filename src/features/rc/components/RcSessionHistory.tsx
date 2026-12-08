@@ -1,4 +1,5 @@
 import { canRevealRcResults } from '../lib/rcResultsReveal';
+import { pendingRcReviews } from '../api/rcPendingReviews';
 import * as React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { abandonSession, getSessionAttempts, listSessions } from '../api/rcProgress';
@@ -32,7 +33,9 @@ export function RcSessionHistory({ tone = 'light' }: { tone?: 'light' | 'dark' }
       const list = await listSessions();
       if (signal?.cancelled) return;
       setSessions(list.filter(s => s.status === 'in_progress' || s.status === 'completed'));
-      const done = list.filter(session => canRevealRcResults(session));
+      const eligible = list.filter(session => canRevealRcResults(session));
+      const pending = await pendingRcReviews(eligible.map(session => session.config.timedSectionSittingId));
+      const done = eligible.filter(session => !pending.has(session.config.timedSectionSittingId ?? ''));
       const pairs = await Promise.all(
         done.map(async (x) => {
           const rows = (await getSessionAttempts(x.id)).filter((a) => a.isFirstAttempt);

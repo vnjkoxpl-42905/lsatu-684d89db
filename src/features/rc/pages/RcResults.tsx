@@ -2,7 +2,8 @@ import * as React from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { canRevealRcResults } from '../lib/rcResultsReveal';
 import { assertRcParentReleased } from '../api/rcProtectedRelease';
-import { isAssignedRcSealed, loadAssignedRcSeal, type AssignedRcReview } from '../api/rcAssignedReview';
+import { isAssignedRcSealed, loadAssignedRcSeal, RcReviewConflictError, skipSelfChosenRcReview, type AssignedRcReview } from '../api/rcAssignedReview';
+import { RcSelfChosenReport } from '../components/RcSelfChosenReport';
 import { RcReviewSuggestions } from '../components/RcReviewSuggestions';
 import { firstRcAttempts, rcRetryPassageIds } from '../lib/rcRetrySelection';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
@@ -89,6 +90,12 @@ export default function RcResults() {
   const [actionBusy, setActionBusy] = React.useState(false);
   /** Assigned RC stays sealed until its blind review is finished (plan B7). */
   const [sealed, setSealed] = React.useState(false);
+  const [selfChosen, setSelfChosen] = React.useState(false);
+  const [confirmSkip, setConfirmSkip] = React.useState(false);
+  const [reload, setReload] = React.useState(0);
+  /** Revision of the self-chosen review this page last read, and this page's writer ID. */
+  const reviewRevision = React.useRef(0);
+  const reviewWriter = React.useRef(crypto.randomUUID());
   const [assignedReview, setAssignedReview] = React.useState<AssignedRcReview | null>(null);
   const identity = React.useMemo(() => ({ actorId: user?.id, sessionId }), [user?.id, sessionId]);
   const activeIdentity = React.useRef<typeof identity | null>(identity);
@@ -113,6 +120,7 @@ export default function RcResults() {
 
   React.useEffect(() => {
     setSession(null); setSealed(false); setAssignedReview(null); setIncludeSkipped(false); setError(null); setActionError(null); setActionBusy(false); actionLock.current = null;
+    setSelfChosen(false); setConfirmSkip(false);
     if (!sessionId || !user?.id) return;
     const actorId = user.id;
     let cancelled = false;
@@ -125,12 +133,14 @@ export default function RcResults() {
         if (s.config.timedSectionSittingId) {
           const seal = await loadAssignedRcSeal(s.config.timedSectionSittingId);
           if (cancelled) return;
+          setSelfChosen(seal.selfChosen === true);
+          reviewRevision.current = seal.revision ?? 0;
           if (isAssignedRcSealed(seal)) {
             // Sealed: load nothing that carries a result, and show only the way into blind review.
             setSealed(true); setSession(s);
             return;
           }
-          setAssignedReview(seal.review);
+          setAssignedReview(seal.skipped ? null : seal.review);
         }
         const [ps, as] = await Promise.all([
           loadPassages(s.passageIds),
@@ -148,7 +158,7 @@ export default function RcResults() {
     return () => {
       cancelled = true;
     };
-  }, [sessionId, user?.id]);
+  }, [sessionId, user?.id, reload]);
 
   const items = React.useMemo(() => buildItems(passages), [passages]);
 
@@ -194,6 +204,54 @@ export default function RcResults() {
     );
   }
 
+  const sectionReturn = returnTo || '/practice/exams/attempts';
+  if (selfChosen && sealed) {
+    const skip = async () => {
+      const sittingId = session.config.timedSectionSittingId;
+      if (actionLock.current || !sittingId) return;
+      const command = {};
+      actionLock.current = command;
+      setActionBusy(true); setActionError(null);
+      try {
+        await skipSelfChosenRcReview(sittingId, reviewRevision.current, reviewWriter.current);
+        if (activeIdentity.current === identity) setReload(value => value + 1);
+      } catch (err) {
+        if (activeIdentity.current !== identity) return;
+        if (err instanceof RcReviewConflictError && err.kind === 'finished') { setReload(value => value + 1); return; }
+        if (err instanceof RcReviewConflictError) {
+          // Another tab saved blind review work since this page opened. Read the
+          // newer revision so a second, deliberate click can still skip.
+          const fresh = await loadAssignedRcSeal(sittingId).catch(() => null);
+          if (fresh?.revision !== undefined) reviewRevision.current = fresh.revision;
+          setActionError('You saved blind review changes in another tab or window. Opening results now ends that review.');
+          return;
+        }
+        setActionError(err instanceof Error ? err.message : 'Your results could not be opened. Try again.');
+      } finally {
+        if (actionLock.current === command) {
+          actionLock.current = null;
+          if (activeIdentity.current === identity) setActionBusy(false);
+        }
+      }
+    };
+    return <main className="mx-auto max-w-xl space-y-5 px-5 py-12 sm:py-20">
+      <h1 className="text-3xl font-semibold tracking-tight">{confirmSkip ? 'Open your results?' : 'Section complete'}</h1>
+      <p className="text-muted-foreground">{confirmSkip
+        ? 'Opening results ends your chance to blind review this section.'
+        : 'Revisit any question before you see your score. Your timed answers are saved.'}</p>
+      {actionError && <p role="alert" className="text-destructive">{actionError}</p>}
+      <div className="flex flex-wrap gap-2">
+        {confirmSkip ? <>
+          <Button disabled={actionBusy} onClick={skip}>{actionBusy ? 'Opening results…' : 'Open results'}</Button>
+          <Button disabled={actionBusy} variant="outline" onClick={() => setConfirmSkip(false)}>Cancel</Button>
+        </> : <>
+          <Button onClick={() => navigate(`/rc/blind-review/${encodeURIComponent(session.id)}${returnTo ? '?returnTo=' + encodeURIComponent(returnTo) : ''}`)}>Blind review</Button>
+          <Button variant="outline" onClick={() => navigate(sectionReturn)}>Review later</Button>
+          <Button variant="ghost" onClick={() => setConfirmSkip(true)}>Skip to results</Button>
+        </>}
+      </div>
+    </main>;
+  }
   if (sealed) {
     return (
       <main className="mx-auto max-w-2xl space-y-4 p-8 pt-16 text-center">
@@ -207,6 +265,11 @@ export default function RcResults() {
         </div>
       </main>
     );
+  }
+
+  if (selfChosen) {
+    return <RcSelfChosenReport session={session} passages={passages} items={items} attempts={firstAttempts}
+      review={assignedReview} returnTo={sectionReturn} />;
   }
 
   const total = items.length;

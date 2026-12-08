@@ -1,8 +1,10 @@
 import * as React from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { safeRcReturnTo } from '../lib/rcReturnTo';
 import { useAuth } from '@/contexts/AuthContext';
 import { Button } from '@/components/ui/button';
 import { RcTimedReader } from '@/components/timed/RcTimedReader';
+import { readTimedSectionRcMarks } from '@/components/timed/rcTimedReaderStorage';
 import type { TimedChildAnswer } from '@/lib/timedChildController';
 import type { TimedLetter } from '@/lib/timedWorkClient';
 import type { HighlightMode } from '@/lib/highlightUtils';
@@ -12,24 +14,17 @@ import { cn } from '@/lib/utils';
 import {
   loadAssignedRcSeal,
   saveAssignedRcReview,
+  saveSelfChosenRcReview,
+  RcReviewConflictError,
   type AssignedRcReviewAnswer,
 } from '../api/rcAssignedReview';
 import { loadPassages } from '../lib/rcBank';
 import { buildItems, type RcSessionItem } from '../lib/rcSession';
+import { buildReviewWorkspace, readReviewWorkspace } from '../lib/rcReviewWorkspace';
 import type { RcHighlight, RcHighlightColor } from '../lib/rcTypes';
 
-/**
- * Blind review for an assigned RC section (plan B7).
- *
- * The section is sealed until this is finished, so nothing here shows
- * correctness: the reader is the same one the timed section uses, with
- * `revealed` fixed false. The student answers each question again, untimed.
- * Progress saves in the background, one save at a time, each sending the
- * latest answers, so a click is never lost to a save in flight. Finishing
- * saves the review as complete and opens the results.
- */
-
 type ReviewAnswer = TimedChildAnswer;
+const isAnswerLetter = (value: string | null): value is TimedLetter => !!value && /^[A-E]$/.test(value);
 const blank = (): ReviewAnswer => ({ selected: null, timeMs: 0, flagged: false, switchCount: 0, eliminations: [] });
 
 export function reviewPayload(items: RcSessionItem[], answers: Record<number, ReviewAnswer>): AssignedRcReviewAnswer[] {
@@ -42,6 +37,17 @@ export function reviewPayload(items: RcSessionItem[], answers: Record<number, Re
 export default function RcAssignedBlindReview() {
   const { sessionId = '' } = useParams();
   const { user } = useAuth();
+  // Remounting re-reads the review, which is how a stale tab catches up.
+  const [load, setLoad] = React.useState(0);
+  return user?.id ? <RcBlindReviewReader key={user.id + ':' + sessionId + ':' + load} owner={user.id} sessionId={sessionId}
+    onReload={() => setLoad(value => value + 1)} /> : null;
+}
+
+function RcBlindReviewReader({ owner, sessionId, onReload }: { owner: string; sessionId: string; onReload: () => void }) {
+  const [searchParams] = useSearchParams();
+  const returnTo = safeRcReturnTo(searchParams.get('returnTo'));
+  const reportUrl = `/rc/results/${encodeURIComponent(sessionId)}${returnTo ? '?returnTo=' + encodeURIComponent(returnTo) : ''}`;
+  const [selfChosen, setSelfChosen] = React.useState(false);
   const navigate = useNavigate();
   const [items, setItems] = React.useState<RcSessionItem[]>([]);
   const [sittingId, setSittingId] = React.useState<string | null>(null);
@@ -52,9 +58,16 @@ export default function RcAssignedBlindReview() {
   const [skipToRecommended, setSkipToRecommended] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
   const [saveError, setSaveError] = React.useState<string | null>(null);
+  /** Set when another tab or window wrote this review; editing stops here. */
+  const [conflict, setConflict] = React.useState<RcReviewConflictError | null>(null);
+  const revision = React.useRef(0);
+  const writer = React.useRef(crypto.randomUUID());
   const [confirming, setConfirming] = React.useState(false);
   const [finishing, setFinishing] = React.useState(false);
   const [marks, setMarks] = React.useState<Record<number, RcHighlight[]>>({});
+  /** Latest marks and question index, read when a save is queued. */
+  const marksRef = React.useRef(marks);
+  const positionRef = React.useRef(0);
   const [scrollTops, setScrollTops] = React.useState<Record<number, number>>({});
   const [marker, setMarker] = React.useState<HighlightMode>('none');
   const [color, setColor] = React.useState<RcHighlightColor>('yellow');
@@ -62,27 +75,49 @@ export default function RcAssignedBlindReview() {
   const saveChain = React.useRef<Promise<void>>(Promise.resolve());
 
   React.useEffect(() => {
-    if (!user?.id || !sessionId) return;
+    if (!sessionId) return;
     let cancelled = false;
     (async () => {
       try {
-        const session = await getSession(sessionId, user.id);
-        if (!session || session.userId !== user.id) throw new Error('That section could not be found for this account.');
+        const session = await getSession(sessionId, owner);
+        if (!session || session.userId !== owner) throw new Error('That section could not be found for this account.');
         const sitting = session.config.timedSectionSittingId;
-        if (!sitting || session.status !== 'completed') throw new Error('Blind review opens once the assigned section is finished.');
+        if (!sitting || session.status !== 'completed') throw new Error('Blind review opens once the section is finished.');
         const seal = await loadAssignedRcSeal(sitting);
-        if (!seal.assigned) throw new Error('Blind review here is for assigned sections.');
-        if (seal.review?.completedAt) { navigate(`/rc/results/${encodeURIComponent(sessionId)}`, { replace: true }); return; }
+        if (!seal.assigned && !seal.selfChosen) throw new Error('Blind review is unavailable for this section.');
+        if (cancelled) return;
+        if (seal.review?.completedAt || seal.skipped) { navigate(reportUrl, { replace: true }); return; }
         const [passages, activity] = await Promise.all([
           loadPassages(session.passageIds),
-          getSessionReviewActivity(sessionId, user.id).catch((error): [] => {
+          getSessionReviewActivity(sessionId, owner).catch((error): [] => {
+            if (seal.selfChosen) throw new Error('Your timed answers could not be loaded. Reopen this section to try again.');
             console.error('[rcBlindReview] activity unavailable', error);
             return [];
           }),
         ]);
         const built = buildItems(passages);
         const restored: Record<number, ReviewAnswer> = {};
-        for (const saved of seal.review?.answers ?? []) restored[saved.questionId] = { ...blank(), selected: saved.letter, timeMs: saved.timeMs ?? 0 };
+        if (seal.selfChosen) {
+          const timedIds = new Set(activity.map(row => row.question_id));
+          if (!built.length || built.length !== timedIds.size || built.some(item => !timedIds.has(item.question.questionId))) {
+            throw new Error('Your timed answers could not be verified. Reopen this section to try again.');
+          }
+          for (const row of activity) {
+            if (row.selected !== null && !isAnswerLetter(row.selected)) throw new Error('Your timed answers could not be verified. Reopen this section to try again.');
+            restored[row.question_id] = { ...blank(), selected: isAnswerLetter(row.selected) ? row.selected : null, flagged: row.flagged, eliminations: (row.eliminations ?? []).filter(isAnswerLetter) };
+          }
+        }
+        for (const saved of seal.review?.answers ?? []) restored[saved.questionId] = {
+          ...blank(), ...restored[saved.questionId], selected: saved.letter, timeMs: saved.timeMs ?? 0,
+        };
+        // A saved draft's flags and cross-outs replace the timed ones it started from.
+        const workspace = seal.selfChosen ? readReviewWorkspace(seal.review?.workspace, built) : null;
+        if (workspace) for (const { question } of built) {
+          const answer = restored[question.questionId] ?? blank();
+          const aid = workspace.aids.get(question.questionId);
+          restored[question.questionId] = { ...answer, flagged: aid?.flagged ?? false,
+            eliminations: (aid?.eliminations ?? []).filter(letter => letter !== answer.selected) };
+        }
         if (cancelled) return;
         const activityById = new Map(activity.map((row) => [row.question_id, row] as const));
         const questions = built.flatMap((item, position) => {
@@ -102,8 +137,13 @@ export default function RcAssignedBlindReview() {
           seed: null,
           kind: 'RC',
         });
+        setSelfChosen(!!seal.selfChosen);
+        revision.current = seal.revision ?? 0;
         setRecommendations(recommended);
-        setIndex(Math.max(0, built.findIndex((item) => String(item.question.questionId) === recommended[0]?.qid)));
+        const start = workspace?.position ?? Math.max(0, built.findIndex((item) => String(item.question.questionId) === recommended[0]?.qid));
+        positionRef.current = start; setIndex(start);
+        // A first open starts from the marks made under time on this device; a saved draft's marks replace them.
+        marksRef.current = workspace?.marks ?? readTimedSectionRcMarks(owner, sitting, passages); setMarks(marksRef.current);
         setSkipToRecommended(true);
         answersRef.current = restored;
         setAnswers(restored); setItems(built); setSittingId(sitting);
@@ -113,16 +153,25 @@ export default function RcAssignedBlindReview() {
       }
     })();
     return () => { cancelled = true; };
-  }, [sessionId, user?.id, navigate]);
+  }, [sessionId, owner, navigate, reportUrl]);
 
   const item = items[index];
   const current = item ? answersRef.current[item.question.questionId] ?? blank() : blank();
 
   const update = (change: (answer: ReviewAnswer) => ReviewAnswer) => {
-    if (!item || finishing) return;
+    if (!item || finishing || conflict) return;
     const qid = item.question.questionId;
     const next = { ...answersRef.current, [qid]: change(answersRef.current[qid] ?? blank()) };
     answersRef.current = next; setAnswers(next);
+  };
+
+  const save = async (id: string, complete: boolean) => {
+    const payload = reviewPayload(items, answersRef.current);
+    if (!selfChosen) return saveAssignedRcReview(id, payload, complete);
+    const workspace = complete ? {} : buildReviewWorkspace(items, answersRef.current, marksRef.current, positionRef.current);
+    const review = await saveSelfChosenRcReview(id, payload, complete ? 'complete' : 'save', revision.current, writer.current, workspace);
+    revision.current = review?.revision ?? revision.current;
+    return review;
   };
 
   /** Adds the time spent on the current question, then queues a save of the latest answers. */
@@ -132,24 +181,37 @@ export default function RcAssignedBlindReview() {
       update(answer => ({ ...answer, timeMs: answer.timeMs + elapsed }));
     }
     questionStart.current = performance.now();
-    if (!sittingId) return;
+    if (!sittingId || conflict) return;
     saveChain.current = saveChain.current.then(async () => {
-      try { await saveAssignedRcReview(sittingId, reviewPayload(items, answersRef.current), false); setSaveError(null); }
-      catch (err) { setSaveError(err instanceof Error ? err.message : "Your blind review didn't save. Try again."); }
+      try { await save(sittingId, false); setSaveError(null); }
+      catch (err) {
+        if (err instanceof RcReviewConflictError) { setConflict(err); setSaveError(null); return; }
+        setSaveError(err instanceof Error ? err.message : "Your blind review didn't save. Try again.");
+      }
     });
   };
 
-  const go = (next: number) => { if (next < 0 || next >= items.length || next === index) return; accrueAndSave(); setIndex(next); };
+  const go = (next: number) => {
+    if (next < 0 || next >= items.length || next === index) return;
+    positionRef.current = next; accrueAndSave(); setIndex(next);
+  };
 
-  const finish = async () => {
-    if (!sittingId || finishing) return;
+  const finish = async (later = false) => {
+    if (!sittingId || finishing || conflict) return;
     accrueAndSave();
     setFinishing(true); setSaveError(null);
     try {
       await saveChain.current;
-      await saveAssignedRcReview(sittingId, reviewPayload(items, answersRef.current), true);
-      navigate(`/rc/results/${encodeURIComponent(sessionId)}`, { replace: true });
+      await save(sittingId, !later);
+      navigate(reportUrl, { replace: true });
     } catch (err) {
+      if (err instanceof RcReviewConflictError) { setConflict(err); setConfirming(false); setFinishing(false); return; }
+      // The finish may have committed with its response lost. If it is
+      // finished, open the report.
+      if (selfChosen) {
+        const seal = await loadAssignedRcSeal(sittingId).catch(() => null);
+        if (seal && (seal.skipped || seal.review?.completedAt)) { navigate(reportUrl, { replace: true }); return; }
+      }
       setSaveError(err instanceof Error ? err.message : "Your blind review didn't save. Try again.");
       setFinishing(false);
     }
@@ -158,7 +220,7 @@ export default function RcAssignedBlindReview() {
   if (error) return <main className="mx-auto max-w-2xl space-y-4 p-8 text-center">
     <h1 className="text-xl font-semibold">Blind review</h1>
     <p role="alert">{error}</p>
-    <Button variant="outline" onClick={() => navigate('/classroom')}>Back to Classroom</Button>
+    <Button variant="outline" onClick={() => navigate(-1)}>Go back</Button>
   </main>;
   if (!item) return <main className="p-8 text-center text-muted-foreground">Loading your section…</main>;
 
@@ -173,7 +235,8 @@ export default function RcAssignedBlindReview() {
   return <div className="light flex min-h-screen flex-col bg-white text-slate-900">
     <header className="flex flex-wrap items-center gap-3 border-b px-4 py-3">
       <strong>Blind review</strong>
-      <span className="text-sm text-muted-foreground">Untimed. Answer each question again. Your score opens when you finish.</span>
+      <span className="text-sm text-muted-foreground">{selfChosen ? 'Your timed choices are selected. Revisit any question and change any answer before you finish.' : 'Untimed. Answer each question again. Your score opens when you finish.'}</span>
+      {selfChosen && <Button variant="outline" size="sm" disabled={finishing} onClick={() => void finish(true)}>Save and leave review</Button>}
       <label className="ml-auto text-sm">Marker{' '}
         <select aria-label="Marker" value={marker} onChange={event => setMarker(event.target.value as HighlightMode)}>
           <option value="none">Select</option><option value="yellow">Yellow</option><option value="pink">Pink</option>
@@ -181,18 +244,37 @@ export default function RcAssignedBlindReview() {
         </select>
       </label>
     </header>
-    <RcTimedReader item={item} answer={current} reviewReason={reasons.get(String(item.question.questionId))} blocked={finishing} fontScale={1} find="" marker={marker} color={color} onColorChange={setColor}
-      passageOnly={false} marks={marks[passageId] ?? []} onMarksChange={next => setMarks(previous => ({ ...previous, [passageId]: next }))}
+    <RcTimedReader item={item} answer={current} reviewReason={reasons.get(String(item.question.questionId))} blocked={finishing || !!conflict} fontScale={1} find="" marker={marker} color={color} onColorChange={setColor}
+      passageOnly={false} marks={marks[passageId] ?? []} onMarksChange={next => {
+        if (conflict) return;
+        marksRef.current = { ...marksRef.current, [passageId]: next }; setMarks(marksRef.current);
+        if (selfChosen) accrueAndSave();
+      }}
       scrollTop={scrollTops[passageId] ?? 0} onScrollTop={top => setScrollTops(previous => ({ ...previous, [passageId]: top }))}
-      onSelect={(letter: TimedLetter) => update(answer => ({ ...answer, selected: letter, switchCount: answer.selected && answer.selected !== letter ? answer.switchCount + 1 : answer.switchCount }))}
-      onToggleElimination={(letter: TimedLetter) => update(answer => ({ ...answer, eliminations: answer.eliminations.includes(letter) ? answer.eliminations.filter(value => value !== letter) : [...answer.eliminations, letter] }))}
-      onToggleFlag={() => update(answer => ({ ...answer, flagged: !answer.flagged }))} />
+      onSelect={(letter: TimedLetter) => {
+        update(answer => ({ ...answer, selected: letter, switchCount: answer.selected && answer.selected !== letter ? answer.switchCount + 1 : answer.switchCount }));
+        if (selfChosen) accrueAndSave();
+      }}
+      onToggleElimination={(letter: TimedLetter) => {
+        update(answer => ({ ...answer, eliminations: answer.eliminations.includes(letter) ? answer.eliminations.filter(value => value !== letter) : [...answer.eliminations, letter] }));
+        if (selfChosen) accrueAndSave();
+      }}
+      onToggleFlag={() => {
+        update(answer => ({ ...answer, flagged: !answer.flagged }));
+        if (selfChosen) accrueAndSave();
+      }} />
+    {conflict && <div role="alert" className="flex flex-wrap items-center gap-3 border-t bg-amber-50 px-4 py-2 text-sm">
+      <span>{conflict.message}</span>
+      {conflict.kind === 'finished'
+        ? <Button size="sm" onClick={() => navigate(reportUrl, { replace: true })}>Open results</Button>
+        : <Button size="sm" onClick={onReload}>Reload review</Button>}
+    </div>}
     {saveError && <div role="alert" className="flex flex-wrap items-center gap-3 border-t bg-amber-50 px-4 py-2 text-sm">
       <span>{saveError}</span>
       {!finishing && <Button size="sm" variant="outline" onClick={() => accrueAndSave()}>Try saving again</Button>}
     </div>}
     {confirming && <div role="dialog" aria-label="Finish blind review" className="flex flex-wrap items-center gap-3 border-t px-4 py-3">
-      <p>{answered} of {items.length} answered. Finish blind review?</p>
+      <p>{selfChosen ? 'Finish blind review and see your results? Your timed answers count for questions you left unchanged.' : `${answered} of ${items.length} answered. Finish blind review?`}</p>
       <Button disabled={finishing} onClick={() => void finish()}>{finishing ? 'Saving…' : 'Finish'}</Button>
       <Button variant="outline" disabled={finishing} onClick={() => setConfirming(false)}>Keep reviewing</Button>
     </div>}

@@ -59,6 +59,7 @@ import '../rcBuilderRefinement.css';
 import '../rcReviewFolio.css';
 import { canonicalRcSection, manualSectionsEnabled, newManualSectionHref, timedSectionResumeHref } from '@/lib/timedSectionAdoption';
 import { canRevealRcResults } from '../lib/rcResultsReveal';
+import { pendingRcReviews } from '../api/rcPendingReviews';
 
 const mmss = formatPace;
 const TIMING_DEFAULT_LOADED_NOTICE = 'Your timing default was loaded from this device. Changes below apply to this drill unless you save a new default.';
@@ -365,7 +366,9 @@ function ActorRcHubSurface({ embedded = false, showHistory = true, onCancel, ope
       try {
         // Scores for the completed drills, counting first attempts only so the
         // history row and the results page can never disagree.
-        const done = showHistory ? s.filter((x) => x.status === 'completed') : [];
+        const eligible = showHistory ? s.filter(x => canRevealRcResults(x)) : [];
+        const pending = await pendingRcReviews(eligible.map(x => x.config.timedSectionSittingId));
+        const done = eligible.filter(x => !pending.has(x.config.timedSectionSittingId ?? ''));
         const pairs = await Promise.all(
           done.map(async (x) => {
             const rows = (await getSessionAttempts(x.id)).filter((a) => a.isFirstAttempt);
