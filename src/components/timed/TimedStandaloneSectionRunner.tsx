@@ -20,7 +20,7 @@ import { RcTimedReader } from '@/components/timed/RcTimedReader';
 import { initialState } from '@/features/rc/lib/rcSession';
 import type { RcHighlight, RcHighlightColor } from '@/features/rc/lib/rcTypes';
 import { captureSelectionAcross, eraseRange, replaceOverlappingHighlights, type Highlight, type HighlightMode } from '@/lib/highlightUtils';
-import { validateRcTimedMarks } from './rcTimedReaderStorage';
+import { timedSectionMarksKey, validateRcTimedMarks } from './rcTimedReaderStorage';
 
 export type StandaloneControllerFactory = (owner: string, sitting: string, device: string) => TimedSectionController;
 const factory: StandaloneControllerFactory = (owner, sitting, device) => new TimedSectionController(new TimedSectionClient(owner, sitting), device);
@@ -88,7 +88,7 @@ export default function TimedStandaloneSectionRunner({ controllerFactory = facto
   const [rcMarks, setRcMarks] = React.useState<Record<string, RcHighlight[]>>({});
   const [lrMarks, setLrMarks] = React.useState<Record<string, Highlight[]>>({});
   const [marksReady, setMarksReady] = React.useState<string | null>(null);
-  const marksKey = `lsatu:timed-section-markers:v1:${encodeURIComponent(owner ?? '')}:${encodeURIComponent(sittingId)}`;
+  const marksKey = timedSectionMarksKey(owner, sittingId);
   const [localSaveError, setLocalSaveError] = React.useState<string | null>(null);
   const [localRetry, setLocalRetry] = React.useState(0);
   React.useEffect(() => {

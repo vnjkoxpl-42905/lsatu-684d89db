@@ -4,6 +4,7 @@ import { safeRcReturnTo } from '../lib/rcReturnTo';
 import { useAuth } from '@/contexts/AuthContext';
 import { Button } from '@/components/ui/button';
 import { RcTimedReader } from '@/components/timed/RcTimedReader';
+import { readTimedSectionRcMarks } from '@/components/timed/rcTimedReaderStorage';
 import type { TimedChildAnswer } from '@/lib/timedChildController';
 import type { TimedLetter } from '@/lib/timedWorkClient';
 import type { HighlightMode } from '@/lib/highlightUtils';
@@ -141,7 +142,8 @@ function RcBlindReviewReader({ owner, sessionId, onReload }: { owner: string; se
         setRecommendations(recommended);
         const start = workspace?.position ?? Math.max(0, built.findIndex((item) => String(item.question.questionId) === recommended[0]?.qid));
         positionRef.current = start; setIndex(start);
-        marksRef.current = workspace?.marks ?? {}; setMarks(marksRef.current);
+        // A first open starts from the marks made under time on this device; a saved draft's marks replace them.
+        marksRef.current = workspace?.marks ?? readTimedSectionRcMarks(owner, sitting, passages); setMarks(marksRef.current);
         setSkipToRecommended(true);
         answersRef.current = restored;
         setAnswers(restored); setItems(built); setSittingId(sitting);

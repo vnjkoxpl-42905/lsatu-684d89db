@@ -129,3 +129,23 @@ test('when time runs out the section closes itself, keeps blanks, and still offe
   await page.getByRole('button', { name: 'Missed under time' }).click();
   await expect(page.getByRole('status')).toHaveText('26 of 27 questions · missed under time');
 });
+
+test('a highlight made under time is there when blind review opens', async ({ page }) => {
+  await page.goto('/?fixture=self-review');
+  await page.getByLabel('Marker').selectOption('yellow');
+  const line = page.locator('p').filter({ hasText: 'A claim needs evidence' }).first();
+  const box = (await line.boundingBox())!;
+  await page.mouse.move(box.x + 5, box.y + 5);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 200, box.y + 5);
+  await page.mouse.up();
+  await expect(page.locator('[data-rc-highlight]')).not.toHaveCount(0);
+  const marked = await page.locator('[data-rc-highlight]').first().textContent();
+  await page.getByRole('button', { name: 'Choice A', exact: true }).click();
+  await page.getByRole('button', { name: 'Finish section', exact: true }).click();
+  await page.getByRole('button', { name: 'Confirm finish' }).click();
+  await page.getByRole('button', { name: 'Blind review', exact: true }).click();
+  await page.getByRole('navigation', { name: 'Review questions' }).getByRole('button').first().click();
+  await expect(page.getByText('Synthetic question 1', { exact: true })).toBeVisible();
+  await expect(page.locator('[data-rc-highlight]').first()).toHaveText(marked!);
+});

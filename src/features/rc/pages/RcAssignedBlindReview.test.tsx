@@ -19,7 +19,7 @@ vi.mock('../api/rcAssignedReview', async () => ({
   saveAssignedRcReview: (...args: unknown[]) => saved.save(...args),
   saveSelfChosenRcReview: (...args: unknown[]) => saved.saveSelfChosen(...args),
 }));
-vi.mock('../lib/rcBank', () => ({ loadPassages: async () => [{ passageId: 1188, title: 'P', frameworks: [], difficulty: 3,
+vi.mock('../lib/rcBank', () => ({ loadPassages: async () => [{ passageId: 1188, title: 'P', text: 'Tides follow the moon.', frameworks: [], difficulty: 3,
   questions: [10, 20, 30, 40, 50].map((questionId, index) => ({ questionId, position: index + 1, correctAnswer: 'A', questionType: 'Main point', difficulty: 3, prompt: `Question ${questionId}`,
     choices: [{ letter: 'A', text: 'a' }, { letter: 'B', text: 'b' }] })) }] }));
 // The real reader is covered by its own tests; this stand-in exposes what the page passes it.
@@ -243,6 +243,38 @@ describe('assigned RC blind review page (B7)', () => {
     expect(screen.getByTestId('aids')).toHaveTextContent('flagged · crossed B · marks 1');
     await act(async () => fireEvent.click(screen.getByRole('button', { name: /^(Question )?1(\D|$)/ })));
     expect(screen.getByTestId('aids')).toHaveTextContent('unflagged · crossed none · marks 1');
+  });
+
+  it('starts a first review from the marks made under time on this device, and a saved draft replaces them', async () => {
+    const key = 'lsatu:timed-section-markers:v1:owner:sitting-1';
+    localStorage.setItem(key, JSON.stringify({ ownerId: 'owner', sittingId: 'sitting-1', rcMarks: { 1188: [
+      { target: 'passage', start: 0, end: 5, color: 'yellow' },
+      { target: 'q20:stem', start: 0, end: 8, color: 'orange', kind: 'underline' },
+      { target: 'passage', start: 0, end: 500, color: 'yellow' },
+    ] } }));
+    saved.seal = { assigned: false, selfChosen: true, revision: 0, review: null };
+    saved.activity.mockResolvedValue([10, 20, 30, 40, 50].map(question_id => ({ question_id, selected: 'A', flagged: false, time_ms: 3_000, eliminations: [] })));
+    saved.saveSelfChosen.mockImplementation(async (_s: string, answers: unknown) => ({ sittingId: 'sitting-1', answers, completedAt: null, revision: 1 }));
+    let view = open();
+    // The out-of-range mark is dropped; the passage mark and the Q20 underline carry over.
+    expect(await screen.findByTestId('aids')).toHaveTextContent('marks 2');
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Next' })));
+    expect(saved.saveSelfChosen.mock.lastCall![5].marks).toEqual({ 1188: [
+      { target: 'passage', start: 0, end: 5, color: 'yellow' }, { target: 'q20:stem', start: 0, end: 8, color: 'orange', kind: 'underline' },
+    ] });
+    view.unmount();
+    // The student cleared every mark in review: the draft says so, and the timed marks stay gone.
+    saved.seal = { assigned: false, selfChosen: true, revision: 1, review: { sittingId: 'sitting-1', completedAt: null, revision: 1,
+      answers: [], workspace: { position: 0, questions: {}, marks: {} } } };
+    view = open();
+    expect(await screen.findByTestId('aids')).toHaveTextContent('marks 0');
+    view.unmount();
+    // Marks saved by another account on this device never appear.
+    localStorage.setItem(key, JSON.stringify({ ownerId: 'someone-else', sittingId: 'sitting-1', rcMarks: { 1188: [{ target: 'passage', start: 0, end: 5, color: 'pink' }] } }));
+    saved.seal = { assigned: false, selfChosen: true, revision: 0, review: null };
+    open();
+    expect(await screen.findByTestId('aids')).toHaveTextContent('marks 0');
+    localStorage.removeItem(key);
   });
 
   it('sends a finished review straight to the results', async () => {

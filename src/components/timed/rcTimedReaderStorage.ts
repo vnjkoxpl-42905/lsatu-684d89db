@@ -15,6 +15,27 @@ export function addRcTimedMark(marks: RcHighlight[], mark: RcHighlight): RcHighl
   return [...kept, mark];
 }
 
+/** Where a timed section keeps its marks and display settings, on this device only. */
+export const timedSectionMarksKey = (owner: string | undefined, sittingId: string) =>
+  `lsatu:timed-section-markers:v1:${encodeURIComponent(owner ?? '')}:${encodeURIComponent(sittingId)}`;
+
+/**
+ * The RC marks this device saved during a timed sitting, checked against the given passages and
+ * keyed by passage id. Anything missing, unreadable or belonging to another account reads as none.
+ */
+export function readTimedSectionRcMarks(owner: string | undefined, sittingId: string, passages: RcPassage[]): Record<number, RcHighlight[]> {
+  let stored: { ownerId?: unknown; sittingId?: unknown; rcMarks?: unknown } | null;
+  try { stored = JSON.parse(localStorage.getItem(timedSectionMarksKey(owner, sittingId)) ?? 'null'); } catch { return {}; }
+  if (!owner || stored?.ownerId !== owner || stored?.sittingId !== sittingId) return {};
+  const marks: Record<number, RcHighlight[]> = {};
+  try {
+    for (const [passageId, list] of Object.entries(validateRcTimedMarks(stored.rcMarks, passages))) {
+      if (list.length) marks[Number(passageId)] = list;
+    }
+  } catch { return {}; }
+  return marks;
+}
+
 /** Stored marks are untrusted, and must belong to content in this sitting. */
 export function validateRcTimedMarks(value: unknown, passages: RcPassage[]): Record<string, RcHighlight[]> {
   const result: Record<string, RcHighlight[]> = {};
