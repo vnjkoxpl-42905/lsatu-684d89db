@@ -58,8 +58,8 @@ const MODEL: TeacherHomeModel = {
   unread: {
     state: "ready", total: 3,
     rows: [
-      { id: "m1", name: "Celia Moreno", initial: "C", snippet: "Can we move Friday to 5?", timeLabel: "9:12 am", receivedAt: new Date().toISOString(), hasAttachments: false, route: "/teacher/inbox" },
-      { id: "m2", name: "Ivory Chen", initial: "I", snippet: "Here is my PT 156 review sheet", timeLabel: "Yesterday", receivedAt: new Date().toISOString(), hasAttachments: true, route: "/teacher/inbox" },
+      { id: "m1", name: "Celia Moreno", initial: "C", snippet: "Can we move Friday to 5?", timeLabel: "9:12 am", receivedAt: new Date().toISOString(), hasAttachments: false, route: "/inbox" },
+      { id: "m2", name: "Ivory Chen", initial: "I", snippet: "Here is my PT 156 review sheet", timeLabel: "Yesterday", receivedAt: new Date().toISOString(), hasAttachments: true, route: "/inbox" },
     ],
   },
   roster: { state: "ready", total: 3, recent: [

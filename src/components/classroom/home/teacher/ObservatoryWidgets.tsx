@@ -259,7 +259,7 @@ export function MessageFaces({
       {unread.refreshFailed && unread.rows.length ? (
         <p className="obs-note">Could not refresh. These are the last loaded messages.</p>
       ) : null}
-      <button type="button" className="obs-textbtn" onClick={() => onOpen("/teacher/inbox")}>
+      <button type="button" className="obs-textbtn" onClick={() => onOpen("/inbox")}>
         Open inbox
       </button>
     </section>
