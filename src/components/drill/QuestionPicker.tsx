@@ -16,7 +16,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { ArrowLeft, ChevronDown, X, Search } from 'lucide-react';
+import { ArrowLeft, Check, ChevronDown, X, Search } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { TypeDrillConfig } from '@/types/drill';
 import type { QuestionManifest, LRQuestion } from '@/lib/questionLoader';
@@ -85,6 +85,12 @@ const DIFFICULTY_GROUPS = [
   { label: 'Medium', values: [3] },
   { label: 'Hard', values: [4, 5] },
 ];
+const QTYPE_GROUP_LABELS: Record<string, string> = {
+  'ASSUMPTION / OBJECTION': 'Assumption / Objection',
+  INFERENCE: 'Inference',
+  MATCH: 'Match',
+  OTHER: 'Other',
+};
 const difficultyLabel = (difficulty: number) => difficulty <= 2 ? 'Easy' : difficulty === 3 ? 'Medium' : 'Hard';
 
 /**
@@ -171,8 +177,6 @@ export function QuestionPicker({ manifest, onStartDrill, onCancel }: QuestionPic
     [manifest]
   );
   
-  // Question type filter UI state
-  const [qtypeSearch, setQtypeSearch] = useState('');
   const [reasoningSearch, setReasoningSearch] = useState('');
   const [featureSearch, setFeatureSearch] = useState('');
 
@@ -356,7 +360,6 @@ export function QuestionPicker({ manifest, onStartDrill, onCancel }: QuestionPic
     setFilters(createEmptyLRDrillFilters());
     setDiscoverySearch('');
     setSearchIssues([]);
-    setQtypeSearch('');
     setReasoningSearch('');
     setFeatureSearch('');
     setCurrentPage(1);
@@ -512,12 +515,6 @@ export function QuestionPicker({ manifest, onStartDrill, onCancel }: QuestionPic
   const selectedDifficultyLabels = DIFFICULTY_GROUPS.filter((group) => group.values.some((value) => filters.difficulties.includes(value))).map((group) => group.label);
   const hasPreview = !!previewedQids && previewedQids.length > 0;
 
-  // Get first 6-7 words of stem
-  const getStemPreview = (stem: string): string => {
-    const words = stem.split(' ').slice(0, 7);
-    return words.join(' ') + (stem.split(' ').length > 7 ? '...' : '');
-  };
-  
   return (
     <div className="lr-builder @container flex flex-col h-full">
       <header className="lr-builder-header">
@@ -530,128 +527,85 @@ export function QuestionPicker({ manifest, onStartDrill, onCancel }: QuestionPic
             <h2>Choose your questions</h2>
             {hasAnyFilter && <Button variant="ghost" size="sm" onClick={clearAllFilters}>Reset options</Button>}
           </div>
-          <div className="lr-builder-primary-filters">
-            {/* Question Type Filter */}
-            <Popover>
-              <PopoverTrigger asChild>
-                <Button variant="outline" aria-label={`Question type${filters.questionTypes.length ? `: ${filters.questionTypes.join(', ')}` : ''}`} className="h-11 w-full min-w-0 justify-between px-4 text-sm">
-                  {filters.questionTypes.length === 1 ? filters.questionTypes[0] : 'Question type'}
-                  <ChevronDown className="ml-2 h-4 w-4" />
+          {/* Question types and difficulty sit open on the page. A popover
+              holding 18 types flipped upward on laptop screens and hid its own
+              title, and a closed trigger could not show which types were on. */}
+          <div className="lr-builder-field" role="group" aria-labelledby="lr-qtype-label">
+            <div className="lr-builder-field-head">
+              <h3 id="lr-qtype-label">Question type</h3>
+              <span className="lr-builder-field-status">
+                {filters.questionTypes.length === 0 ? 'Any type' : `${filters.questionTypes.length} selected`}
+              </span>
+              {filters.questionTypes.length > 0 && (
+                <Button type="button" variant="ghost" size="sm" className="lr-builder-field-clear" aria-label="Clear question types" onClick={() => clearArrayFilter('questionTypes')}>
+                  Clear
                 </Button>
-              </PopoverTrigger>
-              <PopoverContent className="drill-observatory-launcher-panel lr-builder-panel w-80 max-h-[500px] flex flex-col z-[1000] bg-popover" align="start">
-                <div className="space-y-3">
-                  <FilterMenuHeader
-                    title="Question types"
-                    activeCount={filters.questionTypes.length}
-                    onClear={() => clearArrayFilter('questionTypes')}
-                  />
+              )}
+            </div>
+            <div className="lr-builder-type-groups">
+              {CANONICAL_QTYPES.groups.map((group) => {
+                const visibleTypes = group.types.filter((qtype) =>
+                  (contextualCounts.questionTypes.get(qtype) ?? 0) > 0 || filters.questionTypes.includes(qtype),
+                );
+                if (visibleTypes.length === 0) return null;
+                const groupLabel = QTYPE_GROUP_LABELS[group.name] ?? group.name;
+                return (
+                  <div key={group.name} className="lr-builder-type-group" role="group" aria-label={groupLabel}>
+                    <p className="lr-builder-type-group-label" aria-hidden>{groupLabel}</p>
+                    <div className="lr-builder-chips">
+                      {visibleTypes.map((qtype) => {
+                        const selected = filters.questionTypes.includes(qtype);
+                        return (
+                          <button
+                            key={qtype}
+                            type="button"
+                            id={`qtype-${qtype}`}
+                            className="lr-builder-chip"
+                            aria-pressed={selected}
+                            onClick={() => toggleFilter('questionTypes', qtype)}
+                          >
+                            {selected && <Check className="h-3.5 w-3.5" aria-hidden />}
+                            {qtype}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
 
-                  {/* Search */}
-                  <div className="relative">
-                    <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-                    <Input
-                      placeholder="Search types…"
-                      aria-label="Search question types"
-                      value={qtypeSearch}
-                      onChange={(e) => setQtypeSearch(e.target.value)}
-                      className="pl-8 h-9"
-                    />
-                  </div>
-                  
-                  {/* Controls */}
-                  <div className="flex items-center justify-between pb-2 border-b">
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => {
-                        const visible = CANONICAL_QTYPES.allTypes.filter(qtype => {
-                          const count = contextualCounts.questionTypes.get(qtype) ?? 0;
-                          if (count === 0 && !filters.questionTypes.includes(qtype)) return false;
-                          if (!qtypeSearch) return true;
-                          return qtype.toLowerCase().includes(qtypeSearch.toLowerCase());
-                        });
-                        setFilters(prev => ({
-                          ...prev,
-                          questionTypes: [...new Set([...prev.questionTypes, ...visible])]
-                        }));
-                      }}
-                      className="h-8 text-xs"
-                    >
-                      Select all shown
-                    </Button>
-                  </div>
-
-                  {/* Types List - Grouped by Category */}
-                  <div className="space-y-3 max-h-[300px] overflow-y-auto">
-                    {CANONICAL_QTYPES.groups.map(group => {
-                      const visibleTypes = group.types.filter(qtype => {
-                        const count = contextualCounts.questionTypes.get(qtype) ?? 0;
-                        if (count === 0 && !filters.questionTypes.includes(qtype)) return false;
-                        if (!qtypeSearch) return true;
-                        return qtype.toLowerCase().includes(qtypeSearch.toLowerCase());
-                      });
-                      
-                      // Don't show group if no visible types
-                      if (visibleTypes.length === 0) return null;
-                      
-                      return (
-                        <div key={group.name} className="space-y-2">
-                          <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                            {group.name}
-                          </div>
-                          {visibleTypes.map(qtype => {
-                            return (
-                              <div key={qtype} className="flex items-center space-x-2 pl-2">
-                                <Checkbox
-                                  id={`qtype-${qtype}`}
-                                  checked={filters.questionTypes.includes(qtype)}
-                                  onCheckedChange={() => toggleFilter('questionTypes', qtype)}
-                                />
-                                <label htmlFor={`qtype-${qtype}`} className="text-sm cursor-pointer flex-1">
-                                  {qtype}
-                                </label>
-                              </div>
-                            );
-                          })}
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              </PopoverContent>
-            </Popover>
-            
-            {/* Difficulty Filter */}
-            <Popover>
-              <PopoverTrigger asChild>
-                <Button variant="outline" aria-label={`Difficulty${selectedDifficultyLabels.length ? `: ${selectedDifficultyLabels.join(', ')}` : ''}`} className="h-11 w-full min-w-0 justify-between px-4 text-sm">
-                  {selectedDifficultyLabels.length === DIFFICULTY_GROUPS.length ? 'Any difficulty' : selectedDifficultyLabels.join(', ') || 'Difficulty'}
-                  <ChevronDown className="ml-2 h-4 w-4" />
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent className="drill-observatory-launcher-panel lr-builder-panel w-64" align="start">
-                <div className="space-y-2">
-                  <FilterMenuHeader
-                    title="Difficulty"
-                    activeCount={filters.difficulties.length}
-                    onClear={() => clearArrayFilter('difficulties')}
-                  />
-                  {DIFFICULTY_GROUPS.filter((group) => group.values.some((value) => filters.difficulties.includes(value) || (contextualCounts.difficulties.get(value) ?? 0) > 0)).map((group) => {
-                    const checked = group.values.every((value) => filters.difficulties.includes(value));
-                    return (
-                      <div key={group.label} className="flex items-center space-x-2">
-                        <Checkbox id={`difficulty-${group.label.toLowerCase()}`} checked={checked} onCheckedChange={() => {
-                          setFilters((previous) => ({ ...previous, difficulties: checked ? previous.difficulties.filter((value) => !group.values.includes(value)) : [...new Set([...previous.difficulties, ...group.values])] }));
-                          setCurrentPage(1);
-                        }} />
-                        <label htmlFor={`difficulty-${group.label.toLowerCase()}`} className="text-sm cursor-pointer flex-1">{group.label}</label>
-                      </div>
-                    );
-                  })}
-                </div>
-              </PopoverContent>
-            </Popover>
+          <div className="lr-builder-field" role="group" aria-labelledby="lr-difficulty-label">
+            <div className="lr-builder-field-head">
+              <h3 id="lr-difficulty-label">Difficulty</h3>
+              <span className="lr-builder-field-status">
+                {selectedDifficultyLabels.length === 0 || selectedDifficultyLabels.length === DIFFICULTY_GROUPS.length
+                  ? 'Any difficulty'
+                  : selectedDifficultyLabels.join(', ')}
+              </span>
+            </div>
+            <div className="lr-builder-chips">
+              {DIFFICULTY_GROUPS.filter((group) => group.values.some((value) => filters.difficulties.includes(value) || (contextualCounts.difficulties.get(value) ?? 0) > 0)).map((group) => {
+                const selected = group.values.every((value) => filters.difficulties.includes(value));
+                return (
+                  <button
+                    key={group.label}
+                    type="button"
+                    id={`difficulty-${group.label.toLowerCase()}`}
+                    className="lr-builder-chip"
+                    aria-pressed={selected}
+                    onClick={() => {
+                      setFilters((previous) => ({ ...previous, difficulties: selected ? previous.difficulties.filter((value) => !group.values.includes(value)) : [...new Set([...previous.difficulties, ...group.values])] }));
+                      setCurrentPage(1);
+                    }}
+                  >
+                    {selected && <Check className="h-3.5 w-3.5" aria-hidden />}
+                    {group.label}
+                  </button>
+                );
+              })}
+            </div>
           </div>
           <button type="button" className="lr-builder-disclosure" aria-expanded={moreFiltersOpen} aria-controls="lr-more-filters" onClick={() => setMoreFiltersOpen((open) => !open)}>
             <span>More options</span><ChevronDown className="h-4 w-4" aria-hidden />
@@ -665,7 +619,7 @@ export function QuestionPicker({ manifest, onStartDrill, onCancel }: QuestionPic
                   <ChevronDown className="ml-2 h-4 w-4" />
                 </Button>
               </PopoverTrigger>
-              <PopoverContent className="drill-observatory-launcher-panel lr-builder-panel w-80 max-h-[500px] flex flex-col z-[1000] bg-popover" align="start">
+              <PopoverContent className="drill-observatory-launcher-panel lr-builder-panel w-80 flex flex-col z-[1000] bg-popover" align="start" collisionPadding={16}>
                 <div className="space-y-3">
                   <FilterMenuHeader
                     title="Reasoning"
@@ -722,7 +676,7 @@ export function QuestionPicker({ manifest, onStartDrill, onCancel }: QuestionPic
                   <ChevronDown className="ml-2 h-4 w-4" />
                 </Button>
               </PopoverTrigger>
-              <PopoverContent className="drill-observatory-launcher-panel lr-builder-panel w-96 max-h-[520px] flex flex-col z-[1000] bg-popover" align="start">
+              <PopoverContent className="drill-observatory-launcher-panel lr-builder-panel w-96 flex flex-col z-[1000] bg-popover" align="start" collisionPadding={16}>
                 <div className="space-y-3">
                   <FilterMenuHeader
                     title="Question features"
@@ -943,7 +897,7 @@ export function QuestionPicker({ manifest, onStartDrill, onCancel }: QuestionPic
                   scrolling list showed about ten at a time, so picking a spread
                   meant scrolling and hunting. Five across fits the whole bank
                   in one glance. */}
-              <PopoverContent className="drill-observatory-launcher-panel lr-builder-panel w-[344px]" align="start">
+              <PopoverContent className="drill-observatory-launcher-panel lr-builder-panel w-[344px]" align="start" collisionPadding={16}>
                 <div className="space-y-2">
                   <div className="flex items-center justify-between gap-2 pb-1">
                     <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
@@ -1003,7 +957,7 @@ export function QuestionPicker({ manifest, onStartDrill, onCancel }: QuestionPic
                   <ChevronDown className="ml-2 h-4 w-4" />
                 </Button>
               </PopoverTrigger>
-              <PopoverContent className="drill-observatory-launcher-panel lr-builder-panel w-56" align="start">
+              <PopoverContent className="drill-observatory-launcher-panel lr-builder-panel w-56" align="start" collisionPadding={16}>
                 <div className="space-y-2">
                   <FilterMenuHeader
                     title="Sections"
@@ -1157,8 +1111,8 @@ export function QuestionPicker({ manifest, onStartDrill, onCancel }: QuestionPic
                     <TableCell className="py-0 text-sm">
                       {/* The column is the clamp now; a fixed max-width here
                           would stop the stem growing with the table. */}
-                      <button type="button" className="block w-full truncate text-left" title={q.questionStem} aria-label={`Preview PT ${q.pt} section ${q.section} question ${q.qnum}`} onClick={(event) => { event.stopPropagation(); setDrawerQid(q.qid); }}>
-                        {getStemPreview(q.questionStem)}
+                      <button type="button" className="line-clamp-2 w-full text-left leading-snug" title={q.questionStem} aria-label={`Preview PT ${q.pt} section ${q.section} question ${q.qnum}`} onClick={(event) => { event.stopPropagation(); setDrawerQid(q.qid); }}>
+                        {q.questionStem}
                       </button>
                     </TableCell>
                     <TableCell className="py-0">

@@ -174,8 +174,9 @@ describe('QuestionPicker LR drill setup', () => {
 
   it('starts with the essential filters and reveals optional controls without starting practice', () => {
     const { onStartDrill } = setup(false);
-    expect(trigger(/^Question type/)).toBeInTheDocument();
-    expect(trigger(/^Difficulty/)).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'Question type' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Weaken', pressed: false })).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'Difficulty' })).toBeInTheDocument();
     expect(screen.getByRole('combobox', { name: 'Number of questions' })).toBeInTheDocument();
     expect(screen.queryByRole('searchbox')).not.toBeInTheDocument();
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
@@ -200,17 +201,31 @@ describe('QuestionPicker LR drill setup', () => {
     togglePopoverOption(/^Section selector/, 'section-1');
     togglePopoverOption(/^Reasoning/, 'rt-Causation');
     togglePopoverOption(/^Question features/, 'feat-Alternative Cause');
-    togglePopoverOption(/^Difficulty/, 'difficulty-easy');
+    fireEvent.click(document.getElementById('difficulty-easy')!);
     expect(within(screen.getByRole('table')).getAllByRole('row')).toHaveLength(3);
+  });
+
+  it('shows every question type on the page and marks the ones chosen', () => {
+    setup();
+    const group = screen.getByRole('group', { name: 'Question type' });
+    expect(within(group).getByText('Any type')).toBeInTheDocument();
+    fireEvent.click(within(group).getByRole('button', { name: 'Weaken' }));
+    expect(within(group).getByRole('button', { name: 'Weaken', pressed: true })).toBeInTheDocument();
+    expect(within(group).getByRole('button', { name: 'Strengthen', pressed: false })).toBeInTheDocument();
+    expect(within(group).getByText('1 selected')).toBeInTheDocument();
+    expect(within(screen.getByRole('table')).getAllByRole('row')).toHaveLength(3);
+    fireEvent.click(within(group).getByRole('button', { name: 'Clear question types' }));
+    expect(within(group).getByText('Any type')).toBeInTheDocument();
+    expect(within(screen.getByRole('table')).getAllByRole('row')).toHaveLength(8);
   });
 
   it('treats Easy, Medium and Hard as grouped difficulty choices', () => {
     setup();
-    togglePopoverOption(/^Difficulty/, 'difficulty-hard');
+    fireEvent.click(document.getElementById('difficulty-hard')!);
     expect(within(screen.getByRole('table')).getAllByRole('row')).toHaveLength(4);
     expect(screen.getByRole('button', { name: 'Preview PT 101 section 2 question 4' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Preview PT 101 section 1 question 5' })).toBeInTheDocument();
-    togglePopoverOption(/^Difficulty/, 'difficulty-hard');
+    fireEvent.click(document.getElementById('difficulty-hard')!);
     expect(within(screen.getByRole('table')).getAllByRole('row')).toHaveLength(8);
   });
 
