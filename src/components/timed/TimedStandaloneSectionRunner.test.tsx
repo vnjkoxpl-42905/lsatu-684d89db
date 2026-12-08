@@ -196,6 +196,18 @@ describe('standalone account section runner', () => {
     await screen.findByRole('button', { name: 'View section report' }); expect(controller.close).not.toHaveBeenCalled();
     expect(screen.queryByText('Verified question')).toBeNull();
   });
+  it('keeps a finished section on screen when its report is not acknowledged yet, and checks again on request', async () => {
+    const rc = state('complete'); rc.snapshot.sitting.kind = 'rc';
+    controller.load.mockResolvedValue(rc); controller.clock.mockReturnValue({ writer: 'terminal', remainingMs: 0 });
+    controller.reportHref.mockImplementation(() => { throw new Error('Completed section has no acknowledged RC report.'); });
+    mount();
+    expect(await screen.findByRole('heading', { name: 'Section complete' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'View section report' })).toBeNull();
+    controller.reportHref.mockReturnValue('/rc/results/rc-session');
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Check for your report' })));
+    expect(await screen.findByText('RC finish choices')).toBeInTheDocument();
+    expect(controller.load).toHaveBeenCalledTimes(2);
+  });
   it('rejects malformed creation and arbitrary custom durations', () => {
     expect(standaloneCreationRequest(new URLSearchParams('kind=lr&pt=140&section=1&pace=custom'))).toBeNull();
     expect(standaloneCreationRequest(new URLSearchParams('kind=rc&pt=140x&section=1&pace=standard'))).toBeNull();

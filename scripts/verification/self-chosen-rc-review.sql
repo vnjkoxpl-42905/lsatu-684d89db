@@ -125,3 +125,12 @@ do $$ begin
   assert (select snapshot from public.timed_section_sittings_v1 where id='00000000-0000-4000-8000-000000000001')=
     '[{"questionId":1,"letter":"A"},{"questionId":2,"letter":"C"}]'::jsonb, 'original timed answers';
 end $$;
+-- A sitting that completes a second time keeps the review it already has, finished or skipped.
+create temp table reviews_before as select * from public.self_chosen_rc_reviews_v1;
+update public.timed_section_sittings_v1 set phase = 'running' where id in ('00000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000005');
+update public.timed_section_sittings_v1 set phase = 'complete' where id in ('00000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000005');
+do $$ begin
+  assert (select count(*) from public.self_chosen_rc_reviews_v1) = 3, 'no second review row';
+  assert not exists (select * from public.self_chosen_rc_reviews_v1 except select * from reviews_before), 'existing reviews unchanged';
+  assert (select state from public.self_chosen_rc_reviews_v1 where sitting_id = '00000000-0000-4000-8000-000000000005') = 'skipped', 'skip kept';
+end $$;

@@ -23,7 +23,9 @@ create policy self_chosen_rc_review_owner on public.self_chosen_rc_reviews_v1
 create function public.open_self_chosen_rc_review_v1()
 returns trigger language plpgsql security definer set search_path = '' as $$
 begin
-  insert into public.self_chosen_rc_reviews_v1 (sitting_id, owner_id) values (new.id, new.owner_id);
+  -- A sitting that completes again keeps the review it already has, whatever its state.
+  insert into public.self_chosen_rc_reviews_v1 (sitting_id, owner_id) values (new.id, new.owner_id)
+    on conflict (sitting_id) do nothing;
   return new;
 end $$;
 revoke all on function public.open_self_chosen_rc_review_v1() from public, anon, authenticated;
