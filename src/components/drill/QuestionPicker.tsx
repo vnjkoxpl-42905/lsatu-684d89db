@@ -523,16 +523,12 @@ export function QuestionPicker({ manifest, onStartDrill, onCancel }: QuestionPic
       </header>
       <div className="lr-builder-layout">
         <Card className="lr-builder-filters">
-          <div className="lr-builder-section-heading">
-            <h2>Choose your questions</h2>
-            {hasAnyFilter && <Button variant="ghost" size="sm" onClick={clearAllFilters}>Reset options</Button>}
-          </div>
           {/* Question types and difficulty sit open on the page. A popover
               holding 18 types flipped upward on laptop screens and hid its own
               title, and a closed trigger could not show which types were on. */}
           <div className="lr-builder-field" role="group" aria-labelledby="lr-qtype-label">
             <div className="lr-builder-field-head">
-              <h3 id="lr-qtype-label">Question type</h3>
+              <h2 id="lr-qtype-label">Question type</h2>
               <span className="lr-builder-field-status">
                 {filters.questionTypes.length === 0 ? 'Any type' : `${filters.questionTypes.length} selected`}
               </span>
@@ -576,37 +572,6 @@ export function QuestionPicker({ manifest, onStartDrill, onCancel }: QuestionPic
             </div>
           </div>
 
-          <div className="lr-builder-field" role="group" aria-labelledby="lr-difficulty-label">
-            <div className="lr-builder-field-head">
-              <h3 id="lr-difficulty-label">Difficulty</h3>
-              <span className="lr-builder-field-status">
-                {selectedDifficultyLabels.length === 0 || selectedDifficultyLabels.length === DIFFICULTY_GROUPS.length
-                  ? 'Any difficulty'
-                  : selectedDifficultyLabels.join(', ')}
-              </span>
-            </div>
-            <div className="lr-builder-chips">
-              {DIFFICULTY_GROUPS.filter((group) => group.values.some((value) => filters.difficulties.includes(value) || (contextualCounts.difficulties.get(value) ?? 0) > 0)).map((group) => {
-                const selected = group.values.every((value) => filters.difficulties.includes(value));
-                return (
-                  <button
-                    key={group.label}
-                    type="button"
-                    id={`difficulty-${group.label.toLowerCase()}`}
-                    className="lr-builder-chip"
-                    aria-pressed={selected}
-                    onClick={() => {
-                      setFilters((previous) => ({ ...previous, difficulties: selected ? previous.difficulties.filter((value) => !group.values.includes(value)) : [...new Set([...previous.difficulties, ...group.values])] }));
-                      setCurrentPage(1);
-                    }}
-                  >
-                    {selected && <Check className="h-3.5 w-3.5" aria-hidden />}
-                    {group.label}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
           <button type="button" className="lr-builder-disclosure" aria-expanded={moreFiltersOpen} aria-controls="lr-more-filters" onClick={() => setMoreFiltersOpen((open) => !open)}>
             <span>More options</span><ChevronDown className="h-4 w-4" aria-hidden />
           </button>
@@ -806,6 +771,37 @@ export function QuestionPicker({ manifest, onStartDrill, onCancel }: QuestionPic
                 </SelectContent>
               </Select>
             </div>
+            <div className="lr-builder-field lr-builder-summary-difficulty" role="group" aria-labelledby="lr-difficulty-label">
+              <div className="lr-builder-field-head">
+                <h3 id="lr-difficulty-label">Difficulty</h3>
+                <span className="lr-builder-field-status">
+                  {selectedDifficultyLabels.length === 0 || selectedDifficultyLabels.length === DIFFICULTY_GROUPS.length
+                    ? 'Any difficulty'
+                    : selectedDifficultyLabels.join(', ')}
+                </span>
+              </div>
+              <div className="lr-builder-chips">
+                {DIFFICULTY_GROUPS.filter((group) => group.values.some((value) => filters.difficulties.includes(value) || (contextualCounts.difficulties.get(value) ?? 0) > 0)).map((group) => {
+                  const selected = group.values.every((value) => filters.difficulties.includes(value));
+                  return (
+                    <button
+                      key={group.label}
+                      type="button"
+                      id={`difficulty-${group.label.toLowerCase()}`}
+                      className="lr-builder-chip"
+                      aria-pressed={selected}
+                      onClick={() => {
+                        setFilters((previous) => ({ ...previous, difficulties: selected ? previous.difficulties.filter((value) => !group.values.includes(value)) : [...new Set([...previous.difficulties, ...group.values])] }));
+                        setCurrentPage(1);
+                      }}
+                    >
+                      {selected && <Check className="h-3.5 w-3.5" aria-hidden />}
+                      {group.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
             {selectedQids.size > 0 && <Button variant="ghost" size="sm" onClick={clearSelection}>Clear added questions</Button>}
             {previewIsStale && <p className="lr-builder-note" role="status">Your choices changed. Preview your drill again before starting.</p>}
             {hasPreview ? (
@@ -820,6 +816,7 @@ export function QuestionPicker({ manifest, onStartDrill, onCancel }: QuestionPic
               </div>
             ) : <Button onClick={handleGeneratePreview} disabled={!canGenerate} className="w-full">Preview drill</Button>}
             {generateHint && <p className="lr-builder-note" role="status">{generateHint}</p>}
+            {hasAnyFilter && <Button variant="ghost" size="sm" onClick={clearAllFilters}>Reset options</Button>}
           </Card>
         </aside>
         <section className="lr-builder-specific">

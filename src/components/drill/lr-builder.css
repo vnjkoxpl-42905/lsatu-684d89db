@@ -62,6 +62,8 @@
 .lr-builder-field + .lr-builder-field { margin-top: 20px; padding-top: 20px; border-top: 1px solid #2c2c2e; }
 .lr-builder-field + .lr-builder-disclosure { margin-top: 12px; border-top: 1px solid #2c2c2e; }
 .lr-builder-field-head { display: flex; align-items: center; gap: 10px; min-height: 32px; margin-bottom: 12px; }
+.lr-builder-summary-difficulty .lr-builder-field-head { margin-bottom: 8px; }
+.drill-observatory-root .lr-builder .lr-builder-field-head h2,
 .drill-observatory-root .lr-builder .lr-builder-field-head h3 { margin: 0; font-size: 14px; line-height: 1.4; font-weight: 600; }
 .drill-observatory-root .lr-builder .lr-builder-field-status { font-size: 13px; color: #9d9d99; }
 .drill-observatory-root .lr-builder .lr-builder-field-head button.lr-builder-field-clear:not(.lr-builder-disclosure) { min-height: 32px; margin-left: auto; padding: 0 10px; font-size: 13px; }
