@@ -38,7 +38,7 @@ test('finish four RC passages and revise only the flagged answer', async ({ page
   await page.getByRole('button', { name: 'Finish blind review', exact: true }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Finish', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'RC section results' })).toBeVisible();
-  await expect(page.locator('dd')).toHaveText(['26 / 27', '27 / 27', '1']);
+  await expect(page.locator('dd')).toHaveText(['26 / 27', '27 / 27', '1', '0']);
   const tables = page.getByRole('table');
   await expect(tables).toHaveCount(4);
   const sizes = [5, 8, 8, 6];
@@ -49,9 +49,25 @@ test('finish four RC passages and revise only the flagged answer', async ({ page
     for (const row of await rows.all()) {
       question++;
       await expect(row.getByRole('rowheader')).toContainText(`Q${question}`);
-      await expect(row.getByRole('cell')).toHaveText(question === 1 ? ['B', 'AChanged', 'A'] : ['A', 'A', 'A']);
+      await expect(row.getByRole('rowheader')).toContainText('Main Point · Level 2');
+      await expect(row.getByRole('cell')).toHaveText(question === 1
+        ? ['B, missed', 'A, rightChanged', 'A', /^\d+:\d\d/]
+        : ['A, right', 'A, right', 'A', /^\d+:\d\d/]);
     }
   }
+  // Filters narrow the passage tables to the matching rows.
+  await page.getByRole('button', { name: 'Missed under time' }).click();
+  await expect(page.getByRole('status')).toHaveText('1 of 27 questions · missed under time');
+  await expect(page.getByRole('table')).toHaveCount(1);
+  await expect(page.getByRole('table').locator('tbody tr')).toHaveCount(1);
+  await page.getByRole('button', { name: 'Changed in review' }).click();
+  await expect(page.getByRole('table').getByRole('rowheader')).toContainText('Q1');
+  await page.getByRole('button', { name: 'Flagged' }).click();
+  await expect(page.getByRole('status')).toHaveText('1 of 27 questions · flagged');
+  await page.getByRole('button', { name: /^Main Point/ }).click();
+  await expect(page.getByRole('status')).toHaveText('27 of 27 questions · Main Point');
+  await page.getByRole('button', { name: 'All questions' }).click();
+  await expect(page.getByRole('table')).toHaveCount(4);
 });
 
 test('leaving blind review from passage 3 keeps its flag, cross-out, highlight and place', async ({ page }) => {
