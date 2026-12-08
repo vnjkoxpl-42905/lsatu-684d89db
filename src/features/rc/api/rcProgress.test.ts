@@ -1131,10 +1131,18 @@ it.each(['config', 'column'])('releases protected completed misses using persist
   historyStore.parents[0].user_id = 'other';
   expect((await getRcHistorySnapshot(owner)).displayHistory.get(7)?.everIncorrect).toBe(false);
 });
-it.each(['config', 'column'])('releases completed timed-section misses without a drill reveal marker (%s)', async location => {
+const pendingReviews = vi.hoisted(() => new Set<string>());
+vi.mock('./rcPendingReviews', () => ({ pendingRcReviews: async () => pendingReviews }));
+it.each(['config', 'column'])('releases completed timed-section misses after blind review (%s)', async location => {
   historyStore.sessions = [{ id: sessionId, user_id: owner, status: 'completed', config: { ...clock.config,
     ...(location === 'config' ? { timedSectionSittingId: 'sitting' } : {}) }, ...(location === 'column' ? { timed_section_sitting_id: 'sitting' } : {}) }];
   historyStore.attempts = [{ id: attemptId, user_id: owner, session_id: sessionId, question_id: 7, selected: 'C', is_correct: false, created_at: '2026-10-17T10:00:00Z' }];
+  pendingReviews.add('sitting');
+  try {
+    expect((await getRcHistorySnapshot(owner)).displayHistory.get(7)?.everIncorrect).toBe(false);
+  } finally {
+    pendingReviews.clear();
+  }
   expect((await getRcHistorySnapshot(owner)).displayHistory.get(7)?.everIncorrect).toBe(true);
   historyStore.sessions[0].status = 'in_progress';
   expect((await getRcHistorySnapshot(owner)).displayHistory.get(7)?.everIncorrect).toBe(false);

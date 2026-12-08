@@ -6,6 +6,7 @@ import { getPersistence } from '@/bootcamps/main-conclusion/persistence/factory'
 import { storageKeyForSitting } from '@/lib/sectionCloseout';
 import { loadRcIndex } from '@/features/rc/lib/rcBank';
 import { getSessionAttempts, listSessions } from '@/features/rc/api/rcProgress';
+import { pendingRcReviews } from '@/features/rc/api/rcPendingReviews';
 import { timedSectionResumeHref } from './timedSectionAdoption';
 import { isTrainingMode, trainingLinkValue } from '@/lib/trainingSittings';
 
@@ -265,13 +266,15 @@ export async function listPracticeSectionAttempts(userId: string): Promise<Pract
     };
   }));
 
+  const pendingReviews = await pendingRcReviews((protectedRows ?? []).flatMap(row =>
+    row.kind === 'rc' && row.phase === 'complete' && typeof row.id === 'string' ? [row.id] : []));
   const protectedAttempts = await Promise.all((protectedRows ?? []).filter(row => row.owner_id === userId && row.phase !== 'abandoned').map(async row => {
     if (typeof row.id !== 'string' || (row.kind !== 'lr' && row.kind !== 'rc') || !Number.isInteger(row.pt) || !Number.isInteger(row.section) || !Array.isArray(row.frozen_qids)) throw new Error('Your saved section could not be verified.');
     const result = row.result as { correct?: number; answered?: number; historyId?: string } | null;
     const lrChild = cloud.get(`timed-section::${row.id}`);
     const lrAnswers = lrChild && typeof lrChild === 'object' && Array.isArray((lrChild as { attempts?: unknown }).attempts) ? (lrChild as { attempts: unknown[] }).attempts : null;
     const rcChild = rcSessions.find(session => session.config.timedSectionSittingId === row.id);
-    const first = rcChild ? (await getSessionAttempts(rcChild.id)).filter(attempt => attempt.isFirstAttempt && attempt.selected !== null) : [];
+    const first = rcChild && row.phase !== 'complete' ? (await getSessionAttempts(rcChild.id)).filter(attempt => attempt.isFirstAttempt && attempt.selected !== null) : [];
     return {
       id: row.kind === 'lr' && row.phase === 'complete' && result?.historyId ? result.historyId : row.id,
       kind: row.kind === 'lr' ? 'lr-section' as const : 'rc-section' as const,
@@ -279,7 +282,7 @@ export async function listPracticeSectionAttempts(userId: string): Promise<Pract
       preptest: row.pt as number, section: row.section as number,
       startedAt: row.created_at as string, updatedAt: row.updated_at as string,
       answered: row.phase === 'complete' ? result?.answered ?? 0 : lrAnswers ? lrAnswers.length : first.length,
-      total: row.frozen_qids.length, correct: row.phase === 'complete' ? result?.correct ?? null : null,
+      total: row.frozen_qids.length, correct: row.phase === 'complete' && !pendingReviews.has(row.id) ? result?.correct ?? null : null,
       href: timedSectionResumeHref(row.id),
     };
   }));

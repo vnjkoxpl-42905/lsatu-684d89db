@@ -44,7 +44,7 @@ beforeEach(() => {
     retry: vi.fn().mockResolvedValue(state()), recoverRejected: vi.fn().mockResolvedValue(state('paused')), reportHref: vi.fn().mockReturnValue('/review/section/history') };
 });
 const factory = () => controller as unknown as TimedSectionController;
-function tree(query = '') { return <QueryClientProvider client={queryClient}><MemoryRouter initialEntries={[`/testing/sections/${work}${query}`]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}><Routes><Route path="/testing/sections/:sittingId" element={<Runner controllerFactory={factory} />} /><Route path="/testing" element={<div>Testing destination</div>} /></Routes></MemoryRouter></QueryClientProvider>; }
+function tree(query = '') { return <QueryClientProvider client={queryClient}><MemoryRouter initialEntries={[`/testing/sections/${work}${query}`]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}><Routes><Route path="/testing/sections/:sittingId" element={<Runner controllerFactory={factory} />} /><Route path="/testing" element={<div>Testing destination</div>} /><Route path="/rc/results/:sessionId" element={<div>RC finish choices</div>} /></Routes></MemoryRouter></QueryClientProvider>; }
 function mount(query = '') { return render(tree(query)); }
 function mountStart() {
   vi.spyOn(crypto, 'randomUUID').mockReturnValueOnce(work);
@@ -360,8 +360,9 @@ describe('standalone account section runner', () => {
     controller.checkpoint.mockResolvedValue(rc);
     const done = { ...rc, snapshot: { ...rc.snapshot, sitting: { ...rc.snapshot.sitting, phase: 'complete' } } };
     controller.close.mockImplementation(async () => { controller.clock.mockReturnValue({ writer: 'terminal', remainingMs: 0, elapsedMs: budgetMs }); return done; });
+    controller.reportHref.mockReturnValue('/rc/results/rc-session');
     mount();
-    await screen.findByRole('button', { name: 'View section report' });
+    await screen.findByText('RC finish choices');
     expect(controller.checkpoint).toHaveBeenCalledWith(expect.objectContaining({ snapshot: expect.objectContaining({ sitting: expect.objectContaining({ budget_ms: budgetMs }) }) }), 0, expect.objectContaining({ [rc.questions[0].qid]: expect.objectContaining({ selected: 'B' }) }), undefined, expect.any(Array));
     expect(controller.checkpoint.mock.invocationCallOrder[0]).toBeLessThan(controller.close.mock.invocationCallOrder[0]);
     expect(controller.control).not.toHaveBeenCalled();
@@ -374,12 +375,13 @@ describe('standalone account section runner', () => {
     controller.retry.mockImplementation(async () => { controller.pending.mockReturnValue(null); return rc; });
     const done = { ...rc, snapshot: { ...rc.snapshot, sitting: { ...rc.snapshot.sitting, phase: 'complete' } } };
     controller.close.mockImplementation(async () => { controller.clock.mockReturnValue({ writer: 'terminal', remainingMs: 0 }); return done; });
+    controller.reportHref.mockReturnValue('/rc/results/rc-session');
     mount();
     expect(await screen.findByRole('alert')).toHaveTextContent('We couldn’t confirm your last change.');
     expect(controller.close).not.toHaveBeenCalled();
-    expect(screen.queryByRole('button', { name: 'View section report' })).toBeNull();
+    expect(screen.queryByText('RC finish choices')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
-    await screen.findByRole('button', { name: 'View section report' });
+    await screen.findByText('RC finish choices');
     expect(controller.retry).toHaveBeenCalledTimes(1);
     expect(controller.retry.mock.invocationCallOrder[0]).toBeLessThan(controller.close.mock.invocationCallOrder[0]);
     expect(controller.close).toHaveBeenCalledTimes(1);

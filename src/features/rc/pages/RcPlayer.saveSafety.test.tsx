@@ -11,6 +11,11 @@ const api = vi.hoisted(() => ({
   setAttemptFlag: vi.fn(),
 }));
 const parentRelease = vi.hoisted(() => ({ check: vi.fn() }));
+const loadReviewSeal = vi.hoisted(() => vi.fn(async () => ({ assigned: false, selfChosen: false, review: null })));
+vi.mock('../api/rcAssignedReview', async importOriginal => ({
+  ...await importOriginal<typeof import('../api/rcAssignedReview')>(),
+  loadAssignedRcSeal: loadReviewSeal,
+}));
 vi.mock('../api/rcProtectedRelease', () => ({ assertRcParentReleased: parentRelease.check }));
 vi.mock('../api/rcProgress', () => ({ ...api, createSession: vi.fn() }));
 vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: { id: 'student-one' } }) }));
@@ -691,6 +696,13 @@ describe('RC account save safety', () => {
     expect(screen.getByTestId('location')).toHaveTextContent('/rc/drill');
     expect(api.recordAttempt).not.toHaveBeenCalled();
     expect(api.saveSessionClock).not.toHaveBeenCalled();
+  });
+  it('returns a direct answer-review link to the finish screen while self-chosen RC is sealed', async () => {
+    loadReviewSeal.mockResolvedValueOnce({ assigned: false, selfChosen: true, review: null });
+    api.getSession.mockResolvedValue({ ...session({ timedSectionSittingId: 'sitting' }), status: 'completed' });
+    mount('&review=1&q=1');
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/rc/results/session-one'));
+    expect(api.getSessionAttempts).not.toHaveBeenCalled();
   });
   it('does not copy the visible question time onto untouched closeout rows', async () => {
     mount();

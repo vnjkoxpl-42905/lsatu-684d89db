@@ -28,8 +28,9 @@ export interface AssignedRcReview {
 }
 
 export interface AssignedRcSeal {
-  /** True only for a sitting that came from an assignment. Manual sittings are never sealed. */
   assigned: boolean;
+  selfChosen?: boolean;
+  skipped?: boolean;
   review: AssignedRcReview | null;
 }
 
@@ -60,22 +61,78 @@ function toReview(row: unknown): AssignedRcReview | null {
   };
 }
 
-/** Whether this protected RC sitting is assigned, and its blind review if one exists. */
+/** Resolve the sitting's review gate, preserving previously revealed manual sections. */
 export async function loadAssignedRcSeal(sittingId: string): Promise<AssignedRcSeal> {
   const sitting = await db.from('timed_section_sittings_v1').select('id,kind,source_kind').eq('id', sittingId).maybeSingle();
   if (sitting.error) throw new Error('Your section could not be checked. Try again.');
   const s = sitting.data as { kind?: string; source_kind?: string } | null;
   if (!s) throw new Error('That section could not be found for this account.');
   const assigned = s.kind === 'rc' && s.source_kind === 'assigned-canonical';
-  if (!assigned) return { assigned: false, review: null };
+  if (!assigned) {
+    if (s.kind !== 'rc' || s.source_kind !== 'manual-canonical') return { assigned: false, review: null };
+    const row = await db.from('self_chosen_rc_reviews_v1').select('sitting_id,answers,completed_at,state')
+      .eq('sitting_id', sittingId).maybeSingle();
+    if (row.error) throw new Error('Your blind review could not be loaded. Try again.');
+    if (!row.data) return { assigned: false, review: null };
+    const state = (row.data as { state?: unknown }).state;
+    const review = toReview(row.data);
+    if (!review || review.sittingId !== sittingId || !['pending', 'draft', 'completed', 'skipped'].includes(String(state))
+      || (state === 'completed' || state === 'skipped') !== Boolean(review.completedAt)) {
+      throw new Error('Your blind review could not be verified. Try again.');
+    }
+    return { assigned: false, selfChosen: true, skipped: state === 'skipped',
+      review: state === 'completed' || state === 'draft' ? review : null };
+  }
   const review = await db.from('timed_section_rc_reviews_v1').select('sitting_id,answers,completed_at').eq('sitting_id', sittingId).maybeSingle();
   if (review.error) throw new Error('Your blind review could not be loaded. Try again.');
   return { assigned: true, review: toReview(review.data) };
 }
 
-/** Sealed means assigned and the blind review is not finished. Fails closed. */
+/** Assigned and newly completed manual sittings stay sealed until their review decision. */
 export function isAssignedRcSealed(seal: AssignedRcSeal): boolean {
-  return seal.assigned && !seal.review?.completedAt;
+  return Boolean((seal.assigned || seal.selfChosen) && !seal.skipped && !seal.review?.completedAt);
+}
+
+export async function saveSelfChosenRcReview(
+  sittingId: string, answers: AssignedRcReviewAnswer[], action: 'save' | 'complete' | 'skip',
+): Promise<AssignedRcReview> {
+  const payload = answers.map(({ questionId, letter, timeMs }) =>
+    timeMs === undefined ? { questionId, letter } : { questionId, letter, timeMs: Math.max(0, Math.round(timeMs)) });
+  const { data, error } = await db.rpc('save_self_chosen_rc_review_v1', {
+    p_sitting_id: sittingId, p_answers: payload, p_action: action,
+  });
+  if (error) throw new Error("Your blind review didn't save. Try again.");
+  const row = (data as { review?: { state?: unknown } } | null)?.review;
+  const review = toReview(row);
+  const expectedState = { save: 'draft', complete: 'completed', skip: 'skipped' }[action];
+  if (!review || review.sittingId !== sittingId || row?.state !== expectedState || Boolean(review.completedAt) !== (action !== 'save')) {
+    throw new Error('Your blind review could not be verified. Try again.');
+  }
+  return review;
+}
+
+export function skipSelfChosenRcReview(sittingId: string) {
+  return saveSelfChosenRcReview(sittingId, [], 'skip');
+}
+
+/** Read only the pending IDs needed to suppress premature scores in history. */
+export async function loadPendingSelfChosenRcSittingIds(sittingIds: string[]): Promise<Set<string>> {
+  const pending = new Set<string>();
+  const ids = [...new Set(sittingIds)];
+  const table = supabase as unknown as {
+    from(name: string): {
+      select(columns: string): { in(column: string, values: string[]): {
+        in(column: string, values: string[]): Promise<{ data: { sitting_id: string }[] | null; error: unknown }>;
+      } };
+    };
+  };
+  for (let offset = 0; offset < ids.length; offset += 100) {
+    const { data, error } = await table.from('self_chosen_rc_reviews_v1').select('sitting_id')
+      .in('sitting_id', ids.slice(offset, offset + 100)).in('state', ['pending', 'draft']);
+    if (error || !data) throw new Error('Your blind review status could not be checked. Try again.');
+    for (const row of data) pending.add(row.sitting_id);
+  }
+  return pending;
 }
 
 /** Save progress (`complete` false) or finish the review (`complete` true). A finished review never changes. */

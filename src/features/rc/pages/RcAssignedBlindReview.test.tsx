@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AssignedRcSeal } from '../api/rcAssignedReview';
 
 const saved = vi.hoisted(() => ({
-  navigate: vi.fn(), save: vi.fn(), seal: null as unknown as AssignedRcSeal,
+  navigate: vi.fn(), saveSelfChosen: vi.fn(), save: vi.fn(), seal: null as unknown as AssignedRcSeal,
   activity: vi.fn(),
 }));
 vi.mock('react-router-dom', async () => ({ ...await vi.importActual('react-router-dom'), useNavigate: () => saved.navigate }));
@@ -16,6 +16,7 @@ vi.mock('../api/rcProgress', () => ({
 vi.mock('../api/rcAssignedReview', () => ({
   loadAssignedRcSeal: async () => saved.seal,
   saveAssignedRcReview: (...args: unknown[]) => saved.save(...args),
+  saveSelfChosenRcReview: (...args: unknown[]) => saved.saveSelfChosen(...args),
 }));
 vi.mock('../lib/rcBank', () => ({ loadPassages: async () => [{ passageId: 1188, title: 'P', frameworks: [], difficulty: 3,
   questions: [10, 20, 30, 40, 50].map((questionId, index) => ({ questionId, position: index + 1, correctAnswer: 'A', questionType: 'Main point', difficulty: 3, prompt: `Question ${questionId}`,
@@ -29,12 +30,12 @@ vi.mock('@/components/timed/RcTimedReader', () => ({
 }));
 import RcAssignedBlindReview from './RcAssignedBlindReview';
 
-const open = () => render(<MemoryRouter initialEntries={['/rc/blind-review/assigned-child']}><Routes>
+const open = (query = '') => render(<MemoryRouter initialEntries={[`/rc/blind-review/assigned-child${query}`]}><Routes>
   <Route path="/rc/blind-review/:sessionId" element={<RcAssignedBlindReview />} /></Routes></MemoryRouter>);
 
 describe('assigned RC blind review page (B7)', () => {
   beforeEach(() => {
-    saved.navigate.mockClear(); saved.save.mockReset();
+    saved.navigate.mockClear(); saved.save.mockReset(); saved.saveSelfChosen.mockReset();
     saved.activity.mockReset().mockResolvedValue([]);
     saved.save.mockImplementation(async (_s: string, answers: unknown, complete: boolean) => ({ sittingId: 'sitting-1', answers, completedAt: complete ? 'now' : null }));
     saved.seal = { assigned: true, review: null };
@@ -132,9 +133,32 @@ describe('assigned RC blind review page (B7)', () => {
     await waitFor(() => expect(saved.navigate).toHaveBeenCalledWith('/rc/results/assigned-child', { replace: true }));
   });
 
-  it('refuses a manual sitting', async () => {
+  it('keeps every timed answer and flag through a saved draft and one revision', async () => {
+    saved.seal = { assigned: false, selfChosen: true, review: null };
+    saved.activity.mockResolvedValue([10, 20, 30, 40, 50].map(question_id => ({
+      question_id, selected: 'A', flagged: question_id === 20, time_ms: 3_000, eliminations: [],
+    })));
+    const view = open('?returnTo=%2Fpractice%2Fexams%2Fattempts');
+    expect(await screen.findByTestId('reader')).toHaveTextContent('Q20 picked A');
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Pick B' })));
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Save and leave review' })));
+    expect(saved.navigate).toHaveBeenCalledWith('/rc/results/assigned-child?returnTo=%2Fpractice%2Fexams%2Fattempts', { replace: true });
+    const expected = [10, 20, 30, 40, 50].map(questionId => expect.objectContaining({
+      questionId, letter: questionId === 20 ? 'B' : 'A',
+    }));
+    expect(saved.saveSelfChosen).toHaveBeenLastCalledWith('sitting-1', expected, 'save');
+    view.unmount();
+    saved.seal.review = { sittingId: 'sitting-1', answers: saved.saveSelfChosen.mock.lastCall![1], completedAt: null };
+    open();
+    expect(await screen.findByTestId('reader')).toHaveTextContent('Q20 picked B');
+    fireEvent.click(screen.getByRole('button', { name: 'Finish blind review' }));
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Finish' })));
+    expect(saved.saveSelfChosen).toHaveBeenLastCalledWith('sitting-1', expected, 'complete');
+  });
+
+  it('refuses an ineligible sitting', async () => {
     saved.seal = { assigned: false, review: null };
     open();
-    expect(await screen.findByRole('alert')).toHaveTextContent('Blind review here is for assigned sections.');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Blind review is unavailable for this section.');
   });
 });

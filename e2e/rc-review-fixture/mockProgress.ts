@@ -1,4 +1,5 @@
 import { attempts, session } from './data';
+import { selfChosen, fixtureSession, timedAttempts } from './selfChosen';
 import { fixtureRun, trainingFixtureSessionId } from './fixtureIdentity';
 const training = new URLSearchParams(location.search).get('fixture') === 'training';
 const attemptKey = training ? `rc-fixture-training-attempts:${fixtureRun}` : 'rc-fixture-review-attempts';
@@ -8,12 +9,15 @@ const read = () => {
   try { return JSON.parse(localStorage.getItem(sessionKey) || 'null') ?? initial(); } catch { return initial(); }
 };
 const fail = () => { if (new URLSearchParams(location.search).has('fail')) throw new Error('Fixture save failed. Your answer has not reached the account.'); };
-export const getSession = async () => read();
+export const getSession = async () => selfChosen ? fixtureSession() : read();
 export const listSessions = async () => [read()];
 export const getQuestionHistory = async () => new Map();
 export const getRcHistorySnapshot = async () => ({ history: new Map(), displayHistory: new Map(), hasHiddenGradedResults: false });
 export const abandonSession = async () => { fail(); };
-export const getSessionAttempts = async () => [...(training ? [] : attempts), ...JSON.parse(localStorage.getItem(attemptKey) || '[]')];
+export const getSessionAttempts = async () => selfChosen ? timedAttempts() : [...(training ? [] : attempts), ...JSON.parse(localStorage.getItem(attemptKey) || '[]')];
+export const getSessionReviewActivity = async () => timedAttempts().map(a => ({
+  question_id: a.questionId, selected: a.selected, time_ms: a.timeMs, flagged: a.flagged, eliminations: a.eliminations,
+}));
 export const revealSessionResults = async () => {
   fail(); const value = read(); value.config.resultsRevealedAt = new Date().toISOString();
   localStorage.setItem(sessionKey, JSON.stringify(value)); return value;

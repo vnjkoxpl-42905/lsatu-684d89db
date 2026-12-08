@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { useLocation, useNavigate, useNavigationType, useParams, useSearchParams } from 'react-router-dom';
+import { Navigate, useLocation, useNavigate, useNavigationType, useParams, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { studentAssignmentsQueryKey } from '@/hooks/useStudentAssignments';
 import { ScorePrediction } from '@/components/drill/ScorePrediction';
@@ -405,6 +405,10 @@ export default function TimedStandaloneSectionRunner({ controllerFactory = facto
         <Button variant="outline" onClick={() => navigate(returnRoute)}>{returnText}</Button>
       </div>
     </main>;
+  }
+  if (!error && !pending && !assignmentId && state?.snapshot.sitting.kind === 'rc' && state.snapshot.sitting.phase === 'complete') {
+    const href = controller?.reportHref(state);
+    if (href) return <Navigate to={href} replace />;
   }
   const checkingStart = pending?.operation === 'start' || Boolean(error && state?.snapshot.sitting.phase === 'ready');
   const canRetrySave = error && !pending && state?.snapshot.sitting.phase === 'running' && clock?.writer === 'active';
