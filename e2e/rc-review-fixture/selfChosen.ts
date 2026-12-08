@@ -3,6 +3,10 @@ import type { TimedSectionController, TimedSectionState } from '../../src/lib/ti
 
 export const sitting = '30000000-0000-4000-8000-000000000001';
 export const selfChosen = new URLSearchParams(location.search).get('fixture') === 'self-review';
+// `&expire=<ms>` starts the clock that close to running out, to test expiry.
+const expireParam = new URLSearchParams(location.search).get('expire');
+const expiresAfterMs = expireParam === null ? null : Number(expireParam);
+const openedAt = performance.now();
 let number = 0;
 export const sections = [5, 8, 8, 6].map((length, index) => ({
   ...passage, passageId: index + 1, setNumber: index + 1, title: `Synthetic passage ${index + 1}`,
@@ -31,7 +35,10 @@ export const timedAttempts = () => sections.flatMap(p => p.questions.map(q => {
 }));
 export const fixtureController = {
   load: async () => state, pending: () => null, rejection: () => null,
-  clock: () => ({ writer: state.snapshot.sitting.phase === 'complete' ? 'terminal' : 'active', remainingMs: 2100000, elapsedMs: 0 }),
+  clock: () => {
+    const elapsedMs = expiresAfterMs === null ? 0 : Math.max(0, 2100000 - expiresAfterMs + performance.now() - openedAt);
+    return { writer: state.snapshot.sitting.phase === 'complete' ? 'terminal' : 'active', remainingMs: Math.max(0, 2100000 - elapsedMs), elapsedMs };
+  },
   checkpoint: async (_state: TimedSectionState, currentIndex: number, answers: TimedSectionState['answers']) => {
     state = { ...state, currentIndex, answers }; return state;
   },

@@ -109,3 +109,23 @@ test('leaving blind review from passage 3 keeps its flag, cross-out, highlight a
   await expect(page.getByRole('button', { name: 'Cross out choice C', exact: true })).toBeVisible();
   await expect(page.locator('[data-rc-highlight]')).not.toHaveCount(0);
 });
+
+test('when time runs out the section closes itself, keeps blanks, and still offers blind review', async ({ page }) => {
+  await page.goto('/?fixture=self-review&expire=6000');
+  await page.getByRole('button', { name: 'Flag question', exact: true }).click();
+  await page.getByRole('button', { name: 'Choice B', exact: true }).click();
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
+  await page.getByRole('button', { name: 'Choice A', exact: true }).click();
+  // No Finish click: the clock ends the section.
+  await expect(page.getByRole('heading', { name: 'Section complete' })).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText('Timed score', { exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Blind review', exact: true }).click();
+  await expect(page.getByText('Synthetic question 1', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Choice A', exact: true }).click();
+  await page.getByRole('button', { name: 'Finish blind review', exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Finish', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'RC section results' })).toBeVisible();
+  await expect(page.locator('dd')).toHaveText(['1 / 27', '2 / 27', '1', '25']);
+  await page.getByRole('button', { name: 'Missed under time' }).click();
+  await expect(page.getByRole('status')).toHaveText('26 of 27 questions · missed under time');
+});
