@@ -58,6 +58,45 @@
 .drill-observatory-root .lr-builder button:disabled { opacity: .45; cursor: not-allowed; }
 .drill-observatory-root .lr-builder .uppercase,
 .lr-builder-panel .uppercase { text-transform: none; letter-spacing: 0; font-weight: 500; }
+/* Question type and difficulty: open choices, not popovers. */
+.lr-builder-field + .lr-builder-field { margin-top: 20px; padding-top: 20px; border-top: 1px solid #2c2c2e; }
+.lr-builder-field + .lr-builder-disclosure { margin-top: 12px; border-top: 1px solid #2c2c2e; }
+.lr-builder-field-head { display: flex; align-items: center; gap: 10px; min-height: 32px; margin-bottom: 12px; }
+.drill-observatory-root .lr-builder .lr-builder-field-head h3 { margin: 0; font-size: 14px; line-height: 1.4; font-weight: 600; }
+.drill-observatory-root .lr-builder .lr-builder-field-status { font-size: 13px; color: #9d9d99; }
+.drill-observatory-root .lr-builder .lr-builder-field-head button.lr-builder-field-clear:not(.lr-builder-disclosure) { min-height: 32px; margin-left: auto; padding: 0 10px; font-size: 13px; }
+.lr-builder-type-groups { display: grid; gap: 12px; }
+.lr-builder-type-group { display: grid; gap: 8px; min-width: 0; }
+.drill-observatory-root .lr-builder .lr-builder-type-group-label { margin: 0; font-size: 12px; line-height: 1.4; letter-spacing: .02em; color: #9d9d99; }
+.lr-builder-chips { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+.drill-observatory-root .lr-builder .lr-builder-chips button.lr-builder-chip:not(.lr-builder-disclosure) {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 12px;
+  border: 1px solid #454548; border-radius: 6px; background: transparent; color: #d6d6d1;
+  font-size: 14px; line-height: 1.2; white-space: nowrap; cursor: pointer;
+  transition: background-color 150ms cubic-bezier(.25,1,.5,1), border-color 150ms cubic-bezier(.25,1,.5,1), color 150ms cubic-bezier(.25,1,.5,1);
+}
+.drill-observatory-root .lr-builder .lr-builder-chips button.lr-builder-chip:not(.lr-builder-disclosure):hover { border-color: #77777a; color: #efefed; }
+.drill-observatory-root .lr-builder .lr-builder-chips button.lr-builder-chip:not(.lr-builder-disclosure)[aria-pressed=true] { border-color: #efefed; background: #efefed; color: #141416; font-weight: 500; }
+@container (min-width: 640px) {
+  .lr-builder-type-group { grid-template-columns: 152px minmax(0,1fr); align-items: start; }
+  .drill-observatory-root .lr-builder .lr-builder-type-group-label { padding-top: 8px; }
+}
+@media (pointer: coarse) {
+  .drill-observatory-root .lr-builder .lr-builder-chips button.lr-builder-chip:not(.lr-builder-disclosure) { min-height: 44px; }
+}
+
+/* "Your drill" stays in view while the question table scrolls. Neither
+   container scrolls on its own, but overflow other than visible/clip makes
+   each a scroll box, and sticky then pins to it instead of the page. */
+.drill-observatory-root:has(.lr-builder) { overflow: visible; }
+.drill-observatory-root .drill-observatory-launcher:has(.lr-builder) { overflow: clip; }
+
+/* Remaining popovers never open past the window edge. */
+[data-radix-popper-content-wrapper] > .lr-builder-panel[role=dialog] {
+  max-height: min(520px, calc(var(--radix-popover-content-available-height, 520px) - 8px));
+  overflow-y: auto;
+}
+
 .lr-builder-panel { max-width: calc(100vw - 32px); }
 .lr-builder-panel [role=checkbox] { min-height: 16px; }
 .lr-builder-panel label { line-height: 1.5; padding-block: 6px; }
