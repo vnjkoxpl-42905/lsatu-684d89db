@@ -5,6 +5,8 @@ create table public.self_chosen_rc_reviews_v1 (
   owner_id uuid not null,
   state text not null default 'pending' check (state in ('pending','draft','completed','skipped')),
   answers jsonb not null default '[]'::jsonb check (jsonb_typeof(answers) = 'array'),
+  -- Review aids only (flags, cross-outs, highlights, position); never scored.
+  workspace jsonb not null default '{}'::jsonb check (jsonb_typeof(workspace) = 'object'),
   completed_at timestamptz,
   -- Each accepted write advances revision and records the tab that made it,
   -- so a stale tab cannot silently overwrite a newer save.
@@ -37,7 +39,8 @@ create trigger open_self_chosen_rc_review_v1 after update of phase on public.tim
   execute function public.open_self_chosen_rc_review_v1();
 --> statement-breakpoint
 create function public.save_self_chosen_rc_review_v1(
-  p_sitting_id uuid, p_answers jsonb, p_action text, p_expected_revision integer, p_writer uuid)
+  p_sitting_id uuid, p_answers jsonb, p_action text, p_expected_revision integer, p_writer uuid,
+  p_workspace jsonb default '{}'::jsonb)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
   review public.self_chosen_rc_reviews_v1%rowtype;
@@ -49,6 +52,9 @@ begin
   if not found then raise exception 'Review unavailable'; end if;
   if p_action is null or p_action not in ('save','complete','skip') or jsonb_typeof(p_answers) is distinct from 'array'
     or p_expected_revision is null or p_writer is null
+    or jsonb_typeof(p_workspace) is distinct from 'object'
+    or (p_workspace - 'position' - 'questions' - 'marks') <> '{}'::jsonb
+    or octet_length(p_workspace::text) > 65536
     then raise exception 'Invalid review'; end if;
   next_state := case p_action when 'save' then 'draft' when 'complete' then 'completed' else 'skipped' end;
   if review.state in ('completed','skipped') then
@@ -82,12 +88,13 @@ begin
     ) or exists (select 1 from jsonb_array_elements(p_answers) e group by e->>'questionId' having count(*) > 1)
     then raise exception 'Invalid review answers'; end if;
   update public.self_chosen_rc_reviews_v1 set state = next_state, answers = p_answers,
+    workspace = case when next_state = 'draft' then p_workspace else '{}'::jsonb end,
     completed_at = case when next_state in ('completed','skipped') then now() end,
     revision = review.revision + 1, last_writer = p_writer
     where sitting_id = p_sitting_id returning * into review;
   return jsonb_build_object('review', to_jsonb(review));
 end $$;
 --> statement-breakpoint
-revoke all on function public.save_self_chosen_rc_review_v1(uuid,jsonb,text,integer,uuid) from public, anon, authenticated;
+revoke all on function public.save_self_chosen_rc_review_v1(uuid,jsonb,text,integer,uuid,jsonb) from public, anon, authenticated;
 --> statement-breakpoint
-grant execute on function public.save_self_chosen_rc_review_v1(uuid,jsonb,text,integer,uuid) to authenticated;
+grant execute on function public.save_self_chosen_rc_review_v1(uuid,jsonb,text,integer,uuid,jsonb) to authenticated;

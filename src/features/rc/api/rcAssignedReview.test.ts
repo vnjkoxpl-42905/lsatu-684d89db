@@ -35,7 +35,7 @@ describe('assigned RC blind review API', () => {
     rpc.mockResolvedValue({ data: { review: { sitting_id: 's', answers: [{ questionId: 1, letter: 'B' }], completed_at: null, state: 'draft', revision: 4 } }, error: null });
     await expect(saveSelfChosenRcReview('s', [{ questionId: 1, letter: 'B' }], 'save', 3, 'tab-1')).resolves.toMatchObject({ revision: 4 });
     expect(rpc).toHaveBeenCalledWith('save_self_chosen_rc_review_v1', {
-      p_sitting_id: 's', p_answers: [{ questionId: 1, letter: 'B' }], p_action: 'save', p_expected_revision: 3, p_writer: 'tab-1',
+      p_sitting_id: 's', p_answers: [{ questionId: 1, letter: 'B' }], p_action: 'save', p_expected_revision: 3, p_writer: 'tab-1', p_workspace: {},
     });
     rpc.mockResolvedValue({ data: { review: { sitting_id: 's', answers: [], completed_at: null, state: 'draft' } }, error: null });
     await expect(saveSelfChosenRcReview('s', [], 'save', 3, 'tab-1')).rejects.toThrow('could not be verified');

@@ -19,6 +19,7 @@ import {
 } from '../api/rcAssignedReview';
 import { loadPassages } from '../lib/rcBank';
 import { buildItems, type RcSessionItem } from '../lib/rcSession';
+import { buildReviewWorkspace, readReviewWorkspace } from '../lib/rcReviewWorkspace';
 import type { RcHighlight, RcHighlightColor } from '../lib/rcTypes';
 
 type ReviewAnswer = TimedChildAnswer;
@@ -63,6 +64,9 @@ function RcBlindReviewReader({ owner, sessionId, onReload }: { owner: string; se
   const [confirming, setConfirming] = React.useState(false);
   const [finishing, setFinishing] = React.useState(false);
   const [marks, setMarks] = React.useState<Record<number, RcHighlight[]>>({});
+  /** Latest marks and question index, read when a save is queued. */
+  const marksRef = React.useRef(marks);
+  const positionRef = React.useRef(0);
   const [scrollTops, setScrollTops] = React.useState<Record<number, number>>({});
   const [marker, setMarker] = React.useState<HighlightMode>('none');
   const [color, setColor] = React.useState<RcHighlightColor>('yellow');
@@ -105,6 +109,14 @@ function RcBlindReviewReader({ owner, sessionId, onReload }: { owner: string; se
         for (const saved of seal.review?.answers ?? []) restored[saved.questionId] = {
           ...blank(), ...restored[saved.questionId], selected: saved.letter, timeMs: saved.timeMs ?? 0,
         };
+        // A saved draft's flags and cross-outs replace the timed ones it started from.
+        const workspace = seal.selfChosen ? readReviewWorkspace(seal.review?.workspace, built) : null;
+        if (workspace) for (const { question } of built) {
+          const answer = restored[question.questionId] ?? blank();
+          const aid = workspace.aids.get(question.questionId);
+          restored[question.questionId] = { ...answer, flagged: aid?.flagged ?? false,
+            eliminations: (aid?.eliminations ?? []).filter(letter => letter !== answer.selected) };
+        }
         if (cancelled) return;
         const activityById = new Map(activity.map((row) => [row.question_id, row] as const));
         const questions = built.flatMap((item, position) => {
@@ -127,7 +139,9 @@ function RcBlindReviewReader({ owner, sessionId, onReload }: { owner: string; se
         setSelfChosen(!!seal.selfChosen);
         revision.current = seal.revision ?? 0;
         setRecommendations(recommended);
-        setIndex(Math.max(0, built.findIndex((item) => String(item.question.questionId) === recommended[0]?.qid)));
+        const start = workspace?.position ?? Math.max(0, built.findIndex((item) => String(item.question.questionId) === recommended[0]?.qid));
+        positionRef.current = start; setIndex(start);
+        marksRef.current = workspace?.marks ?? {}; setMarks(marksRef.current);
         setSkipToRecommended(true);
         answersRef.current = restored;
         setAnswers(restored); setItems(built); setSittingId(sitting);
@@ -152,7 +166,8 @@ function RcBlindReviewReader({ owner, sessionId, onReload }: { owner: string; se
   const save = async (id: string, complete: boolean) => {
     const payload = reviewPayload(items, answersRef.current);
     if (!selfChosen) return saveAssignedRcReview(id, payload, complete);
-    const review = await saveSelfChosenRcReview(id, payload, complete ? 'complete' : 'save', revision.current, writer.current);
+    const workspace = complete ? {} : buildReviewWorkspace(items, answersRef.current, marksRef.current, positionRef.current);
+    const review = await saveSelfChosenRcReview(id, payload, complete ? 'complete' : 'save', revision.current, writer.current, workspace);
     revision.current = review?.revision ?? revision.current;
     return review;
   };
@@ -174,7 +189,10 @@ function RcBlindReviewReader({ owner, sessionId, onReload }: { owner: string; se
     });
   };
 
-  const go = (next: number) => { if (next < 0 || next >= items.length || next === index) return; accrueAndSave(); setIndex(next); };
+  const go = (next: number) => {
+    if (next < 0 || next >= items.length || next === index) return;
+    positionRef.current = next; accrueAndSave(); setIndex(next);
+  };
 
   const finish = async (later = false) => {
     if (!sittingId || finishing || conflict) return;
@@ -225,14 +243,24 @@ function RcBlindReviewReader({ owner, sessionId, onReload }: { owner: string; se
       </label>
     </header>
     <RcTimedReader item={item} answer={current} reviewReason={reasons.get(String(item.question.questionId))} blocked={finishing || !!conflict} fontScale={1} find="" marker={marker} color={color} onColorChange={setColor}
-      passageOnly={false} marks={marks[passageId] ?? []} onMarksChange={next => setMarks(previous => ({ ...previous, [passageId]: next }))}
+      passageOnly={false} marks={marks[passageId] ?? []} onMarksChange={next => {
+        if (conflict) return;
+        marksRef.current = { ...marksRef.current, [passageId]: next }; setMarks(marksRef.current);
+        if (selfChosen) accrueAndSave();
+      }}
       scrollTop={scrollTops[passageId] ?? 0} onScrollTop={top => setScrollTops(previous => ({ ...previous, [passageId]: top }))}
       onSelect={(letter: TimedLetter) => {
         update(answer => ({ ...answer, selected: letter, switchCount: answer.selected && answer.selected !== letter ? answer.switchCount + 1 : answer.switchCount }));
         if (selfChosen) accrueAndSave();
       }}
-      onToggleElimination={(letter: TimedLetter) => update(answer => ({ ...answer, eliminations: answer.eliminations.includes(letter) ? answer.eliminations.filter(value => value !== letter) : [...answer.eliminations, letter] }))}
-      onToggleFlag={() => update(answer => ({ ...answer, flagged: !answer.flagged }))} />
+      onToggleElimination={(letter: TimedLetter) => {
+        update(answer => ({ ...answer, eliminations: answer.eliminations.includes(letter) ? answer.eliminations.filter(value => value !== letter) : [...answer.eliminations, letter] }));
+        if (selfChosen) accrueAndSave();
+      }}
+      onToggleFlag={() => {
+        update(answer => ({ ...answer, flagged: !answer.flagged }));
+        if (selfChosen) accrueAndSave();
+      }} />
     {conflict && <div role="alert" className="flex flex-wrap items-center gap-3 border-t bg-amber-50 px-4 py-2 text-sm">
       <span>{conflict.message}</span>
       {conflict.kind === 'finished'

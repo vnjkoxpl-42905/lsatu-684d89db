@@ -24,10 +24,16 @@ vi.mock('../lib/rcBank', () => ({ loadPassages: async () => [{ passageId: 1188, 
     choices: [{ letter: 'A', text: 'a' }, { letter: 'B', text: 'b' }] })) }] }));
 // The real reader is covered by its own tests; this stand-in exposes what the page passes it.
 vi.mock('@/components/timed/RcTimedReader', () => ({
-  RcTimedReader: (props: { item: { question: { questionId: number } }; answer: { selected: string | null }; reviewReason?: string; onSelect(letter: string): void }) =>
+  RcTimedReader: (props: { item: { question: { questionId: number } }; answer: { selected: string | null; flagged: boolean; eliminations: string[] };
+    reviewReason?: string; marks: unknown[]; onSelect(letter: string): void; onToggleFlag(): void; onToggleElimination(letter: string): void;
+    onMarksChange(next: unknown[]): void }) =>
     <div data-testid="reader">Q{props.item.question.questionId} picked {props.answer.selected ?? 'none'}
       {props.reviewReason && <p>{props.reviewReason}</p>}
-      <button onClick={() => props.onSelect('B')}>Pick B</button></div>,
+      <span data-testid="aids">{props.answer.flagged ? 'flagged' : 'unflagged'} · crossed {props.answer.eliminations.join('') || 'none'} · marks {props.marks.length}</span>
+      <button onClick={() => props.onSelect('B')}>Pick B</button>
+      <button onClick={() => props.onToggleFlag()}>Toggle flag</button>
+      <button onClick={() => props.onToggleElimination('B')}>Cross B</button>
+      <button onClick={() => props.onMarksChange([...props.marks, { target: 'passage', start: 0, end: 5, color: 'pink' }])}>Mark</button></div>,
 }));
 import RcAssignedBlindReview from './RcAssignedBlindReview';
 import { RcReviewConflictError } from '../api/rcAssignedReview';
@@ -175,7 +181,7 @@ describe('assigned RC blind review page (B7)', () => {
     open();
     expect(await screen.findByTestId('reader')).toHaveTextContent('picked A');
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Pick B' })));
-    expect(saved.saveSelfChosen).toHaveBeenCalledWith('sitting-1', expect.any(Array), 'save', 2, expect.any(String));
+    expect(saved.saveSelfChosen).toHaveBeenCalledWith('sitting-1', expect.any(Array), 'save', 2, expect.any(String), expect.any(Object));
     expect(await screen.findByRole('alert')).toHaveTextContent('You changed this review in another tab or window.');
     expect(screen.queryByRole('button', { name: 'Try saving again' })).toBeNull();
     const calls = saved.saveSelfChosen.mock.calls.length;
@@ -190,7 +196,7 @@ describe('assigned RC blind review page (B7)', () => {
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Reload review' })));
     await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Pick B' })));
-    expect(saved.saveSelfChosen).toHaveBeenLastCalledWith('sitting-1', expect.any(Array), 'save', 3, expect.any(String));
+    expect(saved.saveSelfChosen).toHaveBeenLastCalledWith('sitting-1', expect.any(Array), 'save', 3, expect.any(String), expect.any(Object));
   });
 
   it('sends a stale tab to the results when another tab finished the review', async () => {
@@ -206,6 +212,37 @@ describe('assigned RC blind review page (B7)', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('You finished this review in another tab or window.');
     fireEvent.click(screen.getByRole('button', { name: 'Open results' }));
     expect(saved.navigate).toHaveBeenCalledWith('/rc/results/assigned-child', { replace: true });
+  });
+
+  it('saves flags, cross-outs, highlights and position, and restores them on return', async () => {
+    saved.seal = { assigned: false, selfChosen: true, revision: 0, review: null };
+    saved.activity.mockResolvedValue([10, 20, 30, 40, 50].map(question_id => ({
+      question_id, selected: 'A', flagged: question_id === 10, time_ms: 3_000, eliminations: question_id === 10 ? ['C'] : [],
+    })));
+    saved.saveSelfChosen.mockImplementation(async (_s: string, answers: unknown) => ({ sittingId: 'sitting-1', answers, completedAt: null, revision: 1 }));
+    const view = open();
+    await screen.findByTestId('reader');
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: /^(Question )?4(\D|$)/ })));
+    expect(screen.getByTestId('reader')).toHaveTextContent('Q40 picked A');
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Toggle flag' })));
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Cross B' })));
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Mark' })));
+    const workspace = saved.saveSelfChosen.mock.lastCall![5];
+    expect(workspace).toEqual({
+      position: 3,
+      questions: { 10: { flagged: true, eliminations: ['C'] }, 40: { flagged: true, eliminations: ['B'] } },
+      marks: { 1188: [{ target: 'passage', start: 0, end: 5, color: 'pink' }] },
+    });
+    view.unmount();
+    // Reopen from the saved draft: Q10's timed flag was later removed in review.
+    saved.seal = { assigned: false, selfChosen: true, revision: 1, review: { sittingId: 'sitting-1', completedAt: null, revision: 1,
+      answers: [10, 20, 30, 40, 50].map(questionId => ({ questionId, letter: 'A' as const })),
+      workspace: { ...workspace, questions: { 40: { flagged: true, eliminations: ['B'] } } } } };
+    open();
+    expect(await screen.findByTestId('reader')).toHaveTextContent('Q40 picked A');
+    expect(screen.getByTestId('aids')).toHaveTextContent('flagged · crossed B · marks 1');
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: /^(Question )?1(\D|$)/ })));
+    expect(screen.getByTestId('aids')).toHaveTextContent('unflagged · crossed none · marks 1');
   });
 
   it('sends a finished review straight to the results', async () => {
@@ -227,14 +264,14 @@ describe('assigned RC blind review page (B7)', () => {
     const expected = [10, 20, 30, 40, 50].map(questionId => expect.objectContaining({
       questionId, letter: questionId === 20 ? 'B' : 'A',
     }));
-    expect(saved.saveSelfChosen).toHaveBeenLastCalledWith('sitting-1', expected, 'save', 0, expect.any(String));
+    expect(saved.saveSelfChosen).toHaveBeenLastCalledWith('sitting-1', expected, 'save', 0, expect.any(String), expect.any(Object));
     view.unmount();
     saved.seal.review = { sittingId: 'sitting-1', answers: saved.saveSelfChosen.mock.lastCall![1], completedAt: null };
     open();
     expect(await screen.findByTestId('reader')).toHaveTextContent('Q20 picked B');
     fireEvent.click(screen.getByRole('button', { name: 'Finish blind review' }));
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Finish' })));
-    expect(saved.saveSelfChosen).toHaveBeenLastCalledWith('sitting-1', expected, 'complete', 0, expect.any(String));
+    expect(saved.saveSelfChosen).toHaveBeenLastCalledWith('sitting-1', expected, 'complete', 0, expect.any(String), {});
   });
 
   it('refuses an ineligible sitting', async () => {

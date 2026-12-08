@@ -53,3 +53,43 @@ test('finish four RC passages and revise only the flagged answer', async ({ page
     }
   }
 });
+
+test('leaving blind review from passage 3 keeps its flag, cross-out, highlight and place', async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.goto('/?fixture=self-review');
+  for (let n = 1; n <= 27; n++) {
+    await expect(page.getByText(`Synthetic question ${n}`, { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Choice A', exact: true }).click();
+    if (n < 27) await page.getByRole('button', { name: 'Next', exact: true }).click();
+  }
+  await page.getByRole('button', { name: 'Finish section', exact: true }).click();
+  await page.getByRole('button', { name: 'Confirm finish' }).click();
+  await page.getByRole('button', { name: 'Blind review', exact: true }).click();
+  const questions = page.getByRole('navigation', { name: 'Review questions' });
+  await questions.getByRole('button').nth(13).click();
+  await expect(page.getByText('Synthetic question 14', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Flag question', exact: true }).click();
+  await page.getByRole('button', { name: 'Cross out choice C', exact: true }).click();
+  await page.getByLabel('Marker').selectOption('yellow');
+  const line = page.locator('p').filter({ hasText: 'A claim needs evidence' }).first();
+  const box = (await line.boundingBox())!;
+  await page.mouse.move(box.x + 5, box.y + 5);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 200, box.y + 5);
+  await page.mouse.up();
+  await expect(page.locator('[data-rc-highlight]')).not.toHaveCount(0);
+  await page.getByRole('button', { name: 'Save and leave review' }).click();
+  await expect(page.getByRole('heading', { name: 'Section complete' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Blind review', exact: true }).click();
+  await expect(page.getByText('Synthetic question 14', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Remove flag', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Restore choice C', exact: true })).toBeVisible();
+  await expect(page.locator('[data-rc-highlight]')).not.toHaveCount(0);
+  // Another question in the same passage shows the passage highlight but not Q14's aids.
+  await questions.getByRole('button').nth(14).click();
+  await expect(page.getByText('Synthetic question 15', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Flag question', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Cross out choice C', exact: true })).toBeVisible();
+  await expect(page.locator('[data-rc-highlight]')).not.toHaveCount(0);
+});

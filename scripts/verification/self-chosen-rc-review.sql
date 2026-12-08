@@ -99,6 +99,26 @@ begin
     raise exception 'missing revision accepted';
   exception when raise_exception then if sqlerrm <> 'Invalid review' then raise; end if; end;
   assert (select answers from public.self_chosen_rc_reviews_v1 where sitting_id = sid) = '[{"questionId":1,"letter":"B"}]'::jsonb, 'tab B answers kept';
+  -- Review aids ride along with a draft and are checked for shape and size.
+  perform public.save_self_chosen_rc_review_v1(sid, '[{"questionId":1,"letter":"B"}]', 'save', 3, tab_b,
+    '{"position":1,"questions":{"2":{"flagged":true,"eliminations":["A"]}},"marks":{"9":[{"target":"passage","start":0,"end":4,"color":"pink"}]}}');
+  assert (select workspace->'questions'->'2'->>'flagged' from public.self_chosen_rc_reviews_v1 where sitting_id = sid) = 'true', 'aids saved';
+  begin
+    perform public.save_self_chosen_rc_review_v1(sid, '[]', 'save', 4, tab_b, '{"score":27}');
+    raise exception 'unknown workspace key accepted';
+  exception when raise_exception then if sqlerrm <> 'Invalid review' then raise; end if; end;
+  begin
+    perform public.save_self_chosen_rc_review_v1(sid, '[]', 'save', 4, tab_b,
+      jsonb_build_object('marks', jsonb_build_object('9', (select jsonb_agg(jsonb_build_object('target','passage','start',n,'end',n+1,'color','pink')) from generate_series(1,2000) n))));
+    raise exception 'oversized workspace accepted';
+  exception when raise_exception then if sqlerrm <> 'Invalid review' then raise; end if; end;
+  begin
+    perform public.save_self_chosen_rc_review_v1(sid, '[]', 'save', 4, tab_b, '[]');
+    raise exception 'array workspace accepted';
+  exception when raise_exception then if sqlerrm <> 'Invalid review' then raise; end if; end;
+  -- Finishing clears the aids; the answers are what the report reads.
+  perform public.save_self_chosen_rc_review_v1(sid, '[{"questionId":1,"letter":"B"}]', 'complete', 4, tab_b);
+  assert (select workspace from public.self_chosen_rc_reviews_v1 where sitting_id = sid) = '{}'::jsonb, 'aids cleared on finish';
 end $$;
 reset role;
 do $$ begin
