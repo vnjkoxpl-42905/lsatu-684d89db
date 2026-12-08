@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { useFirstAnswerProgress } from '@/hooks/useFirstAnswerProgress';
 import { useDossier } from './StudentDossier';
 import { selectDossierReviewEvidence } from './dossierReviewEvidence';
+import TeacherPracticeHistory from '@/components/teacher/TeacherPracticeHistory';
 import TeacherReviewSelections from '@/components/review/TeacherReviewSelections';
 import { StudentIdentityUnavailableError } from '@/lib/studentAccountScope';
 
@@ -16,17 +17,20 @@ export default function DossierReview() {
   const missing = ledger?.coverage.missingSources ?? [];
 
   return (
-    <div className="space-y-4 p-5">
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h2 className="text-lg font-semibold text-black">Saved answer review</h2>
-          <p className="mt-1 max-w-2xl text-xs leading-relaxed text-black/55">
-            {studentName || 'This student'}'s questions missed on the first saved, graded answer. Reattempts do not remove a miss. This view is evidence for teaching, not a scored practice session.
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Link to="../work" className="inline-flex min-h-11 items-center border border-black/15 px-3 py-2 text-xs font-semibold text-black/70 hover:bg-white/30">Open work</Link>
-          <Link to="../notes" className="inline-flex min-h-11 items-center border border-black/15 px-3 py-2 text-xs font-semibold text-black/70 hover:bg-white/30">Post recap</Link>
+    <div className="space-y-6 p-4 sm:p-5">
+      <TeacherPracticeHistory studentId={studentId} />
+      <header className="border-t border-black/10 pt-5" aria-labelledby="saved-answers-heading">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 id="saved-answers-heading" className="text-lg font-semibold text-black">Saved answer review</h2>
+            <p className="mt-1 max-w-2xl text-xs leading-relaxed text-black/55">
+              {studentName || 'This student'}’s first-answer misses across practice.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Link to="../work" className="inline-flex min-h-11 items-center border border-black/15 px-3 py-2 text-xs font-semibold text-black/70 hover:bg-white/30">Open work</Link>
+            <Link to="../notes" className="inline-flex min-h-11 items-center border border-black/15 px-3 py-2 text-xs font-semibold text-black/70 hover:bg-white/30">Post recap</Link>
+          </div>
         </div>
       </header>
 

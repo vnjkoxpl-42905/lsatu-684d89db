@@ -117,6 +117,15 @@ export async function fetchSectionHistoryByClass(
   return fetchSectionHistoryBy('class_id', classId);
 }
 
+/** Released, scored standalone sections for the teacher's sitting history. */
+export async function fetchTeacherStandaloneSectionHistory(classId: string): Promise<SectionHistoryRow[]> {
+  const rows = await readReleasedSectionRows<Record<string, any> & { id: string }>(
+    { column: 'class_id', value: classId, order: 'completed_at', standalone: true },
+    '*',
+  );
+  return mergeReviewRecords(rows.map(toHistoryRow));
+}
+
 /** Load one completed section for its owning account, including saved question outcomes. */
 export async function fetchOwnedSectionHistoryItem(
   userId: string,
