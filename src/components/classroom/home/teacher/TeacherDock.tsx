@@ -184,7 +184,7 @@ export function TeacherDock({
             <li className="obs-ptext">No unread conversations.</li>
           )}
         </ul>
-        <button className="obs-plink" onClick={() => go("/teacher/inbox")}>
+        <button className="obs-plink" onClick={() => go("/inbox")}>
           Open inbox
         </button>
       </>

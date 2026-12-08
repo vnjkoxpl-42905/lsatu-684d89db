@@ -70,7 +70,7 @@ const READY: TeacherHomeModel = {
         timeLabel: "1:40 pm",
         receivedAt: "2026-10-22T13:40:00",
         hasAttachments: false,
-        route: "/teacher/inbox/platform:c1",
+        route: "/inbox/c1",
       },
       {
         id: "c2",
@@ -80,7 +80,7 @@ const READY: TeacherHomeModel = {
         timeLabel: "Yesterday",
         receivedAt: "2026-10-21T09:00:00",
         hasAttachments: true,
-        route: "/teacher/inbox/platform:c2",
+        route: "/inbox/c2",
       },
     ],
   },
@@ -237,7 +237,7 @@ describe("TeacherHomeView", () => {
     const list = screen.getByRole("list", { name: "Unread message previews" });
     expect(within(list).getAllByRole("listitem")).toHaveLength(2);
     fireEvent.click(within(list).getByRole("button", { name: /Celia/ }));
-    expect(onOpen).toHaveBeenCalledWith("/teacher/inbox/platform:c1");
+    expect(onOpen).toHaveBeenCalledWith("/inbox/c1");
     expect(screen.queryByText(/needs reply/i)).toBeNull();
   });
   it("keeps legacy provider setup out of the private task board", () => {
@@ -471,7 +471,7 @@ describe("teacherHomeModel", () => {
       name: "Celia",
       snippet: "Can we move Friday?",
       timeLabel: "1:40 pm",
-      route: "/teacher/inbox/platform:c1",
+      route: "/inbox/c1",
     });
   });
 

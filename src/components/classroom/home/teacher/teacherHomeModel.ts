@@ -192,8 +192,8 @@ export function buildUnreadThreads(
         timeLabel: threadTimeLabel(receivedAt, now),
         receivedAt,
         hasAttachments: thread.hasAttachments,
-        // The teacher inbox room keys platform threads as `platform:<id>`.
-        route: `/teacher/inbox/platform:${thread.id}`,
+        // Messages open in the classroom inbox, not Teacher Workspace.
+        route: `/inbox/${thread.id}`,
       };
     })
     .sort(

@@ -11,7 +11,7 @@ const unread = [
   {
     id: "t1", name: "Celia Moreno", initial: "C", snippet: "Can we move Friday to 5?",
     timeLabel: "9:12 am", receivedAt: "2026-11-18T09:12:00", hasAttachments: false,
-    route: "/teacher/inbox/platform:t1",
+    route: "/inbox/t1",
   },
 ];
 
@@ -112,7 +112,7 @@ describe("MessageFaces", () => {
     render(<MessageFaces unread={{ state: "ready", total: 1, rows: unread }} onOpen={onOpen} />);
     const list = screen.getByRole("list", { name: "Unread message previews" });
     fireEvent.click(within(list).getByRole("button", { name: /Celia Moreno.*Can we move Friday to 5\?.*9:12 am/ }));
-    expect(onOpen).toHaveBeenCalledWith("/teacher/inbox/platform:t1");
+    expect(onOpen).toHaveBeenCalledWith("/inbox/t1");
   });
 
   it("never shows an empty inbox while loading or failed", () => {
