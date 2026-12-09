@@ -257,7 +257,7 @@ export default function RcResults() {
       <main className="mx-auto max-w-2xl space-y-4 p-8 pt-16 text-center">
         <h1 className="text-2xl font-semibold">Section complete</h1>
         <p className="text-muted-foreground">
-          Blind review comes first. Answer each question again, untimed. Your score and the credited answers open when you finish.
+          Blind review comes first. Answer the questions again, untimed. Any you leave alone keep their timed answer. Your score and the credited answers open when you finish.
         </p>
         <div className="flex flex-wrap justify-center gap-3">
           <Button onClick={() => navigate(`/rc/blind-review/${encodeURIComponent(session.id)}`)}>Blind review</Button>
@@ -273,10 +273,16 @@ export default function RcResults() {
   }
 
   const total = items.length;
-  // Blind review graded here, against the same answer key the report shows; a question left blank in review is not right.
-  const assignedReviewRight = assignedReview
-    ? items.filter((i) => assignedReview.answers.some((a) => a.questionId === i.question.questionId && a.letter === i.question.correctAnswer)).length
-    : 0;
+  // A question left alone in blind review keeps its timed result, with the
+  // saved verdict rather than a fresh grade. The rest are graded against the
+  // same answer key the report shows.
+  const reviewedLetters = new Map((assignedReview?.answers ?? [])
+    .filter((a) => items.some((i) => i.question.questionId === a.questionId))
+    .map((a) => [a.questionId, a.letter] as const));
+  const assignedReviewRight = items.filter((i) => {
+    const letter = reviewedLetters.get(i.question.questionId);
+    return letter === undefined ? firstAttempts.get(i.question.questionId)?.isCorrect === true : letter === i.question.correctAnswer;
+  }).length;
   const correct = items.filter(
     (i) => firstAttempts.get(i.question.questionId)?.isCorrect === true,
   ).length;
@@ -413,7 +419,7 @@ export default function RcResults() {
           }) && <p role="status" className="mb-4 rounded border p-3 text-sm">A saved response has a recorded score that differs from the corrected answer key. This report preserves the recorded score and shows the current credited answer. Your saved answers and timing have not changed.</p>}
           {assignedReview?.completedAt && (
             <p role="status" className="mb-4 text-center text-sm">
-              Blind review: {assignedReviewRight} of {total} right, against {correct} under the clock.
+              Blind review: {assignedReviewRight} of {total} right, against {correct} under the clock. You answered {reviewedLetters.size} of {total} again.
             </p>
           )}
           <div className="mb-8 flex items-center justify-center gap-12">
