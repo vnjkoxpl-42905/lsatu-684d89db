@@ -18,6 +18,7 @@ import {
   sectionHistoryToWalkSession,
 } from '@/components/section-report/sectionWalkAdapter';
 import SectionReviewWalk from '@/components/drill/SectionReviewWalk';
+import { LeaveBlindReviewDialog } from '@/components/drill/LeaveBlindReviewDialog';
 import { EnhancedBlindReview } from '@/components/drill/EnhancedBlindReview';
 import { recommend } from '@/lib/blindReviewRecommendations';
 import { sectionReleaseState } from '@/lib/sectionRelease';
@@ -70,6 +71,7 @@ function SectionReportSession({ historyId, userId }: { historyId?: string; userI
   const [pendingBrResults, setPendingBrResults] = React.useState<BlindReviewResult[] | null>(null);
   const [brSaveError, setBrSaveError] = React.useState<string | null>(null);
   const [brSaving, setBrSaving] = React.useState(false);
+  const [confirmDiscard, setConfirmDiscard] = React.useState(false);
   const startingOver = React.useRef(false);
   const location = useLocation();
   const [checkingBr, setCheckingBr] = React.useState(false);
@@ -247,16 +249,18 @@ function SectionReportSession({ historyId, userId }: { historyId?: string; userI
             <Button
               variant="outline"
               disabled={brSaving}
-              onClick={() => {
-                setPendingBrResults(null);
-                setBrSaveError(null);
-                setBrContext(null);
-              }}
+              onClick={() => setConfirmDiscard(true)}
             >
               Cancel
             </Button>
           </div>
         </Card>
+        <LeaveBlindReviewDialog open={confirmDiscard} keepHint="Try saving again to keep them." onStay={() => setConfirmDiscard(false)} onLeave={() => {
+          setConfirmDiscard(false);
+          setPendingBrResults(null);
+          setBrSaveError(null);
+          setBrContext(null);
+        }} />
       </div>
     );
   }
@@ -280,6 +284,7 @@ function SectionReportSession({ historyId, userId }: { historyId?: string; userI
         // no row here, so it opens with none.
         sittingMarks={brContext.row?.questions ?? null}
         recommendations={recommendations}
+        sealed={!row}
         onComplete={(results) => {
           void submitBlindReview(brContext, results);
         }}

@@ -52,8 +52,20 @@ describe('assigned RC results are sealed until blind review (B7)', () => {
     saved.seal = { assigned: true, review: { sittingId: 'sitting-1', answers: [{ questionId: 10, letter: 'A' }, { questionId: 20, letter: 'A' }], completedAt: '2026-11-29T01:00:00Z' } };
     open();
     expect((await screen.findAllByText('Score')).length).toBeGreaterThan(0);
-    expect(screen.getByText(/Blind review: 2 of 2 right, against 1 under the clock\./)).toBeInTheDocument();
+    expect(screen.getByText(/Blind review: 2 of 2 right, against 1 under the clock\. You answered 2 of 2 again\./)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Blind review' })).not.toBeInTheDocument();
+  });
+
+  it('keeps the timed result of a question left alone in blind review', async () => {
+    saved.seal = { assigned: true, review: { sittingId: 'sitting-1', answers: [{ questionId: 10, letter: 'A' }], completedAt: '2026-11-29T01:00:00Z' } };
+    open();
+    expect(await screen.findByText(/Blind review: 2 of 2 right, against 1 under the clock\. You answered 1 of 2 again\./)).toBeInTheDocument();
+  });
+
+  it('counts a right answer changed to a wrong one in blind review as wrong', async () => {
+    saved.seal = { assigned: true, review: { sittingId: 'sitting-1', answers: [{ questionId: 20, letter: 'B' }], completedAt: '2026-11-29T01:00:00Z' } };
+    open();
+    expect(await screen.findByText(/Blind review: 0 of 2 right, against 1 under the clock\./)).toBeInTheDocument();
   });
 
   it('leaves a manual section exactly as before', async () => {

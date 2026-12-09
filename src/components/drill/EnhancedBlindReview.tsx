@@ -6,9 +6,7 @@ import OfficialAnswerNavigator from '@/components/drill/official/OfficialAnswerN
 import { questionBank } from '@/lib/questionLoader';
 import { cn } from '@/lib/utils';
 import { QuestionTimer } from '@/lib/questionTimer';
-import { supabase } from '@/integrations/supabase/client';
-import { toast } from 'sonner';
-import { useAuth } from '@/contexts/AuthContext';
+import { LeaveBlindReviewDialog } from '@/components/drill/LeaveBlindReviewDialog';
 import type { DrillSession, BlindReviewResult } from '@/types/drill';
 import type { HighlightMode } from '@/lib/highlightUtils';
 import { useQuestionHighlights } from '@/hooks/useQuestionHighlights';
@@ -29,6 +27,8 @@ interface EnhancedBlindReviewProps {
    */
   sittingMarks?: ReadonlyArray<{ qid: string; flagged?: boolean; eliminations?: string[] }> | null;
   recommendations?: readonly BlindReviewRecommendation[];
+  /** The timed answers stay closed until this review is finished, so there is no Actual tab. */
+  sealed?: boolean;
   onComplete: (results: BlindReviewResult[]) => void;
   onBack: () => void;
 }
@@ -66,10 +66,10 @@ export function EnhancedBlindReview({
   reviewQids,
   sittingMarks,
   recommendations = [],
+  sealed = false,
   onComplete,
   onBack,
 }: EnhancedBlindReviewProps) {
-  const { user } = useAuth();
   // Read once: the sitting is finished, so its marks cannot change under us.
   const [sitting] = React.useState(() => readSittingMarks(session, sittingMarks));
   const recommendationByQid = new Map(recommendations.map(({ qid, reason }) => [qid, reason]));
@@ -118,6 +118,16 @@ export function EnhancedBlindReview({
 
   const currentAnswer = brAnswers.get(currentQid) || '';
   const currentRationale = brRationales.get(currentQid) || '';
+
+  const hasUnsavedWork = [...brAnswers.values()].some(Boolean) || [...brRationales.values()].some((text) => text.trim() !== '');
+  const [confirmLeave, setConfirmLeave] = React.useState(false);
+  React.useEffect(() => {
+    if (!hasUnsavedWork) return;
+    const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ''; };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [hasUnsavedWork]);
+  const leaveDialog = <LeaveBlindReviewDialog open={confirmLeave} onStay={() => setConfirmLeave(false)} onLeave={onBack} />;
 
   // Start timing when question changes
   React.useEffect(() => {
@@ -220,57 +230,13 @@ export function EnhancedBlindReview({
     setEliminatedAnswers(new Map(eliminatedAnswers.set(currentQid, newQidEliminated)));
   };
 
-  const handleToggleFlag = async () => {
-    if (!user || !currentQuestion) return;
-    
-    const isCurrentlyFlagged = flaggedQuestions.has(currentQid);
-    
-    // Check the returned { error } (supabase-js never throws on a DB failure)
-    // and only update local flag state after a confirmed write; toast on error.
-    try {
-      if (isCurrentlyFlagged) {
-        const { error } = await supabase
-          .from('flagged_questions')
-          .delete()
-          .eq('qid', currentQid)
-          .eq('user_id', user.id);
-        if (error) throw error;
-
-        setFlaggedQuestions(prev => {
-          const next = new Set(prev);
-          next.delete(currentQid);
-          return next;
-        });
-      } else {
-        // The flag list may already hold this question from another day; the
-        // table has no unique key, so look before adding a second row.
-        const { data: existing, error: lookupError } = await supabase
-          .from('flagged_questions')
-          .select('qid')
-          .eq('user_id', user.id)
-          .eq('qid', currentQid)
-          .limit(1);
-        if (lookupError) throw lookupError;
-        const { error } = (existing ?? []).length > 0 ? { error: null } : await supabase
-          .from('flagged_questions')
-          .insert({
-            qid: currentQid,
-            user_id: user.id,
-            pt: currentQuestion.pt,
-            section: currentQuestion.section,
-            qnum: currentQuestion.qnum,
-            qtype: currentQuestion.qtype,
-            level: currentQuestion.difficulty,
-            class_id: user.user_metadata?.class_id || user.id,
-          });
-        if (error) throw error;
-
-        setFlaggedQuestions(prev => new Set([...prev, currentQid]));
-      }
-    } catch (err) {
-      console.error('Error toggling flag:', err);
-      toast.error('Could not update flag');
-    }
+  // Flags here mark this review only. The student's bookmarks are never touched.
+  const handleToggleFlag = () => {
+    setFlaggedQuestions((prev) => {
+      const next = new Set(prev);
+      if (!next.delete(currentQid)) next.add(currentQid);
+      return next;
+    });
   };
 
   // The review is the job, so every question opens on the BR pass. Landing on
@@ -305,7 +271,7 @@ export function EnhancedBlindReview({
       <nav aria-label="Breadcrumb" className="flex min-w-0 basis-full flex-wrap items-center gap-x-2 gap-y-0.5 text-[13px] leading-tight md:flex-1 md:flex-nowrap md:text-[15px]">
         <button
           type="button"
-          onClick={onBack}
+          onClick={() => { if (hasUnsavedWork) setConfirmLeave(true); else onBack(); }}
           className="shrink-0 text-blue-700 hover:text-blue-800 font-semibold transition-colors"
         >
           Section complete
@@ -374,7 +340,7 @@ export function EnhancedBlindReview({
             </h2>
             <p className="text-sm text-slate-600">
               You can skip past this retired question and keep your blind review moving.
-              {previousAttempt?.selectedAnswer
+              {!sealed && previousAttempt?.selectedAnswer
                 ? ` Your timed answer (${previousAttempt.selectedAnswer}) stays saved.`
                 : ''}
             </p>
@@ -400,6 +366,7 @@ export function EnhancedBlindReview({
           </div>
         </div>
         {navigatorNode}
+        {leaveDialog}
       </OfficialDrillFrame>
     );
   }
@@ -453,7 +420,7 @@ export function EnhancedBlindReview({
         }}
         aboveChoices={
           <div className="flex items-center gap-1 border-b border-slate-200">
-            {(['actual', 'br'] as const).map((tab) => (
+            {(sealed ? ['br'] as const : ['actual', 'br'] as const).map((tab) => (
               <button
                 key={tab}
                 type="button"
@@ -509,6 +476,7 @@ export function EnhancedBlindReview({
 
 
       {navigatorNode}
+      {leaveDialog}
     </OfficialDrillFrame>
   );
 }

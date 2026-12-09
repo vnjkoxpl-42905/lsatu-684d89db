@@ -221,8 +221,8 @@ function hasTimedSitting(session: Pick<RcSessionSourceRow, 'timed_section_sittin
 const NO_PENDING_REVIEWS: ReadonlySet<string> = new Set();
 
 /**
- * A completed timed sitting is released unless its self-chosen blind review is
- * still pending or in draft. Pass those sitting IDs as pendingSittingIds.
+ * A completed timed sitting is released unless its blind review is still owed.
+ * Pass those sitting IDs, from pendingRcReviews, as pendingSittingIds.
  */
 export function rcResultReleased(
   session: RcSessionSourceRow,

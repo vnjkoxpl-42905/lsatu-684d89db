@@ -4188,6 +4188,7 @@ function DrillContent() {
         // The flags and cross-offs as the section saved them (B3).
         sittingMarks={sittingStats}
         recommendations={recommendations}
+        sealed={sealed}
         onComplete={async (results: DrillBlindReviewResult[]) => {
           if (sectionHistoryId) {
             // Its own record, graded on the server from the saved answer key.
