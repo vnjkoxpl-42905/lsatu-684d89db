@@ -66,7 +66,8 @@ describe("SittingQuestions", () => {
     expect(within(lr).getByText(", missed; correct answer D")).toBeInTheDocument();
     expect(within(lr).getByText("Blind review: D")).toBeInTheDocument();
     expect(within(lr).getByText(", flagged")).toBeInTheDocument();
-    expect(within(lr).getByText("1:00")).toBeInTheDocument();
+    // Once in the Time column, once under the answer for phones.
+    expect(within(lr).getAllByText("1:00")).toHaveLength(2);
     const rc = screen.getByRole("region", { name: "Section 2 · Reading Comprehension" });
     expect(within(rc).getByText("Blank")).toBeInTheDocument();
     expect(screen.getByText("This section was not finished.")).toBeInTheDocument();

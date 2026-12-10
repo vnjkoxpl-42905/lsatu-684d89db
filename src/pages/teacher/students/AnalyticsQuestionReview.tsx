@@ -63,11 +63,13 @@ function RcAnalyticsReview({ target, onClose, backLabel, position, actions, onPr
   });
   const question = passage?.questions.find((item) => item.questionId === target.questionId);
   const selected = RC_LETTERS.includes(target.selectedAnswer as RcLetter) ? target.selectedAnswer as RcLetter : null;
-  const [scrollTop, setScrollTop] = React.useState(0);
-  React.useEffect(() => { setScrollTop(0); }, [target.passageId]);
+  // Kept per passage, so a new passage is at its top on its very first render:
+  // the pane reads this once, before any effect here could reset it.
+  const [scroll, setScroll] = React.useState({ passageId: target.passageId, top: 0 });
+  const scrollTop = scroll.passageId === target.passageId ? scroll.top : 0;
   // Stepping starts each question at its top, not where the last one was left.
   const questionRef = React.useRef<HTMLDivElement>(null);
-  React.useEffect(() => { questionRef.current?.closest(".rc-exam-col")?.scrollTo?.(0, 0); }, [target.questionId]);
+  React.useEffect(() => { questionRef.current?.querySelector(".rc-exam-col")?.scrollTo?.(0, 0); }, [target.questionId]);
   return (
     <div className="flex h-dvh min-h-0 flex-col bg-white text-slate-900">
       <header className="flex shrink-0 flex-wrap items-center gap-x-4 border-b border-slate-200 px-4">
@@ -89,7 +91,7 @@ function RcAnalyticsReview({ target, onClose, backLabel, position, actions, onPr
           <RcExamPane responsive schemeClassName="" passageOnly={false}
             passage={<RcPassagePane annotationsDisabled passage={passage} highlights={[]} color="yellow" highlightMode="none"
               onColorChange={noop} onAddHighlight={noop} onRemoveHighlight={noop} onRemoveRange={noop}
-              findQuery="" findIndex={0} onFindCount={noop} scrollTop={scrollTop} onScroll={setScrollTop} textStyle={rcStyles.passage} />}
+              findQuery="" findIndex={0} onFindCount={noop} scrollTop={scrollTop} onScroll={(top) => setScroll({ passageId: target.passageId, top })} textStyle={rcStyles.passage} />}
             question={<div ref={questionRef} className="contents"><RcQuestionPane annotationsDisabled interactionDisabled showTutorPrompt={false}
               item={{ passage, question, number: question.position, passageIndex: 0 }} selected={selected}
               eliminations={[]} revealed reattemptMode={false} reattemptPick={null} flagged={target.flagged === true}

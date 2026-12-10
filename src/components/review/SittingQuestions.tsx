@@ -291,6 +291,7 @@ function AnswerCell({ q }: { q: SittingQuestion }) {
         {!q.correct && q.correctAnswer && <span aria-hidden className="text-muted-foreground">→ {q.correctAnswer}</span>}
         <span className="sr-only">{q.correct ? ", correct" : `, missed${q.correctAnswer ? `; correct answer ${q.correctAnswer}` : ""}`}</span>
       </span>
+      {q.timeMs != null && <span className="block font-mono text-xs text-muted-foreground sm:hidden">{fmtTime(q.timeMs)}</span>}
       {q.blindReviewAnswer && <span className="block text-xs text-muted-foreground">Blind review: {q.blindReviewAnswer}</span>}
     </>
   );

@@ -23,10 +23,11 @@ vi.mock("@/features/rc/components/RcExamPane", () => ({
   RcExamPane: ({ passage, question }: { passage: React.ReactNode; question: React.ReactNode }) => <div>{passage}{question}</div>,
   rcTypeStyles: () => ({ passage: {} }),
 }));
-vi.mock("@/features/rc/components/RcPassagePane", () => ({ RcPassagePane: () => <div>passage pane</div> }));
+vi.mock("@/features/rc/components/RcPassagePane", () => ({ RcPassagePane: ({ scrollTop, onScroll }: { scrollTop: number; onScroll: (top: number) => void }) =>
+    <button type="button" data-testid="passage" data-top={scrollTop} onClick={() => onScroll(500)}>passage pane</button> }));
 vi.mock("@/features/rc/components/RcQuestionPane", () => ({
   RcQuestionPane: ({ selected, showTutorPrompt, interactionDisabled }: { selected: string | null; showTutorPrompt?: boolean; interactionDisabled?: boolean }) =>
-    <div data-testid="rc-question" data-selected={selected ?? ""} data-tutor={String(showTutorPrompt)} data-locked={String(interactionDisabled)} />,
+    <div className="rc-exam-col" data-testid="rc-question" data-selected={selected ?? ""} data-tutor={String(showTutorPrompt)} data-locked={String(interactionDisabled)} />,
 }));
 
 function renderReview(target: ComponentProps<typeof AnalyticsQuestionReview>["target"], onClose = vi.fn(), returnFocus = vi.fn()) {
@@ -75,6 +76,25 @@ describe("Analytics question review", () => {
     expect(screen.getByRole("button", { name: "Previous" })).toBeDisabled();
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
     expect(onNext).toHaveBeenCalled();
+  });
+
+  it("starts each question at its top, and a passage seen before at its top too", async () => {
+    passages.load.mockImplementation(async (id: number) => ({ questions: id === 9 ? [{ questionId: 5, position: 4 }, { questionId: 6, position: 5 }] : [{ questionId: 7, position: 6 }] }));
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const view = (passageId: number, questionId: number) => <QueryClientProvider client={client}><AnalyticsQuestionReview
+      target={{ kind: "rc", passageId, questionId, label: `Q${questionId}`, selectedAnswer: null }} onClose={vi.fn()} returnFocus={vi.fn()} /></QueryClientProvider>;
+    const { rerender } = render(view(9, 5));
+    const scrollTo = vi.fn();
+    (await screen.findByTestId("rc-question")).scrollTo = scrollTo;
+
+    rerender(view(9, 6));
+    expect(scrollTo).toHaveBeenCalledWith(0, 0);
+
+    rerender(view(10, 7));
+    fireEvent.click(await screen.findByTestId("passage"));
+    expect(screen.getByTestId("passage")).toHaveAttribute("data-top", "500");
+    rerender(view(9, 5));
+    expect(screen.getByTestId("passage")).toHaveAttribute("data-top", "0");
   });
 
   it("says so when an RC passage or question cannot be found, and offers a retry on a failed load", async () => {

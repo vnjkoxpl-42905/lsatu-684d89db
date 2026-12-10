@@ -46,9 +46,10 @@ function readGoal(studentId: string) {
 /** The dossier's Analytics tab. */
 export default function DossierAnalytics() {
   const { studentId, studentName } = useDossier();
-  // The teacher workspace is light grey with white cards in both themes, so its tokens stay light too.
+  // The teacher workspace is light grey with white cards in both themes, so its
+  // tokens stay light too, with quiet text and hairlines dark enough for the grey.
   return (
-    <div className="light [--card:0_0%_100%]">
+    <div className="light [--border:0_0%_0%/0.16] [--card:0_0%_100%] [--muted-foreground:200_10%_28%]">
       <StudentAnalyticsView studentId={studentId} studentName={studentName} runHref={(id) => `../analytics/runs/${id}`} />
     </div>
   );
