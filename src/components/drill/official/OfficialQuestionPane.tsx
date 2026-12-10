@@ -546,10 +546,10 @@ export default function OfficialQuestionPane({
                         isEliminated
                           ? `Restore choice ${key}`
                           : crossOutBlocked
-                          ? `Choice ${key} is your answer and cannot be crossed out`
+                          ? `Choice ${key} is ${pickLabel === "Your answer" ? "your answer" : `the ${pickLabel.toLowerCase()}`} and cannot be crossed out`
                           : `Cross out choice ${key}`
                       }
-                      title={isEliminated ? "Restore" : crossOutBlocked ? "Your answer" : "Cross out"}
+                      title={isEliminated ? "Restore" : crossOutBlocked ? pickLabel : "Cross out"}
                       className={cn(
                         "mt-0.5 p-1 transition-opacity",
                         isEliminated

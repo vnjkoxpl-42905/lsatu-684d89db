@@ -153,6 +153,8 @@ export default function SectionReviewWalk({ session, brResults, onBack, backLabe
   const [bareView, setBareView] = React.useState<{ qid: string; tab: ReviewTab; answer: boolean } | null>(null);
   const bareTab = bareView?.qid === currentQid ? bareView.tab : 'actual';
   const bareRevealed = bareTab !== 'clean' || (bareView?.qid === currentQid && bareView.answer);
+  // Forget it on the way out, so coming back starts on the saved answer too.
+  React.useEffect(() => () => setBareView(null), [currentQid]);
   const onAnswerShownRef = React.useRef(onAnswerShownChange);
   onAnswerShownRef.current = onAnswerShownChange;
   React.useLayoutEffect(() => { onAnswerShownRef.current?.(bareRevealed); }, [bareRevealed, currentQid]);

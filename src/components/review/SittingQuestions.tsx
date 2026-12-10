@@ -135,7 +135,7 @@ function PartTable({ part, onlyMissed, self, headingLevel, sectionRef, rowRef, o
         {!notice && <p className="text-sm text-muted-foreground">{correct} of {total} right on first answer</p>}
       </div>
       {notice ? <p className="rounded-xl border border-border bg-card px-5 py-6 text-sm text-muted-foreground">{notice}</p> : (
-        <div className="overflow-x-auto rounded-xl border border-border bg-card">
+        <div className="overflow-x-auto overflow-y-hidden rounded-xl border border-border bg-card">
           <table className="w-full text-sm text-card-foreground">
             <thead>
               <tr className="border-b border-border text-left text-xs font-semibold text-muted-foreground">
@@ -186,7 +186,7 @@ function AnswerCell({ q }: { q: SittingQuestion }) {
       <span className="inline-flex items-center gap-1.5 whitespace-nowrap align-middle">
         {q.correct
           ? <Check className="h-4 w-4 shrink-0 text-emerald-600" aria-hidden />
-          : <X className="h-4 w-4 shrink-0 text-red-600 dark:text-red-400" aria-hidden />}
+          : <X className="h-4 w-4 shrink-0 text-red-600 dark:text-red-400 [.light_&]:!text-red-600" aria-hidden />}
         <span className={q.answer ? "font-semibold" : "text-muted-foreground"}>{q.answer ?? "Blank"}</span>
         {!q.correct && q.correctAnswer && <span aria-hidden className="text-muted-foreground sm:hidden">→ {q.correctAnswer}</span>}
         <span className="sr-only">{q.correct ? ", correct" : `, missed${q.correctAnswer ? `; correct answer ${q.correctAnswer}` : ""}`}</span>

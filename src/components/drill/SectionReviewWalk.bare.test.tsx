@@ -94,6 +94,17 @@ describe('SectionReviewWalk, bare', () => {
     expect(notes()).toEqual(['Note for D']);
   });
 
+  it('forgets Try again once the student moves on, so coming back shows the saved answer', () => {
+    const shown = vi.fn();
+    const { rerender } = render(view(0, { onAnswerShownChange: shown }));
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    rerender(view(1, { onAnswerShownChange: shown }));
+    rerender(view(0, { onAnswerShownChange: shown }));
+    expect(screen.getByRole('button', { name: 'First answer' })).toHaveAttribute('aria-pressed', 'true');
+    expect(notes()).toEqual(['Note for C', 'Note for D']);
+    expect(shown).toHaveBeenLastCalledWith(true);
+  });
+
   it('names the student to a teacher, and says so when nothing is written', () => {
     written.value = false;
     render(view(0, { pickLabel: "Student's answer" }));
@@ -114,6 +125,7 @@ describe('SectionReviewWalk in its own frame, for a teacher', () => {
   it('speaks of the student and has no flag to press', () => {
     const { rerender } = render(view(0, { bare: false, flagReadOnly: true, pickLabel: "Student's answer" }));
     expect(screen.queryByRole('button', { name: /flag/i })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: "Choice C is the student's answer and cannot be crossed out" })).toHaveAttribute('title', "Student's answer");
     fireEvent.click(screen.getByRole('switch', { name: 'Show correct' }));
     expect(screen.getByRole('img', { name: "Student's answer, incorrect" })).toBeInTheDocument();
     rerender(view(1, { bare: false, flagReadOnly: true, pickLabel: "Student's answer" }));

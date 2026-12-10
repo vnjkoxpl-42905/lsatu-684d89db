@@ -213,9 +213,10 @@ function LrBody({ part, q, pickLabel, onClose, onAnswerShownChange }: {
   onClose: () => void;
   onAnswerShownChange: (shown: boolean) => void;
 }) {
-  const { isLoading } = useQuestionBank();
+  const { isLoading, error } = useQuestionBank();
   const data = React.useMemo(() => walkData(part), [part]);
   if (isLoading) return <p role="status" className="p-6 text-sm text-muted-foreground">Loading question…</p>;
+  if (error) return <p role="alert" className="p-6 text-sm">This question could not be loaded. Reload the page to try again.</p>;
   return (
     <SectionReviewWalk bare session={data.session} brResults={data.brResults} savedCorrectAnswers={data.savedCorrectAnswers}
       savedStatsByQid={data.savedStatsByQid} variant="drill" initialTab="actual" useQuestionNumbers

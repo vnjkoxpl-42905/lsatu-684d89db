@@ -4,7 +4,7 @@ import { MemoryRouter, useLocation, useNavigate } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SittingPart } from "@/lib/sittingReview";
 
-const bank = vi.hoisted(() => ({ isLoading: false }));
+const bank = vi.hoisted(() => ({ isLoading: false, error: null as string | null }));
 const ahead = vi.hoisted(() => vi.fn());
 vi.mock("@/contexts/QuestionBankContext", () => ({ useQuestionBank: () => bank }));
 // The walk and the RC panes have their own tests. Here we prove what they are handed.
@@ -67,7 +67,7 @@ const open = (label: string) => fireEvent.click(screen.getByRole("button", { nam
 const position = () => screen.getByText(/^\d+ of \d+( missed)?$/).textContent;
 const arrow = (key: string, target: Element = screen.getByRole("dialog"), init = {}) => fireEvent.keyDown(target, { key, ...init });
 
-beforeEach(() => { bank.isLoading = false; ahead.mockClear(); });
+beforeEach(() => { bank.isLoading = false; bank.error = null; ahead.mockClear(); });
 afterEach(cleanup);
 
 describe("the question list", () => {
@@ -251,6 +251,14 @@ describe("the question viewer", () => {
     show();
     open("PT154.S1.Q1");
     expect(screen.getByText("Loading question…")).toBeInTheDocument();
+    expect(screen.queryByTestId("walk")).not.toBeInTheDocument();
+  });
+
+  it("says the bank failed to load instead of saying the question left it", () => {
+    bank.error = "offline";
+    show();
+    open("PT154.S1.Q1");
+    expect(screen.getByRole("alert")).toHaveTextContent("This question could not be loaded.");
     expect(screen.queryByTestId("walk")).not.toBeInTheDocument();
   });
 
