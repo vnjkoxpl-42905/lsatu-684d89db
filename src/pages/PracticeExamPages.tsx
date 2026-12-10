@@ -229,7 +229,7 @@ export function PracticeExamAttempts() {
     )}
     <div data-motion-item data-motion-ready={exams.isLoading || sections.isLoading ? "false" : "true"} className="practice-exams-list">
       {visibleEntries.map((entry) => entry.canOpen
-        ? <Link className="practice-exams-card" key={entry.id} to={entry.href}>
+        ? <Link className="practice-exams-card" key={entry.id} to={entry.href} state={entry.status === "Completed" ? { viewResults: true } : undefined}>
             <span><strong>{entry.title}</strong><small>{entry.status} · {entry.result ?? entry.detail} · Started {new Date(entry.at).toLocaleDateString()}</small></span>
             <span aria-hidden="true">{entry.status === "Completed" ? "View results →" : "Resume →"}</span>
           </Link>

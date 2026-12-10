@@ -41,7 +41,9 @@ export default function TimedPracticeTestRun({ ownerId, runId }: { ownerId: stri
     if (client.readPending()?.operation === 'create') { setLoaded(true); return; }
     void perform(() => store.load());
   }, [client, store, perform, syncRecovery]);
-  React.useEffect(() => { const timer = window.setInterval(() => setTick(performance.now()), 500); return () => clearInterval(timer); }, []);
+  // A finished sitting has no clock to keep, and its report is the whole page.
+  const finished = !pending && snapshot?.run.status === 'complete';
+  React.useEffect(() => { if (finished) return; const timer = window.setInterval(() => setTick(performance.now()), 500); return () => clearInterval(timer); }, [finished]);
   const clock = snapshot ? timedPracticeTestClock({ ...snapshot, pending }, getPracticeTestDeviceId(), tick) : null;
   const phase = snapshot?.parent.timed_phase;
   React.useEffect(() => {
@@ -76,8 +78,12 @@ export default function TimedPracticeTestRun({ ownerId, runId }: { ownerId: stri
     navigate('/testing');
   };
   if (!loaded) return <p role="status">Loading your practice test…</p>;
+  if (finished) return <>
+    {error && <div className="testing-panel"><p className="testing-note" role="alert">{error}</p><Button disabled={busy} variant="outline" onClick={() => { void perform(() => store.load()); }}>Reload account</Button></div>}
+    <ScoreReport run={snapshot.run} userId={ownerId} onExit={() => navigate('/testing')} />
+  </>;
   return <>
-    <h1 className="classroom-title">{snapshot ? `Practice Test ${snapshot.run.pt}` : 'Start your practice test'}</h1>
+    <h1 className="classroom-title">{snapshot ? `Practice Test ${snapshot.run.pt}` : pending ? 'Start your practice test' : 'Practice test could not be loaded'}</h1>
     {snapshot && <p className="testing-lede">{snapshot.run.legs.length} scored sections · {practiceTestPaceLabel(snapshot.run.pace)}</p>}
     {error && <p className="testing-note" role="alert">{error}</p>}
     {pending && <div className="testing-panel">
@@ -85,7 +91,6 @@ export default function TimedPracticeTestRun({ ownerId, runId }: { ownerId: stri
       <Button disabled={busy} onClick={() => { void perform(() => store.retry()); }}>{pending.operation === 'create' ? 'Confirm and start sitting' : 'Retry saved change'}</Button>
       {rejection && snapshot && <><p className="testing-note">The account rejected this change. Preserve its answers on this device, then reload the account state before continuing.</p><Button disabled={busy} variant="outline" onClick={() => { void perform(() => store.archiveRejectedCommand()); }}>Preserve rejected change and reload</Button></>}
     </div>}
-    {!pending && snapshot?.run.status === 'complete' && <ScoreReport run={snapshot.run} userId={ownerId} onExit={() => navigate('/testing')} />}
     {!pending && snapshot?.run.status === 'abandoned' && <p className="testing-note">This sitting was ended. Your saved work remains available in your history.</p>}
     {!pending && snapshot?.run.status === 'in-progress' && <>
       <div className="testing-shape">{snapshot.run.legs.map((leg, index) => <div className="testing-shape-row" key={index} data-state={leg.completedAt ? 'done' : index === snapshot.run.currentLeg ? 'current' : undefined}><b>Section {index + 1}</b><span>{legLabel(leg)}</span><em>{leg.completedAt ? 'Finished' : `${leg.questionCount} questions`}</em></div>)}</div>

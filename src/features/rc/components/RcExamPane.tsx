@@ -17,6 +17,8 @@ interface Props {
   schemeClassName: string;
   responsive?: boolean;
   passageFocusKey?: string;
+  /** Narrow screens: start on the question, and return to it whenever this changes. */
+  questionFocusKey?: string;
   onPaneMode?: (mode: 'passage' | 'question' | 'shared') => void;
   /** Passage Only View: the passage takes the full width and reflows. */
   passageOnly: boolean;
@@ -24,10 +26,10 @@ interface Props {
   question: React.ReactNode;
 }
 
-export function RcExamPane({ schemeClassName, passageOnly, passage, question, responsive = false, passageFocusKey = '', onPaneMode }: Props) {
+export function RcExamPane({ schemeClassName, passageOnly, passage, question, responsive = false, passageFocusKey = '', questionFocusKey = '', onPaneMode }: Props) {
   const container = React.useRef<HTMLDivElement>(null);
   const [compact, setCompact] = React.useState(() => typeof window !== 'undefined' && window.innerWidth < 900);
-  const [focusedPane, setFocusedPane] = React.useState<'passage' | 'question'>('passage');
+  const [focusedPane, setFocusedPane] = React.useState<'passage' | 'question'>(questionFocusKey ? 'question' : 'passage');
   React.useEffect(() => {
     const element = container.current;
     if (!responsive || !element || typeof ResizeObserver === 'undefined') return;
@@ -36,13 +38,15 @@ export function RcExamPane({ schemeClassName, passageOnly, passage, question, re
     return () => observer.disconnect();
   }, [responsive]);
   React.useEffect(() => { if (passageFocusKey) setFocusedPane('passage'); }, [passageFocusKey]);
+  React.useEffect(() => { if (questionFocusKey) setFocusedPane('question'); }, [questionFocusKey]);
+  const paneButton = cn('min-h-11 rounded border px-3', questionFocusKey && 'flex-1 text-sm font-semibold aria-pressed:border-[var(--rc-fg)] aria-pressed:bg-[var(--rc-fg)] aria-pressed:text-[var(--rc-bg)]');
   const compactLayout = responsive && compact && !passageOnly;
   React.useEffect(() => { onPaneMode?.(passageOnly ? 'passage' : compactLayout ? focusedPane : 'shared'); }, [passageOnly, compactLayout, focusedPane, onPaneMode]);
   return (
     <div ref={container} className={cn('rc-exam relative flex h-full min-h-0 flex-col', schemeClassName)}>
       {compactLayout && <div role="group" aria-label="Reader pane" className="flex gap-2 border-b bg-[var(--rc-bg)] p-2 text-[var(--rc-fg)]">
-        <button type="button" aria-pressed={focusedPane === 'passage'} className="min-h-11 rounded border px-3" onClick={() => setFocusedPane('passage')}>Passage</button>
-        <button type="button" aria-pressed={focusedPane === 'question'} className="min-h-11 rounded border px-3" onClick={() => setFocusedPane('question')}>Questions</button>
+        <button type="button" aria-pressed={focusedPane === 'passage'} className={paneButton} onClick={() => setFocusedPane('passage')}>Passage</button>
+        <button type="button" aria-pressed={focusedPane === 'question'} className={paneButton} onClick={() => setFocusedPane('question')}>{questionFocusKey ? 'Question' : 'Questions'}</button>
       </div>}
       <DrillSplit
         ratio="passage-weighted"

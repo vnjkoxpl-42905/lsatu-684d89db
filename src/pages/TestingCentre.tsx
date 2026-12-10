@@ -797,7 +797,7 @@ export default function TestingCentre() {
                   <strong>{entry.title}</strong>
                   <small>{entry.score}</small>
                 </div>
-                <Link className="practice-exams-nav-link" to={entry.href}>View results</Link>
+                <Link className="practice-exams-nav-link" to={entry.href} state={{ viewResults: true }}>View results</Link>
               </div>
             ))}
           </div>
