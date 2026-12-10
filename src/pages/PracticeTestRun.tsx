@@ -11,7 +11,7 @@ import { loadAccountPracticeTestRun } from '@/lib/practiceTestStore';
 import { TimedWorkClient } from '@/lib/timedWorkClient';
 import { loadPracticeTestReview, type PracticeTestLegReview } from '@/lib/practiceTestReview';
 import { partsFromLegReviews } from '@/lib/sittingReview';
-import SittingHeader, { SittingSkeleton, estimatedScore } from '@/components/review/SittingHeader';
+import SittingHeader, { SittingSkeleton } from '@/components/review/SittingHeader';
 import SittingQuestions from '@/components/review/SittingQuestions';
 import TimedPracticeTestRun from './TimedPracticeTestRun';
 import './testing-centre.css';
@@ -46,7 +46,7 @@ export function ScoreReport({ run, userId, onExit }: { run: Run; userId: string;
       <SittingHeader kind="Score report" name={name} heading="h1" date={run.createdAt}
         backLabel={reviewReturn ? "Back to Review" : "Back to Practice Exams"}
         onBack={() => (reviewReturn ? navigate(reviewReturn) : onExit())}
-        figures={[estimatedScore(practiceTestScaled(run)), { label: "Correct", value: correct, of: total }]}>
+        score={practiceTestScaled(run)} figures={[{ label: "Correct", value: correct, of: total }]}>
         {unfinished.length > 0 && (
           <p className="max-w-[72ch]">
             {unfinished.length === 1 ? "One section was" : `${unfinished.length} sections were`} not finished.

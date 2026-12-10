@@ -12,7 +12,7 @@ import { reveal } from "@/components/review/reveal";
 import type { AnalyticsReviewTarget } from "./AnalyticsQuestionReview";
 
 /** The open question and filter of a sitting review. They mean nothing without that sitting. */
-const REVIEW_PARAMS = ["leg", "q", "show"];
+const REVIEW_PARAMS = ["leg", "q", "show", "type"];
 
 const AnalyticsQuestionReview = React.lazy(() => import("./AnalyticsQuestionReview"));
 const SittingReview = React.lazy(() => import("./SittingReview"));

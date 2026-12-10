@@ -64,7 +64,7 @@ function show(props: Partial<Parameters<typeof SittingQuestions>[0]> = {}, entry
   );
 }
 const open = (label: string) => fireEvent.click(screen.getByRole("button", { name: `Review ${label}` }));
-const position = () => screen.getByText(/^\d+ of \d+( missed)?$/).textContent;
+const position = () => within(screen.getByRole("dialog")).getByText(/^\d+ of \d+( missed)?$/).textContent;
 const arrow = (key: string, target: Element = screen.getByRole("dialog"), init = {}) => fireEvent.keyDown(target, { key, ...init });
 
 beforeEach(() => { bank.isLoading = false; bank.error = null; ahead.mockClear(); });
@@ -81,7 +81,8 @@ describe("the question list", () => {
     expect(within(lr).getByRole("columnheader", { name: "Correct answer" })).toBeInTheDocument();
     const rc = screen.getByRole("region", { name: "Section 2 · Reading Comprehension" });
     expect(within(rc).getByText("Blank")).toBeInTheDocument();
-    expect(screen.getByText("This section was not finished.")).toBeInTheDocument();
+    // Once on the map, once in the list.
+    expect(screen.getAllByText("This section was not finished.")).toHaveLength(2);
   });
 
   it("filters to missed questions, and keeps the filter in the address", () => {
@@ -121,6 +122,62 @@ describe("the question list", () => {
     expect(screen.queryByRole("navigation", { name: "Sections" })).not.toBeInTheDocument();
     expect(screen.getByText("This section has no saved answers to show.")).toBeInTheDocument();
     expect(screen.queryByText("No missed questions in this section.")).not.toBeInTheDocument();
+  });
+});
+
+describe("the map of the sitting", () => {
+  const bar = (name: string | RegExp) => screen.getByRole("button", { name });
+
+  it("says what each bar shows, opens its question, and gives focus back to the bar", async () => {
+    show();
+    expect(bar("Question 2, Flaw, Left blank, answer E")).toHaveAttribute("data-outcome", "blank");
+    fireEvent.click(bar("Question 2, Flaw, Picked C, answer D, 1:30"));
+    expect(await screen.findByTestId("walk")).toHaveAttribute("data-qid", "PT154-S1-Q2");
+    expect(position()).toBe("2 of 4");
+    fireEvent.click(screen.getByRole("button", { name: "Back to results" }));
+    await waitFor(() => expect(bar("Question 2, Flaw, Picked C, answer D, 1:30")).toHaveFocus());
+  });
+
+  it("is one Tab stop a section, with arrows along it", () => {
+    show();
+    const first = bar("Question 1, Flaw, B, right, 1:00");
+    const second = bar("Question 2, Flaw, Picked C, answer D, 1:30");
+    expect([first.tabIndex, second.tabIndex]).toEqual([0, -1]);
+    act(() => first.focus());
+    fireEvent.keyDown(first, { key: "ArrowRight" });
+    expect(second).toHaveFocus();
+    expect([first.tabIndex, second.tabIndex]).toEqual([-1, 0]);
+    fireEvent.keyDown(second, { key: "ArrowRight" });
+    expect(second).toHaveFocus();
+  });
+});
+
+describe("missed by type", () => {
+  const typed = parts.map((part, p) => ({ ...part, questions: part.questions.map((q) => ({ ...q, qtype: p === 1 ? "Inference" : "Flaw" })) }));
+
+  it("narrows the list and the walk to one type, and clears", () => {
+    show({ parts: typed });
+    fireEvent.click(screen.getByRole("button", { name: "Inference 1 of 2 missed" }));
+    expect(at.search).toBe("?type=Inference&show=missed");
+    expect(screen.getByRole("button", { name: "Missed (1)" })).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: /^Review PT/ })).toHaveLength(1);
+    expect(screen.queryByRole("region", { name: "Section 1 · Logical Reasoning" })).not.toBeInTheDocument();
+    open("PT154.S3.Q2");
+    expect(position()).toBe("1 of 1 missed");
+    fireEvent.click(screen.getByText("browser back"));
+  });
+
+  it("reviews every miss from the main button, whatever type is chosen", async () => {
+    show({ parts: typed }, "/results?type=Inference&show=missed");
+    fireEvent.click(screen.getByRole("button", { name: "Review missed questions" }));
+    await screen.findByTestId("walk");
+    expect(position()).toBe("1 of 2 missed");
+  });
+
+  it("ignores a type the sitting never had, and says nothing when there is only one", () => {
+    show({}, "/results?type=Nonsense");
+    expect(screen.getAllByRole("button", { name: /^Review PT/ })).toHaveLength(4);
+    expect(screen.queryByRole("region", { name: "Missed by question type" })).not.toBeInTheDocument();
   });
 });
 

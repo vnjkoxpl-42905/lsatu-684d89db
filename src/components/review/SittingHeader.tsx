@@ -10,20 +10,16 @@ const fmtLong = (iso: string) => new Date(iso).toLocaleDateString(undefined, { w
 export interface SittingFigure {
   label: string;
   value: ReactNode;
-  /** The total, said under the value: 42, of 78 questions. */
+  /** The total, said after the value: 42 of 78. */
   of?: number;
-  /** What the reader must know about this figure, kept under the figure itself. */
-  note?: string;
 }
 
-/** Every scaled score the app saves is a typical-curve estimate (score_source "estimate"), so it always says so. */
-export const estimatedScore = (value: number): SittingFigure =>
-  ({ label: "Estimated score", value, note: "Based on a typical LSAT curve. Not an official score." });
-
-export default function SittingHeader({ kind, name, date, figures, backLabel, onBack, heading: Heading, takeFocus = false, children }: {
+export default function SittingHeader({ kind, name, date, score, figures, backLabel, onBack, heading: Heading, takeFocus = false, children }: {
   kind: string;
   name: string;
   date?: string | null;
+  /** The scaled score, 120 to 180. Every one the app saves is an estimate (score_source "estimate"), so it always says so. */
+  score?: number | null;
   figures: SittingFigure[];
   backLabel: string;
   onBack: () => void;
@@ -43,28 +39,52 @@ export default function SittingHeader({ kind, name, date, figures, backLabel, on
         <ArrowLeft className="h-4 w-4" aria-hidden />{backLabel}
       </button>
       <header className="review-hero">
-        {/* Every column reads label, value, caption, so the big figures share a line with the title. */}
-        <div className="flex flex-wrap items-start justify-between gap-x-12 gap-y-6">
+        <div className="flex flex-wrap items-start justify-between gap-x-10 gap-y-5">
           <div className="min-w-0">
             <p className="review-hero-quiet text-sm">{kind}</p>
-            <Heading ref={title} tabIndex={takeFocus ? -1 : undefined} className="review-hero-value review-serif mt-1.5 scroll-mt-40 outline-none">{name}</Heading>
-            {date && <p className="review-hero-quiet mt-1.5 text-sm">{fmtLong(date)}</p>}
+            <Heading ref={title} tabIndex={takeFocus ? -1 : undefined} className="review-hero-name review-serif mt-1 scroll-mt-40 outline-none">{name}</Heading>
+            {date && <p className="review-hero-quiet mt-1 text-sm">{fmtLong(date)}</p>}
           </div>
-          <dl className="grid w-full grid-cols-[minmax(0,1fr)_auto] gap-x-6 gap-y-5 text-sm sm:flex sm:w-auto sm:flex-wrap sm:gap-x-10">
+          <dl className="flex flex-wrap gap-x-10 gap-y-4 text-sm sm:text-right">
             {figures.map((figure) => (
               <div key={figure.label}>
                 <dt className="review-hero-quiet">{figure.label}</dt>
-                <dd className="mt-1.5">
-                  <span className="review-hero-value review-serif block">{figure.value}</span>
-                  {figure.of !== undefined && <span className="review-hero-quiet mt-1.5 block">{" "}of {figure.of} questions</span>}
+                <dd className="mt-1">
+                  <span className="review-serif review-hero-name">{figure.value}</span>
+                  {figure.of !== undefined && <span className="review-hero-quiet text-base"> of {figure.of}</span>}
                 </dd>
-                {figure.note && <dd className="review-hero-quiet mt-1.5 max-w-[13.5rem]">{figure.note}</dd>}
               </div>
             ))}
           </dl>
         </div>
+        {score != null && <ScoreRuler score={score} />}
         {children && <div className="review-hero-note mt-6 pt-4 text-sm leading-relaxed">{children}</div>}
       </header>
+    </div>
+  );
+}
+
+const POINTS = Array.from({ length: 61 }, (_, i) => 120 + i);
+
+/** The score on the LSAT's own scale: one tick a point, lit up to where this one landed. */
+function ScoreRuler({ score }: { score: number }) {
+  return (
+    <div className="review-score">
+      <div>
+        <p className="review-hero-quiet text-sm">Estimated score</p>
+        <p className="review-score-value review-serif">{score}</p>
+      </div>
+      <div className="min-w-0 flex-1">
+        <div aria-hidden>
+          <div className="review-ruler">
+            {POINTS.map((point) => (
+              <i key={point} data-ten={point % 10 === 0 || undefined} data-lit={point <= score || undefined} data-here={point === score || undefined} />
+            ))}
+          </div>
+          <div className="review-ruler-labels">{POINTS.filter((point) => point % 10 === 0).map((ten) => <span key={ten}>{ten}</span>)}</div>
+        </div>
+        <p className="review-hero-quiet mt-3 text-[13px]">Based on a typical LSAT curve. Not an official score.</p>
+      </div>
     </div>
   );
 }
@@ -73,14 +93,13 @@ export default function SittingHeader({ kind, name, date, figures, backLabel, on
 export function SittingSkeleton({ label }: { label: string }) {
   const bar = "rounded bg-foreground/10 motion-safe:animate-pulse";
   return (
-    <div role="status" className="grid gap-8 xl:grid-cols-[16rem_minmax(0,1fr)] xl:gap-10">
+    <div role="status" className="space-y-10">
       <span className="sr-only">{label}</span>
-      <div aria-hidden className="space-y-3">
-        <div className={`h-11 ${bar}`} />
-        {[0, 1, 2].map((i) => <div key={i} className={`h-9 ${bar}`} />)}
+      <div aria-hidden className="review-card space-y-8 px-5 py-6 sm:px-7">
+        <div className={`h-8 w-52 max-w-full ${bar}`} />
+        {[0, 1, 2].map((i) => <div key={i} className={`h-20 ${bar}`} />)}
       </div>
       <div aria-hidden className="space-y-3">
-        <div className={`h-8 w-64 max-w-full ${bar}`} />
         {Array.from({ length: 8 }, (_, i) => <div key={i} className={`h-11 ${bar}`} />)}
       </div>
     </div>

@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import SittingHeader, { SittingSkeleton, estimatedScore } from "@/components/review/SittingHeader";
+import SittingHeader, { SittingSkeleton } from "@/components/review/SittingHeader";
 import SittingQuestions from "@/components/review/SittingQuestions";
 import { loadSittingReview, partScore, SittingUnavailableError } from "@/lib/sittingReview";
 import type { Sitting } from "@/lib/studentAnalytics";
@@ -29,8 +29,9 @@ export default function SittingReview({ studentId, sitting, backLabel, onBack, s
   return (
     <div className="review-page review-panel space-y-8" aria-label={`${sitting.title} review`}>
       <SittingHeader kind={sitting.subtitle} name={sitting.title} heading="h3" takeFocus={takeFocus} date={sitting.date} backLabel={backLabel} onBack={onBack}
+        score={score?.kind === "scaled" ? score.value : null}
         figures={[
-          ...(score ? [score.kind === "scaled" ? estimatedScore(score.value) : { label: "First answers", value: `${score.value}%` }] : []),
+          ...(score?.kind === "percent" ? [{ label: "First answers", value: `${score.value}%` }] : []),
           ...(totals.total > 0 ? [{ label: "Correct", value: totals.correct, of: totals.total }] : []),
           ...(br ? [{ label: "Blind review", value: `${br.value}%` }] : []),
         ]} />
