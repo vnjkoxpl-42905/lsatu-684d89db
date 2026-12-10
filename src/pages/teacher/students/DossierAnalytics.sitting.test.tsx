@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, useNavigate } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
@@ -112,6 +112,22 @@ describe("PrepTest and section review", () => {
     expect(screen.getByRole("region", { name: "Section 1 · Logical Reasoning" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "browser back" }));
     await waitFor(() => expect(screen.getByRole("button", { name: /PT154/ })).toHaveFocus());
+  });
+
+  it("goes back once when Back is pressed twice", async () => {
+    renderView();
+    fireEvent.click(within(await screen.findByRole("navigation", { name: "Analytics sections" })).getByRole("button", { name: "PrepTests" }));
+    fireEvent.click(screen.getByRole("button", { name: /PT154/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Review missed questions" }));
+    fireEvent.click(screen.getByRole("button", { name: "Back to PT154" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    const back = screen.getByRole("button", { name: "Back to PrepTests" });
+    act(() => { back.click(); back.click(); });
+    const row = await screen.findByRole("button", { name: /PT154/ });
+    // And the next visit can still be closed.
+    fireEvent.click(row);
+    fireEvent.click(await screen.findByRole("button", { name: "Back to PrepTests" }));
+    expect(await screen.findByRole("button", { name: /PT154/ })).toBeInTheDocument();
   });
 
   it("takes the open question and filter with it when a linked sitting closes", async () => {

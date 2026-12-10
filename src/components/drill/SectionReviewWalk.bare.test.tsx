@@ -52,6 +52,7 @@ describe('SectionReviewWalk, bare', () => {
     expect(screen.queryByRole('img', { name: 'Correct answer' })).not.toBeInTheDocument();
     expect(choice('A')).toBeEnabled();
     fireEvent.click(choice('A'));
+    expect(screen.getByRole('button', { name: 'Choice A is your new answer and cannot be crossed out' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Show answer' }));
     expect(notes()).toEqual(['Note for A', 'Note for D']);
     expect(choice('A')).toBeDisabled();

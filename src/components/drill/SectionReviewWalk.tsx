@@ -368,7 +368,7 @@ export default function SectionReviewWalk({ session, brResults, onBack, backLabe
           inlineNotes={bareRevealed ? inlineNotes : null}
           choiceNoteExpanders
           initialOpenLetters={[effectiveCorrectAnswer, pick].filter(Boolean)}
-          pickLabel={bareTab === 'actual' ? pickLabel : bareTab === 'br' ? 'Blind review answer' : 'This try'}
+          pickLabel={bareTab === 'actual' ? pickLabel : bareTab === 'br' ? 'Blind review answer' : 'Your new answer'}
           belowStimulus={!bareRevealed || explanation === undefined ? undefined
             : explanation?.hasAuthored ? (
               <ArgumentBreakdown

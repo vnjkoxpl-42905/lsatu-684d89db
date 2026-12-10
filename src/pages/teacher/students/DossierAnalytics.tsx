@@ -102,7 +102,12 @@ export function StudentAnalyticsView({ studentId, studentName, runHref, audience
     setSearchParams(next, { state: { openedSitting: true } });
   };
   const openedFromList = !!(location.state as { openedSitting?: boolean } | null)?.openedSitting;
+  // Going back takes a moment. A second press in that time must not leave Analytics.
+  const closing = React.useRef(false);
+  React.useEffect(() => { closing.current = false; }, [sittingParam]);
   const closeSitting = () => {
+    if (closing.current) return;
+    closing.current = true;
     // Opened from the list: step back to it. Opened from a link: no list is behind it.
     if (openedFromList) { navigate(-1); return; }
     const next = new URLSearchParams(searchParams);

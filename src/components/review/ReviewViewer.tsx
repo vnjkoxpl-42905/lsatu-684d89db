@@ -1,5 +1,5 @@
 import * as React from "react";
-import { ArrowLeft, ArrowRight, Check, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, Flag, X } from "lucide-react";
 import { Link } from "react-router-dom";
 import SectionReviewWalk from "@/components/drill/SectionReviewWalk";
 import { sectionHistoryToWalkSession, type SavedWalkData } from "@/components/section-report/sectionWalkAdapter";
@@ -98,6 +98,7 @@ export default function ReviewViewer({ items, current, title, self, backLabel, o
           <span className="hidden items-center gap-3 text-sm text-muted-foreground sm:flex">
             {q.qtype && <span>{q.qtype}</span>}
             {q.timeMs != null && <span className="tabular-nums">{fmtTime(q.timeMs)}</span>}
+            {q.flagged && <span className="inline-flex items-center gap-1"><Flag className="h-3.5 w-3.5" aria-hidden />Flagged</span>}
           </span>
           <span className="flex min-h-11 items-center gap-2 text-sm sm:ml-auto">
             {q.correct

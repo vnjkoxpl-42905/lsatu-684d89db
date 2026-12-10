@@ -134,6 +134,7 @@ describe("the question viewer", () => {
     expect(position()).toBe("1 of 2 missed");
     expect(ahead).toHaveBeenLastCalledWith(10);
     expect(within(screen.getByRole("dialog")).getByText("Picked C. Answer D")).toBeInTheDocument();
+    expect(within(screen.getByRole("dialog")).getByText("Flagged")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
     expect(screen.getByTestId("rc").dataset).toMatchObject({ qid: "482", pick: "", quiet: "true" });
