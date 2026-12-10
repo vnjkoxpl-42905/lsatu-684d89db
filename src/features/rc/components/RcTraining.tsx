@@ -5,7 +5,7 @@ import { rcEvidenceFingerprint } from '../lib/rcEvidenceFingerprint';
 export function RcLearningStatus({ training }: { training: RcTrainingState }) {
   if (!training.enabled || !training.open) return null;
   return <div className="border-b bg-white p-2 text-sm text-slate-900">
-    {training.error ? <p role="alert">{training.error}</p> : training.saving ? <p role="status">Saving your learning note to your account…</p> : training.loaded ? <p role="status">Learning notes save separately from scored answers.</p> : <p role="status">Loading your learning notes…</p>}
+    {training.error ? <p role="alert">{training.error}</p> : training.saving ? <p role="status">Saving your learning note to your account…</p> : training.loaded ? null : <p role="status">Loading your learning notes…</p>}
     {training.pending && <button type="button" className="min-h-11 rounded border px-3" disabled={training.saving} onClick={() => void training.retry()}>Retry learning note</button>}
     {!training.loaded && training.error && <button type="button" className="min-h-11 rounded border px-3" onClick={training.reload}>Retry learning notes load</button>}
   </div>;
@@ -18,7 +18,7 @@ export function RcTrainingPanel({ training, questionId, canPredict, allowReflect
   const locked = !training.loaded || !!training.pending;
   return <details className="my-3 rounded border p-2" open={training.open} onToggle={event => training.setOpen(event.currentTarget.open)}>
     <summary className="min-h-11 cursor-pointer py-2 font-semibold">Training options</summary>
-    <p className="text-sm">Optional ordinary-practice exercises. These notes do not change your first answer or score.</p>
+    <p className="text-sm">Optional. Nothing here changes your score.</p>
     {canPredict && <label className="my-2 flex items-center gap-2"><input type="checkbox" checked={training.anticipation} disabled={locked} onChange={event => training.setAnticipation(event.target.checked)} />Anticipate before choices</label>}
     {canPredict && training.anticipation && !training.latest('prediction') && <div className="space-y-2">
       <label className="block">What should the answer do?<textarea aria-label="Your prediction" className="block w-full rounded border bg-white p-2 text-slate-900" maxLength={4000} value={prediction} disabled={!!training.pending} onChange={event => setPrediction(event.target.value)} /></label>

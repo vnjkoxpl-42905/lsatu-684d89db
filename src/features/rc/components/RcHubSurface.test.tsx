@@ -162,7 +162,7 @@ const openFilter = (label: string) => { const details = screen.getByText(label, 
 const openAdvancedOptions = () => { openOptions(); const details = document.querySelector<HTMLDetailsElement>('.rc-final-advanced'); if (details && !details.open) fireEvent.click(details.querySelector('summary')!); };
 
 const openSelectedPassages = () => { editSetup(); if (!screen.queryByRole('dialog')) fireEvent.click(screen.getByRole('button', { name: 'Edit selection' })); };
-const selectStatus = (label: string) => { openOptions(); const values: Record<string, string> = { Any: 'any', 'Not attempted': 'fresh', 'No recorded exposure': 'strict_no_exposure', 'Incorrect before': 'incorrect_before', 'Incorrect on last try': 'incorrect_last' }; fireEvent.change(screen.getByRole('combobox', { name: 'Practice history' }), { target: { value: values[label] } }); };
+const selectStatus = (label: string) => { openOptions(); const values: Record<string, string> = { Any: 'any', 'Not attempted': 'fresh', 'Not seen yet': 'strict_no_exposure', 'Incorrect before': 'incorrect_before', 'Incorrect on last try': 'incorrect_last' }; fireEvent.change(screen.getByRole('combobox', { name: 'Practice history' }), { target: { value: values[label] } }); };
 const previewDrill = () => { expect(screen.queryByRole('dialog')).not.toBeInTheDocument(); fireEvent.click(screen.getByRole('button', { name: 'Review passages' })); };
 
 describe('RC builder transactional drawers', () => {
@@ -534,21 +534,21 @@ describe('RC refinement workflow regressions', () => {
     const exposure = await import('../api/rcExposure');
     mount('/classroom/drill?section=rc&passages=1188');
     await screen.findByRole('button', { name: 'Edit selection' });
-    selectStatus('No recorded exposure');
+    selectStatus('Not seen yet');
     commitDrawerIfOpen();
-    expect(screen.getByText('Launch requirement: No recorded exposure')).toBeInTheDocument();
+    expect(screen.getByText('Practice history: Not seen yet')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Review passages' })).toBeDisabled();
     openOptions();
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Include passages whose earlier exposure is unknown' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Include them anyway' }));
     commitDrawerIfOpen(); previewDrill();
     await screen.findByRole('button', { name: 'Start drill' });
-    expect(screen.getByText('Launch requirement: No recorded exposure')).toBeInTheDocument();
+    expect(screen.getByText('Practice history: Not seen yet')).toBeInTheDocument();
     vi.mocked(exposure.getRcExposureHistory).mockResolvedValueOnce(new Set([1188]));
     fireEvent.click(screen.getByRole('button', { name: 'Start drill' }));
-    await screen.findByText(/A selected passage now has recorded exposure/);
+    await screen.findByText(/A passage you picked now counts as seen/);
     expect(screen.getByRole('button', { name: 'Start drill' })).toBeDisabled();
     const blocked = screen.getByRole('region', { name: 'Selected reading set' });
-    expect(within(blocked).getByText(/Passage 1188: Does not meet No recorded exposure/)).toBeInTheDocument();
+    expect(within(blocked).getByText(/Passage 1188: Already seen/)).toBeInTheDocument();
     expect(createSession).not.toHaveBeenCalled();
     expect(loadPassages).toHaveBeenLastCalledWith([1188]);
   });
@@ -562,12 +562,12 @@ describe('RC refinement workflow regressions', () => {
     }]]));
     mount('/classroom/drill?section=rc&passages=1188');
     await screen.findByRole('button', { name: 'Edit selection' });
-    selectStatus('No recorded exposure');
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Include passages whose earlier exposure is unknown' }));
+    selectStatus('Not seen yet');
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Include them anyway' }));
     commitDrawerIfOpen();
-    expect(screen.getByText('Launch requirement: No recorded exposure')).toBeInTheDocument();
-    expect(screen.getByText(/1 selected passage does not meet No recorded exposure/)).toBeInTheDocument();
-    expect(within(screen.getByRole('list', { name: 'Selected drill passages' })).getByText(/Does not meet No recorded exposure/)).toBeInTheDocument();
+    expect(screen.getByText('Practice history: Not seen yet')).toBeInTheDocument();
+    expect(screen.getByText(/1 selected passage has already been seen/)).toBeInTheDocument();
+    expect(within(screen.getByRole('list', { name: 'Selected drill passages' })).getByText(/Already seen/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Review passages' })).toBeDisabled();
     expect(loadPassages).not.toHaveBeenCalled();
     expect(createSession).not.toHaveBeenCalled();
@@ -577,8 +577,8 @@ describe('RC refinement workflow regressions', () => {
     const progress = await import('../api/rcProgress');
     mount('/classroom/drill?section=rc&passages=1188');
     await screen.findByRole('button', { name: 'Edit selection' });
-    selectStatus('No recorded exposure');
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Include passages whose earlier exposure is unknown' }));
+    selectStatus('Not seen yet');
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Include them anyway' }));
     commitDrawerIfOpen(); previewDrill();
     await screen.findByRole('button', { name: 'Start drill' });
     const history = new Map([[11880, {
@@ -589,12 +589,12 @@ describe('RC refinement workflow regressions', () => {
     const priorReads = vi.mocked(progress.getRcHistorySnapshot).mock.calls.length;
     vi.mocked(progress.getRcHistorySnapshot).mockResolvedValueOnce({ history, displayHistory: history, hasHiddenGradedResults: false });
     fireEvent.click(screen.getByRole('button', { name: 'Start drill' }));
-    await screen.findByText(/A selected passage now has saved answers and does not meet No recorded exposure/);
+    await screen.findByText(/A passage you picked now has saved answers, so it no longer counts as not seen/);
     expect(vi.mocked(progress.getRcHistorySnapshot).mock.calls.length).toBeGreaterThan(priorReads);
-    expect(screen.getByText('Launch requirement: No recorded exposure')).toBeInTheDocument();
+    expect(screen.getByText('Practice history: Not seen yet')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Start drill' })).toBeDisabled();
     const blocked = screen.getByRole('region', { name: 'Selected reading set' });
-    expect(within(blocked).getByText(/Passage 1188: Does not meet No recorded exposure/)).toBeInTheDocument();
+    expect(within(blocked).getByText(/Passage 1188: Already seen/)).toBeInTheDocument();
     expect(loadPassages).toHaveBeenLastCalledWith([1188]);
     expect(createSession).not.toHaveBeenCalled();
   });
@@ -647,12 +647,12 @@ describe('RC refinement workflow regressions', () => {
     mount('/classroom/drill?section=rc');
     await waitFor(() => expect(screen.getByRole('button', { name: 'Review passages' })).toBeEnabled());
     previewDrill(); await screen.findByRole('button', { name: 'Start drill' });
-    fireEvent.click(screen.getByRole('button', { name: 'Reveal passage and questions · records exposure' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Show passage and questions. This marks the passage as seen.' }));
     await screen.findByText('What is the main point?');
-    expect(screen.queryByRole('button', { name: 'Reveal passage and questions · records exposure' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Show passage and questions. This marks the passage as seen.' })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Choose different passages' }));
     await waitFor(() => expect(loadPassages).toHaveBeenCalledTimes(2));
-    await screen.findByRole('button', { name: 'Reveal passage and questions · records exposure' });
+    await screen.findByRole('button', { name: 'Show passage and questions. This marks the passage as seen.' });
     expect(loadPassages.mock.calls[0][0]).toEqual(loadPassages.mock.calls[1][0]);
     expect(screen.queryByText('What is the main point?')).not.toBeInTheDocument();
     expect(createSession).not.toHaveBeenCalled();
@@ -719,9 +719,9 @@ describe('RcHubSurface autostart', () => {
     const exposure = await import('../api/rcExposure');
     vi.mocked(exposure.getRcExposureHistory).mockRejectedValueOnce(new Error('offline'));
     mount('/classroom/drill?section=rc');
-    await screen.findByText(/Recorded exposure could not be checked/);
+    await screen.findByText(/We couldn't check which passages you've seen, so Not seen yet is unavailable/);
     openOptions();
-    expect(screen.getByRole('option', { name: 'No recorded exposure' })).toBeDisabled();
+    expect(screen.getByRole('option', { name: 'Not seen yet' })).toBeDisabled();
     expect(screen.getByRole('option', { name: 'Not attempted' })).toBeEnabled();
     commitDrawerIfOpen();
     expect(screen.getByRole('button', { name: 'Review passages' })).toBeEnabled();
@@ -733,8 +733,8 @@ describe('RcHubSurface autostart', () => {
     mount('/classroom/drill?section=rc');
     await waitFor(() => expect(screen.getByRole('button', { name: 'Review passages' })).toBeEnabled());
     openOptions();
-    selectStatus('No recorded exposure');
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Include passages whose earlier exposure is unknown' }));
+    selectStatus('Not seen yet');
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Include them anyway' }));
     commitDrawerIfOpen(); previewDrill();
     await screen.findByRole('region', { name: 'Selected reading set' });
     expect(loadPassages.mock.calls[0][0]).not.toContain(1188);
@@ -1099,11 +1099,11 @@ describe('RcHubSurface autostart', () => {
   it('requires explicit inclusion of unknown earlier exposure for strict selection', async () => {
     mount('/classroom/drill'); await screen.findByRole('button', { name: 'Review passages' });
     openOptions();
-    selectStatus('No recorded exposure');
+    selectStatus('Not seen yet');
     commitDrawerIfOpen();
     expect(screen.getByRole('button', { name: 'Review passages' })).toBeDisabled();
     openOptions();
-    const permission = screen.getByRole('checkbox', { name: 'Include passages whose earlier exposure is unknown' });
+    const permission = screen.getByRole('checkbox', { name: 'Include them anyway' });
     expect(permission).not.toBeChecked(); fireEvent.click(permission);
     commitDrawerIfOpen();
     expect(screen.getByRole('button', { name: 'Review passages' })).toBeEnabled();
@@ -1112,14 +1112,14 @@ describe('RcHubSurface autostart', () => {
     const exposure = await import('../api/rcExposure');
     mount('/classroom/drill'); await screen.findByRole('button', { name: 'Review passages' });
     openOptions();
-    selectStatus('No recorded exposure');
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Include passages whose earlier exposure is unknown' }));
+    selectStatus('Not seen yet');
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Include them anyway' }));
     commitDrawerIfOpen(); previewDrill();
     await screen.findByRole('button', { name: 'Start drill' });
     const selected = loadPassages.mock.calls.at(-1)![0];
     vi.mocked(exposure.getRcExposureHistory).mockResolvedValueOnce(new Set(selected));
     fireEvent.click(screen.getByRole('button', { name: 'Start drill' }));
-    await screen.findByText(/A selected passage now has recorded exposure/);
+    await screen.findByText(/A passage you picked now counts as seen/);
     expect(createSession).not.toHaveBeenCalled();
   });
   it('REPLACES the launcher URL when a link starts the drill itself', async () => {
@@ -1335,7 +1335,7 @@ describe('RcHubSurface autostart', () => {
     expect(loadPassages).toHaveBeenCalledWith([1188, 1201]);
     expect(createSession).not.toHaveBeenCalled();
     expect(screen.queryByText('What is the main point?')).not.toBeInTheDocument();
-    for (const button of screen.getAllByRole('button', { name: 'Reveal passage and questions · records exposure' })) fireEvent.click(button);
+    for (const button of screen.getAllByRole('button', { name: 'Show passage and questions. This marks the passage as seen.' })) fireEvent.click(button);
     await waitFor(() => expect(screen.getAllByText('What is the main point?')).toHaveLength(2));
     expect(screen.queryByText('Secret explanation')).not.toBeInTheDocument();
     expect(screen.queryByText('Secret reason')).not.toBeInTheDocument();
@@ -2197,13 +2197,13 @@ describe('RC direct passage lookup', () => {
     const progress = await import('../api/rcProgress');
     mount('/classroom/drill?section=rc&passages=1188');
     await screen.findByRole('button', { name: 'Edit selection' });
-    selectStatus('No recorded exposure');
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Include passages whose earlier exposure is unknown' }));
+    selectStatus('Not seen yet');
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Include them anyway' }));
     commitDrawerIfOpen(); previewDrill();
     await screen.findByRole('button', { name: 'Start drill' });
     vi.mocked(progress.getRcHistorySnapshot).mockRejectedValueOnce(new Error('Failed to fetch private backend diagnostic'));
     fireEvent.click(screen.getByRole('button', { name: 'Start drill' }));
-    await screen.findByText('Saved answers could not be checked. Nothing started. Retry before starting this exposure-filtered drill.');
+    await screen.findByText("Saved answers couldn't be checked. Nothing started. Try again.");
     expect(screen.queryByText('Failed to fetch private backend diagnostic')).not.toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Selected reading set' })).toBeInTheDocument();
     expect(createSession).not.toHaveBeenCalled();
