@@ -91,8 +91,12 @@ interface Props {
    * explained. Try again hides all of it until the student asks.
    */
   bare?: boolean;
-  /** With bare: names the saved first answer. */
+  /** Names the saved first answer, for a reader who did not give it. */
   pickLabel?: string;
+  /** Shows a saved flag as a mark instead of a button. */
+  flagReadOnly?: boolean;
+  /** With bare: false while Try again hides the answer, so the page around it can too. */
+  onAnswerShownChange?: (shown: boolean) => void;
 }
 
 /** Which tabs this section can offer. BR appears only if a review happened. */
@@ -114,7 +118,7 @@ const BARE_TAB_LABELS: Record<ReviewTab, string> = {
   clean: 'Try again',
 };
 
-export default function SectionReviewWalk({ session, brResults, onBack, backLabel = 'Section results', initialIndex, initialTab = 'clean', notepadEnabled, onIndexChange, variant = 'section', headerExtras, savedCorrectAnswers, savedStatsByQid, useQuestionNumbers = false, bare = false, pickLabel = 'Your answer' }: Props) {
+export default function SectionReviewWalk({ session, brResults, onBack, backLabel = 'Section results', initialIndex, initialTab = 'clean', notepadEnabled, onIndexChange, variant = 'section', headerExtras, savedCorrectAnswers, savedStatsByQid, useQuestionNumbers = false, bare = false, pickLabel = 'Your answer', flagReadOnly = false, onAnswerShownChange }: Props) {
   const drillVariant = variant === 'drill';
   const [analysisOpen, setAnalysisOpen] = React.useState(false);
   const [analysisStyle, setAnalysisStyle] = React.useState<LrStyleKey | null>(null);
@@ -149,6 +153,9 @@ export default function SectionReviewWalk({ session, brResults, onBack, backLabe
   const [bareView, setBareView] = React.useState<{ qid: string; tab: ReviewTab; answer: boolean } | null>(null);
   const bareTab = bareView?.qid === currentQid ? bareView.tab : 'actual';
   const bareRevealed = bareTab !== 'clean' || (bareView?.qid === currentQid && bareView.answer);
+  const onAnswerShownRef = React.useRef(onAnswerShownChange);
+  onAnswerShownRef.current = onAnswerShownChange;
+  React.useLayoutEffect(() => { onAnswerShownRef.current?.(bareRevealed); }, [bareRevealed, currentQid]);
   const question = questionBank.getQuestion(currentQid);
   const attempt = session.attempts.get(currentQid);
   const brResult = brResults?.find((b) => b.qid === currentQid);
@@ -510,6 +517,8 @@ export default function SectionReviewWalk({ session, brResults, onBack, backLabe
           if (tab === 'clean') pickFresh(letter);
         }}
         onEliminate={toggleEliminated}
+        flagReadOnly={flagReadOnly}
+        pickLabel={tab === 'actual' ? pickLabel : undefined}
         onToggleFlag={noop}
         onTextSelection={(regions) =>
           questionHighlights.applySelection(question.qid, highlightMode, regions)
@@ -550,7 +559,7 @@ export default function SectionReviewWalk({ session, brResults, onBack, backLabe
                   : tab === 'actual'
                     ? attempt?.selectedAnswer
                       ? `First answer: ${attempt.selectedAnswer}`
-                      : 'You left this one blank'
+                      : pickLabel === 'Your answer' ? 'You left this one blank' : 'Left blank'
                     : brResult?.brAnswer
                       ? `Blind review: ${brResult.brAnswer}`
                       : 'Not revisited in blind review'}

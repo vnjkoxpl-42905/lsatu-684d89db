@@ -22,6 +22,7 @@ interface Overrides {
   disabled?: boolean;
   revealed?: boolean;
   markWrongPick?: boolean;
+  pickLabel?: string;
   highlights?: RcHighlight[];
 }
 
@@ -39,6 +40,7 @@ function renderRow(overrides: Overrides = {}) {
         eliminated={overrides.eliminated ?? false}
         revealed={overrides.revealed ?? false}
         markWrongPick={overrides.markWrongPick}
+        pickLabel={overrides.pickLabel}
         disabled={overrides.disabled}
         annotationsDisabled={overrides.annotationsDisabled}
         onSelect={onSelect}
@@ -256,6 +258,12 @@ describe('RcChoiceRow text surface', () => {
 });
 
 describe('a wrong pick in review', () => {
+  it('belongs to the student when a teacher is reading', () => {
+    renderRow({ selected: true, revealed: true, disabled: true, pickLabel: "Student's answer" });
+    const button = screen.getByRole('button', { name: "Choice B is the student's answer and cannot be crossed out" });
+    expect(button).toHaveAttribute('title', "Student's answer");
+  });
+
   it('is marked only where the page asks for it, so the player keeps its look', () => {
     renderRow({ selected: true, revealed: true, disabled: true });
     expect(screen.getByRole('listitem')).not.toHaveClass('rc-choice-wrong');

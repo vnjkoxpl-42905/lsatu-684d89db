@@ -57,6 +57,24 @@ describe('SectionReviewWalk, bare', () => {
     expect(choice('A')).toBeDisabled();
   });
 
+  it('tells the page around it when the answer is hidden', () => {
+    const shown = vi.fn();
+    render(view(0, { onAnswerShownChange: shown }));
+    expect(shown).toHaveBeenLastCalledWith(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(shown).toHaveBeenLastCalledWith(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Show answer' }));
+    expect(shown).toHaveBeenLastCalledWith(true);
+  });
+
+  it('shows a saved flag as a mark, and nothing when there is none', () => {
+    const stat = (flagged: boolean) => ({ savedStatsByQid: { q1: { qid: 'q1', qnum: 11, qtype: 'Flaw', difficulty: 3, initialAnswer: 'C', correctAnswer: 'D', initialCorrect: false, timeMs: 1000, switchCount: 0, flagged } } });
+    const { rerender } = render(view(0, stat(true)));
+    expect(screen.getByText('Flagged')).toBeInTheDocument();
+    rerender(view(0, stat(false)));
+    expect(screen.queryByText('Flagged')).not.toBeInTheDocument();
+  });
+
   it('opens the notes that go with the blind review answer', () => {
     render(view());
     fireEvent.click(screen.getByRole('button', { name: 'Blind review' }));
@@ -89,5 +107,22 @@ describe('SectionReviewWalk, bare', () => {
     render(view());
     expect(screen.getByText('Question text is no longer available.')).toBeInTheDocument();
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  });
+});
+
+describe('SectionReviewWalk in its own frame, for a teacher', () => {
+  it('speaks of the student and has no flag to press', () => {
+    const { rerender } = render(view(0, { bare: false, flagReadOnly: true, pickLabel: "Student's answer" }));
+    expect(screen.queryByRole('button', { name: /flag/i })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('switch', { name: 'Show correct' }));
+    expect(screen.getByRole('img', { name: "Student's answer, incorrect" })).toBeInTheDocument();
+    rerender(view(1, { bare: false, flagReadOnly: true, pickLabel: "Student's answer" }));
+    expect(screen.getByText('Left blank')).toBeInTheDocument();
+  });
+
+  it('is unchanged for every other caller', () => {
+    render(view(1, { bare: false }));
+    expect(screen.getByRole('button', { name: 'Flag question' })).toBeInTheDocument();
+    expect(screen.getByText('You left this one blank')).toBeInTheDocument();
   });
 });

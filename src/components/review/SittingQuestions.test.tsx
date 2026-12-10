@@ -9,16 +9,18 @@ const ahead = vi.hoisted(() => vi.fn());
 vi.mock("@/contexts/QuestionBankContext", () => ({ useQuestionBank: () => bank }));
 // The walk and the RC panes have their own tests. Here we prove what they are handed.
 vi.mock("@/components/drill/SectionReviewWalk", () => ({
-  default: ({ session, initialIndex, bare, pickLabel, useQuestionNumbers, brResults, savedCorrectAnswers }: {
+  default: ({ session, initialIndex, bare, pickLabel, useQuestionNumbers, brResults, savedCorrectAnswers, onAnswerShownChange }: {
     session: { questionQueue: string[]; attempts: Map<string, { selectedAnswer: string | null }> }; initialIndex: number;
     bare: boolean; pickLabel: string; useQuestionNumbers: boolean; brResults: Array<{ qid: string; brAnswer: string }> | null;
-    savedCorrectAnswers: Record<string, string>;
+    savedCorrectAnswers: Record<string, string>; onAnswerShownChange: (shown: boolean) => void;
   }) => (
     <div data-testid="walk" data-qid={session.questionQueue[initialIndex]}
       data-pick={session.attempts.get(session.questionQueue[initialIndex])?.selectedAnswer ?? ""}
       data-credited={savedCorrectAnswers[session.questionQueue[initialIndex]]} data-bare={String(bare)} data-label={pickLabel}
       data-numbers={String(useQuestionNumbers)} data-br={brResults?.map((r) => `${r.qid}:${r.brAnswer}`).join(",") ?? ""}>
       <input aria-label="Find" />
+      <button type="button" onClick={() => onAnswerShownChange(false)}>Try again</button>
+      <button type="button" onClick={() => onAnswerShownChange(true)}>Show answer</button>
     </div>
   ),
 }));
@@ -142,6 +144,32 @@ describe("the question viewer", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     await waitFor(() => expect(screen.getByRole("button", { name: "Review PT154.S3.Q2" })).toHaveFocus());
     expect(at.search).toBe("");
+  });
+
+  it("takes the answer out of the header while the student tries again", () => {
+    show();
+    open("PT154.S1.Q2");
+    const dialog = screen.getByRole("dialog");
+    expect(dialog).toHaveTextContent("Answer D");
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(dialog).not.toHaveTextContent(/answer D/i);
+    expect(dialog).toHaveTextContent("Missed");
+    fireEvent.click(screen.getByRole("button", { name: "Show answer" }));
+    expect(dialog).toHaveTextContent("Answer D");
+    // A question left mid-try does not hide the next one's answer.
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    expect(dialog).toHaveTextContent("Answer A");
+  });
+
+  it("offers no blind review of a saved section's question nobody revisited", () => {
+    const [lr] = parts;
+    const stat = (q: (typeof lr.questions)[number]) => ({ qid: q.key, qnum: q.qnum, qtype: "Flaw", difficulty: 3, initialAnswer: q.answer, correctAnswer: q.correctAnswer, initialCorrect: q.correct, timeMs: 1, switchCount: 0, flagged: false });
+    const br = (qid: string, brTouched: boolean) => ({ qid, preAnswer: "C", preCorrect: false, brAnswer: "D", brRationale: "", brTimeMs: 0, brTouched, brChanged: true, correct: true });
+    const row = { questions: lr.questions.map(stat), brResults: [br("PT154-S1-Q1", false), br("PT154-S1-Q2", true)] } as never;
+    show({ parts: [{ ...lr, row }] });
+    open("PT154.S1.Q1");
+    expect(screen.getByTestId("walk")).toHaveAttribute("data-br", "PT154-S1-Q2:D");
   });
 
   it("keeps the place in the address and goes back to the list, not off the page", async () => {

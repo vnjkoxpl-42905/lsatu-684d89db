@@ -207,7 +207,12 @@ export function RcQuestionPane({
             {question.prompt ? <RcMarkdown>{question.prompt}</RcMarkdown> : <p>&nbsp;</p>}
           </div>
         </div>
-        {!flagReadOnly && <button
+        {flagReadOnly ? flagged && (
+          <span className="shrink-0 p-1.5" title="Flagged">
+            <Flag className="h-5 w-5 fill-amber-400" strokeWidth={2} aria-hidden />
+            <span className="sr-only">Flagged</span>
+          </span>
+        ) : <button
           type="button"
           onClick={onToggleFlag}
           disabled={interactionDisabled}
@@ -269,6 +274,7 @@ export function RcQuestionPane({
               }
               revealed={showFeedback}
               markWrongPick={reviewQuiet}
+              pickLabel={pickLabel}
               disabled={showFeedback || interactionDisabled || choicesHidden}
               eliminationDisabled={reattemptMode || interactionDisabled || choicesHidden}
               onSelect={onSelect}

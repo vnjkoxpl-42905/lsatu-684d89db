@@ -362,7 +362,12 @@ export default function OfficialQuestionPane({
                   />
                 </div>
               </div>
-              {!flagReadOnly && <button
+              {flagReadOnly ? isFlagged && (
+                <span className="shrink-0 p-1.5" title="Flagged">
+                  <Flag className="h-5 w-5 fill-amber-400 text-slate-950" strokeWidth={2} aria-hidden />
+                  <span className="sr-only">Flagged</span>
+                </span>
+              ) : <button
                 type="button"
                 onClick={onToggleFlag}
                 aria-pressed={isFlagged}

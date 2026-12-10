@@ -33,7 +33,7 @@ export default function AnalyticsQuestionReview({ target, onClose, returnFocus, 
         {target.kind === "lr"
           ? <SectionReviewWalk
               session={{ questionQueue: [target.qid], attempts: new Map([[target.qid, { selectedAnswer: target.selectedAnswer }]]) }}
-              variant="drill" initialTab="actual" notepadEnabled={false} backLabel={backLabel} onBack={onClose}
+              variant="drill" initialTab="actual" notepadEnabled={false} flagReadOnly pickLabel={self ? undefined : "Student's answer"} backLabel={backLabel} onBack={onClose}
               headerExtras={() => <span className="text-sm font-semibold text-slate-800">{target.label}</span>}
             />
           : (

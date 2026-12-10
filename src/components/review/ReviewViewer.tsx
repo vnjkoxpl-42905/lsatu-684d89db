@@ -1,5 +1,5 @@
 import * as React from "react";
-import { ArrowLeft, ArrowRight, Check, Flag, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, X } from "lucide-react";
 import { Link } from "react-router-dom";
 import SectionReviewWalk from "@/components/drill/SectionReviewWalk";
 import { sectionHistoryToWalkSession, type SavedWalkData } from "@/components/section-report/sectionWalkAdapter";
@@ -51,6 +51,10 @@ export default function ReviewViewer({ items, current, title, self, backLabel, o
   const pickLabel = self ? "Your answer" : "Student's answer";
   const outcome = q.correct ? "Correct" : q.answer ? "Missed" : "Left blank";
 
+  // Try again hides the answer in the question, so the header must not give it away.
+  const [hiddenFor, setHiddenFor] = React.useState<string | null>(null);
+  const answerHidden = hiddenFor === q.key;
+
   usePassageAhead(next?.q.rc?.passageId);
 
   const step = React.useRef<(direction: -1 | 1) => void>(() => {});
@@ -81,7 +85,7 @@ export default function ReviewViewer({ items, current, title, self, backLabel, o
         className="light inset-0 flex h-dvh w-full max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden border-0 bg-white p-0 text-foreground outline-none motion-reduce:animate-none sm:rounded-none [&>button]:hidden">
         <DialogTitle className="sr-only">Review {title}</DialogTitle>
         <p className="sr-only" aria-live="polite">
-          {`${q.label}. ${outcome}.${q.correctAnswer ? ` Correct answer ${q.correctAnswer}.` : ""}`}
+          {`${q.label}. ${outcome}.${q.correctAnswer && !answerHidden ? ` Correct answer ${q.correctAnswer}.` : ""}`}
         </p>
 
         <header className="flex shrink-0 flex-wrap items-center gap-x-5 border-b border-border px-4 py-1 sm:px-6">
@@ -94,17 +98,16 @@ export default function ReviewViewer({ items, current, title, self, backLabel, o
           <span className="hidden items-center gap-3 text-sm text-muted-foreground sm:flex">
             {q.qtype && <span>{q.qtype}</span>}
             {q.timeMs != null && <span className="tabular-nums">{fmtTime(q.timeMs)}</span>}
-            {q.flagged && <span className="inline-flex items-center gap-1"><Flag className="h-3.5 w-3.5" aria-hidden />Flagged</span>}
           </span>
           <span className="flex min-h-11 items-center gap-2 text-sm sm:ml-auto">
             {q.correct
               ? <Check className="h-4 w-4 shrink-0 text-emerald-700" aria-hidden />
               : <X className="h-4 w-4 shrink-0 text-red-600" aria-hidden />}
             <span className="font-semibold">{outcome}</span>
-            <span className="text-muted-foreground">
+            {!answerHidden && <span className="text-muted-foreground">
               {q.correct ? `Answer ${q.correctAnswer ?? q.answer}`
                 : `${q.answer ? `Picked ${q.answer}. ` : ""}${q.correctAnswer ? `Answer ${q.correctAnswer}` : ""}`}
-            </span>
+            </span>}
           </span>
           {showPracticeLinks && q.href && (
             <Link to={q.href} aria-label={q.rc ? "Review in RC player" : "Practice this question"}
@@ -118,7 +121,7 @@ export default function ReviewViewer({ items, current, title, self, backLabel, o
           {q.rc
             ? <RcReviewBody quiet pickLabel={pickLabel}
                 target={{ kind: "rc", label: q.label, questionId: q.rc.questionId, passageId: q.rc.passageId, selectedAnswer: q.answer, flagged: q.flagged === true }} />
-            : <LrBody part={part} q={q} pickLabel={pickLabel} onClose={onClose} />}
+            : <LrBody part={part} q={q} pickLabel={pickLabel} onClose={onClose} onAnswerShownChange={(shown) => setHiddenFor(shown ? null : q.key)} />}
         </div>
 
         <footer className="flex shrink-0 items-center gap-4 border-t border-border px-4 py-2 sm:px-6">
@@ -180,11 +183,13 @@ function QuestionStrip({ items, current, onStep }: { items: ReviewItem[]; curren
 /** Saved answers in the shape the review walk reads, one section at a time. */
 function walkData(part: SittingPart): SavedWalkData {
   const questionQueue = part.questions.map((q) => q.key);
+  const reviewed = part.questions.filter((q) => q.blindReviewAnswer);
   if (part.row) {
     const saved = sectionHistoryToWalkSession(part.row);
-    return { ...saved, session: { ...saved.session, questionQueue } };
+    // Only answers the list also shows: a question nobody revisited has no blind review.
+    const brResults = saved.brResults?.filter((r) => reviewed.some((q) => q.key === r.qid)) ?? null;
+    return { ...saved, brResults, session: { ...saved.session, questionQueue } };
   }
-  const reviewed = part.questions.filter((q) => q.blindReviewAnswer);
   return {
     session: { questionQueue, attempts: new Map(part.questions.map((q) => [q.key, { selectedAnswer: q.answer }])) },
     savedCorrectAnswers: Object.fromEntries(part.questions.flatMap((q) => (q.correctAnswer ? [[q.key, q.correctAnswer]] : []))),
@@ -201,13 +206,19 @@ function walkData(part: SittingPart): SavedWalkData {
   };
 }
 
-function LrBody({ part, q, pickLabel, onClose }: { part: SittingPart; q: SittingQuestion; pickLabel: string; onClose: () => void }) {
+function LrBody({ part, q, pickLabel, onClose, onAnswerShownChange }: {
+  part: SittingPart;
+  q: SittingQuestion;
+  pickLabel: string;
+  onClose: () => void;
+  onAnswerShownChange: (shown: boolean) => void;
+}) {
   const { isLoading } = useQuestionBank();
   const data = React.useMemo(() => walkData(part), [part]);
   if (isLoading) return <p role="status" className="p-6 text-sm text-muted-foreground">Loading question…</p>;
   return (
     <SectionReviewWalk bare session={data.session} brResults={data.brResults} savedCorrectAnswers={data.savedCorrectAnswers}
       savedStatsByQid={data.savedStatsByQid} variant="drill" initialTab="actual" useQuestionNumbers
-      initialIndex={Math.max(0, part.questions.indexOf(q))} pickLabel={pickLabel} onBack={onClose} />
+      initialIndex={Math.max(0, part.questions.indexOf(q))} pickLabel={pickLabel} onBack={onClose} onAnswerShownChange={onAnswerShownChange} />
   );
 }

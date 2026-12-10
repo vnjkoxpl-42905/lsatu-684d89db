@@ -56,6 +56,8 @@ interface Props {
   revealed: boolean;
   /** Question review, beside LR questions: mark a wrong pick the way LR does. */
   markWrongPick?: boolean;
+  /** Names the pick, for a reader who did not make it. */
+  pickLabel?: string;
   onSelect: (letter: RcLetter) => void;
   onToggleElimination: (letter: RcLetter) => void;
   disabled?: boolean;
@@ -99,6 +101,7 @@ export function RcChoiceRow({
   eliminated,
   revealed,
   markWrongPick = false,
+  pickLabel = 'Your answer',
   onSelect,
   onToggleElimination,
   disabled,
@@ -242,9 +245,9 @@ export function RcChoiceRow({
         }}
         disabled={noCrossOut}
         aria-label={
-          selected ? `Choice ${choice.letter} is your answer and cannot be crossed out` : effectiveEliminated ? `Restore choice ${choice.letter}` : `Cross out choice ${choice.letter}`
+          selected ? `Choice ${choice.letter} is ${pickLabel === 'Your answer' ? 'your answer' : `the ${pickLabel.toLowerCase()}`} and cannot be crossed out` : effectiveEliminated ? `Restore choice ${choice.letter}` : `Cross out choice ${choice.letter}`
         }
-        title={selected ? 'Your answer' : effectiveEliminated ? 'Restore' : 'Cross out'}
+        title={selected ? pickLabel : effectiveEliminated ? 'Restore' : 'Cross out'}
         className={cn(
           'mt-0.5 p-1 transition-opacity',
           effectiveEliminated

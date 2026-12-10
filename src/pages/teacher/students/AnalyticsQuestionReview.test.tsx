@@ -7,12 +7,12 @@ import AnalyticsQuestionReview from "./AnalyticsQuestionReview";
 // The walk and the RC panes are the real exam screens and have their own tests;
 // here we prove Analytics hands them the saved first answer and nothing editable.
 vi.mock("@/components/drill/SectionReviewWalk", () => ({
-  default: ({ session, initialTab, notepadEnabled, backLabel, onBack, variant }: {
+  default: ({ session, initialTab, notepadEnabled, backLabel, onBack, variant, pickLabel, flagReadOnly }: {
     session: { questionQueue: string[]; attempts: Map<string, { selectedAnswer: string | null }> };
-    initialTab: string; notepadEnabled: boolean; backLabel: string; onBack: () => void; variant: string;
+    initialTab: string; notepadEnabled: boolean; backLabel: string; onBack: () => void; variant: string; pickLabel?: string; flagReadOnly?: boolean;
   }) => (
     <div data-testid="walk" data-queue={session.questionQueue.join(",")} data-pick={session.attempts.get(session.questionQueue[0])?.selectedAnswer ?? ""}
-      data-tab={initialTab} data-notepad={String(notepadEnabled)} data-variant={variant}>
+      data-tab={initialTab} data-notepad={String(notepadEnabled)} data-variant={variant} data-pick-label={pickLabel ?? ""} data-flag-mark={String(flagReadOnly)}>
       <button type="button" onClick={onBack}>{backLabel}</button>
     </div>
   ),
@@ -47,6 +47,11 @@ describe("Analytics question review", () => {
     expect(walk).toHaveAttribute("data-variant", "drill");
     fireEvent.click(screen.getByRole("button", { name: "Back to analytics" }));
     expect(onClose).toHaveBeenCalled();
+  });
+
+  it("names the student to a teacher on LR questions too, with no flag to press", () => {
+    render(<AnalyticsQuestionReview target={{ kind: "lr", qid: "q-1", label: "PT106.S2.Q18", selectedAnswer: "C" }} onClose={vi.fn()} returnFocus={vi.fn()} self={false} />);
+    expect(screen.getByTestId("walk").dataset).toMatchObject({ pickLabel: "Student's answer", flagMark: "true" });
   });
 
   it("closes on Escape", () => {
