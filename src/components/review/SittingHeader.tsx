@@ -10,9 +10,15 @@ const fmtLong = (iso: string) => new Date(iso).toLocaleDateString(undefined, { w
 export interface SittingFigure {
   label: string;
   value: ReactNode;
-  /** Set smaller after the value, as in 42/78. */
+  /** The total, said under the value: 42, of 78 questions. */
   of?: number;
+  /** What the reader must know about this figure, kept under the figure itself. */
+  note?: string;
 }
+
+/** Every scaled score the app saves is a typical-curve estimate (score_source "estimate"), so it always says so. */
+export const estimatedScore = (value: number): SittingFigure =>
+  ({ label: "Estimated score", value, note: "Based on a typical LSAT curve. Not an official score." });
 
 export default function SittingHeader({ kind, name, date, figures, backLabel, onBack, heading: Heading, takeFocus = false, children }: {
   kind: string;
@@ -25,7 +31,7 @@ export default function SittingHeader({ kind, name, date, figures, backLabel, on
   heading: "h1" | "h3";
   /** Opened in place of a list: start the reader at the top, not where the list was. */
   takeFocus?: boolean;
-  /** Notes about the score. */
+  /** A warning about the whole sitting. */
   children?: ReactNode;
 }) {
   const title = useRef<HTMLHeadingElement>(null);
@@ -37,24 +43,27 @@ export default function SittingHeader({ kind, name, date, figures, backLabel, on
         <ArrowLeft className="h-4 w-4" aria-hidden />{backLabel}
       </button>
       <header className="review-hero">
-        <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-5">
+        {/* Every column reads label, value, caption, so the big figures share a line with the title. */}
+        <div className="flex flex-wrap items-start justify-between gap-x-12 gap-y-6">
           <div className="min-w-0">
-            <p className="review-hero-quiet text-sm font-medium">{kind}</p>
-            <Heading ref={title} tabIndex={takeFocus ? -1 : undefined} className="mt-1 scroll-mt-40 review-serif text-4xl font-normal leading-tight outline-none sm:text-5xl">{name}</Heading>
-            {date && <p className="review-hero-quiet mt-2 text-sm">{fmtLong(date)}</p>}
+            <p className="review-hero-quiet text-sm">{kind}</p>
+            <Heading ref={title} tabIndex={takeFocus ? -1 : undefined} className="review-hero-value review-serif mt-1.5 scroll-mt-40 outline-none">{name}</Heading>
+            {date && <p className="review-hero-quiet mt-1.5 text-sm">{fmtLong(date)}</p>}
           </div>
-          <dl className="flex flex-wrap gap-x-10 gap-y-3 text-sm">
+          <dl className="grid w-full grid-cols-[minmax(0,1fr)_auto] gap-x-6 gap-y-5 text-sm sm:flex sm:w-auto sm:flex-wrap sm:gap-x-10">
             {figures.map((figure) => (
               <div key={figure.label}>
                 <dt className="review-hero-quiet">{figure.label}</dt>
-                <dd className="review-serif mt-1.5 text-5xl font-normal leading-none">
-                  {figure.value}{figure.of !== undefined && <span className="review-hero-quiet text-2xl">/{figure.of}</span>}
+                <dd className="mt-1.5">
+                  <span className="review-hero-value review-serif block">{figure.value}</span>
+                  {figure.of !== undefined && <span className="review-hero-quiet mt-1.5 block">{" "}of {figure.of} questions</span>}
                 </dd>
+                {figure.note && <dd className="review-hero-quiet mt-1.5 max-w-[13.5rem]">{figure.note}</dd>}
               </div>
             ))}
           </dl>
         </div>
-        {children && <div className="review-hero-note mt-6 pt-4 text-sm leading-relaxed"><div className="max-w-[72ch] space-y-2">{children}</div></div>}
+        {children && <div className="review-hero-note mt-6 pt-4 text-sm leading-relaxed">{children}</div>}
       </header>
     </div>
   );

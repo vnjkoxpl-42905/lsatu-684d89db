@@ -92,6 +92,9 @@ html.dark .classroom-root .classroom-stage:has(.review-ground) { background: #11
   color: var(--rv-on-night);
   padding: 28px 32px;
 }
+/* One size for the title and every figure, on one baseline. */
+.review-hero-value { font-size: 2.75rem; font-weight: 400; line-height: 1.1; letter-spacing: -0.02em; }
+dd .review-hero-value { letter-spacing: 0; }
 .review-hero-quiet { color: var(--rv-on-night-2); }
 .review-hero-note { border-top: 1px solid rgb(255 255 255 / 12%); color: #c8d0d1; }
 
@@ -259,6 +262,7 @@ html.dark .classroom-root .classroom-stage:has(.review-ground) { background: #11
 
 @media (max-width: 639px) {
   .review-hero { padding: 22px 20px; }
+  .review-hero-value { font-size: 2.25rem; }
   .review-viewer [data-choice-row],
   .review-viewer .rc-choice { padding: 12px; }
   .review-viewer [data-review-pane="question"],

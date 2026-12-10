@@ -11,7 +11,7 @@ import { loadAccountPracticeTestRun } from '@/lib/practiceTestStore';
 import { TimedWorkClient } from '@/lib/timedWorkClient';
 import { loadPracticeTestReview, type PracticeTestLegReview } from '@/lib/practiceTestReview';
 import { partsFromLegReviews } from '@/lib/sittingReview';
-import SittingHeader, { SittingSkeleton } from '@/components/review/SittingHeader';
+import SittingHeader, { SittingSkeleton, estimatedScore } from '@/components/review/SittingHeader';
 import SittingQuestions from '@/components/review/SittingQuestions';
 import TimedPracticeTestRun from './TimedPracticeTestRun';
 import './testing-centre.css';
@@ -46,18 +46,11 @@ export function ScoreReport({ run, userId, onExit }: { run: Run; userId: string;
       <SittingHeader kind="Score report" name={name} heading="h1" date={run.createdAt}
         backLabel={reviewReturn ? "Back to Review" : "Back to Practice Exams"}
         onBack={() => (reviewReturn ? navigate(reviewReturn) : onExit())}
-        figures={[{ label: "Estimated score", value: practiceTestScaled(run) }, { label: "Correct", value: correct, of: total }]}>
-        {/* Not fine print. This sentence is the difference between a number a
-            student can act on and one they will quote at themselves for a week. */}
-        <p>
-          Estimated from a typical modern LSAT curve, not PrepTest {run.pt}'s own
-          conversion table. Treat it as a band, not a number.
-        </p>
+        figures={[estimatedScore(practiceTestScaled(run)), { label: "Correct", value: correct, of: total }]}>
         {unfinished.length > 0 && (
-          <p>
-            {unfinished.length === 1 ? "One section was" : `${unfinished.length} sections were`}{" "}
-            left unfinished, so those questions count against the raw total. The
-            estimate is lower than a completed sitting would give you.
+          <p className="max-w-[72ch]">
+            {unfinished.length === 1 ? "One section was" : `${unfinished.length} sections were`} not finished.
+            Those questions count as wrong here, so the estimate is lower than a full PrepTest would give you.
           </p>
         )}
       </SittingHeader>
