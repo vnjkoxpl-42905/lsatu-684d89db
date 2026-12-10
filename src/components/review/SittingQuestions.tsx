@@ -35,7 +35,11 @@ export default function SittingQuestions({ parts, title, self, backLabel, headin
   const all = React.useMemo(() => reviewQueue(parts, false), [parts]);
   const missed = React.useMemo(() => reviewQueue(parts, true), [parts]);
   // A link can open a question the Missed filter would hide. Then walk them all.
-  const walkMissed = onlyMissed && (!open || missed.some((item) => sameItem(item, open)));
+  // Settled when a question opens and kept until it closes, so a step never changes the list underfoot.
+  const walk = React.useRef<boolean | null>(null);
+  if (!open) walk.current = null;
+  else walk.current ??= onlyMissed && missed.some((item) => sameItem(item, open));
+  const walkMissed = walk.current === true;
 
   const returnFocus = () => {
     const last = lastViewed.current;

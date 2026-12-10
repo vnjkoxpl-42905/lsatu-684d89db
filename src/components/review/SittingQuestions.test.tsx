@@ -223,6 +223,11 @@ describe("the question viewer", () => {
   it("walks every question when a link opens one the Missed filter hides", () => {
     show({}, "/results?leg=1&q=481&show=missed");
     expect(position()).toBe("3 of 4");
+    // Landing on a missed question does not shrink the list halfway through.
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    expect(position()).toBe("4 of 4");
+    fireEvent.click(screen.getByRole("button", { name: "Previous" }));
+    expect(position()).toBe("3 of 4");
   });
 
   it.each(["?leg=9&q=481", "?leg=&q=PT154-S1-Q1", "?leg=0&q=nope", "?leg=2&q=PT154-S4-Q1", "?q=481"])("opens nothing for %s", (search) => {

@@ -170,7 +170,8 @@ export default function SectionReviewWalk({ session, brResults, onBack, backLabe
     },
     // Only fetched once the student asks to see answers. A review walk taken
     // cold should not be quietly pulling the answer down in the background.
-    showAnswers || drillVariant,
+    // The bare walk opens on the saved answer and its notes.
+    showAnswers || drillVariant || bare,
   );
   React.useEffect(() => { setAnalysisOpen(false); }, [currentQid]);
 
@@ -359,7 +360,8 @@ export default function SectionReviewWalk({ session, brResults, onBack, backLabe
           }}
           displayNumber={(useQuestionNumbers && (savedStat?.qnum || question.qnum)) || currentIndex + 1}
           selectedAnswer={pick}
-          eliminatedAnswers={eliminatedByQid.get(currentQid) ?? new Set<string>()}
+          // Cross-outs belong to the try, not to the saved answers or the answer key.
+          eliminatedAnswers={(!bareRevealed && eliminatedByQid.get(currentQid)) || new Set<string>()}
           isFlagged={savedStat?.flagged === true}
           flagReadOnly
           stackedScroll
@@ -370,7 +372,8 @@ export default function SectionReviewWalk({ session, brResults, onBack, backLabe
           initialOpenLetters={[effectiveCorrectAnswer, pick].filter(Boolean)}
           pickLabel={bareTab === 'actual' ? pickLabel : bareTab === 'br' ? 'Blind review answer' : 'Your new answer'}
           belowStimulus={!bareRevealed || explanation === undefined ? undefined
-            : explanation?.hasAuthored ? (
+            // Some questions have choice notes and no breakdown.
+            : explanation?.hasAuthored ? explanation.styles.some((s) => s.steps.length > 0) && (
               <ArgumentBreakdown
                 labelled
                 data={explanation}
