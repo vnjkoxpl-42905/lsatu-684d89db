@@ -21,6 +21,7 @@ interface Overrides {
   eliminated?: boolean;
   disabled?: boolean;
   revealed?: boolean;
+  markWrongPick?: boolean;
   highlights?: RcHighlight[];
 }
 
@@ -37,6 +38,7 @@ function renderRow(overrides: Overrides = {}) {
         selected={overrides.selected ?? false}
         eliminated={overrides.eliminated ?? false}
         revealed={overrides.revealed ?? false}
+        markWrongPick={overrides.markWrongPick}
         disabled={overrides.disabled}
         annotationsDisabled={overrides.annotationsDisabled}
         onSelect={onSelect}
@@ -250,5 +252,15 @@ describe('RcChoiceRow text surface', () => {
     const marks = surface.querySelectorAll('mark[data-rc-highlight]');
     expect(marks).toHaveLength(1);
     expect(marks[0].textContent).toBe('author');
+  });
+});
+
+describe('a wrong pick in review', () => {
+  it('is marked only where the page asks for it, so the player keeps its look', () => {
+    renderRow({ selected: true, revealed: true, disabled: true });
+    expect(screen.getByRole('listitem')).not.toHaveClass('rc-choice-wrong');
+    cleanup();
+    renderRow({ selected: true, revealed: true, disabled: true, markWrongPick: true });
+    expect(screen.getByRole('listitem')).toHaveClass('rc-choice-wrong');
   });
 });

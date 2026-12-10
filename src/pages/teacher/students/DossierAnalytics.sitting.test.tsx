@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, useNavigate } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
@@ -36,12 +36,14 @@ vi.mock("@/components/section-report/sectionWalkAdapter", () => ({
   }),
 }));
 vi.mock("@/components/drill/SectionReviewWalk", () => ({
-  default: ({ session, initialIndex, onBack }: { session: { questionQueue: string[] }; initialIndex: number; onBack: () => void }) => (
-    <div data-testid="walk">walk {initialIndex + 1} of {session.questionQueue.length}<button type="button" onClick={onBack}>close walk</button></div>
+  default: ({ session, initialIndex }: { session: { questionQueue: string[] }; initialIndex: number }) => (
+    <div data-testid="walk">walk {initialIndex + 1} of {session.questionQueue.length}</div>
   ),
 }));
 vi.mock("./AnalyticsQuestionReview", () => ({
-  default: ({ target }: { target: { label: string } }) => <div role="dialog" aria-label={`Review ${target.label}`} />,
+  default: () => null,
+  RcReviewBody: ({ target, pickLabel }: { target: { label: string }; pickLabel: string }) => <div data-testid="rc">{target.label} {pickLabel}</div>,
+  usePassageAhead: () => {},
 }));
 vi.mock("@/contexts/QuestionBankContext", () => ({ useQuestionBank: () => ({ isLoading: false }) }));
 vi.mock("./StudentDossier", () => ({ useDossier: () => ({ studentId: "s1", studentName: "Alex" }) }));
@@ -79,7 +81,8 @@ describe("PrepTest and section review", () => {
 
     fireEvent.click(within(lr).getByRole("button", { name: "Review PT154.S1.Q2" }));
     expect(await screen.findByTestId("walk")).toHaveTextContent("walk 2 of 2");
-    fireEvent.click(screen.getByRole("button", { name: "close walk" }));
+    fireEvent.click(screen.getByRole("button", { name: "Back to PT154" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
 
     fireEvent.click(screen.getByRole("button", { name: "Missed (1)" }));
     expect(within(lr).queryByRole("button", { name: "Review PT154.S1.Q1" })).not.toBeInTheDocument();
@@ -94,7 +97,30 @@ describe("PrepTest and section review", () => {
     fireEvent.click(within(await screen.findByRole("navigation", { name: "Analytics sections" })).getByRole("button", { name: "PrepTests" }));
     fireEvent.click(screen.getByRole("button", { name: /PT154/ }));
     fireEvent.click(await screen.findByRole("button", { name: "Review PT154.S3.Q1" }));
-    expect(await screen.findByRole("dialog", { name: "Review PT154.S3.Q1" })).toBeInTheDocument();
+    expect(await screen.findByTestId("rc")).toHaveTextContent("PT154.S3.Q1 Student's answer");
+  });
+
+  it("goes back one thing at a time: the question, then the sitting", async () => {
+    renderView();
+    fireEvent.click(within(await screen.findByRole("navigation", { name: "Analytics sections" })).getByRole("button", { name: "PrepTests" }));
+    fireEvent.click(screen.getByRole("button", { name: /PT154/ }));
+    await waitFor(() => expect(screen.getByRole("heading", { level: 3, name: "PT154" })).toHaveFocus());
+    fireEvent.click(await screen.findByRole("button", { name: "Review missed questions" }));
+    expect(await screen.findByTestId("walk")).toHaveTextContent("walk 2 of 2");
+    fireEvent.click(screen.getByText("browser back"));
+    await waitFor(() => expect(screen.queryByTestId("walk")).not.toBeInTheDocument());
+    expect(screen.getByRole("region", { name: "Section 1 · Logical Reasoning" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "browser back" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: /PT154/ })).toHaveFocus());
+  });
+
+  it("takes the open question and filter with it when a linked sitting closes", async () => {
+    renderView("/analytics?sitting=pt:run1&show=missed");
+    expect(await screen.findByRole("button", { name: "Missed (1)" })).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(screen.getByRole("button", { name: "Back to analytics" }));
+    fireEvent.click(within(await screen.findByRole("navigation", { name: "Analytics sections" })).getByRole("button", { name: "PrepTests" }));
+    fireEvent.click(screen.getByRole("button", { name: /PT154/ }));
+    expect(await screen.findByRole("button", { name: "Missed (1)" })).toHaveAttribute("aria-pressed", "false");
   });
 
   it("returns to the list with browser Back, and closing leaves nothing that reopens it", async () => {

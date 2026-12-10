@@ -113,6 +113,17 @@ interface Props {
   stimulusSentences?: { revealed: number | undefined; onReveal: (count: number) => void };
   /** Training Sitting, predict first: rendered in place of the choices. */
   choicesGate?: React.ReactNode;
+  /** With choiceNoteExpanders: letters whose notes start open. */
+  initialOpenLetters?: string[];
+  /** Names the marked pick, for a reader who is not the student who made it. */
+  pickLabel?: string;
+  /** The flag belongs to the record around this pane, so it is not a control here. */
+  flagReadOnly?: boolean;
+  /**
+   * Narrow screens: one scrolling column instead of two short ones. Written as
+   * media queries because the Tailwind config's object screens turn max-lg off.
+   */
+  stackedScroll?: boolean;
 }
 
 function stripDataArtifacts(text: string): string {
@@ -161,14 +172,19 @@ export default function OfficialQuestionPane({
   stimulusSurfaceClassName,
   stimulusSentences,
   choicesGate,
+  initialOpenLetters,
+  pickLabel = "Your answer",
+  flagReadOnly = false,
+  stackedScroll = false,
 }: Props) {
   // Which Choice Notes are open. Empty whenever the notes arrive or the
   // question changes: pressing Explanation shows the chevrons, not the prose.
   const [openLetters, setOpenLetters] = React.useState<Set<string>>(() => new Set());
   const notesPresent = inlineNotes != null;
+  const initialOpen = (initialOpenLetters ?? []).join("");
   React.useEffect(() => {
-    setOpenLetters(new Set());
-  }, [notesPresent, question.qid]);
+    setOpenLetters(new Set(initialOpen));
+  }, [notesPresent, question.qid, initialOpen]);
   const toggleLetter = (key: string) =>
     setOpenLetters((prev) => {
       const next = new Set(prev);
@@ -273,13 +289,14 @@ export default function OfficialQuestionPane({
       <DrillSplit
         ratio="question-weighted"
         maxWidthClassName={null}
+        className={stackedScroll ? "[@media(max-width:1023px)]:block [@media(max-width:1023px)]:overflow-y-auto" : undefined}
         left={
           // Stimulus column. The wrapper scrolls; the stimulus block keeps its
           // own padding, face and measure, and the Argument Breakdown sits
           // under it as a sibling rather than inside its serif/pre-wrap box.
           <div
             ref={stimulusColumnRef}
-            className={cn("flex min-h-0 flex-col overflow-y-auto lg:border-r border-slate-200", stimulusSurfaceClassName)}
+            className={cn("flex min-h-0 flex-col overflow-y-auto lg:border-r border-slate-200", stackedScroll && "[@media(max-width:1023px)]:overflow-visible [@media(max-width:1023px)]:border-b", stimulusSurfaceClassName)}
           >
           <div
             className={cn(
@@ -325,6 +342,7 @@ export default function OfficialQuestionPane({
             ref={questionColumnRef}
             className={cn(
               'min-w-0 px-6 pt-3 pb-3 sm:pl-10 sm:pr-8 bg-white overflow-y-auto',
+              stackedScroll && '[@media(max-width:1023px)]:overflow-visible [@media(max-width:1023px)]:pt-5',
               reviewReason && 'ring-1 ring-inset ring-[#8a6f3e]',
             )}
             style={stemStyle}
@@ -344,7 +362,7 @@ export default function OfficialQuestionPane({
                   />
                 </div>
               </div>
-              <button
+              {!flagReadOnly && <button
                 type="button"
                 onClick={onToggleFlag}
                 aria-pressed={isFlagged}
@@ -362,7 +380,7 @@ export default function OfficialQuestionPane({
                   )}
                   strokeWidth={2}
                 />
-              </button>
+              </button>}
             </div>
 
             {reviewReason && <p className="mt-2 text-[13px] font-medium text-[#71582e]">{reviewReason}</p>}
@@ -499,8 +517,8 @@ export default function OfficialQuestionPane({
                       // the cross-out corner becomes the icon and the label.
                       <span
                         role="img"
-                        aria-label={showCorrectColour ? "Correct answer" : "Your answer, incorrect"}
-                        title={showCorrectColour ? "Correct answer" : "Your answer, incorrect"}
+                        aria-label={showCorrectColour ? "Correct answer" : `${pickLabel}, incorrect`}
+                        title={showCorrectColour ? "Correct answer" : `${pickLabel}, incorrect`}
                         className={cn(
                           "mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center",
                           showCorrectColour ? "text-green-700" : "text-red-700",
@@ -577,6 +595,7 @@ export default function OfficialQuestionPane({
                           isSelected={isSelected}
                           content={inline}
                           open={noteOpen}
+                          pickLabel={pickLabel}
                         />
                       </div>
                     )}

@@ -58,6 +58,12 @@ interface Props {
   ) => void;
   onRemoveHighlight: (target: RcHighlightTarget, offset: number) => void;
   onRemoveRange: (target: RcHighlightTarget, start: number, end: number) => void;
+  /** Question review: the page's header gives the verdict, so the pane leaves it out. */
+  reviewQuiet?: boolean;
+  /** Names the marked pick, for a reader who is not the student who made it. */
+  pickLabel?: string;
+  /** The flag belongs to the record around this pane, so it is not a control here. */
+  flagReadOnly?: boolean;
 }
 
 interface Popover {
@@ -98,6 +104,9 @@ export function RcQuestionPane({
   onAddHighlight,
   onRemoveHighlight,
   onRemoveRange,
+  reviewQuiet = false,
+  pickLabel,
+  flagReadOnly = false,
 }: Props) {
   const { question } = item;
   const [openLetters, setOpenLetters] = React.useState<Set<string>>(() => new Set());
@@ -198,7 +207,7 @@ export function RcQuestionPane({
             {question.prompt ? <RcMarkdown>{question.prompt}</RcMarkdown> : <p>&nbsp;</p>}
           </div>
         </div>
-        <button
+        {!flagReadOnly && <button
           type="button"
           onClick={onToggleFlag}
           disabled={interactionDisabled}
@@ -214,7 +223,7 @@ export function RcQuestionPane({
             className={cn('h-[24px] w-[24px] transition-colors', flagged && 'fill-amber-400')}
             strokeWidth={2}
           />
-        </button>
+        </button>}
       </div>
 
       {reviewReason && <p className="mt-2 text-[13px] font-medium text-[#71582e]">{reviewReason}</p>}
@@ -228,6 +237,8 @@ export function RcQuestionPane({
           sourceLabel={`PrepTest ${item.passage.preptest} · Section ${item.passage.section} · Passage ${item.passage.setNumber} · Question ${question.position}`}
           actorId={actorId}
           showTutorPrompt={showTutorPrompt}
+          quiet={reviewQuiet}
+          pickLabel={pickLabel}
         />
       )}
 
@@ -257,6 +268,7 @@ export function RcQuestionPane({
                 !reattemptMode && !isPicked && eliminations.includes(choice.letter)
               }
               revealed={showFeedback}
+              markWrongPick={reviewQuiet}
               disabled={showFeedback || interactionDisabled || choicesHidden}
               eliminationDisabled={reattemptMode || interactionDisabled || choicesHidden}
               onSelect={onSelect}
@@ -277,6 +289,7 @@ export function RcQuestionPane({
                 <RcChoiceDisclosure
                   choice={choice}
                   isPicked={isPicked}
+                  pickLabel={pickLabel}
                   open={openLetters.has(choice.letter)}
                   onToggle={() =>
                     setOpenLetters((prev) => {

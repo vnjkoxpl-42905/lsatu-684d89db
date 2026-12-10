@@ -26,8 +26,8 @@ vi.mock("@/features/rc/components/RcExamPane", () => ({
 vi.mock("@/features/rc/components/RcPassagePane", () => ({ RcPassagePane: ({ scrollTop, onScroll }: { scrollTop: number; onScroll: (top: number) => void }) =>
     <button type="button" data-testid="passage" data-top={scrollTop} onClick={() => onScroll(500)}>passage pane</button> }));
 vi.mock("@/features/rc/components/RcQuestionPane", () => ({
-  RcQuestionPane: ({ selected, showTutorPrompt, interactionDisabled }: { selected: string | null; showTutorPrompt?: boolean; interactionDisabled?: boolean }) =>
-    <div className="rc-exam-col" data-testid="rc-question" data-selected={selected ?? ""} data-tutor={String(showTutorPrompt)} data-locked={String(interactionDisabled)} />,
+  RcQuestionPane: ({ selected, showTutorPrompt, interactionDisabled, pickLabel }: { selected: string | null; showTutorPrompt?: boolean; interactionDisabled?: boolean; pickLabel?: string }) =>
+    <div className="rc-exam-col" data-testid="rc-question" data-selected={selected ?? ""} data-tutor={String(showTutorPrompt)} data-locked={String(interactionDisabled)} data-pick-label={pickLabel ?? ""} />,
 }));
 
 function renderReview(target: ComponentProps<typeof AnalyticsQuestionReview>["target"], onClose = vi.fn(), returnFocus = vi.fn()) {
@@ -64,18 +64,16 @@ describe("Analytics question review", () => {
     expect(question).toHaveAttribute("data-locked", "true");
   });
 
-  it("names where Back goes and steps between RC questions", async () => {
+  it("names where Back goes, and speaks of the student when a teacher is reading", async () => {
     passages.load.mockResolvedValue({ questions: [{ questionId: 5, position: 4 }] });
-    const onNext = vi.fn();
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(<QueryClientProvider client={client}><AnalyticsQuestionReview
       target={{ kind: "rc", passageId: 9, questionId: 5, label: "PT101.S2.Q4", selectedAnswer: "D" }}
-      onClose={vi.fn()} returnFocus={vi.fn()} backLabel="Back to results" position="Question 1 of 27" onNext={onNext} /></QueryClientProvider>);
+      onClose={vi.fn()} returnFocus={vi.fn()} backLabel="Back to results" self={false} /></QueryClientProvider>);
     expect(screen.getByRole("button", { name: "Back to results" })).toBeInTheDocument();
-    expect(screen.getByText("Question 1 of 27")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Previous" })).toBeDisabled();
-    fireEvent.click(screen.getByRole("button", { name: "Next" }));
-    expect(onNext).toHaveBeenCalled();
+    expect(await screen.findByTestId("rc-question")).toHaveAttribute("data-pick-label", "Student's answer");
+    // Phones: the site bar steps behind anything marked as a full-screen review.
+    expect(screen.getByRole("dialog")).toHaveAttribute("data-fullscreen-review");
   });
 
   it("starts each question at its top, and a passage seen before at its top too", async () => {

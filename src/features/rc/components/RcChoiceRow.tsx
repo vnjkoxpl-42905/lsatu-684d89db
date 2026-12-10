@@ -54,6 +54,8 @@ interface Props {
   eliminated: boolean;
   /** Set once feedback is showing, so the row can carry the verdict colors. */
   revealed: boolean;
+  /** Question review, beside LR questions: mark a wrong pick the way LR does. */
+  markWrongPick?: boolean;
   onSelect: (letter: RcLetter) => void;
   onToggleElimination: (letter: RcLetter) => void;
   disabled?: boolean;
@@ -96,6 +98,7 @@ export function RcChoiceRow({
   selected,
   eliminated,
   revealed,
+  markWrongPick = false,
   onSelect,
   onToggleElimination,
   disabled,
@@ -114,6 +117,7 @@ export function RcChoiceRow({
   paneRef,
 }: Props) {
   const isCorrect = revealed && choice.correct;
+  const isWrongPick = markWrongPick && revealed && selected && !choice.correct;
   const effectiveEliminated = eliminated && !selected;
   const noCrossOut = disabled || eliminationDisabled || selected;
   const pickable = !disabled && !effectiveEliminated;
@@ -180,6 +184,8 @@ export function RcChoiceRow({
         'grid grid-cols-[auto_1fr_auto] items-start gap-3 px-3 py-1.5',
         isCorrect
           ? 'rc-choice-correct'
+          : isWrongPick
+            ? 'rc-choice-wrong'
           : selected
             ? PICKED_ROW
             : effectiveEliminated
@@ -195,7 +201,7 @@ export function RcChoiceRow({
         aria-describedby={textId}
         className={cn(
           'rc-choice-badge mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border font-semibold transition-all',
-          isCorrect
+          isCorrect || isWrongPick
             ? ''
             : selected
               ? `rc-choice-badge-selected ${PICKED_BADGE}`

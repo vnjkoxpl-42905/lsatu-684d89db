@@ -6,31 +6,27 @@ import { useSearchParams } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/contexts/AuthContext';
 import { useUserPermissions } from '@/hooks/useUserPermissions';
-import { legLabel, practiceTestRaw, practiceTestScaled, hasOutdatedPt118Structure, type PracticeTestRun as Run } from '@/lib/practiceTest';
+import { practiceTestRaw, practiceTestScaled, hasOutdatedPt118Structure, type PracticeTestRun as Run } from '@/lib/practiceTest';
 import { loadAccountPracticeTestRun } from '@/lib/practiceTestStore';
 import { TimedWorkClient } from '@/lib/timedWorkClient';
 import { loadPracticeTestReview, type PracticeTestLegReview } from '@/lib/practiceTestReview';
 import { partsFromLegReviews } from '@/lib/sittingReview';
+import SittingHeader, { SittingSkeleton } from '@/components/review/SittingHeader';
 import SittingQuestions from '@/components/review/SittingQuestions';
 import TimedPracticeTestRun from './TimedPracticeTestRun';
 import './testing-centre.css';
+/** A finished PrepTest: what it was, the score, then every question. The whole page, heading included. */
 export function ScoreReport({ run, userId, onExit }: { run: Run; userId: string; onExit: () => void }) {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const requestedReturn = searchParams.get("returnTo");
-  const reviewReturn = safeReviewHubReturn(requestedReturn);
-  const legValue = searchParams.get("leg");
-  const legParam = Number(legValue);
-  const targetLeg = legValue !== null && Number.isSafeInteger(legParam) && legParam >= 0 && legParam < run.legs.length
-    ? legParam : null;
-  const targetQuestion = searchParams.get("q");
+  const reviewReturn = safeReviewHubReturn(searchParams.get("returnTo"));
   const permissions = useUserPermissions();
   const canOpenDrill = !permissions.loading && (permissions.is_admin || permissions.has_drill_access);
   const { correct, total } = practiceTestRaw(run);
-  const scaled = practiceTestScaled(run);
   const unfinished = run.legs.filter((l) => !l.completedAt);
   const [reviews, setReviews] = React.useState<PracticeTestLegReview[] | null>(null);
   const [reviewError, setReviewError] = React.useState(false);
+  const [attempt, retry] = React.useReducer((n: number) => n + 1, 0);
 
   React.useEffect(() => {
     let cancelled = false;
@@ -40,71 +36,41 @@ export function ScoreReport({ run, userId, onExit }: { run: Run; userId: string;
       .then((value) => { if (!cancelled) setReviews(value); })
       .catch(() => { if (!cancelled) setReviewError(true); });
     return () => { cancelled = true; };
-  }, [run, userId]);
+  }, [run, userId, attempt]);
 
   const parts = React.useMemo(() => reviews && partsFromLegReviews(run, reviews), [reviews, run]);
-  const initialTarget = React.useMemo(
-    () => targetLeg !== null && targetQuestion ? { legIndex: targetLeg, question: targetQuestion } : null,
-    [targetLeg, targetQuestion],
-  );
+  const name = `PrepTest ${run.pt}`;
 
   return (
-    <>
-    <div className="testing-panel">
-      <h2 className="testing-heading">Score report</h2>
-      <div className="testing-score">
-        <strong>{scaled}</strong>
-        <span>
-          estimated score · {correct} of {total} correct
-        </span>
-      </div>
-      {/* Not fine print. This sentence is the difference between a number a
-          student can act on and one they will quote at themselves for a week,
-          and it sat at 12.5px and 2.10:1 under a 56px figure. */}
-      <p className="testing-note testing-note-lead">
-        Estimated from a typical modern LSAT curve, not PrepTest {run.pt}'s own
-        conversion table. Treat it as a band, not a number.
-      </p>
-
-      <div className="testing-shape">
-        {run.legs.map((leg, i) => (
-          <div
-            className="testing-shape-row"
-            data-state={leg.completedAt ? "done" : undefined}
-            key={`${leg.kind}-${leg.section}`}
-          >
-            <b>Section {i + 1}</b>
-            <span>{legLabel(leg)}</span>
-            <em>
-              {leg.completedAt
-                ? `${leg.correct ?? 0}/${leg.questionCount}`
-                : "not finished"}
-            </em>
-          </div>
-        ))}
-      </div>
-
-      {unfinished.length > 0 && (
-        <p className="testing-note">
-          {unfinished.length === 1 ? "One section was" : `${unfinished.length} sections were`}{" "}
-          left unfinished, so those questions count against the raw total. The
-          estimate is lower than a completed sitting would give you.
+    <div className="space-y-8 pb-10">
+      <SittingHeader kind="Score report" name={name} heading="h1" date={run.createdAt}
+        backLabel={reviewReturn ? "Back to Review" : "Back to Practice Exams"}
+        onBack={() => (reviewReturn ? navigate(reviewReturn) : onExit())}
+        figures={[{ label: "Estimated score", value: practiceTestScaled(run) }, { label: "Correct", value: correct, of: total }]}>
+        {/* Not fine print. This sentence is the difference between a number a
+            student can act on and one they will quote at themselves for a week. */}
+        <p>
+          Estimated from a typical modern LSAT curve, not PrepTest {run.pt}'s own
+          conversion table. Treat it as a band, not a number.
         </p>
-      )}
+        {unfinished.length > 0 && (
+          <p>
+            {unfinished.length === 1 ? "One section was" : `${unfinished.length} sections were`}{" "}
+            left unfinished, so those questions count against the raw total. The
+            estimate is lower than a completed sitting would give you.
+          </p>
+        )}
+      </SittingHeader>
 
-      <div className="testing-actions">
-        <Button onClick={() => reviewReturn ? navigate(reviewReturn) : onExit()}>{reviewReturn ? "Back to Review" : "Back to Practice Exams"}</Button>
-      </div>
+      {reviewError ? (
+        <div role="alert" className="text-sm text-foreground">
+          <p>Question results could not be loaded.</p>
+          <Button variant="outline" className="mt-3 min-h-11" onClick={retry}>Try again</Button>
+        </div>
+      ) : parts ? (
+        <SittingQuestions parts={parts} title={name} self backLabel="Back to results" headingLevel={2} showPracticeLinks={canOpenDrill} />
+      ) : <SittingSkeleton label="Loading question results…" />}
     </div>
-
-    <section className="mt-10" aria-labelledby="exam-question-review">
-      <h3 id="exam-question-review" className="mb-6 text-xl font-semibold text-foreground">Review each question</h3>
-      {!parts && !reviewError && <p role="status" className="testing-note">Loading question results…</p>}
-      {reviewError && <p role="alert" className="testing-note">Question results could not be loaded. Refresh to try again.</p>}
-      {parts && <SittingQuestions parts={parts} title={`PrepTest ${run.pt}`} self backLabel="Back to results"
-        initialTarget={initialTarget} showPracticeLinks={canOpenDrill} />}
-    </section>
-    </>
   );
 }
 

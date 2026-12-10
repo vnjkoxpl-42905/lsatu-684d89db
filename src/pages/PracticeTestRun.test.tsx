@@ -3,6 +3,7 @@ vi.mock('@/hooks/useStudentWorkState', () => ({ useLoadedStudentWorkAcknowledgme
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 const mocks = vi.hoisted(() => ({ load: vi.fn(), pending: vi.fn(), review: vi.fn() }));
 vi.mock('@/lib/practiceTestStore', () => ({ loadAccountPracticeTestRun: mocks.load }));
 vi.mock('@/lib/timedWorkClient', () => ({ TimedWorkClient: class { readPending() { return mocks.pending(); } } }));
@@ -10,13 +11,13 @@ vi.mock('./TimedPracticeTestRun', () => ({ default: () => <p>Protected parent</p
 vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: { id: 'owner' } }) }));
 vi.mock('@/contexts/QuestionBankContext', () => ({ useQuestionBank: () => ({ isLoading: false }) }));
 vi.mock('@/hooks/useUserPermissions', () => ({ useUserPermissions: () => ({ loading: false, has_drill_access: true }) }));
-vi.mock('@/components/drill/SectionReviewWalk', () => ({ default: ({ session, initialIndex, headerExtras, onBack }: { session: { questionQueue: string[] }; initialIndex: number; headerExtras: (qid: string) => React.ReactNode; onBack: () => void }) => <div data-testid="walk">{session.questionQueue[initialIndex]}{headerExtras(session.questionQueue[initialIndex])}<button onClick={onBack}>close walk</button></div> }));
+vi.mock('@/components/drill/SectionReviewWalk', () => ({ default: ({ session, initialIndex }: { session: { questionQueue: string[] }; initialIndex: number }) => <div data-testid="walk">{session.questionQueue[initialIndex]}</div> }));
 // Partial: the page's import graph now reads other questionLoader exports (CANONICAL_QTYPES) at load.
 vi.mock('@/lib/questionLoader', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/questionLoader')>()), questionBank: { getQuestion: () => null } }));
 vi.mock('@/lib/practiceTestReview', () => ({ loadPracticeTestReview: mocks.review }));
 import PracticeTestRunPage from './PracticeTestRun';
 const run = { id: 'run', userId: 'owner', pt: 101, pace: 'standard', sectionSeconds: 2100, legs: [{ kind: 'lr', section: 1, questionCount: 1, correct: 1, completedAt: '2026-09-30T00:00:00Z' }], currentLeg: 1, status: 'complete', breakAfterLeg: 2, breakTaken: true, createdAt: '2026-09-30T00:00:00Z' };
-function mount(path = '/testing/test/run') { render(<MemoryRouter initialEntries={[path]}><Routes><Route path="/testing/test/:runId" element={<PracticeTestRunPage />} /></Routes></MemoryRouter>); }
+function mount(path = '/testing/test/run') { render(<QueryClientProvider client={new QueryClient()}><MemoryRouter initialEntries={[path]}><Routes><Route path="/testing/test/:runId" element={<PracticeTestRunPage />} /></Routes></MemoryRouter></QueryClientProvider>); }
 beforeEach(() => { vi.clearAllMocks(); mocks.pending.mockReturnValue(null); mocks.review.mockResolvedValue([]); });
 afterEach(cleanup);
 describe('official practice test dispatch', () => {
@@ -35,9 +36,20 @@ describe('official practice test dispatch', () => {
     mount('/testing/test/run?leg=0&q=PT101-S1-Q2&returnTo=%2Freview%2Fto-review');
     expect(await screen.findByTestId('walk')).toHaveTextContent('PT101-S1-Q2');
     expect(screen.getByRole('link', { name: 'Practice this question' })).toHaveAttribute('href', '/drill?q=2');
-    fireEvent.click(screen.getByText('close walk'));
+    fireEvent.click(screen.getByRole('button', { name: 'Back to results' }));
     await waitFor(() => expect(screen.queryByTestId('walk')).toBeNull());
     expect(screen.getByRole('button', { name: 'Review PT101.S1.Q2' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Back to Review' })).toBeTruthy();
+  });
+  it('names the test once and offers a retry when the questions fail to load', async () => {
+    mocks.load.mockResolvedValue(run);
+    mocks.review.mockRejectedValueOnce(new Error('offline'));
+    mount();
+    fireEvent.click(await screen.findByRole('button', { name: 'Try again' }));
+    expect(screen.getAllByRole('heading', { level: 1 }).map((h) => h.textContent)).toEqual(['PrepTest 101']);
+    await waitFor(() => expect(mocks.review).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(screen.queryByText('Question results could not be loaded.')).toBeNull());
+    // Nothing loaded to review, so nothing offers to review it.
+    expect(screen.queryByRole('button', { name: /Review (missed )?questions/ })).toBeNull();
   });
 });

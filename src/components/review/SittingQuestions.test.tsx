@@ -1,40 +1,31 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import type { ReactNode } from "react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { MemoryRouter, useLocation, useNavigate } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SittingPart } from "@/lib/sittingReview";
 
 const bank = vi.hoisted(() => ({ isLoading: false }));
+const ahead = vi.hoisted(() => vi.fn());
 vi.mock("@/contexts/QuestionBankContext", () => ({ useQuestionBank: () => bank }));
 // The walk and the RC panes have their own tests. Here we prove what they are handed.
 vi.mock("@/components/drill/SectionReviewWalk", () => ({
-  default: ({ session, initialIndex, initialShowAnswers, useQuestionNumbers, brResults, savedCorrectAnswers, headerExtras, onBack, onIndexChange }: {
+  default: ({ session, initialIndex, bare, pickLabel, useQuestionNumbers, brResults, savedCorrectAnswers }: {
     session: { questionQueue: string[]; attempts: Map<string, { selectedAnswer: string | null }> }; initialIndex: number;
-    initialShowAnswers: boolean; useQuestionNumbers: boolean; brResults: Array<{ qid: string; brAnswer: string }> | null;
-    savedCorrectAnswers: Record<string, string>; headerExtras: (qid: string) => ReactNode; onBack: () => void; onIndexChange: (i: number) => void;
+    bare: boolean; pickLabel: string; useQuestionNumbers: boolean; brResults: Array<{ qid: string; brAnswer: string }> | null;
+    savedCorrectAnswers: Record<string, string>;
   }) => (
-    <div data-testid="walk" data-queue={session.questionQueue.join(",")} data-index={initialIndex}
+    <div data-testid="walk" data-qid={session.questionQueue[initialIndex]}
       data-pick={session.attempts.get(session.questionQueue[initialIndex])?.selectedAnswer ?? ""}
-      data-credited={savedCorrectAnswers[session.questionQueue[initialIndex]]}
-      data-shown={String(initialShowAnswers)} data-numbers={String(useQuestionNumbers)} data-br={brResults?.map((r) => `${r.qid}:${r.brAnswer}`).join(",") ?? ""}>
-      {headerExtras(session.questionQueue[initialIndex])}
-      <button type="button" onClick={() => onIndexChange(initialIndex + 1)}>walk next</button>
-      <button type="button" onClick={onBack}>close walk</button>
+      data-credited={savedCorrectAnswers[session.questionQueue[initialIndex]]} data-bare={String(bare)} data-label={pickLabel}
+      data-numbers={String(useQuestionNumbers)} data-br={brResults?.map((r) => `${r.qid}:${r.brAnswer}`).join(",") ?? ""}>
+      <input aria-label="Find" />
     </div>
   ),
 }));
 vi.mock("@/pages/teacher/students/AnalyticsQuestionReview", () => ({
-  default: ({ target, position, backLabel, actions, onPrevious, onNext, onClose }: {
-    target: { label: string; selectedAnswer: string | null }; position: string; backLabel: string; actions: ReactNode;
-    onPrevious?: () => void; onNext?: () => void; onClose: () => void;
-  }) => (
-    <div role="dialog" aria-label={target.label} data-pick={target.selectedAnswer ?? ""}>
-      <p>{position}</p>{actions}
-      <button type="button" disabled={!onPrevious} onClick={onPrevious}>Previous</button>
-      <button type="button" disabled={!onNext} onClick={onNext}>Next</button>
-      <button type="button" onClick={onClose}>{backLabel}</button>
-    </div>
-  ),
+  RcReviewBody: ({ target, quiet }: { target: { questionId: number; selectedAnswer: string | null }; quiet: boolean }) =>
+    <div data-testid="rc" data-qid={target.questionId} data-pick={target.selectedAnswer ?? ""} data-quiet={String(quiet)} />,
+  usePassageAhead: ahead,
 }));
 
 import SittingQuestions from "./SittingQuestions";
@@ -49,89 +40,200 @@ const parts: SittingPart[] = [
     { ...base, key: "rc:481", label: "PT154.S3.Q1", qnum: 1, answer: "A", correctAnswer: "A", correct: true, timeMs: null, href: "/rc/drill?q=481", rc: { questionId: 481, passageId: 9 } },
     { ...base, key: "rc:482", label: "PT154.S3.Q2", qnum: 2, answer: null, correctAnswer: "E", correct: false, timeMs: null, href: "/rc/drill?q=482", rc: { questionId: 482, passageId: 10 } },
   ] },
-  { id: "leg-2", kind: "lr", section: 4, legIndex: 2, title: "Section 3 · Logical Reasoning", status: "missing", unfinished: true, questions: [] },
+  { id: "leg-2", kind: "lr", section: 4, legIndex: 2, title: "Section 3 · Logical Reasoning", status: "missing", unfinished: true, questions: [
+    { ...base, key: "PT154-S4-Q1", label: "PT154.S4.Q1", qnum: 1, answer: null, correctAnswer: "A", correct: false, timeMs: null },
+  ] },
 ];
 
-const view = (props: Partial<Parameters<typeof SittingQuestions>[0]> = {}) =>
-  <SittingQuestions parts={parts} title="PT154" self backLabel="Back to results" {...props} />;
+const at = { search: "", state: null as unknown };
+function Where() {
+  const location = useLocation();
+  const navigate = useNavigate();
+  at.search = location.search;
+  at.state = location.state;
+  return <button type="button" onClick={() => navigate(-1)}>browser back</button>;
+}
+function show(props: Partial<Parameters<typeof SittingQuestions>[0]> = {}, entry: string | { pathname: string; search: string; state: unknown } = "/results") {
+  return render(
+    <MemoryRouter initialEntries={["/before", entry]} initialIndex={1}>
+      <Where />
+      <SittingQuestions parts={parts} title="PT154" self backLabel="Back to results" {...props} />
+    </MemoryRouter>,
+  );
+}
+const open = (label: string) => fireEvent.click(screen.getByRole("button", { name: `Review ${label}` }));
+const position = () => screen.getByText(/^\d+ of \d+( missed)?$/).textContent;
+const arrow = (key: string, target: Element = screen.getByRole("dialog"), init = {}) => fireEvent.keyDown(target, { key, ...init });
 
-beforeEach(() => { bank.isLoading = false; });
+beforeEach(() => { bank.isLoading = false; ahead.mockClear(); });
 afterEach(cleanup);
 
-describe("SittingQuestions", () => {
+describe("the question list", () => {
   it("lists every question with its outcome in words, blanks counted as missed", () => {
-    render(view());
+    show();
     const lr = screen.getByRole("region", { name: "Section 1 · Logical Reasoning" });
     expect(within(lr).getByText("1 of 2 right on first answer")).toBeInTheDocument();
     expect(within(lr).getByText(", missed; correct answer D")).toBeInTheDocument();
     expect(within(lr).getByText("Blind review: D")).toBeInTheDocument();
     expect(within(lr).getByText(", flagged")).toBeInTheDocument();
-    // Once in the Time column, once under the answer for phones.
-    expect(within(lr).getAllByText("1:00")).toHaveLength(2);
+    expect(within(lr).getByRole("columnheader", { name: "Correct answer" })).toBeInTheDocument();
     const rc = screen.getByRole("region", { name: "Section 2 · Reading Comprehension" });
     expect(within(rc).getByText("Blank")).toBeInTheDocument();
     expect(screen.getByText("This section was not finished.")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Missed (2)" })).toBeInTheDocument();
   });
 
-  it("filters to missed questions, blanks included", () => {
-    render(view());
+  it("filters to missed questions, and keeps the filter in the address", () => {
+    show();
     fireEvent.click(screen.getByRole("button", { name: "Missed (2)" }));
+    expect(at.search).toBe("?show=missed");
     expect(screen.queryByRole("button", { name: "Review PT154.S1.Q1" })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Review PT154.S1.Q2" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Review PT154.S3.Q2" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "All" }));
+    expect(at.search).toBe("");
   });
 
-  it("walks one LR section with its own numbers and the correct answer showing", async () => {
-    render(view());
-    fireEvent.click(screen.getByRole("button", { name: "Review PT154.S1.Q1" }));
+  it("opens from anywhere in the row, once", async () => {
+    show();
+    fireEvent.click(screen.getAllByText("Flaw")[0]);
+    expect(await screen.findByTestId("walk")).toHaveAttribute("data-qid", "PT154-S1-Q1");
+    fireEvent.click(screen.getByText("browser back"));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    open("PT154.S1.Q2");
+    fireEvent.click(screen.getByText("browser back"));
+    // One press of the chevron is one entry, so one Back is enough.
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(screen.getAllByRole("table")).toHaveLength(2);
+  });
+
+  it("offers no review when nothing can be opened", () => {
+    show({ self: false, parts: [{ id: "s", kind: "lr", section: 2, status: "sealed", sealedReason: "blind-review", questions: [] }] });
+    expect(screen.getByText("Answers open once the blind review of this section is done.")).toBeInTheDocument();
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Review/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: "Show" })).not.toBeInTheDocument();
+  });
+
+  it("says an empty section has no saved answers, not that none were missed", () => {
+    show({ parts: [{ id: "s", kind: "lr", section: 2, status: "released", questions: [] }] });
+    // One section needs no index to jump between sections.
+    expect(screen.queryByRole("navigation", { name: "Sections" })).not.toBeInTheDocument();
+    expect(screen.getByText("This section has no saved answers to show.")).toBeInTheDocument();
+    expect(screen.queryByText("No missed questions in this section.")).not.toBeInTheDocument();
+  });
+});
+
+describe("the question viewer", () => {
+  it("walks only the missed questions, across sections, and finishes on the last", async () => {
+    show();
+    fireEvent.click(screen.getByRole("button", { name: "Review missed questions" }));
     const walk = await screen.findByTestId("walk");
-    expect(walk.dataset).toMatchObject({ queue: "PT154-S1-Q1,PT154-S1-Q2", index: "0", pick: "B", credited: "B", shown: "true", numbers: "true", br: "PT154-S1-Q2:D" });
-    // Focus comes back to the question that was open last, not the one clicked first.
-    fireEvent.click(screen.getByRole("button", { name: "walk next" }));
-    fireEvent.click(screen.getByRole("button", { name: "close walk" }));
-    await waitFor(() => expect(screen.getByRole("button", { name: "Review PT154.S1.Q2" })).toHaveFocus());
-  });
+    expect(walk.dataset).toMatchObject({ qid: "PT154-S1-Q2", pick: "C", credited: "D", bare: "true", numbers: "true", label: "Your answer", br: "PT154-S1-Q2:D" });
+    expect(at.search).toBe("?leg=0&q=PT154-S1-Q2&show=missed");
+    expect(position()).toBe("1 of 2 missed");
+    expect(ahead).toHaveBeenLastCalledWith(10);
+    expect(within(screen.getByRole("dialog")).getByText("Picked C. Answer D")).toBeInTheDocument();
 
-  it("waits for the question bank instead of saying the text is gone", async () => {
-    bank.isLoading = true;
-    render(view());
-    fireEvent.click(screen.getByRole("button", { name: "Review PT154.S1.Q1" }));
-    expect(await screen.findByText("Loading questions…")).toBeInTheDocument();
-    expect(screen.queryByTestId("walk")).not.toBeInTheDocument();
-  });
-
-  it("steps through the RC questions of a section and stops at both ends", () => {
-    render(view());
-    fireEvent.click(screen.getByRole("button", { name: "Review PT154.S3.Q1" }));
-    expect(screen.getByText("Question 1 of 2")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Previous" })).toBeDisabled();
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
-    expect(screen.getByRole("dialog", { name: "PT154.S3.Q2" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Next" })).toBeDisabled();
+    expect(screen.getByTestId("rc").dataset).toMatchObject({ qid: "482", pick: "", quiet: "true" });
+    expect(within(screen.getByRole("dialog")).getByText("Left blank")).toBeInTheDocument();
+    expect(position()).toBe("2 of 2 missed");
+    expect(screen.queryByRole("button", { name: "Next" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Finish" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole("button", { name: "Review PT154.S3.Q2" })).toHaveFocus());
+    expect(at.search).toBe("");
   });
 
-  it("opens a Review queue link once, by bare RC question id, and stays closed after", () => {
-    const { rerender } = render(view({ initialTarget: { legIndex: 1, question: "482" } }));
-    expect(screen.getByRole("dialog", { name: "PT154.S3.Q2" })).toBeInTheDocument();
+  it("keeps the place in the address and goes back to the list, not off the page", async () => {
+    show();
+    open("PT154.S1.Q1");
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    expect(at.search).toBe("?leg=1&q=481");
+    fireEvent.click(screen.getByText("browser back"));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole("button", { name: "Review PT154.S3.Q1" })).toHaveFocus());
+  });
+
+  it("steps with the arrow keys, and leaves them alone where they mean something else", () => {
+    show();
+    open("PT154.S1.Q1");
+    arrow("ArrowLeft");
+    expect(position()).toBe("1 of 4");
+    arrow("ArrowRight", screen.getByLabelText("Find"));
+    arrow("ArrowRight", undefined, { altKey: true });
+    const popup = document.createElement("div");
+    document.body.append(popup);
+    arrow("ArrowRight", popup);
+    popup.remove();
+    expect(position()).toBe("1 of 4");
+    for (let i = 0; i < 9; i++) arrow("ArrowRight");
+    // Right on the last question stays put. Only Finish closes.
+    expect(position()).toBe("4 of 4");
+    arrow("ArrowLeft");
+    expect(position()).toBe("3 of 4");
+  });
+
+  it("says which questions in the section were missed, and jumps to one", () => {
+    show();
+    open("PT154.S1.Q1");
+    const strip = screen.getByRole("list", { name: "Questions in this section" });
+    expect(within(strip).getByRole("button", { name: "Question 1, correct" })).toHaveAttribute("aria-current", "true");
+    fireEvent.click(within(strip).getByRole("button", { name: "Question 2, missed" }));
+    expect(screen.getByTestId("walk")).toHaveAttribute("data-qid", "PT154-S1-Q2");
+  });
+
+  it("opens a Review queue link by bare RC id, closes to the list, and keeps where it came from", async () => {
+    show({}, "/results?leg=1&q=482&returnTo=%2Freview%2Fto-review");
+    expect(screen.getByTestId("rc")).toHaveAttribute("data-qid", "482");
     fireEvent.click(screen.getByRole("button", { name: "Back to results" }));
-    rerender(view({ initialTarget: { legIndex: 1, question: "482" } }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(at.search).toBe("?returnTo=%2Freview%2Fto-review");
+  });
+
+  it("walks every question when a link opens one the Missed filter hides", () => {
+    show({}, "/results?leg=1&q=481&show=missed");
+    expect(position()).toBe("3 of 4");
+  });
+
+  it.each(["?leg=9&q=481", "?leg=&q=PT154-S1-Q1", "?leg=0&q=nope", "?leg=2&q=PT154-S4-Q1", "?q=481"])("opens nothing for %s", (search) => {
+    show({}, `/results${search}`);
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
-  it("shows practice links only where they are allowed", () => {
-    const { unmount } = render(view({ showPracticeLinks: true }));
-    fireEvent.click(screen.getByRole("button", { name: "Review PT154.S3.Q1" }));
-    expect(screen.getByRole("link", { name: "Review in RC player" })).toHaveAttribute("href", "/rc/drill?q=481");
-    unmount();
-    render(view());
-    fireEvent.click(screen.getByRole("button", { name: "Review PT154.S3.Q1" }));
-    expect(screen.queryByRole("link")).not.toBeInTheDocument();
+  it("keeps the state the page arrived with", async () => {
+    show({}, { pathname: "/results", search: "", state: { openedSitting: true } });
+    open("PT154.S1.Q1");
+    expect(at.state).toEqual({ openedSitting: true, openedQuestion: true });
+    fireEvent.click(screen.getByRole("button", { name: "Back to results" }));
+    await waitFor(() => expect(at.state).toEqual({ openedSitting: true }));
   });
 
-  it("keeps a section sealed until its blind review is done", () => {
-    render(view({ self: false, parts: [{ id: "s", kind: "lr", section: 2, status: "sealed", sealedReason: "blind-review", questions: [] }] }));
-    expect(screen.getByText("Answers open once the blind review of this section is done.")).toBeInTheDocument();
-    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+  it("goes back once when Close is pressed twice", async () => {
+    show();
+    open("PT154.S1.Q1");
+    const back = screen.getByRole("button", { name: "Back to results" });
+    act(() => { back.click(); back.click(); });
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(screen.getAllByRole("table")).toHaveLength(2);
+  });
+
+  it("waits for the question bank instead of saying the text is gone", () => {
+    bank.isLoading = true;
+    show();
+    open("PT154.S1.Q1");
+    expect(screen.getByText("Loading question…")).toBeInTheDocument();
+    expect(screen.queryByTestId("walk")).not.toBeInTheDocument();
+  });
+
+  it("shows practice links only where they are allowed, and names the student to a teacher", () => {
+    const { unmount } = show({ showPracticeLinks: true });
+    open("PT154.S3.Q1");
+    expect(screen.getByRole("link", { name: "Review in RC player" })).toHaveAttribute("href", "/rc/drill?q=481");
+    unmount();
+    show({ self: false });
+    open("PT154.S1.Q1");
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
+    expect(screen.getByTestId("walk")).toHaveAttribute("data-label", "Student's answer");
   });
 });

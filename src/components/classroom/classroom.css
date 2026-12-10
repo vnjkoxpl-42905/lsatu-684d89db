@@ -3653,6 +3653,12 @@ html:not(.light) .drill-setup-preview {
     background: var(--classroom-drill-page);
   }
 
+  /* A full-screen question review brings its own way back. The bar used to
+     paint over it and hide the button that closes it. */
+  body:has([data-fullscreen-review]) .classroom-mobile-bar {
+    z-index: 1;
+  }
+
   .classroom-root .classroom-mobile-menu-button {
     display: flex;
   }
