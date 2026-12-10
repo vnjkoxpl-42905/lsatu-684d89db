@@ -383,7 +383,7 @@ function PracticeHistory({ sittings, onOpen, only, returnRow }: {
           </button>
         ))}
       </div>
-      <p className="mt-2 text-xs text-slate-500">Open any row to review it question by question.</p>
+      {rows.length > 0 && <p className="mt-2 text-xs text-slate-500">Open any row to review it question by question.</p>}
     </section>
   );
 }

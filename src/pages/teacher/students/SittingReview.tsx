@@ -27,7 +27,7 @@ export default function SittingReview({ studentId, sitting, backLabel, onBack, s
   const { score, br } = sitting;
 
   return (
-    <div className="space-y-8" aria-label={`${sitting.title} review`}>
+    <div className="review-page review-panel space-y-8" aria-label={`${sitting.title} review`}>
       <SittingHeader kind={sitting.subtitle} name={sitting.title} heading="h3" takeFocus={takeFocus} date={sitting.date} backLabel={backLabel} onBack={onBack}
         figures={[
           ...(score ? [score.kind === "scaled" ? { label: "Score", value: score.value } : { label: "First answers", value: `${score.value}%` }] : []),

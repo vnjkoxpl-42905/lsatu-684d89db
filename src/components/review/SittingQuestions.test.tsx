@@ -133,7 +133,7 @@ describe("the question viewer", () => {
     expect(at.search).toBe("?leg=0&q=PT154-S1-Q2&show=missed");
     expect(position()).toBe("1 of 2 missed");
     expect(ahead).toHaveBeenLastCalledWith(10);
-    expect(within(screen.getByRole("dialog")).getByText("Picked C. Answer D")).toBeInTheDocument();
+    expect(screen.getByRole("dialog")).toHaveTextContent("MissedPicked CAnswer D");
     expect(within(screen.getByRole("dialog")).getByText("Flagged")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Next" }));

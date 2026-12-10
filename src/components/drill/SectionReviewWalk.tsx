@@ -337,7 +337,7 @@ export default function SectionReviewWalk({ session, brResults, onBack, backLabe
     const bareTabs: ReviewTab[] = brResult?.brAnswer ? ['actual', 'br', 'clean'] : ['actual', 'clean'];
     return (
       <>
-        <div className="hidden shrink-0 lg:block">
+        <div className="review-toolbar hidden shrink-0 lg:block">
           <OfficialDrillToolbar
             highlightMode={highlightMode}
             setHighlightMode={setHighlightMode}

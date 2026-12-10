@@ -10,6 +10,7 @@ import type { SittingPart, SittingQuestion } from "@/lib/sittingReview";
 import { cn } from "@/lib/utils";
 import { RcReviewBody, usePassageAhead } from "@/pages/teacher/students/AnalyticsQuestionReview";
 import { fmtTime, sameItem, type ReviewItem } from "./reviewQueue";
+import "./review.css";
 
 /**
  * One question of a finished sitting, full screen. The header, the step
@@ -82,33 +83,28 @@ export default function ReviewViewer({ items, current, title, self, backLabel, o
       <DialogContent ref={content} tabIndex={-1} aria-describedby={undefined} data-fullscreen-review=""
         onOpenAutoFocus={(event) => { event.preventDefault(); content.current?.focus(); }}
         onCloseAutoFocus={(event) => { event.preventDefault(); returnFocus(); }}
-        className="light inset-0 flex h-dvh w-full max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden border-0 bg-white p-0 text-foreground outline-none motion-reduce:animate-none sm:rounded-none [&>button]:hidden">
+        className="review-viewer light inset-0 flex h-dvh w-full max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden border-0 bg-white p-0 text-foreground outline-none motion-reduce:animate-none sm:rounded-none [&>button]:hidden">
         <DialogTitle className="sr-only">Review {title}</DialogTitle>
         <p className="sr-only" aria-live="polite">
           {`${q.label}. ${outcome}.${q.correctAnswer && !answerHidden ? ` Correct answer ${q.correctAnswer}.` : ""}`}
         </p>
 
-        <header className="flex shrink-0 flex-wrap items-center gap-x-5 border-b border-border px-4 py-1 sm:px-6">
+        <header className="flex shrink-0 flex-wrap items-center gap-x-5 px-4 py-1.5 sm:px-6 review-topbar">
           <button type="button" onClick={onClose}
             className={cn("-ml-2 inline-flex min-h-11 items-center gap-2 rounded-lg px-2 text-sm font-semibold hover:underline", focusRing)}>
             <ArrowLeft className="h-4 w-4" aria-hidden />{backLabel}
           </button>
-          <span className="text-sm font-semibold tabular-nums ml-auto sm:ml-0">{q.label}</span>
+          <span className="review-serif ml-auto text-lg font-medium sm:ml-0 sm:border-l sm:border-white/20 sm:pl-5">{q.label}</span>
           {/* On phones the list already gave type and time, and the question needs the room. */}
-          <span className="hidden items-center gap-3 text-sm text-muted-foreground sm:flex">
+          <span className="review-quiet hidden items-center gap-3 text-sm sm:flex">
             {q.qtype && <span>{q.qtype}</span>}
             {q.timeMs != null && <span className="tabular-nums">{fmtTime(q.timeMs)}</span>}
             {q.flagged && <span className="inline-flex items-center gap-1"><Flag className="h-3.5 w-3.5" aria-hidden />Flagged</span>}
           </span>
           <span className="flex min-h-11 items-center gap-2 text-sm sm:ml-auto">
-            {q.correct
-              ? <Check className="h-4 w-4 shrink-0 text-emerald-700" aria-hidden />
-              : <X className="h-4 w-4 shrink-0 text-red-600" aria-hidden />}
             <span className="font-semibold">{outcome}</span>
-            {!answerHidden && <span className="text-muted-foreground">
-              {q.correct ? `Answer ${q.correctAnswer ?? q.answer}`
-                : `${q.answer ? `Picked ${q.answer}. ` : ""}${q.correctAnswer ? `Answer ${q.correctAnswer}` : ""}`}
-            </span>}
+            {!answerHidden && !q.correct && q.answer && <span className="review-quiet ml-2 inline-flex items-center gap-2">Picked <span className="review-letter review-letter-wrong">{q.answer}</span></span>}
+            {!answerHidden && (q.correctAnswer ?? (q.correct ? q.answer : null)) && <span className="review-quiet ml-2 inline-flex items-center gap-2">Answer <span className="review-letter review-letter-right">{q.correctAnswer ?? q.answer}</span></span>}
           </span>
           {showPracticeLinks && q.href && (
             <Link to={q.href} aria-label={q.rc ? "Review in RC player" : "Practice this question"}
@@ -125,7 +121,7 @@ export default function ReviewViewer({ items, current, title, self, backLabel, o
             : <LrBody part={part} q={q} pickLabel={pickLabel} onClose={onClose} onAnswerShownChange={(shown) => setHiddenFor(shown ? null : q.key)} />}
         </div>
 
-        <footer className="flex shrink-0 items-center gap-4 border-t border-border px-4 py-2 sm:px-6">
+        <footer className="flex shrink-0 items-center gap-4 border-t border-border bg-white px-4 py-2.5 sm:px-6">
           <QuestionStrip items={items.filter((item) => item.leg === current.leg)} current={current} onStep={onStep} />
           <p className="shrink-0 flex-1 text-sm tabular-nums text-muted-foreground sm:flex-none">
             {index + 1} of {items.length}{onlyMissed ? " missed" : ""}
@@ -133,7 +129,7 @@ export default function ReviewViewer({ items, current, title, self, backLabel, o
           <div className="flex shrink-0 gap-2">
             {/* aria-disabled, not disabled: a disabled button drops the focus it holds. */}
             <button type="button" aria-disabled={!previous} onClick={() => { if (previous) onStep(previous); }}
-              className={cn("inline-flex min-h-11 items-center gap-2 rounded-lg border border-foreground/40 px-3 text-sm font-semibold sm:px-4",
+              className={cn("inline-flex min-h-11 items-center gap-2 rounded-lg border border-[color:var(--rv-line-2)] px-3 text-sm font-semibold sm:px-4",
                 previous ? "hover:bg-muted" : "cursor-default opacity-40", focusRing)}>
               <ArrowLeft className="h-4 w-4" aria-hidden /><span className="sr-only sm:not-sr-only">Previous</span>
             </button>
@@ -169,10 +165,10 @@ function QuestionStrip({ items, current, onStep }: { items: ReviewItem[]; curren
           <li key={item.q.key} className="shrink-0">
             <button type="button" aria-current={active ? "true" : undefined} onClick={() => { if (!active) onStep(item); }}
               aria-label={`Question ${item.q.qnum}, ${item.q.correct ? "correct" : "missed"}`}
-              className={cn("flex h-11 w-8 flex-col items-center justify-center gap-0.5 rounded-md text-xs font-semibold tabular-nums focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2",
+              className={cn("flex h-11 w-8 flex-col items-center justify-center gap-0.5 rounded-md text-[13px] font-medium tabular-nums focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2",
                 active ? "bg-foreground text-background" : "hover:bg-muted")}>
               {item.q.qnum || "–"}
-              <Mark className={cn("h-3 w-3", active ? "text-background" : item.q.correct ? "text-emerald-700" : "text-red-600")} strokeWidth={3} aria-hidden />
+              <Mark className={cn("h-3 w-3", active ? "text-background" : item.q.correct ? "text-[#788486]" : "review-wrong")} strokeWidth={2.5} aria-hidden />
             </button>
           </li>
         );

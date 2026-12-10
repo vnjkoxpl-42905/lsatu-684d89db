@@ -44,7 +44,7 @@ export default function ArgumentBreakdown({
 }: Props) {
   const styles = data?.styles ?? [];
   const { current, steps, borrowsStandard } = resolveBreakdownSteps(data, activeStyle);
-  const baseSize = 19 * fontScale;
+  const baseSize = (labelled ? 16 : 19) * fontScale;
 
   let body: React.ReactNode = null;
   if (open) {

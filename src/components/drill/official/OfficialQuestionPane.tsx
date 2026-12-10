@@ -296,6 +296,7 @@ export default function OfficialQuestionPane({
           // under it as a sibling rather than inside its serif/pre-wrap box.
           <div
             ref={stimulusColumnRef}
+            data-review-pane="passage"
             className={cn("flex min-h-0 flex-col overflow-y-auto lg:border-r border-slate-200", stackedScroll && "[@media(max-width:1023px)]:overflow-visible [@media(max-width:1023px)]:border-b", stimulusSurfaceClassName)}
           >
           <div
@@ -340,6 +341,7 @@ export default function OfficialQuestionPane({
           // Question column
           <div
             ref={questionColumnRef}
+            data-review-pane="question"
             className={cn(
               'min-w-0 px-6 pt-3 pb-3 sm:pl-10 sm:pr-8 bg-white overflow-y-auto',
               stackedScroll && '[@media(max-width:1023px)]:overflow-visible [@media(max-width:1023px)]:pt-5',
@@ -426,6 +428,8 @@ export default function OfficialQuestionPane({
                 return (
                   <li
                     key={key}
+                    // Plain hooks for a page that restyles the choices. No styling of their own.
+                    data-choice-row={showCorrectColour ? "right" : isWrongPick ? "wrong" : isSelected ? "picked" : ""}
                     className={cn(
                       "group relative rounded-lg border transition-all duration-200",
                       "grid grid-cols-[auto_minmax(0,1fr)_auto_auto] items-start gap-3 px-3 py-1.5",
@@ -444,6 +448,7 @@ export default function OfficialQuestionPane({
                       type="button"
                       onClick={() => !locked && onAnswerSelect(key)}
                       disabled={locked}
+                      data-choice-badge=""
                       aria-describedby={choiceTextId}
                       className={cn(
                         "mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded border font-semibold transition-all",
@@ -467,6 +472,7 @@ export default function OfficialQuestionPane({
                         keyboard control and describes itself with this text. */}
                     <div
                       id={choiceTextId}
+                      data-choice-text=""
                       ref={(el) => {
                         if (el) choiceRefs.current.set(key, el);
                         else choiceRefs.current.delete(key);

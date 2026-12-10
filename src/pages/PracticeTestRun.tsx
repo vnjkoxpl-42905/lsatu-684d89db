@@ -42,7 +42,7 @@ export function ScoreReport({ run, userId, onExit }: { run: Run; userId: string;
   const name = `PrepTest ${run.pt}`;
 
   return (
-    <div className="space-y-8 pb-10">
+    <div className="review-page review-ground space-y-8 pb-10">
       <SittingHeader kind="Score report" name={name} heading="h1" date={run.createdAt}
         backLabel={reviewReturn ? "Back to Review" : "Back to Practice Exams"}
         onBack={() => (reviewReturn ? navigate(reviewReturn) : onExit())}

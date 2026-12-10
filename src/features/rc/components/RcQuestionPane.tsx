@@ -174,7 +174,7 @@ export function RcQuestionPane({
 
   return (
     <div
-      className={cn('rc-exam-col relative min-w-0 overflow-y-auto px-6 pt-4 pb-3 sm:pl-10 sm:pr-8', reviewReason && 'ring-1 ring-inset ring-[#8a6f3e]')}
+      className={cn('rc-exam-col relative min-w-0 overflow-y-auto px-6 pt-4 pb-3 sm:pl-10 sm:pr-8', reviewQuiet && 'rc-review-question', reviewReason && 'ring-1 ring-inset ring-[#8a6f3e]')}
       style={type.question}
       ref={paneRef}
     >

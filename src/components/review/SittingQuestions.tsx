@@ -4,6 +4,7 @@ import { partScore, partTitle, type SittingPart, type SittingQuestion } from "@/
 import { cn } from "@/lib/utils";
 import { reveal } from "./reveal";
 import ReviewViewer from "./ReviewViewer";
+import "./review.css";
 import { fmtTime, legOf, reviewQueue, sameItem, type ReviewItem } from "./reviewQueue";
 import { useReviewRoute } from "./useReviewRoute";
 
@@ -51,16 +52,16 @@ export default function SittingQuestions({ parts, title, self, backLabel, headin
 
   return (
     <div className="grid gap-8 xl:grid-cols-[16rem_minmax(0,1fr)] xl:gap-10">
-      <div className="xl:sticky xl:top-6 xl:self-start">
+      <div className="flex flex-wrap items-center justify-between gap-4 xl:sticky xl:top-6 xl:flex-col xl:items-stretch xl:self-start">
         {all.length > 0 && (
           <button type="button" onClick={() => openItem((missed.length ? missed : all)[0], missed.length > 0)}
-            className={cn("mb-5 min-h-11 w-full rounded-lg bg-foreground px-4 text-sm font-semibold text-background transition-colors hover:bg-foreground/90", focusRing)}>
+            className={cn("review-cta min-h-12 w-full rounded-xl px-6 text-sm font-semibold transition-colors sm:w-auto xl:w-full", focusRing)}>
             {missed.length ? "Review missed questions" : "Review questions"}
           </button>
         )}
         {parts.length > 1 && (
-          <nav aria-label="Sections">
-            <ul className="divide-y divide-border border-y border-border">
+          <nav aria-label="Sections" className="order-first w-full xl:order-none">
+            <ul className="grid gap-3 sm:grid-cols-[repeat(auto-fit,minmax(11rem,1fr))] xl:grid-cols-1">
               {parts.map((part, index) => {
                 const leg = legOf(part, index);
                 const { correct, total } = partScore(part);
@@ -68,10 +69,15 @@ export default function SittingQuestions({ parts, title, self, backLabel, headin
                   <li key={part.id}>
                     <button type="button"
                       onClick={() => reveal(sections.current.get(leg), true)}
-                      className={cn("flex min-h-11 w-full items-baseline justify-between gap-3 py-3 text-left text-sm text-foreground hover:underline", focusRing)}>
-                      <span className="font-medium">{partTitle(part)}</span>
-                      <span className="shrink-0 tabular-nums text-muted-foreground">
-                        {part.unfinished ? "Not finished" : part.status === "released" ? `${correct}/${total}` : "–"}
+                      className={cn("review-section-link flex h-full min-h-11 w-full flex-col justify-between gap-3 px-4 py-3.5 text-left text-sm text-foreground", focusRing)}>
+                      <span className="flex w-full items-baseline justify-between gap-3">
+                        <span className="font-medium">{partTitle(part)}</span>
+                        <span className="shrink-0 tabular-nums text-muted-foreground">
+                          {part.unfinished ? "Not finished" : part.status === "released" ? `${correct}/${total}` : "–"}
+                        </span>
+                      </span>
+                      <span aria-hidden className="review-meter w-full">
+                        {!part.unfinished && part.status === "released" && total > 0 && <span style={{ width: `${(correct / total) * 100}%` }} />}
                       </span>
                     </button>
                   </li>
@@ -81,11 +87,11 @@ export default function SittingQuestions({ parts, title, self, backLabel, headin
           </nav>
         )}
         {all.length > 0 && (
-          <div className={cn("flex rounded-lg border border-border p-0.5 text-sm", parts.length > 1 && "mt-5")} role="group" aria-label="Show">
+          <div className={"flex w-full rounded-xl border border-border bg-card p-1 text-sm sm:w-72 xl:w-full"} role="group" aria-label="Show">
             {([[false, "All"], [true, `Missed (${missed.length})`]] as const).map(([value, label]) => (
               <button key={String(value)} type="button" aria-pressed={onlyMissed === value} onClick={() => setOnlyMissed(value)}
-                className={cn("min-h-11 flex-1 rounded-md px-3 font-semibold transition-colors", focusRing,
-                  onlyMissed === value ? "bg-foreground/10 text-foreground" : "text-muted-foreground hover:text-foreground")}>
+                className={cn("min-h-11 flex-1 rounded-lg px-3 font-semibold transition-colors", focusRing,
+                  onlyMissed === value ? "bg-muted text-foreground" : "text-muted-foreground hover:text-foreground")}>
                 {label}
               </button>
             ))}
@@ -135,14 +141,14 @@ function PartTable({ part, onlyMissed, self, headingLevel, sectionRef, rowRef, o
   return (
     <section ref={sectionRef} tabIndex={-1} aria-label={partTitle(part)} className="scroll-mt-20 outline-none lg:scroll-mt-6">
       <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-        <Heading className="font-serif text-2xl font-semibold text-foreground [font-variant-numeric:lining-nums]">{partTitle(part)}</Heading>
+        <Heading className="review-serif text-2xl font-medium text-foreground">{partTitle(part)}</Heading>
         {!notice && <p className="text-sm text-muted-foreground">{correct} of {total} right on first answer</p>}
       </div>
-      {notice ? <p className="rounded-xl border border-border bg-card px-5 py-6 text-sm text-muted-foreground">{notice}</p> : (
-        <div className="overflow-x-auto overflow-y-hidden rounded-xl border border-border bg-card">
+      {notice ? <p className="review-card px-5 py-6 text-sm text-muted-foreground">{notice}</p> : (
+        <div className="review-card overflow-x-auto overflow-y-hidden">
           <table className="w-full text-sm text-card-foreground">
             <thead>
-              <tr className="border-b border-border text-left text-xs font-semibold text-muted-foreground">
+              <tr className="border-b border-border text-left text-[13px] font-medium text-muted-foreground [&>th]:font-medium">
                 <th scope="col" className="w-10 py-3 pl-3 pr-1 sm:w-16 sm:px-4"><span aria-hidden>Q</span><span className="sr-only">Question</span></th>
                 <th scope="col" className="px-2 py-3 sm:px-3">Question type</th>
                 <th scope="col" className="px-2 py-3 sm:w-36 sm:px-3">{self ? "Your answer" : "First answer"}</th>
@@ -189,8 +195,8 @@ function AnswerCell({ q }: { q: SittingQuestion }) {
     <>
       <span className="inline-flex items-center gap-1.5 whitespace-nowrap align-middle">
         {q.correct
-          ? <Check className="h-4 w-4 shrink-0 text-emerald-600" aria-hidden />
-          : <X className="h-4 w-4 shrink-0 text-red-600 dark:text-red-400 [.light_&]:!text-red-600" aria-hidden />}
+          ? <Check className="h-4 w-4 shrink-0 review-right" aria-hidden />
+          : <X className="h-4 w-4 shrink-0 review-wrong" aria-hidden />}
         <span className={q.answer ? "font-semibold" : "text-muted-foreground"}>{q.answer ?? "Blank"}</span>
         {!q.correct && q.correctAnswer && <span aria-hidden className="text-muted-foreground sm:hidden">→ {q.correctAnswer}</span>}
         <span className="sr-only">{q.correct ? ", correct" : `, missed${q.correctAnswer ? `; correct answer ${q.correctAnswer}` : ""}`}</span>
