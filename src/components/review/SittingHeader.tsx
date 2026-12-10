@@ -14,7 +14,7 @@ export interface SittingFigure {
   of?: number;
 }
 
-export default function SittingHeader({ kind, name, date, score, raw, figures, backLabel, onBack, heading: Heading, takeFocus = false, children }: {
+export default function SittingHeader({ kind, name, date, score, raw, figures, insight, backLabel, onBack, heading: Heading, takeFocus = false, children }: {
   kind: string;
   name: string;
   date?: string | null;
@@ -23,6 +23,8 @@ export default function SittingHeader({ kind, name, date, score, raw, figures, b
   /** One section: how many were right, out of how many, and after blind review. */
   raw?: { correct: number; total: number; reviewed?: number | null; note?: ReactNode };
   figures: SittingFigure[];
+  /** Where the points went, in one line. See `sittingInsight`. */
+  insight?: string | null;
   backLabel: string;
   onBack: () => void;
   /** h1 on a page of its own, h3 inside the dossier. */
@@ -40,78 +42,50 @@ export default function SittingHeader({ kind, name, date, score, raw, figures, b
         className="-ml-2 inline-flex min-h-11 items-center gap-2 rounded-lg px-2 text-sm font-semibold text-foreground hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">
         <ArrowLeft className="h-4 w-4" aria-hidden />{backLabel}
       </button>
-      <header className="review-hero">
-        <div className="flex flex-wrap items-start justify-between gap-x-10 gap-y-5">
+      <header className="review-head">
+        <div className="review-masthead">
           <div className="min-w-0">
-            <p className="review-hero-quiet text-sm">{kind}</p>
-            <Heading ref={title} tabIndex={takeFocus ? -1 : undefined} className="review-hero-name review-serif mt-1 scroll-mt-40 outline-none">{name}</Heading>
-            {date && <p className="review-hero-quiet mt-1 text-sm">{fmtLong(date)}</p>}
+            <p className="text-sm text-muted-foreground">{kind}</p>
+            <Heading ref={title} tabIndex={takeFocus ? -1 : undefined} className="review-head-name review-serif scroll-mt-40 outline-none">{name}</Heading>
+            {date && <p className="text-sm text-muted-foreground">{fmtLong(date)}</p>}
           </div>
-          <dl className="flex flex-wrap gap-x-10 gap-y-4 text-sm sm:text-right">
+          {score != null
+            ? <Score label="Estimated score" value={score} />
+            : raw && raw.total > 0 && <Score label="First answers" value={raw.correct} of={raw.total} />}
+        </div>
+        <div className="review-head-facts">
+          <div className="min-w-0">
+            {insight && <p className="review-serif review-head-insight">{insight}</p>}
+            <div className="text-sm leading-relaxed text-muted-foreground">
+              {score != null ? "Based on a typical LSAT curve. Not an official score." : raw?.note}
+            </div>
+          </div>
+          <dl className="review-head-figures">
             {figures.map((figure) => (
               <div key={figure.label}>
-                <dt className="review-hero-quiet">{figure.label}</dt>
-                <dd className="mt-1">
-                  <span className="review-serif review-hero-name">{figure.value}</span>
-                  {figure.of !== undefined && <span className="review-hero-quiet text-base"> of {figure.of}</span>}
+                <dt className="text-[13px] text-muted-foreground">{figure.label}</dt>
+                <dd className="review-serif mt-0.5 text-2xl font-medium">
+                  {figure.value}
+                  {figure.of !== undefined && <span className="text-base font-normal text-muted-foreground"> of {figure.of}</span>}
                 </dd>
               </div>
             ))}
           </dl>
         </div>
-        {score != null && (
-          <ScoreRuler label="Estimated score" value={score} from={120} to={180} major={10}
-            note="Based on a typical LSAT curve. Not an official score." />
-        )}
-        {raw && raw.total > 0 && (
-          <ScoreRuler label="First answers" value={raw.correct} of={raw.total} from={0} to={raw.total} major={5} gain={raw.reviewed} note={raw.note} />
-        )}
-        {children && <div className="review-hero-note mt-6 pt-4 text-sm leading-relaxed">{children}</div>}
+        {children && <div className="mt-5 border-t border-border pt-4 text-sm leading-relaxed">{children}</div>}
       </header>
     </div>
   );
 }
 
-/** A score on its own scale: one tick a point, lit up to where this one landed. */
-function ScoreRuler({ label, value, of, from, to, major, gain, note }: {
-  label: string;
-  value: number;
-  of?: number;
-  from: number;
-  to: number;
-  /** A long, numbered tick every this many points. */
-  major: number;
-  /** Where blind review got to. Points won back are lit in green. */
-  gain?: number | null;
-  note?: ReactNode;
-}) {
-  const points = Array.from({ length: to - from + 1 }, (_, i) => from + i);
-  const at = (point: number) => ((point - from) / (to - from)) * 100;
+function Score({ label, value, of }: { label: string; value: number; of?: number }) {
   return (
-    <div className="review-score">
-      <div className="shrink-0">
-        <p className="review-hero-quiet text-sm">{label}</p>
-        <p className="flex items-baseline gap-2.5">
-          <span className="review-score-value review-serif">{value}</span>
-          {of !== undefined && <span className="review-hero-quiet text-lg">{" "}of {of}</span>}
-        </p>
-      </div>
-      <div className="min-w-0 flex-1">
-        <div aria-hidden>
-          <div className="review-ruler">
-            {points.map((point) => (
-              <i key={point} data-major={(point - from) % major === 0 || undefined} data-lit={point <= value || undefined}
-                data-gain={(gain != null && point > value && point <= gain) || undefined} data-here={point === value || undefined} />
-            ))}
-          </div>
-          <div className="review-ruler-labels">
-            {points.filter((point) => (point - from) % major === 0).map((point) => (
-              <span key={point} style={{ left: `${at(point)}%`, transform: `translateX(-${at(point)}%)` }}>{point}</span>
-            ))}
-          </div>
-        </div>
-        {note && <div className="review-hero-quiet mt-3 text-[13px] leading-relaxed">{note}</div>}
-      </div>
+    <div className="review-head-score">
+      <p className="text-sm text-muted-foreground">{label}</p>
+      <p className="flex items-baseline gap-3">
+        <span className="review-score-value review-serif">{value}</span>
+        {of !== undefined && <span className="review-serif text-2xl text-muted-foreground">{" "}of {of}</span>}
+      </p>
     </div>
   );
 }

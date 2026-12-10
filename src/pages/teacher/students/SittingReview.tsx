@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { sittingInsight } from "@/components/review/reviewQueue";
 import SittingHeader, { SittingSkeleton } from "@/components/review/SittingHeader";
 import SittingQuestions from "@/components/review/SittingQuestions";
 import { loadSittingReview, partScore, SittingUnavailableError } from "@/lib/sittingReview";
@@ -34,7 +35,8 @@ export default function SittingReview({ studentId, sitting, backLabel, onBack, s
           ...(score?.kind === "percent" ? [{ label: "First answers", value: `${score.value}%` }] : []),
           ...(totals.total > 0 ? [{ label: "Correct", value: totals.correct, of: totals.total }] : []),
           ...(br ? [{ label: "Blind review", value: `${br.value}%` }] : []),
-        ]} />
+        ]}
+        insight={parts ? sittingInsight(parts) : null} />
 
       {isLoading ? <SittingSkeleton label={`Loading ${sitting.title}…`} />
         : error instanceof SittingUnavailableError ? <p role="status" className="text-sm text-foreground">{error.message}</p>

@@ -131,17 +131,41 @@ describe("the map of the sitting", () => {
   it("says what each bar shows, opens its question, and gives focus back to the bar", async () => {
     show();
     expect(bar("Question 2, Flaw, Left blank, answer E")).toHaveAttribute("data-outcome", "blank");
-    fireEvent.click(bar("Question 2, Flaw, Picked C, answer D, 1:30"));
+    fireEvent.click(bar("Question 2, Flaw, Picked C, answer D, blind review D, 1:30"));
     expect(await screen.findByTestId("walk")).toHaveAttribute("data-qid", "PT154-S1-Q2");
     expect(position()).toBe("2 of 4");
     fireEvent.click(screen.getByRole("button", { name: "Back to results" }));
-    await waitFor(() => expect(bar("Question 2, Flaw, Picked C, answer D, 1:30")).toHaveFocus());
+    await waitFor(() => expect(bar("Question 2, Flaw, Picked C, answer D, blind review D, 1:30")).toHaveFocus());
+  });
+
+  const bubbles = (name: string | RegExp) => Object.fromEntries([...bar(name).querySelectorAll<HTMLElement>(".sheet-bubble[data-state]")]
+    .map((node) => [node.textContent, node.dataset.state]));
+
+  it("fills in what was picked and marks the correct answer", () => {
+    show();
+    expect(bubbles("Question 1, Flaw, B, right, 1:00")).toEqual({ B: "right" });
+    // Missed, then fixed in blind review.
+    expect(bubbles(/^Question 2, Flaw, Picked C/)).toEqual({ C: "missed", D: "won" });
+    expect(bubbles("Question 2, Flaw, Left blank, answer E")).toEqual({ E: "blank" });
+    cleanup();
+    const again = (blindReviewAnswer: string | null) => show({ parts: [{ ...parts[0], questions: [{ ...parts[0].questions[1], blindReviewAnswer }] }] });
+    again("A");
+    expect(bubbles(/^Question 2/)).toEqual({ A: "again", C: "missed", D: "key" });
+    cleanup();
+    // Blind review kept the same wrong answer, so there is nothing new to mark.
+    again("C");
+    expect(bubbles("Question 2, Flaw, Picked C, answer D, 1:30")).toEqual({ C: "missed", D: "key" });
+  });
+
+  it("shows no answers for a section that cannot be read yet", () => {
+    show({ parts: [parts[0], { ...parts[0], id: "sealed", status: "sealed", sealedReason: "blind-review" }] });
+    expect(document.querySelectorAll(".sheet-column")).toHaveLength(2);
   });
 
   it("is one Tab stop a section, with arrows along it", () => {
     show();
     const first = bar("Question 1, Flaw, B, right, 1:00");
-    const second = bar("Question 2, Flaw, Picked C, answer D, 1:30");
+    const second = bar("Question 2, Flaw, Picked C, answer D, blind review D, 1:30");
     expect([first.tabIndex, second.tabIndex]).toEqual([0, -1]);
     act(() => first.focus());
     fireEvent.keyDown(first, { key: "ArrowRight" });

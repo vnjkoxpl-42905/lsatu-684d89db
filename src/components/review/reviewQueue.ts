@@ -59,11 +59,37 @@ export function missedTypes(items: ReviewItem[]): MissedType[] {
     .sort((a, b) => b.missed - a.missed || a.total - b.total || a.type.localeCompare(b.type));
 }
 
+/**
+ * Where the points went, in one line a student or a teacher can read. Null when
+ * a section cannot be read yet, since the line would leave its questions out.
+ */
+export function sittingInsight(parts: SittingPart[]): string | null {
+  if (!parts.length || parts.some((part) => sealedNotice(part, true))) return null;
+  const items = reviewQueue(parts, false);
+  const lost = items.filter(({ q }) => !q.correct);
+  const blank = lost.filter(({ q }) => !q.answer).length;
+  const missed = lost.length - blank;
+  if (!lost.length) return "Every question right.";
+  if (blank > missed) {
+    if (lost.length === 1) return "The one point lost was a question left blank.";
+    return `${blank === lost.length ? `All ${blank} points lost` : `${blank} of the ${lost.length} points lost`} were questions left blank.`;
+  }
+  const [top, next] = missedTypes(items);
+  if (top && top.missed >= 3 && top.missed > (next?.missed ?? 0)) {
+    return `${top.type} questions cost the most: ${top.missed} of the ${lost.length} points lost.`;
+  }
+  return blank ? `${missed} missed and ${blank} left blank.` : `All ${items.length} answered, ${missed} missed.`;
+}
+
 /** The question a link points at, or null when it names nothing in this sitting. */
 export function findItem(parts: SittingPart[], leg: string | null, question: string | null): ReviewItem | null {
   if (!leg || !/^\d+$/.test(leg) || !question) return null;
   return reviewQueue(parts, false).find((item) => item.leg === Number(leg) && questionParam(item.q) === question) ?? null;
 }
+
+/** What blind review did to the score, in words. */
+export const blindReviewNote = (first: number, reviewed: number) => (reviewed > first ? `Blind review won back ${reviewed - first}`
+  : reviewed < first ? `Blind review lost ${first - reviewed}` : "Blind review ended on the same score");
 
 export const fmtTime = (ms: number | null) => {
   if (ms == null) return "–";

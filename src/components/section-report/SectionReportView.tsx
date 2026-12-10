@@ -1,7 +1,9 @@
 import * as React from 'react';
-import { ArrowLeft, ArrowRight, Check, ChevronDown, Flag, Lock, X } from 'lucide-react';
+import { ArrowLeft, Lock, X } from 'lucide-react';
 import MissedTypes from '@/components/review/MissedTypes';
 import { reveal } from '@/components/review/reveal';
+import ReviewRow, { TestTakers, type ChoiceShare } from '@/components/review/ReviewRow';
+import { blindReviewNote, sittingInsight } from '@/components/review/reviewQueue';
 import SittingHeader, { type SittingFigure } from '@/components/review/SittingHeader';
 import SittingMap from '@/components/review/SittingMap';
 import { cn } from '@/lib/utils';
@@ -54,8 +56,6 @@ export function PredictionRetryBanner({
 
 const answerLetters = ['A', 'B', 'C', 'D', 'E'];
 
-interface ChoiceShare { letter: string; percent: number }
-
 /** All five shares, or nothing: a partial or badly summed set would mislead. */
 function completeChoices(percentages?: Record<string, number>): ChoiceShare[] | null {
   const choices = answerLetters.flatMap((letter) => {
@@ -66,27 +66,6 @@ function completeChoices(percentages?: Record<string, number>): ChoiceShare[] | 
   });
   const sum = choices.reduce((total, { percent }) => total + percent, 0);
   return choices.length === answerLetters.length && sum >= 97 && sum <= 103 ? choices : null;
-}
-
-function TestTakers({ choices, credited }: { choices: ChoiceShare[]; credited: string }) {
-  return (
-    <div role="group" aria-label="Test takers">
-      <p aria-hidden="true" className="text-muted-foreground">What test takers picked</p>
-      <ul className="mt-2 grid max-w-lg grid-cols-5 gap-2 sm:gap-4">
-        {choices.map(({ letter, percent }) => (
-          <li key={letter} className={cn('tabular-nums', letter === credited ? 'font-semibold' : 'text-muted-foreground')}>
-            <span className="flex justify-between gap-1 text-[13px]">
-              <span>{letter}</span>{' '}
-              <span>{percent}%</span>
-            </span>
-            <span aria-hidden="true" className="review-share" data-credited={letter === credited || undefined}>
-              <i style={{ width: `${percent}%` }} />
-            </span>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
 }
 
 export interface SectionReportViewProps {
@@ -207,7 +186,7 @@ export function SectionReportView({
   };
 
   const {
-    stats, initialScore, initialTotal, initialPercent, brScore, brDelta, totalTimeMs, unansweredCount,
+    stats, initialScore, initialTotal, initialPercent, brScore, totalTimeMs, unansweredCount,
     predictedScore, showPredictionStatus, analysis, analysisSource, brUsed, sectionClock, hasDetail,
   } = data;
 
@@ -278,8 +257,9 @@ export function SectionReportView({
 
   const figures: SittingFigure[] = [
     ...(brScore !== null ? [{ label: 'Blind review', value: brScore, of: initialTotal }] : []),
-    { label: 'Total time', value: formatClock(totalTimeMs) },
-    { label: 'Avg per answer', value: formatClock(avgAnsweredMs) },
+    // Old sections can have no time saved. Leave it out rather than claim 0:00.
+    ...(totalTimeMs > 0 ? [{ label: 'Total time', value: formatClock(totalTimeMs) }] : []),
+    ...(avgAnsweredMs > 0 ? [{ label: 'Avg per answer', value: formatClock(avgAnsweredMs) }] : []),
     ...(blanks > 0 ? [{ label: 'Unanswered', value: blanks }] : []),
   ];
   const guess = typeof predictedScore === 'number'
@@ -287,9 +267,7 @@ export function SectionReportView({
       ? ', exactly right'
       : `, ${Math.abs(predictedScore - initialScore)} too ${predictedScore > initialScore ? 'high' : 'low'}`}`
     : showPredictionStatus ? 'No prediction saved' : null;
-  const gained = brScore === null || brDelta === null ? null
-    : brDelta > 0 ? `Blind review won back ${brDelta}`
-      : brDelta < 0 ? `Blind review lost ${-brDelta}` : 'Blind review ended on the same score';
+  const gained = brScore === null ? null : blindReviewNote(initialScore, brScore);
 
   const diagnosis = analysis && (
     <SectionDiagnosisBlock analysis={analysis} analysisSource={analysisSource} brUsed={brUsed} />
@@ -324,6 +302,7 @@ export function SectionReportView({
               ),
             }}
             figures={figures}
+            insight={hasDetail ? sittingInsight([part]) : null}
             backLabel={backLabel}
             onBack={onBack}
             heading="h1"
@@ -358,7 +337,7 @@ export function SectionReportView({
 
         {!hasDetail ? (
           <p className="review-card px-5 py-6 text-sm text-muted-foreground">
-            The question-by-question record was not kept for this section. The score and timing above are everything that was saved.
+            The question-by-question record was not kept for this section. Everything that was saved is shown above.
           </p>
         ) : (
           <>
@@ -480,7 +459,7 @@ export function SectionReportView({
   );
 }
 
-/** One question. The row opens it; the arrow shows what else was saved about it. */
+/** One question, with whatever else was saved about it behind its arrow. */
 function QuestionRow({ stat, scaleMs, targetMs, percentages, expanded, onToggle, onOpen }: {
   stat: SectionQuestionStat;
   scaleMs: number;
@@ -490,76 +469,41 @@ function QuestionRow({ stat, scaleMs, targetMs, percentages, expanded, onToggle,
   onToggle: () => void;
   onOpen?: (trigger: HTMLElement) => void;
 }) {
-  const panel = React.useId();
   const answered = isAnswered(stat);
   const reviewed = stat.brAnswer && stat.brAnswer !== UNANSWERED && (stat.brChanged || stat.brRationale);
   const trail = (stat.answerTrail?.length ?? 0) > 1 ? stat.answerTrail! : [];
   const choices = completeChoices(percentages);
-  const more = Boolean(reviewed || stat.brRationale || trail.length || choices);
   const notes = [
     `Level ${stat.difficulty}`,
     stat.answeredInOvertime && answered ? 'After time' : null,
     stat.switchCount > 0 ? (stat.switchCount === 1 ? 'Changed once' : `Changed ${stat.switchCount} times`) : null,
   ].filter((note): note is string => note !== null);
+  const details = Boolean(reviewed || stat.brRationale || trail.length || choices) && (
+    <>
+      {trail.length > 0 && (
+        <p><span className="text-muted-foreground">Your answers: </span>
+          {trail.map((entry) => `${entry.answer} at ${formatClock(entry.atMs)}`).join(', then ')}</p>
+      )}
+      {reviewed && (
+        <p>
+          <span className="text-muted-foreground">Blind review: </span>
+          {stat.brChanged ? `${answered ? stat.initialAnswer : 'Blank'} to ${stat.brAnswer}` : `Kept ${stat.brAnswer}`},{' '}
+          <span className={stat.brCorrect ? 'review-right font-semibold' : 'review-wrong font-semibold'}>{stat.brCorrect ? 'right' : 'missed'}</span>
+          {stat.brTimeMs ? <span className="tabular-nums text-muted-foreground"> · {formatClock(stat.brTimeMs)}</span> : null}
+        </p>
+      )}
+      {stat.brRationale && (
+        <p className="max-w-[66ch]"><span className="text-muted-foreground">What you wrote: </span>{stat.brRationale}</p>
+      )}
+      {choices && <TestTakers choices={choices} credited={stat.correctAnswer} />}
+    </>
+  );
 
   return (
-    <li>
-      <div className="flex items-stretch">
-        <button type="button" className="review-row"
-          aria-expanded={onOpen ? undefined : expanded}
-          onClick={(event) => (onOpen ? onOpen(event.currentTarget) : onToggle())}>
-          <span className="review-row-number">
-            Q{stat.qnum}
-            {stat.flagged && <><Flag className="ml-1.5 h-3.5 w-3.5 text-muted-foreground" aria-hidden /><span className="sr-only">, flagged</span></>}
-          </span>{' '}
-          <span className="review-row-type">
-            <span className="font-medium">{stat.qtype}</span>{' '}
-            <span className="mt-0.5 flex flex-wrap gap-x-2.5 text-[13px] text-muted-foreground">
-              {notes.map((note) => <span key={note}>{note}</span>)}
-            </span>
-          </span>{' '}
-          <span aria-hidden className="review-row-time">
-            <AnswerTimeline stat={stat} scaleMs={scaleMs} targetMs={targetMs} />
-          </span>
-          <span className="review-row-clock">{answered || stat.timeMs > 0 ? formatClock(stat.timeMs) : '–'}</span>{' '}
-          <span className="review-row-answer">
-            {stat.initialCorrect
-              ? <><Check className="h-4 w-4 review-right" aria-hidden /><span className="text-muted-foreground">{stat.initialAnswer}</span><span className="sr-only">, correct</span></>
-              : <>
-                {answered
-                  ? <span className="review-letter review-letter-wrong">{stat.initialAnswer}</span>
-                  : <span className="text-muted-foreground">Blank</span>}
-                <ArrowRight className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
-                <span className="sr-only">, missed; correct answer </span>
-                <span className="font-semibold">{stat.correctAnswer}</span>
-              </>}
-          </span>
-        </button>
-        {more ? (
-          <button type="button" className="review-row-more" aria-expanded={expanded} aria-controls={panel}
-            aria-label={`More about question ${stat.qnum}`} onClick={onToggle}>
-            <ChevronDown className={cn('h-4 w-4 transition-transform motion-reduce:transition-none', expanded && 'rotate-180')} aria-hidden />
-          </button>
-        ) : <span aria-hidden className="w-12 shrink-0" />}
-      </div>
-      <div id={panel} hidden={!expanded} className="space-y-4 px-4 pb-5 pt-1 text-sm sm:pl-[5.5rem] sm:pr-14">
-        {trail.length > 0 && (
-          <p><span className="text-muted-foreground">Your answers: </span>
-            {trail.map((entry) => `${entry.answer} at ${formatClock(entry.atMs)}`).join(', then ')}</p>
-        )}
-        {reviewed && (
-          <p>
-            <span className="text-muted-foreground">Blind review: </span>
-            {stat.brChanged ? `${answered ? stat.initialAnswer : 'Blank'} to ${stat.brAnswer}` : `Kept ${stat.brAnswer}`},{' '}
-            <span className={stat.brCorrect ? 'review-right font-semibold' : 'review-wrong font-semibold'}>{stat.brCorrect ? 'right' : 'missed'}</span>
-            {stat.brTimeMs ? <span className="tabular-nums text-muted-foreground"> · {formatClock(stat.brTimeMs)}</span> : null}
-          </p>
-        )}
-        {stat.brRationale && (
-          <p className="max-w-[66ch]"><span className="text-muted-foreground">What you wrote: </span>{stat.brRationale}</p>
-        )}
-        {choices && <TestTakers choices={choices} credited={stat.correctAnswer} />}
-      </div>
-    </li>
+    <ReviewRow number={stat.qnum} flagged={stat.flagged} type={stat.qtype} notes={notes}
+      bar={<AnswerTimeline stat={stat} scaleMs={scaleMs} targetMs={targetMs} />}
+      clock={answered || stat.timeMs > 0 ? formatClock(stat.timeMs) : null}
+      picked={answered ? stat.initialAnswer : null} correct={stat.initialCorrect} credited={stat.correctAnswer}
+      details={details} expanded={expanded} onToggle={onToggle} onOpen={onOpen} />
   );
 }

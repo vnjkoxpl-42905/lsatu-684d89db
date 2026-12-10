@@ -139,6 +139,22 @@ describe('SectionReportView rows (B6)', () => {
     expect(screen.queryByText('Avg per Q')).toBeNull();
   });
 
+  it('leaves out times that were never saved', () => {
+    const { container } = render(<MemoryRouter><SectionReportView onBack={vi.fn()}
+      data={{ ...data([]), totalTimeMs: 0, initialTotal: 25, unansweredCount: 25, hasDetail: false }} /></MemoryRouter>);
+    expect(screen.queryByText('Avg per answer')).toBeNull();
+    expect(screen.queryByText('Total time')).toBeNull();
+    expect(container.textContent).not.toContain('0:00');
+  });
+
+  it('keeps the total when only the question times are missing', () => {
+    render(<MemoryRouter><SectionReportView onBack={vi.fn()}
+      data={{ ...data([]), totalTimeMs: 120_000, initialTotal: 25, hasDetail: false }} /></MemoryRouter>);
+    expect(screen.getByText('Total time')).toBeTruthy();
+    expect(screen.getByText('2:00')).toBeTruthy();
+    expect(screen.queryByText('Avg per answer')).toBeNull();
+  });
+
   it('labels answer changes in words', () => {
     view([stat({ qnum: 1, switchCount: 2 }), stat({ qnum: 2, switchCount: 1 })]);
     expect(screen.getByText('Changed 2 times')).toBeTruthy();

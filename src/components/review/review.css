@@ -73,6 +73,9 @@ html.dark .review-page {
 }
 
 /* The page behind a score report is the same paper, not beige behind white. */
+/* The page behind the classroom shows at the edges on a phone, and it was beige. */
+html:not(.dark) body:has(.review-ground) { background: #f5f6f6; }
+html.dark body:has(.review-ground) { background: #111617; }
 .classroom-root .classroom-stage:has(.review-ground) { background: #f5f6f6; }
 /* In light mode the rail follows, so the page does not sit beside a beige one. */
 html:not(.dark) .classroom-root:has(.review-ground) { --classroom-page: #f5f6f6; --classroom-trigger: #fff; --classroom-line: #e1e5e5; }
@@ -86,15 +89,20 @@ html.dark .classroom-root .classroom-stage:has(.review-ground) { background: #11
 
 /* ------------------------------------------------------------ score page */
 
-.review-hero {
-  border-radius: 16px;
-  background: var(--rv-night);
-  color: var(--rv-on-night);
-  padding: 28px 32px;
+/* A masthead on the page itself: what it was on the left, how it went on the right. */
+.review-head { container-type: inline-size; }
+.review-masthead { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 20px 48px; border-bottom: 1px solid var(--rv-ink); padding-bottom: 20px; }
+.review-head-name { margin: 2px 0 8px; font-size: 3.25rem; font-weight: 400; line-height: 1.05; letter-spacing: -0.03em; overflow-wrap: anywhere; }
+.review-score-value { font-size: 7rem; font-weight: 400; line-height: 0.86; letter-spacing: -0.03em; }
+.review-head-facts { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 18px 56px; padding-top: 18px; }
+.review-head-insight { max-width: 34ch; margin-bottom: 6px; font-size: 1.375rem; font-weight: 500; line-height: 1.3; text-wrap: balance; }
+.review-head-figures { display: flex; flex-wrap: wrap; gap: 14px 36px; }
+@container (max-width: 34rem) {
+  .review-masthead { gap: 16px; padding-bottom: 16px; }
+  .review-head-name { font-size: 2.25rem; }
+  .review-score-value { font-size: 5rem; }
+  .review-head-figures { gap: 14px 28px; }
 }
-.review-hero-name { font-size: 1.875rem; font-weight: 400; line-height: 1.15; }
-.review-hero-quiet { color: var(--rv-on-night-2); }
-.review-hero-note { border-top: 1px solid rgb(255 255 255 / 12%); color: #c8d0d1; }
 
 .review-cta { background: var(--rv-ink); color: var(--rv-sheet); }
 .review-cta:hover { background: var(--rv-ink-2); }
@@ -106,49 +114,57 @@ html.dark .classroom-root .classroom-stage:has(.review-ground) { background: #11
   box-shadow: var(--rv-lift);
 }
 
-/* The score on its own scale. */
-.review-score { display: flex; align-items: flex-end; gap: 44px; margin-top: 30px; }
-.review-score-value { margin-top: 2px; font-size: 6.5rem; font-weight: 400; line-height: 0.92; letter-spacing: 0.015em; }
-.review-ruler { display: flex; align-items: flex-end; justify-content: space-between; height: 52px; }
-.review-ruler i { width: 1px; height: 12px; background: rgb(255 255 255 / 26%); }
-.review-ruler i[data-major] { height: 22px; }
-.review-ruler i[data-lit] { background: rgb(255 255 255 / 78%); }
-.review-ruler i[data-gain] { background: #5cc596; }
-.review-ruler i[data-here] { width: 3px; height: 52px; margin-inline: -1px; border-radius: 2px; background: #fff; }
-.review-ruler-labels { position: relative; height: 18px; margin-top: 8px; color: var(--rv-on-night-2); font-size: 12px; font-variant-numeric: tabular-nums; }
-.review-ruler-labels span { position: absolute; top: 0; }
-
-/* Every question, one bar each. Grey for right, so the misses are what you see. */
+/* The answer sheet: a column of bubbles per question, its time standing on top. */
 .review-page { --rv-mark: #849091; }
 html.dark .review-page { --rv-mark: #748183; }
-.review-strip-row { display: grid; grid-template-columns: 11.5rem minmax(0, 1fr); gap: 4px 28px; }
 .review-strip-name { display: block; min-height: 24px; text-align: left; font-size: 14px; font-weight: 600; text-decoration: underline transparent; text-underline-offset: 3px; transition: text-decoration-color 150ms ease; }
 .review-strip-name:hover { text-decoration-color: currentColor; }
-.review-strip { position: relative; display: flex; height: 92px; border-bottom: 1px solid var(--rv-line-2); }
-.review-strip-average { position: absolute; inset-inline: 0; height: 0; border-top: 1px dashed var(--rv-line-2); pointer-events: none; }
-.review-mark { position: relative; display: flex; flex: 1 1 0; min-width: 0; align-items: flex-end; justify-content: center; border-radius: 4px 4px 0 0; padding: 0 1px; transition: background-color 120ms ease, opacity 150ms ease; }
-.review-mark > span { width: 100%; max-width: 14px; border-radius: 3px 3px 0 0; background: var(--rv-mark); }
-.review-mark[data-outcome="missed"] > span { background: var(--rv-wrong); }
-.review-mark[data-outcome="blank"] > span { border: 1.5px solid var(--rv-wrong); border-bottom: 0; background: var(--rv-sheet); }
-.review-mark[data-dim] { opacity: 0.22; }
-.review-mark:hover, .review-mark:focus-visible { background: var(--rv-wash); opacity: 1; }
-.review-mark:focus-visible, .review-strip-name:focus-visible, .review-type:focus-visible, .review-more:focus-visible { outline: 2px solid var(--rv-ink); outline-offset: 2px; }
-.review-strip-axis { display: flex; margin-top: 4px; color: var(--rv-quiet); font-size: 11px; font-variant-numeric: tabular-nums; line-height: 14px; }
-.review-strip-axis span { display: flex; flex: 1 1 0; min-width: 0; justify-content: center; white-space: nowrap; }
-.review-key { width: 10px; height: 12px; border-radius: 3px 3px 0 0; background: var(--rv-mark); }
-.review-key[data-outcome="missed"] { background: var(--rv-wrong); }
-.review-key[data-outcome="blank"] { border: 1.5px solid var(--rv-wrong); background: none; }
-.review-tip { position: absolute; bottom: calc(100% + 6px); z-index: 5; display: grid; gap: 1px; width: max-content; max-width: 100%; border-radius: 9px; background: var(--rv-ink); padding: 8px 12px; color: var(--rv-sheet); font-size: 13px; line-height: 1.45; pointer-events: none; }
+.review-strip-name:focus-visible, .review-type:focus-visible, .review-more:focus-visible { outline: 2px solid var(--rv-ink); outline-offset: 2px; }
+.sheet { container-type: inline-size; }
+/* Every column is the same width, so sections and passages share a line when they fit. */
+.sheet-parts { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 36px 30px; }
+.sheet-part { flex: var(--n) 1 calc(var(--n) * 22px); min-width: 0; max-width: calc(var(--n) * 46px); }
+.sheet-part-name { margin-bottom: 10px; }
+.sheet-columns { position: relative; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); }
+.sheet-column { display: flex; min-width: 0; flex-direction: column; align-items: center; gap: 4px; border-radius: 8px; padding: 4px 0 2px; transition: background-color 120ms ease, opacity 150ms ease; }
+.sheet-column[data-dim] { opacity: 0.2; }
+.sheet-column:hover, .sheet-column:focus-visible { background: var(--rv-wash); opacity: 1; }
+.sheet-column:focus-visible { outline: 2px solid var(--rv-ink); outline-offset: -1px; }
+.sheet-time { position: relative; display: flex; width: 100%; height: 56px; align-items: flex-end; justify-content: center; margin-bottom: 3px; }
+.sheet-time > i { position: absolute; inset-inline: 0; height: 1px; background: var(--rv-line-2); }
+.sheet-time > span { position: relative; width: 6px; border-radius: 3px; background: var(--rv-mark); }
+.sheet-bubble { display: flex; width: min(100% - 4px, 25px); aspect-ratio: 1; align-items: center; justify-content: center; border: 1px solid var(--rv-line-2); border-radius: 50%; font-size: 11px; font-weight: 600; line-height: 1; }
+.sheet-bubble[data-state="right"] { border-color: var(--rv-ink); background: var(--rv-ink); color: var(--rv-sheet); }
+.sheet-bubble[data-state="missed"] { border-color: var(--rv-wrong); background: var(--rv-wrong); color: var(--rv-sheet); }
+.sheet-bubble[data-state="won"] { border-color: var(--rv-right); background: var(--rv-right); color: var(--rv-sheet); }
+.sheet-bubble[data-state="key"] { border: 2px solid var(--rv-right); color: var(--rv-right); }
+.sheet-bubble[data-state="again"] { border: 2px solid var(--rv-wrong); color: var(--rv-wrong); }
+.sheet-bubble[data-state="blank"] { border: 1.5px dashed var(--rv-quiet); color: var(--rv-quiet); }
+.sheet-key { width: 14px; flex-shrink: 0; }
+.sheet-number { margin-top: 2px; color: var(--rv-quiet); font-size: 11px; font-variant-numeric: tabular-nums; line-height: 16px; }
+@container (max-width: 34rem) {
+  .sheet-part { flex-basis: 100%; max-width: none; }
+  .sheet-columns { grid-template-columns: repeat(13, minmax(0, 1fr)); row-gap: 14px; }
+  .sheet-time { height: 40px; }
+  .sheet-part[data-untimed] .sheet-time { display: none; }
+}
+/* The sheet fills in the order it was sat. */
+@media (prefers-reduced-motion: no-preference) {
+  .sheet-column > .sheet-bubble[data-state] { animation: sheet-fill 260ms cubic-bezier(0.22, 1, 0.36, 1) backwards; animation-delay: calc(var(--i) * 14ms); }
+  @keyframes sheet-fill { from { opacity: 0; transform: scale(0.5); } }
+}
+.review-tip { position: absolute; z-index: 5; display: grid; gap: 1px; width: max-content; max-width: 100%; border-radius: 9px; background: var(--rv-ink); padding: 8px 12px; color: var(--rv-sheet); font-size: 13px; line-height: 1.45; pointer-events: none; }
 .review-tip strong { font-weight: 600; }
 
-@media (min-width: 1280px) { .review-strip-row { grid-template-columns: 15.5rem minmax(0, 1fr); } }
 
 /* The student's section report. */
 .review-report { min-height: 100vh; background: var(--rv-ground); color: var(--rv-ink); }
 .review-btn { display: inline-flex; min-height: 48px; align-items: center; justify-content: center; border-radius: 12px; padding: 0 22px; font-size: 14px; font-weight: 600; transition: background-color 150ms ease, border-color 150ms ease; }
 .review-btn-quiet, .review-actions > button:not(.review-btn) { display: inline-flex; min-height: 48px; align-items: center; border: 1px solid var(--rv-line-2); border-radius: 12px; background: var(--rv-sheet); padding: 0 18px; color: var(--rv-ink); font-size: 14px; font-weight: 600; }
 .review-btn-quiet:hover, .review-actions > button:not(.review-btn):hover { border-color: var(--rv-ink-2); background: var(--rv-sheet); color: var(--rv-ink); }
+.review-btn:disabled { cursor: not-allowed; opacity: 0.45; }
 .review-btn:focus-visible, .review-btn-quiet:focus-visible { outline: 2px solid var(--rv-ink); outline-offset: 2px; }
+.review-report { font-size: 15px; }
 .review-time { position: relative; height: 22px; }
 .review-time-track, .review-time-run { position: absolute; top: 50%; left: 0; height: 4px; margin-top: -2px; border-radius: 99px; background: var(--rv-wash); }
 .review-time-track { right: 0; }
@@ -175,6 +191,8 @@ html.dark .review-page { --rv-mark: #748183; }
 .review-row:focus-visible, .review-row-more:focus-visible { outline: 2px solid var(--rv-ink); outline-offset: -2px; }
 .review-row-number { display: inline-flex; align-items: center; font-weight: 600; font-variant-numeric: tabular-nums; }
 .review-row-type { min-width: 0; overflow-wrap: anywhere; }
+.review-row-number, .review-row-type { grid-row: 1 / span 2; }
+.review-row-none { display: none; }
 .review-row-time { display: none; }
 .review-row-clock { grid-column: 3; grid-row: 2; justify-self: end; color: var(--rv-quiet); font-size: 13px; font-variant-numeric: tabular-nums; }
 .review-row-answer { display: inline-flex; grid-column: 3; grid-row: 1; min-width: 4.5rem; align-items: center; justify-content: flex-end; gap: 7px; }
@@ -185,7 +203,8 @@ html.dark .review-page { --rv-mark: #748183; }
 @media (min-width: 900px) {
   .review-row { grid-template-columns: 3.5rem minmax(0, 13rem) minmax(0, 1fr) 3.25rem 5rem; gap: 20px; }
   .review-row-time { display: block; }
-  .review-row-clock, .review-row-answer { grid-column: auto; grid-row: auto; }
+  .review-row-number, .review-row-type, .review-row-clock, .review-row-answer { grid-column: auto; grid-row: auto; }
+  .review-row-none { display: inline; }
 }
 
 /* Missed by type: one square a question, filled where it was missed. */
@@ -349,11 +368,6 @@ html.dark .review-page { --rv-mark: #748183; }
   .classroom-stage .review-report > div { padding-inline: 0; }
   .review-row { grid-template-columns: 2.75rem minmax(0, 1fr) auto; column-gap: 8px; padding-left: 14px; }
   .review-row-more { width: 44px; }
-  .review-hero { padding: 22px 20px; }
-  .review-score { flex-direction: column; align-items: stretch; gap: 14px; margin-top: 24px; }
-  .review-score-value { font-size: 5rem; }
-  .review-strip-row { grid-template-columns: minmax(0, 1fr); gap: 10px; }
-  .review-strip { height: 64px; }
   .review-viewer [data-choice-row],
   .review-viewer .rc-choice { padding: 12px; }
   .review-viewer [data-review-pane="question"],
