@@ -1052,6 +1052,7 @@ export default function ClassroomLayout() {
     : location.pathname.startsWith("/review") ? "Review"
     : location.pathname.startsWith("/progress") ? "Review"
     : location.pathname.startsWith("/library") ? "Library"
+    : location.pathname.startsWith("/testing") ? "Testing Centre"
     : null;
   // Messages owns the whole stage beside the rail: no section list, and none of
   // the reading-column padding. Like the drill hub it also has to suppress a
@@ -1066,8 +1067,10 @@ export default function ClassroomLayout() {
     location.pathname === "/teacher" || location.pathname.startsWith("/teacher/");
   const studentsStage =
     location.pathname === "/student-analytics" || location.pathname.startsWith("/student-analytics/");
+  // Booking a session is the second tab of the same Schedule page.
+  const scheduleStage = location.pathname === "/schedule" || location.pathname === "/booking";
   const requestedSection =
-    drillHub || destinationName || messagesStage || workspaceStage || studentsStage ? null : pathSection ?? selectedSection;
+    drillHub || destinationName || messagesStage || workspaceStage || studentsStage || scheduleStage ? null : pathSection ?? selectedSection;
   const activeSection = requestedSection &&
     (requestedSection !== 'work' && requestedSection !== 'notes' ||
       (!permissions.loading && (permissions.is_admin || permissions.has_classroom_access)))
@@ -1155,7 +1158,6 @@ export default function ClassroomLayout() {
   // Home is a dashboard, not a reading column: it needs the whole stage beside
   // the rail rather than the 720px measure every other reading surface uses.
   const homeStage = location.pathname === "/classroom";
-  const scheduleStage = location.pathname === "/schedule";
   // The menu button used to be position: fixed, so on a phone it rode over the
   // page once the student scrolled: at 375 it sat on top of "Build targeted
   // set" on the drill hub. It now lives in a sticky bar that takes its own

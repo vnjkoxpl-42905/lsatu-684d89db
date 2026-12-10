@@ -63,6 +63,20 @@ describe("Analytics question review", () => {
     expect(question).toHaveAttribute("data-locked", "true");
   });
 
+  it("names where Back goes and steps between RC questions", async () => {
+    passages.load.mockResolvedValue({ questions: [{ questionId: 5, position: 4 }] });
+    const onNext = vi.fn();
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<QueryClientProvider client={client}><AnalyticsQuestionReview
+      target={{ kind: "rc", passageId: 9, questionId: 5, label: "PT101.S2.Q4", selectedAnswer: "D" }}
+      onClose={vi.fn()} returnFocus={vi.fn()} backLabel="Back to results" position="Question 1 of 27" onNext={onNext} /></QueryClientProvider>);
+    expect(screen.getByRole("button", { name: "Back to results" })).toBeInTheDocument();
+    expect(screen.getByText("Question 1 of 27")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Previous" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    expect(onNext).toHaveBeenCalled();
+  });
+
   it("says so when an RC passage or question cannot be found, and offers a retry on a failed load", async () => {
     passages.load.mockResolvedValueOnce({ questions: [] });
     renderReview({ kind: "rc", passageId: 9, questionId: 5, label: "PT101.S2.Q4", selectedAnswer: "D" });

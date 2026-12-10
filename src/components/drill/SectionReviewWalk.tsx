@@ -82,6 +82,10 @@ interface Props {
   savedCorrectAnswers?: Record<string, string>;
   /** Saved per-question outcomes so missing bank questions still show their saved record. */
   savedStatsByQid?: Record<string, SectionQuestionStat>;
+  /** Open with the correct answer already showing. */
+  initialShowAnswers?: boolean;
+  /** Number each question as its section did, not by its place in the queue. */
+  useQuestionNumbers?: boolean;
 }
 
 /** Which tabs this section can offer. BR appears only if a review happened. */
@@ -96,7 +100,7 @@ const TAB_LABELS: Record<ReviewTab, string> = {
   br: 'BR',
 };
 
-export default function SectionReviewWalk({ session, brResults, onBack, backLabel = 'Section results', initialIndex, initialTab = 'clean', notepadEnabled, onIndexChange, variant = 'section', headerExtras, savedCorrectAnswers, savedStatsByQid }: Props) {
+export default function SectionReviewWalk({ session, brResults, onBack, backLabel = 'Section results', initialIndex, initialTab = 'clean', notepadEnabled, onIndexChange, variant = 'section', headerExtras, savedCorrectAnswers, savedStatsByQid, initialShowAnswers = false, useQuestionNumbers = false }: Props) {
   const drillVariant = variant === 'drill';
   const [analysisOpen, setAnalysisOpen] = React.useState(false);
   const [analysisStyle, setAnalysisStyle] = React.useState<LrStyleKey | null>(null);
@@ -111,7 +115,7 @@ export default function SectionReviewWalk({ session, brResults, onBack, backLabe
     onIndexChangeRef.current?.(currentIndex);
   }, [currentIndex]);
   const [tab, setTab] = React.useState<ReviewTab>(initialTab);
-  const [showAnswers, setShowAnswers] = React.useState(false);
+  const [showAnswers, setShowAnswers] = React.useState(initialShowAnswers);
   // Clean is for re-trying a question cold. A click marks a fresh pick here,
   // on this screen only: it is never written, so the record of the sitting
   // can't change.
@@ -332,10 +336,10 @@ export default function SectionReviewWalk({ session, brResults, onBack, backLabe
           questionStem: question.questionStem,
           answerChoices: question.answerChoices,
         }}
-        displayNumber={currentIndex + 1}
+        displayNumber={(useQuestionNumbers && (savedStat?.qnum || question.qnum)) || currentIndex + 1}
         selectedAnswer={shownAnswer}
         eliminatedAnswers={eliminatedByQid.get(currentQid) ?? new Set<string>()}
-        isFlagged={false}
+        isFlagged={savedStat?.flagged === true}
         answerRevealed={showAnswers}
         correctAnswer={effectiveCorrectAnswer}
         inlineNotes={showAnswers || drillVariant ? inlineNotes : null}

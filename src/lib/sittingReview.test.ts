@@ -1,5 +1,19 @@
-import { describe, expect, it } from "vitest";
-import { lrQuestions, partScore, partTitle, rcQuestions } from "./sittingReview";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const db = vi.hoisted(() => ({ run: null as Record<string, unknown> | null, filters: [] as unknown[], review: vi.fn() }));
+vi.mock("@/integrations/supabase/client", () => {
+  const query = {
+    select: () => query,
+    eq: (column: string, value: unknown) => { db.filters.push([column, value]); return query; },
+    maybeSingle: async () => ({ data: db.run, error: null }),
+  };
+  return { supabase: { from: () => query } };
+});
+vi.mock("./practiceTestReview", () => ({ loadPracticeTestReview: db.review }));
+
+import { loadSittingReview, lrQuestions, partScore, partsFromLegReviews, partTitle, SittingUnavailableError } from "./sittingReview";
+import type { PracticeTestRun } from "./practiceTest";
+import type { PracticeTestReviewQuestion } from "./practiceTestReview";
 import { UNANSWERED } from "./sectionHistorySave";
 import { buildSittings, isReviewableSitting, type StudentPractice } from "./studentAnalytics";
 import type { SectionHistoryRow } from "./sectionHistory";
@@ -22,14 +36,61 @@ describe("lrQuestions", () => {
   });
 });
 
-describe("rcQuestions", () => {
-  it("keeps the first answer per question and labels it from the RC bank", () => {
-    const at = (question_id: number, selected: string, created_at: string, is_correct: boolean) =>
-      ({ question_id, passage_id: 9, selected, is_correct, time_ms: 1000, created_at, session_id: "s" });
-    const meta = new Map([[5, { question_id: 5, preptest: 154, section: 3, position: 2, question_type: "Main Point", correct_answer: "A", difficulty: 2 }]]);
-    const qs = rcQuestions([at(5, "C", "2026-12-06T10:01:00Z", false), at(5, "A", "2026-12-06T10:00:00Z", true)], meta);
-    expect(qs).toHaveLength(1);
-    expect(qs[0]).toMatchObject({ label: "PT154.S3.Q2", answer: "A", correct: true, rc: { questionId: 5, passageId: 9 } });
+describe("lrQuestions blind review", () => {
+  it("prefers the later saved blind review over the one in the sitting record, and skips untouched ones", () => {
+    const row = { pt: 154, section: 2, questions: [{ ...stat(1, "B", "D"), brAnswer: "C", flagged: true }, stat(2, "A", "A")],
+      brResults: [{ qid: "q1", brAnswer: "D", brTouched: true }, { qid: "q2", brAnswer: "A", brTouched: false }] } as unknown as SectionHistoryRow;
+    const qs = lrQuestions(row);
+    expect(qs[0]).toMatchObject({ blindReviewAnswer: "D", flagged: true });
+    expect(qs[1]).toMatchObject({ blindReviewAnswer: null, flagged: false });
+  });
+});
+
+const run = {
+  id: "run1", userId: "u", pt: 154, status: "complete",
+  legs: [
+    { kind: "rc", section: 3, questionCount: 2, passageIds: [9], completedAt: "x" },
+    { kind: "lr", section: 1, questionCount: 1, completedAt: "x" },
+    { kind: "lr", section: 2, questionCount: 1 },
+  ],
+} as unknown as PracticeTestRun;
+const question = (over: Partial<PracticeTestReviewQuestion>): PracticeTestReviewQuestion => ({
+  id: "481", number: 1, type: "Main Point", selected: "A", correctAnswer: "A", correct: true, timeMs: 1000, flagged: null, blindReviewAnswer: null, href: "/x", ...over,
+});
+
+describe("partsFromLegReviews", () => {
+  it("titles sections in the order sat, keeps published labels, and counts blanks as missed", () => {
+    const [rc, lr, open] = partsFromLegReviews(run, [
+      { legIndex: 0, available: true, questions: [question({ passageId: 9 }), question({ id: "482", number: 2, selected: null, correct: null, passageId: 9 })] },
+      { legIndex: 1, available: true, questions: [question({ id: "PT154-S1-Q1", selected: "C", correctAnswer: "D", correct: null })] },
+      { legIndex: 2, available: false, questions: [] },
+    ]);
+    expect(partTitle(rc)).toBe("Section 1 · Reading Comprehension");
+    expect(rc.questions[0]).toMatchObject({ key: "rc:481", label: "PT154.S3.Q1", rc: { questionId: 481, passageId: 9 } });
+    expect(partScore(rc)).toEqual({ correct: 1, total: 2 });
+    // An older record without a saved outcome is graded from its saved letters.
+    expect(lr.questions[0]).toMatchObject({ key: "PT154-S1-Q1", correct: false });
+    expect(open).toMatchObject({ status: "missing", unfinished: true });
+  });
+});
+
+describe("loadSittingReview", () => {
+  const sitting = { kind: "preptest", practiceTestRunId: "run1" } as Parameters<typeof loadSittingReview>[1];
+  beforeEach(() => { db.filters = []; db.review.mockReset().mockResolvedValue([]); });
+
+  it("reads only this student's finished run", async () => {
+    db.run = { id: "run1", user_id: "u", pt: 154, pace: "standard", legs: run.legs, created_at: "x", break_after_leg: 2, break_taken: true, current_leg: 3 };
+    await loadSittingReview("u", sitting);
+    expect(db.filters).toEqual([["id", "run1"], ["user_id", "u"], ["status", "complete"]]);
+    expect(db.review).toHaveBeenCalledWith("u", expect.objectContaining({ id: "run1", userId: "u", status: "complete" }));
+  });
+
+  it("refuses a run that is gone and the outdated PrepTest 118", async () => {
+    db.run = null;
+    await expect(loadSittingReview("u", sitting)).rejects.toBeInstanceOf(SittingUnavailableError);
+    db.run = { id: "run1", user_id: "u", pt: 118, pace: "standard", legs: run.legs, created_at: "x", break_after_leg: 2, break_taken: true, current_leg: 3 };
+    await expect(loadSittingReview("u", sitting)).rejects.toBeInstanceOf(SittingUnavailableError);
+    expect(db.review).not.toHaveBeenCalled();
   });
 });
 

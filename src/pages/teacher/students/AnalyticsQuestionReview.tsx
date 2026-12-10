@@ -12,12 +12,18 @@ import "@/features/rc/rc.css";
 export type AnalyticsReviewTarget = {
   label: string;
   selectedAnswer: string | null;
-} & ({ kind: "lr"; qid: string } | { kind: "rc"; passageId: number; questionId: number });
+} & ({ kind: "lr"; qid: string } | { kind: "rc"; passageId: number; questionId: number; flagged?: boolean });
 
-export default function AnalyticsQuestionReview({ target, onClose, returnFocus }: {
+export default function AnalyticsQuestionReview({ target, onClose, returnFocus, backLabel = "Back to analytics", position, actions, onPrevious, onNext }: {
   target: AnalyticsReviewTarget;
   onClose: () => void;
   returnFocus: () => void;
+  backLabel?: string;
+  /** RC only: where this question sits in its section, with a step either way. */
+  position?: string;
+  actions?: React.ReactNode;
+  onPrevious?: () => void;
+  onNext?: () => void;
 }) {
   return (
     <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
@@ -28,21 +34,27 @@ export default function AnalyticsQuestionReview({ target, onClose, returnFocus }
         {target.kind === "lr"
           ? <SectionReviewWalk
               session={{ questionQueue: [target.qid], attempts: new Map([[target.qid, { selectedAnswer: target.selectedAnswer }]]) }}
-              variant="drill" initialTab="actual" notepadEnabled={false} backLabel="Back to analytics" onBack={onClose}
+              variant="drill" initialTab="actual" notepadEnabled={false} backLabel={backLabel} onBack={onClose}
               headerExtras={() => <span className="text-sm font-semibold text-slate-800">{target.label}</span>}
             />
-          : <RcAnalyticsReview target={target} onClose={onClose} />}
+          : <RcAnalyticsReview target={target} onClose={onClose} backLabel={backLabel} position={position} actions={actions} onPrevious={onPrevious} onNext={onNext} />}
       </DialogContent>
     </Dialog>
   );
 }
 
 const noop = () => {};
+const stepClass = "min-h-11 rounded px-3 font-semibold text-sky-800 hover:underline disabled:text-slate-400 disabled:no-underline";
 const rcStyles = rcTypeStyles(1, 0);
 
-function RcAnalyticsReview({ target, onClose }: {
+function RcAnalyticsReview({ target, onClose, backLabel, position, actions, onPrevious, onNext }: {
   target: Extract<AnalyticsReviewTarget, { kind: "rc" }>;
   onClose: () => void;
+  backLabel: string;
+  position?: string;
+  actions?: React.ReactNode;
+  onPrevious?: () => void;
+  onNext?: () => void;
 }) {
   const { data: passage, isLoading, isError, refetch } = useQuery({
     queryKey: ["analytics-review-rc-passage", target.passageId],
@@ -52,11 +64,23 @@ function RcAnalyticsReview({ target, onClose }: {
   const question = passage?.questions.find((item) => item.questionId === target.questionId);
   const selected = RC_LETTERS.includes(target.selectedAnswer as RcLetter) ? target.selectedAnswer as RcLetter : null;
   const [scrollTop, setScrollTop] = React.useState(0);
+  React.useEffect(() => { setScrollTop(0); }, [target.passageId]);
+  // Stepping starts each question at its top, not where the last one was left.
+  const questionRef = React.useRef<HTMLDivElement>(null);
+  React.useEffect(() => { questionRef.current?.closest(".rc-exam-col")?.scrollTo?.(0, 0); }, [target.questionId]);
   return (
     <div className="flex h-dvh min-h-0 flex-col bg-white text-slate-900">
       <header className="flex shrink-0 flex-wrap items-center gap-x-4 border-b border-slate-200 px-4">
-        <button type="button" onClick={onClose} className="min-h-11 font-semibold text-sky-800 hover:underline">Back to analytics</button>
+        <button type="button" onClick={onClose} className="min-h-11 font-semibold text-sky-800 hover:underline">{backLabel}</button>
         <span className="text-sm font-semibold">{target.label}</span>
+        {actions}
+        {position && (
+          <div className="ml-auto flex items-center gap-1 text-sm">
+            <span className="mr-2 text-slate-600" aria-live="polite">{position}</span>
+            <button type="button" onClick={onPrevious} disabled={!onPrevious} className={stepClass}>Previous</button>
+            <button type="button" onClick={onNext} disabled={!onNext} className={stepClass}>Next</button>
+          </div>
+        )}
       </header>
       {isLoading ? <p role="status" className="p-4">Loading passage…</p>
         : isError ? <p role="alert" className="p-4">The passage couldn’t load. <button type="button" onClick={() => void refetch()} className="underline">Try again</button></p>
@@ -66,12 +90,12 @@ function RcAnalyticsReview({ target, onClose }: {
             passage={<RcPassagePane annotationsDisabled passage={passage} highlights={[]} color="yellow" highlightMode="none"
               onColorChange={noop} onAddHighlight={noop} onRemoveHighlight={noop} onRemoveRange={noop}
               findQuery="" findIndex={0} onFindCount={noop} scrollTop={scrollTop} onScroll={setScrollTop} textStyle={rcStyles.passage} />}
-            question={<RcQuestionPane annotationsDisabled interactionDisabled showTutorPrompt={false}
+            question={<div ref={questionRef} className="contents"><RcQuestionPane annotationsDisabled interactionDisabled showTutorPrompt={false}
               item={{ passage, question, number: question.position, passageIndex: 0 }} selected={selected}
-              eliminations={[]} revealed reattemptMode={false} reattemptPick={null} flagged={false}
+              eliminations={[]} revealed reattemptMode={false} reattemptPick={null} flagged={target.flagged === true}
               onToggleFlag={noop} onSelect={noop} onToggleElimination={noop} onSkipToAnswer={noop}
               type={rcStyles} highlights={[]} color="yellow" highlightMode="none" onColorChange={noop}
-              onAddHighlight={noop} onRemoveHighlight={noop} onRemoveRange={noop} />}
+              onAddHighlight={noop} onRemoveHighlight={noop} onRemoveRange={noop} /></div>}
           />
         </div>}
     </div>

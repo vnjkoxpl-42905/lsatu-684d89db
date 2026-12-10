@@ -1,5 +1,5 @@
 import * as React from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { Brush, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { ArrowUpRight, ChevronDown, ChevronRight, Info, Search, Lightbulb } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
@@ -46,7 +46,12 @@ function readGoal(studentId: string) {
 /** The dossier's Analytics tab. */
 export default function DossierAnalytics() {
   const { studentId, studentName } = useDossier();
-  return <StudentAnalyticsView studentId={studentId} studentName={studentName} runHref={(id) => `../analytics/runs/${id}`} />;
+  // The teacher workspace is light grey with white cards in both themes, so its tokens stay light too.
+  return (
+    <div className="light [--card:0_0%_100%]">
+      <StudentAnalyticsView studentId={studentId} studentName={studentName} runHref={(id) => `../analytics/runs/${id}`} />
+    </div>
+  );
 }
 
 /** One student's analytics. Used by the dossier tab and the standalone page. */
@@ -60,6 +65,7 @@ export function StudentAnalyticsView({ studentId, studentName, runHref, audience
   runHref: (runId: string) => string;
 }) {
   const navigate = useNavigate();
+  const location = useLocation();
   const { isLoading: bankLoading } = useQuestionBank();
   const [tab, setTab] = React.useState<Tab>("overview");
   const [questionTag, setQuestionTag] = React.useState("all");
@@ -82,12 +88,14 @@ export function StudentAnalyticsView({ studentId, studentName, runHref, audience
     if (!isReviewableSitting(s)) return;
     const next = new URLSearchParams(searchParams);
     next.set("sitting", s.id);
-    setSearchParams(next);
+    setSearchParams(next, { state: { openedSitting: true } });
   };
   const closeSitting = () => {
+    // Opened from the list: step back to it. Opened from a link: no list is behind it.
+    if ((location.state as { openedSitting?: boolean } | null)?.openedSitting) { navigate(-1); return; }
     const next = new URLSearchParams(searchParams);
     next.delete("sitting");
-    setSearchParams(next);
+    setSearchParams(next, { replace: true });
   };
   const name = studentName || "This student";
   const openedSitting = sittingParam ? sittings.find((s) => s.id === sittingParam && isReviewableSitting(s)) : undefined;

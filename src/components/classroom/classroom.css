@@ -3135,8 +3135,10 @@ html:not(.light) .drill-setup-preview {
 
 /* ---- Wrong answers ---- */
 
+/* clip, not hidden: hidden makes the shell a scroll container, and the sticky
+   rail then scrolls away with the page. */
 .classroom-root.classroom-root-journal {
-  overflow-x: hidden;
+  overflow-x: clip;
 }
 
 .classroom-root.classroom-root-journal-detail {
@@ -3582,7 +3584,7 @@ html:not(.light) .drill-setup-preview {
     height: auto;
     min-height: 100dvh;
     overflow: visible;
-    overflow-x: hidden;
+    overflow-x: clip;
   }
 
   .classroom-root.classroom-root-journal-detail .classroom-sidebar {

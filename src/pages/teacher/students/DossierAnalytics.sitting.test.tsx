@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, useNavigate } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 import { StudentAnalyticsView } from "./DossierAnalytics";
 
@@ -48,11 +48,17 @@ vi.mock("./StudentDossier", () => ({ useDossier: () => ({ studentId: "s1", stude
 vi.mock("./AnalyticsInsights", () => ({ default: () => null }));
 vi.mock("./PracticeRatingCard", () => ({ default: () => null }));
 
-function renderView() {
+function BrowserBack() {
+  const navigate = useNavigate();
+  return <button type="button" onClick={() => navigate(-1)}>browser back</button>;
+}
+
+function renderView(entry = "/analytics") {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
-      <MemoryRouter>
+      <MemoryRouter initialEntries={["/before", entry]} initialIndex={1}>
+        <BrowserBack />
         <StudentAnalyticsView studentId="s1" studentName="Alex" runHref={() => "/x"} />
       </MemoryRouter>
     </QueryClientProvider>,
@@ -89,5 +95,25 @@ describe("PrepTest and section review", () => {
     fireEvent.click(screen.getByRole("button", { name: /PT154/ }));
     fireEvent.click(await screen.findByRole("button", { name: "Review PT154.S3.Q1" }));
     expect(await screen.findByRole("dialog", { name: "Review PT154.S3.Q1" })).toBeInTheDocument();
+  });
+
+  it("returns to the list with browser Back, and closing leaves nothing that reopens it", async () => {
+    renderView();
+    fireEvent.click(within(await screen.findByRole("navigation", { name: "Analytics sections" })).getByRole("button", { name: "PrepTests" }));
+    fireEvent.click(screen.getByRole("button", { name: /PT154/ }));
+    await screen.findByRole("region", { name: "Section 1 · Logical Reasoning" });
+    fireEvent.click(screen.getByRole("button", { name: "browser back" }));
+    fireEvent.click(await screen.findByRole("button", { name: /PT154/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Back to PrepTests" }));
+    await screen.findByRole("button", { name: /PT154/ });
+    fireEvent.click(screen.getByRole("button", { name: "browser back" }));
+    expect(screen.queryByRole("region", { name: "Section 1 · Logical Reasoning" })).not.toBeInTheDocument();
+  });
+
+  it("opens from a link and closes to the list", async () => {
+    renderView("/analytics?sitting=pt:run1");
+    await screen.findByRole("region", { name: "Section 1 · Logical Reasoning" });
+    fireEvent.click(screen.getByRole("button", { name: "Back to analytics" }));
+    expect(await screen.findByRole("navigation", { name: "Analytics sections" })).toBeInTheDocument();
   });
 });

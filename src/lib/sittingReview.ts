@@ -1,4 +1,6 @@
 import { supabase } from "@/integrations/supabase/client";
+import { hasOutdatedPt118Structure, legLabel, type PracticeTestRun } from "@/lib/practiceTest";
+import { loadPracticeTestReview, type PracticeTestLegReview } from "@/lib/practiceTestReview";
 import { fetchOwnedSectionReport, type SectionHistoryRow } from "@/lib/sectionHistory";
 import { UNANSWERED, type SectionQuestionStat } from "@/lib/sectionHistorySave";
 import type { Sitting } from "@/lib/studentAnalytics";
@@ -6,9 +8,9 @@ import type { Sitting } from "@/lib/studentAnalytics";
 /**
  * Everything one PrepTest or section sitting saved, laid out for review: each
  * section, each question in it, what the student picked and what was credited.
- * Read-only. LR sections come from their saved section record (the same reader
- * the student's own section report uses), so a sealed section stays sealed.
- * A PrepTest's Reading Comprehension leg is an RC session tied to the run.
+ * Read-only. A PrepTest goes through the same reader as the student's own exam
+ * results. A standalone section goes through the section report reader, so a
+ * section held for blind review stays sealed.
  */
 
 export interface SittingQuestion {
@@ -22,6 +24,10 @@ export interface SittingQuestion {
   correctAnswer: string | null;
   correct: boolean | null;
   timeMs: number | null;
+  blindReviewAnswer?: string | null;
+  flagged?: boolean | null;
+  /** Where the student can practise or replay this question. */
+  href?: string | null;
   /** RC only: what the RC question review needs to open it. */
   rc?: { questionId: number; passageId: number };
 }
@@ -29,22 +35,36 @@ export interface SittingQuestion {
 export interface SittingPart {
   id: string;
   kind: "lr" | "rc";
-  /** Section number in the test, when known. */
+  /** The section's published number, which its question labels use. */
   section: number | null;
+  /** Heading, when it differs: a PrepTest numbers sections in the order sat. */
+  title?: string;
+  /** PrepTest only: position in the sitting. */
+  legIndex?: number;
   status: "released" | "sealed" | "missing";
+  /** PrepTest only: the exam ended before this section was finished. */
+  unfinished?: boolean;
   /** Why a sealed section cannot be read yet. */
   sealedReason?: "blind-review" | "practice-test";
   questions: SittingQuestion[];
-  /** LR only: the saved record, for the full review walk. */
+  /** Standalone LR only: the saved record, for the full review walk. */
   row?: SectionHistoryRow;
 }
 
-export const partTitle = (part: SittingPart) =>
-  `${part.section ? `Section ${part.section} · ` : ""}${part.kind === "rc" ? "Reading Comprehension" : "Logical Reasoning"}`;
+/** A sitting that exists but cannot be shown. Trying again will not help. */
+export class SittingUnavailableError extends Error {}
+
+export const partTitle = (part: SittingPart) => part.title
+  ?? `${part.section ? `Section ${part.section} · ` : ""}${part.kind === "rc" ? "Reading Comprehension" : "Logical Reasoning"}`;
+
+const letter = (value: string | null | undefined) => (value && value !== UNANSWERED ? value : null);
 
 export function lrQuestions(row: SectionHistoryRow): SittingQuestion[] {
+  const reviewed = new Map((row.brResults ?? [])
+    .filter((r) => r.brTouched !== false && letter(r.brAnswer))
+    .map((r) => [r.qid, r.brAnswer]));
   return row.questions.map((q: SectionQuestionStat) => {
-    const answer = q.initialAnswer && q.initialAnswer !== UNANSWERED ? q.initialAnswer : null;
+    const answer = letter(q.initialAnswer);
     return {
       key: q.qid,
       label: `PT${row.pt}.S${row.section}.Q${q.qnum}`,
@@ -53,36 +73,43 @@ export function lrQuestions(row: SectionHistoryRow): SittingQuestion[] {
       difficulty: Number.isFinite(q.difficulty) && q.difficulty > 0 ? q.difficulty : null,
       answer,
       correctAnswer: q.correctAnswer || null,
-      correct: answer ? Boolean(q.initialCorrect) : false,
+      correct: answer ? q.initialCorrect ?? answer === q.correctAnswer : false,
       timeMs: Number.isFinite(q.timeMs) ? q.timeMs : null,
+      blindReviewAnswer: reviewed.get(q.qid) ?? letter(q.brAnswer),
+      flagged: Boolean(q.flagged),
     };
   }).sort((a, b) => a.qnum - b.qnum);
 }
 
-interface RcAttemptRow { question_id: number; passage_id: number; selected: string | null; is_correct: boolean | null; time_ms: number | null; created_at: string; session_id: string }
-interface RcQuestionRow { question_id: number; preptest: number | null; section: number | null; position: number | null; question_type: string | null; correct_answer: string | null; difficulty: number | null }
-
-/** One RC session's questions, first answer each, in test order. */
-export function rcQuestions(attempts: RcAttemptRow[], meta: Map<number, RcQuestionRow>): SittingQuestion[] {
-  const first = new Map<number, RcAttemptRow>();
-  for (const a of [...attempts].sort((x, y) => x.created_at.localeCompare(y.created_at))) {
-    if (!first.has(a.question_id)) first.set(a.question_id, a);
-  }
-  return [...first.values()].map((a) => {
-    const q = meta.get(a.question_id);
+/** The exam results reader's output as review parts, in the order sat. */
+export function partsFromLegReviews(run: PracticeTestRun, reviews: PracticeTestLegReview[]): SittingPart[] {
+  return reviews.map((review) => {
+    const leg = run.legs[review.legIndex];
     return {
-      key: `rc:${a.question_id}`,
-      label: q?.preptest && q.section && q.position ? `PT${q.preptest}.S${q.section}.Q${q.position}` : `RC question ${a.question_id}`,
-      qnum: q?.position ?? 0,
-      qtype: q?.question_type ?? null,
-      difficulty: q?.difficulty ?? null,
-      answer: a.selected ?? null,
-      correctAnswer: q?.correct_answer ?? null,
-      correct: a.is_correct ?? null,
-      timeMs: a.time_ms ?? null,
-      rc: { questionId: a.question_id, passageId: a.passage_id },
+      id: `leg-${review.legIndex}`,
+      kind: leg.kind,
+      section: leg.section,
+      title: `Section ${review.legIndex + 1} · ${legLabel(leg)}`,
+      legIndex: review.legIndex,
+      status: review.available ? "released" as const : "missing" as const,
+      unfinished: !leg.completedAt,
+      questions: review.questions.map((q) => ({
+        key: leg.kind === "rc" ? `rc:${q.id}` : q.id,
+        label: `PT${run.pt}.S${leg.section}.Q${q.number}`,
+        qnum: q.number,
+        qtype: q.type,
+        difficulty: null,
+        answer: q.selected,
+        correctAnswer: q.correctAnswer,
+        correct: q.selected === null ? false : q.correct ?? q.selected === q.correctAnswer,
+        timeMs: q.timeMs,
+        blindReviewAnswer: q.blindReviewAnswer,
+        flagged: q.flagged,
+        href: q.href,
+        ...(leg.kind === "rc" && q.passageId !== undefined ? { rc: { questionId: Number(q.id), passageId: q.passageId } } : {}),
+      })).sort((a, b) => a.qnum - b.qnum),
     };
-  }).sort((a, b) => a.qnum - b.qnum);
+  });
 }
 
 async function loadLrPart(studentId: string, id: string): Promise<SittingPart> {
@@ -96,46 +123,29 @@ async function loadLrPart(studentId: string, id: string): Promise<SittingPart> {
   return { id, kind: "lr", section: null, status: "missing", questions: [] };
 }
 
-async function loadRcParts(studentId: string, runId: string): Promise<SittingPart[]> {
-  const sessions = await supabase.from("rc_drill_sessions")
-    .select("id,practice_test_leg,status")
-    .eq("user_id", studentId)
-    .eq("practice_test_run_id", runId);
-  if (sessions.error) throw sessions.error;
-  const ids = (sessions.data ?? []).map((s) => s.id);
-  if (!ids.length) return [];
-  const attempts = await supabase.from("rc_attempts")
-    .select("question_id,passage_id,selected,is_correct,time_ms,created_at,session_id")
-    .eq("user_id", studentId)
-    .in("session_id", ids)
-    .order("created_at", { ascending: true });
-  if (attempts.error) throw attempts.error;
-  const rows = (attempts.data ?? []) as RcAttemptRow[];
-  const qIds = [...new Set(rows.map((r) => r.question_id))];
-  const meta = new Map<number, RcQuestionRow>();
-  if (qIds.length) {
-    const qs = await supabase.from("rc_questions")
-      .select("question_id,preptest,section,position,question_type,correct_answer,difficulty")
-      .in("question_id", qIds);
-    if (qs.error) throw qs.error;
-    for (const q of (qs.data ?? []) as RcQuestionRow[]) meta.set(q.question_id, q);
+async function loadPrepTestParts(studentId: string, runId: string): Promise<SittingPart[]> {
+  const { data, error } = await supabase.from("practice_test_runs")
+    .select("id,user_id,pt,pace,legs,created_at,break_after_leg,break_taken,current_leg")
+    .eq("id", runId).eq("user_id", studentId).eq("status", "complete").maybeSingle();
+  if (error) throw error;
+  if (!data) throw new SittingUnavailableError("This PrepTest has no finished sitting to review.");
+  const run: PracticeTestRun = {
+    id: data.id, userId: data.user_id, pt: data.pt, pace: data.pace as PracticeTestRun["pace"], status: "complete",
+    legs: Array.isArray(data.legs) ? data.legs as unknown as PracticeTestRun["legs"] : [],
+    createdAt: data.created_at, breakAfterLeg: data.break_after_leg, breakTaken: data.break_taken, currentLeg: data.current_leg,
+  };
+  if (hasOutdatedPt118Structure(run)) {
+    throw new SittingUnavailableError("This PrepTest 118 was taken in an earlier version of the exam, so its questions can't be shown here.");
   }
-  return (sessions.data ?? []).map((s) => {
-    const questions = rcQuestions(rows.filter((r) => r.session_id === s.id), meta);
-    const section = questions.map((q) => (q.rc ? meta.get(q.rc.questionId)?.section : null)).find((n) => n != null) ?? null;
-    return { id: `rc:${s.id}`, kind: "rc" as const, section, status: questions.length ? "released" as const : "missing" as const, questions };
-  });
+  return partsFromLegReviews(run, await loadPracticeTestReview(studentId, run));
 }
 
 export async function loadSittingReview(studentId: string, sitting: Sitting): Promise<SittingPart[]> {
-  const [lr, rc] = await Promise.all([
-    Promise.all((sitting.sectionIds ?? []).map((id) => loadLrPart(studentId, id))),
-    sitting.kind === "preptest" && sitting.practiceTestRunId ? loadRcParts(studentId, sitting.practiceTestRunId) : Promise.resolve([]),
-  ]);
-  return [...lr, ...rc].sort((a, b) => (a.section ?? 99) - (b.section ?? 99));
+  if (sitting.kind === "preptest" && sitting.practiceTestRunId) return loadPrepTestParts(studentId, sitting.practiceTestRunId);
+  return Promise.all((sitting.sectionIds ?? []).map((id) => loadLrPart(studentId, id)));
 }
 
-/** Correct and answered counts for a part, from first answers. */
+/** Correct and total counts for a part, from first answers. */
 export function partScore(part: SittingPart) {
   return { correct: part.questions.filter((q) => q.correct).length, total: part.questions.length };
 }

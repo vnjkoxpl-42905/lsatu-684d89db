@@ -5,13 +5,13 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { useSearchParams } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/contexts/AuthContext';
-import { useQuestionBank } from '@/contexts/QuestionBankContext';
 import { useUserPermissions } from '@/hooks/useUserPermissions';
-import { questionBank } from '@/lib/questionLoader';
 import { legLabel, practiceTestRaw, practiceTestScaled, hasOutdatedPt118Structure, type PracticeTestRun as Run } from '@/lib/practiceTest';
 import { loadAccountPracticeTestRun } from '@/lib/practiceTestStore';
 import { TimedWorkClient } from '@/lib/timedWorkClient';
 import { loadPracticeTestReview, type PracticeTestLegReview } from '@/lib/practiceTestReview';
+import { partsFromLegReviews } from '@/lib/sittingReview';
+import SittingQuestions from '@/components/review/SittingQuestions';
 import TimedPracticeTestRun from './TimedPracticeTestRun';
 import './testing-centre.css';
 export function ScoreReport({ run, userId, onExit }: { run: Run; userId: string; onExit: () => void }) {
@@ -24,7 +24,6 @@ export function ScoreReport({ run, userId, onExit }: { run: Run; userId: string;
   const targetLeg = legValue !== null && Number.isSafeInteger(legParam) && legParam >= 0 && legParam < run.legs.length
     ? legParam : null;
   const targetQuestion = searchParams.get("q");
-  const { isLoading: questionBankLoading } = useQuestionBank();
   const permissions = useUserPermissions();
   const canOpenDrill = !permissions.loading && (permissions.is_admin || permissions.has_drill_access);
   const { correct, total } = practiceTestRaw(run);
@@ -43,13 +42,14 @@ export function ScoreReport({ run, userId, onExit }: { run: Run; userId: string;
     return () => { cancelled = true; };
   }, [run, userId]);
 
-  React.useEffect(() => {
-    if (!reviews || targetLeg === null || !targetQuestion) return;
-    const target = document.getElementById(`pt-review-question-${targetLeg}-${encodeURIComponent(targetQuestion)}`);
-    target?.scrollIntoView?.({ block: "start" });
-  }, [reviews, targetLeg, targetQuestion]);
+  const parts = React.useMemo(() => reviews && partsFromLegReviews(run, reviews), [reviews, run]);
+  const initialTarget = React.useMemo(
+    () => targetLeg !== null && targetQuestion ? { legIndex: targetLeg, question: targetQuestion } : null,
+    [targetLeg, targetQuestion],
+  );
 
   return (
+    <>
     <div className="testing-panel">
       <h2 className="testing-heading">Score report</h2>
       <div className="testing-score">
@@ -92,59 +92,19 @@ export function ScoreReport({ run, userId, onExit }: { run: Run; userId: string;
         </p>
       )}
 
-      <section className="mt-8" aria-labelledby="exam-question-review">
-        <h3 id="exam-question-review" className="text-lg font-semibold">Review each question</h3>
-        <p className="testing-note">Open a section to see your first answer, the correct answer, and saved timing.</p>
-        {!reviews && !reviewError && <p role="status" className="testing-note">Loading question results…</p>}
-        {reviewError && <p role="alert" className="testing-note">Question results could not be loaded. Refresh to try again.</p>}
-        {reviews?.map((review) => {
-          const section = run.legs[review.legIndex];
-          return <details key={review.legIndex} open={targetLeg === review.legIndex || undefined} className="my-3 rounded-lg border border-border bg-background p-4">
-            <summary className="cursor-pointer font-semibold">Section {review.legIndex + 1} · {legLabel(section)} · {review.available ? `${review.questions.length} questions` : 'Question detail unavailable'}</summary>
-            {!review.available ? <p className="testing-note">This sitting has no saved question detail for this section.</p> :
-              <div className="mt-3 grid gap-2">
-                {review.questions.map((question) => {
-                  const lrContent = section.kind === 'lr' && !questionBankLoading
-                    ? questionBank.getQuestion(question.id) : null;
-                  return <details key={question.id} id={`pt-review-question-${review.legIndex}-${encodeURIComponent(question.id)}`} open={targetLeg === review.legIndex && targetQuestion === question.id || undefined} className="scroll-mt-6 rounded-md border border-border p-3">
-                  <summary className="flex cursor-pointer flex-wrap items-center justify-between gap-2">
-                    <span className="font-medium">Question {question.number}{question.type ? ` · ${question.type}` : ''}</span>
-                    <span className="text-sm">{question.selected === null ? 'Unanswered' : question.correct === true ? 'Correct' : question.correct === false ? 'Missed' : 'Answer saved'}</span>
-                  </summary>
-                  <div className="mt-3 grid gap-2 text-sm sm:grid-cols-2">
-                    <span>Your first answer: <strong>{question.selected ?? 'No answer'}</strong></span>
-                    <span>Correct answer: <strong>{question.correctAnswer}</strong></span>
-                    {question.timeMs !== null && <span>Time: {Math.round(question.timeMs / 1000)} seconds</span>}
-                    {question.flagged === true && <span>Flagged during the section</span>}
-                    {question.blindReviewAnswer && <span>Blind review answer: <strong>{question.blindReviewAnswer}</strong></span>}
-                  </div>
-                  {(lrContent || question.rcContent) && <div className="mt-4 space-y-3 border-t border-border pt-4 text-sm">
-                    {lrContent?.stimulus && <p className="whitespace-pre-wrap leading-relaxed">{lrContent.stimulus}</p>}
-                    {question.rcContent && <p className="whitespace-pre-wrap leading-relaxed">{question.rcContent.passage}</p>}
-                    <p className="font-medium whitespace-pre-wrap">{lrContent?.questionStem ?? question.rcContent?.prompt}</p>
-                    <ol className="space-y-2" aria-label={`Question ${question.number} answer choices`}>
-                      {(lrContent
-                        ? Object.entries(lrContent.answerChoices).map(([letter, text]) => ({ letter, text }))
-                        : question.rcContent?.choices ?? []
-                      ).map(({ letter, text }) => <li key={letter} className="flex gap-2">
-                        <strong>{letter}.</strong><span className="whitespace-pre-wrap">{text}</span>
-                      </li>)}
-                    </ol>
-                  </div>}
-                  {canOpenDrill && <a className="mt-4 inline-flex min-h-11 items-center text-sm font-semibold underline" href={question.href}>
-                    {section.kind === 'lr' ? 'Practice this question' : 'Review in RC player'}
-                  </a>}
-                  {!lrContent && !question.rcContent && !questionBankLoading && <p className="mt-3 text-sm text-muted-foreground">Question text is unavailable for this saved result.</p>}
-                </details>})}
-              </div>}
-          </details>;
-        })}
-      </section>
-
       <div className="testing-actions">
         <Button onClick={() => reviewReturn ? navigate(reviewReturn) : onExit()}>{reviewReturn ? "Back to Review" : "Back to Practice Exams"}</Button>
       </div>
     </div>
+
+    <section className="mt-10" aria-labelledby="exam-question-review">
+      <h3 id="exam-question-review" className="mb-6 text-xl font-semibold text-foreground">Review each question</h3>
+      {!parts && !reviewError && <p role="status" className="testing-note">Loading question results…</p>}
+      {reviewError && <p role="alert" className="testing-note">Question results could not be loaded. Refresh to try again.</p>}
+      {parts && <SittingQuestions parts={parts} title={`PrepTest ${run.pt}`} self backLabel="Back to results"
+        initialTarget={initialTarget} showPracticeLinks={canOpenDrill} />}
+    </section>
+    </>
   );
 }
 

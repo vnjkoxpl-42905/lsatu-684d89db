@@ -2,7 +2,7 @@ vi.mock('@/components/notifications/NotificationBell', () => ({ default: () => <
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import React from "react";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const { permissions, readingCenter, railPrefs, unreadFeed } = vi.hoisted(() => ({
@@ -288,4 +288,24 @@ it("opens the Testing Centre menu on an exam detail page and marks All Exams cur
   expect(attempts).not.toHaveAttribute("aria-current");
   fireEvent.click(attempts);
   await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent("/practice/exams/attempts"));
+});
+
+// The Wrong answers list used to stay open beside exam results, Schedule and
+// Booking after a visit to the Journal, squeezing them into a narrow column.
+it.each(["/testing/test/run-1", "/schedule", "/booking"])("closes the remembered section list on %s", async (path) => {
+  function Go() {
+    const navigate = useNavigate();
+    return <button type="button" onClick={() => navigate(path)}>go</button>;
+  }
+  const { container } = render(
+    <MemoryRouter initialEntries={["/journal"]}>
+      <Routes><Route element={<ClassroomLayout />}><Route path="*" element={<><Where /><Go /></>} /></Route></Routes>
+    </MemoryRouter>,
+  );
+  await screen.findByTestId("where");
+  expect(container.querySelector(".classroom-section-list")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "go" }));
+  await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent(path));
+  expect(container.querySelector(".classroom-section-list")).not.toBeInTheDocument();
+  expect(container.querySelector(".classroom-root-journal")).not.toBeInTheDocument();
 });
