@@ -50,8 +50,8 @@ export default function SittingQuestions({ parts, title, self, backLabel, headin
   };
 
   return (
-    <div className="grid gap-8 lg:grid-cols-[16rem_minmax(0,1fr)] lg:gap-10">
-      <div className="lg:sticky lg:top-6 lg:self-start">
+    <div className="grid gap-8 xl:grid-cols-[16rem_minmax(0,1fr)] xl:gap-10">
+      <div className="xl:sticky xl:top-6 xl:self-start">
         {all.length > 0 && (
           <button type="button" onClick={() => openItem((missed.length ? missed : all)[0], missed.length > 0)}
             className={cn("mb-5 min-h-11 w-full rounded-lg bg-foreground px-4 text-sm font-semibold text-background transition-colors hover:bg-foreground/90", focusRing)}>
@@ -162,7 +162,7 @@ function PartTable({ part, onlyMissed, self, headingLevel, sectionRef, rowRef, o
                       {q.flagged && <><Flag className="h-3.5 w-3.5 text-muted-foreground" aria-hidden /><span className="sr-only">, flagged</span></>}
                     </span>
                   </td>
-                  <td className="px-2 py-2.5 [overflow-wrap:anywhere] sm:px-3">{q.qtype ?? "–"}</td>
+                  <td className="px-2 py-2.5 break-words sm:px-3">{q.qtype ?? "–"}</td>
                   <td className="px-2 py-2.5 sm:px-3"><AnswerCell q={q} /></td>
                   <td className="hidden px-3 py-2.5 font-semibold sm:table-cell">{q.correctAnswer ?? "–"}</td>
                   <td className="hidden px-3 py-2.5 text-right tabular-nums text-muted-foreground sm:table-cell">{fmtTime(q.timeMs)}</td>

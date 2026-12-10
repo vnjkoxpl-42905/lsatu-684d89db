@@ -63,7 +63,7 @@ export default function SittingHeader({ kind, name, date, figures, backLabel, on
 export function SittingSkeleton({ label }: { label: string }) {
   const bar = "rounded bg-foreground/10 motion-safe:animate-pulse";
   return (
-    <div role="status" className="grid gap-8 lg:grid-cols-[15rem_minmax(0,1fr)]">
+    <div role="status" className="grid gap-8 xl:grid-cols-[16rem_minmax(0,1fr)] xl:gap-10">
       <span className="sr-only">{label}</span>
       <div aria-hidden className="space-y-3">
         <div className={`h-11 ${bar}`} />
