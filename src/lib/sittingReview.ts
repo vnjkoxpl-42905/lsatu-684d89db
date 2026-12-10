@@ -59,7 +59,7 @@ export const partTitle = (part: SittingPart) => part.title
 
 const letter = (value: string | null | undefined) => (value && value !== UNANSWERED ? value : null);
 
-export function lrQuestions(row: SectionHistoryRow): SittingQuestion[] {
+export function lrQuestions(row: Pick<SectionHistoryRow, "pt" | "section" | "questions" | "brResults">): SittingQuestion[] {
   const reviewed = new Map((row.brResults ?? [])
     .filter((r) => r.brTouched !== false && letter(r.brAnswer))
     .map((r) => [r.qid, r.brAnswer]));

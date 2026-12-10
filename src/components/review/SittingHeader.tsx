@@ -14,12 +14,14 @@ export interface SittingFigure {
   of?: number;
 }
 
-export default function SittingHeader({ kind, name, date, score, figures, backLabel, onBack, heading: Heading, takeFocus = false, children }: {
+export default function SittingHeader({ kind, name, date, score, raw, figures, backLabel, onBack, heading: Heading, takeFocus = false, children }: {
   kind: string;
   name: string;
   date?: string | null;
   /** The scaled score, 120 to 180. Every one the app saves is an estimate (score_source "estimate"), so it always says so. */
   score?: number | null;
+  /** One section: how many were right, out of how many, and after blind review. */
+  raw?: { correct: number; total: number; reviewed?: number | null; note?: ReactNode };
   figures: SittingFigure[];
   backLabel: string;
   onBack: () => void;
@@ -57,33 +59,58 @@ export default function SittingHeader({ kind, name, date, score, figures, backLa
             ))}
           </dl>
         </div>
-        {score != null && <ScoreRuler score={score} />}
+        {score != null && (
+          <ScoreRuler label="Estimated score" value={score} from={120} to={180} major={10}
+            note="Based on a typical LSAT curve. Not an official score." />
+        )}
+        {raw && raw.total > 0 && (
+          <ScoreRuler label="First answers" value={raw.correct} of={raw.total} from={0} to={raw.total} major={5} gain={raw.reviewed} note={raw.note} />
+        )}
         {children && <div className="review-hero-note mt-6 pt-4 text-sm leading-relaxed">{children}</div>}
       </header>
     </div>
   );
 }
 
-const POINTS = Array.from({ length: 61 }, (_, i) => 120 + i);
-
-/** The score on the LSAT's own scale: one tick a point, lit up to where this one landed. */
-function ScoreRuler({ score }: { score: number }) {
+/** A score on its own scale: one tick a point, lit up to where this one landed. */
+function ScoreRuler({ label, value, of, from, to, major, gain, note }: {
+  label: string;
+  value: number;
+  of?: number;
+  from: number;
+  to: number;
+  /** A long, numbered tick every this many points. */
+  major: number;
+  /** Where blind review got to. Points won back are lit in green. */
+  gain?: number | null;
+  note?: ReactNode;
+}) {
+  const points = Array.from({ length: to - from + 1 }, (_, i) => from + i);
+  const at = (point: number) => ((point - from) / (to - from)) * 100;
   return (
     <div className="review-score">
-      <div>
-        <p className="review-hero-quiet text-sm">Estimated score</p>
-        <p className="review-score-value review-serif">{score}</p>
+      <div className="shrink-0">
+        <p className="review-hero-quiet text-sm">{label}</p>
+        <p className="flex items-baseline gap-2.5">
+          <span className="review-score-value review-serif">{value}</span>
+          {of !== undefined && <span className="review-hero-quiet text-lg">{" "}of {of}</span>}
+        </p>
       </div>
       <div className="min-w-0 flex-1">
         <div aria-hidden>
           <div className="review-ruler">
-            {POINTS.map((point) => (
-              <i key={point} data-ten={point % 10 === 0 || undefined} data-lit={point <= score || undefined} data-here={point === score || undefined} />
+            {points.map((point) => (
+              <i key={point} data-major={(point - from) % major === 0 || undefined} data-lit={point <= value || undefined}
+                data-gain={(gain != null && point > value && point <= gain) || undefined} data-here={point === value || undefined} />
             ))}
           </div>
-          <div className="review-ruler-labels">{POINTS.filter((point) => point % 10 === 0).map((ten) => <span key={ten}>{ten}</span>)}</div>
+          <div className="review-ruler-labels">
+            {points.filter((point) => (point - from) % major === 0).map((point) => (
+              <span key={point} style={{ left: `${at(point)}%`, transform: `translateX(-${at(point)}%)` }}>{point}</span>
+            ))}
+          </div>
         </div>
-        <p className="review-hero-quiet mt-3 text-[13px]">Based on a typical LSAT curve. Not an official score.</p>
+        {note && <div className="review-hero-quiet mt-3 text-[13px] leading-relaxed">{note}</div>}
       </div>
     </div>
   );

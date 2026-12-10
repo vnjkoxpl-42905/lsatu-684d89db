@@ -39,10 +39,16 @@ export function sealedNotice(part: SittingPart, self: boolean): string | null {
 
 export interface MissedType { type: string; missed: number; total: number }
 
-/** Question types with a miss, most missed first, then the weaker rate. */
+/**
+ * Question types with a miss, most missed first, then the weaker rate. Answered
+ * questions only: a blank says the clock ran out, not which type is weak. When
+ * most were left blank there is no pattern to rank.
+ */
 export function missedTypes(items: ReviewItem[]): MissedType[] {
+  const answered = items.filter(({ q }) => q.answer);
+  if (answered.length * 2 < items.length) return [];
   const types = new Map<string, MissedType>();
-  for (const { q } of items) {
+  for (const { q } of answered) {
     if (!q.qtype) continue;
     const entry = types.get(q.qtype) ?? { type: q.qtype, missed: 0, total: 0 };
     entry.total += 1;

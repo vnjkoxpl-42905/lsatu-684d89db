@@ -21,6 +21,107 @@ const DIMENSIONS: Array<{ key: string; title: string }> = [
   { key: 'difficulty', title: 'By difficulty' },
 ];
 
+/** The diagnosis on the student's own report: what cost points, what to do, then the tables on request. */
+function FullDiagnosis({ analysis: a, label }: { analysis: SectionAnalysis; label: string | null }) {
+  const tables = DIMENSIONS
+    .map(({ key, title }) => ({ key, title, rows: (a.breakdowns ?? []).filter((b) => b.dimension === key) }))
+    .filter(({ rows }) => rows.length > 0);
+  const notCovered = visibleNotRun(a.notRun);
+  return (
+    <section aria-label="What cost you points" className="review-card px-5 py-6 sm:px-7 sm:py-7">
+      {label && <p className="text-[13px] text-muted-foreground">{label}</p>}
+      <h2 className="review-serif mt-1 max-w-[46ch] text-balance text-2xl font-medium leading-snug sm:text-[1.75rem]">{cleanReportText(a.headline)}</h2>
+
+      {(a.categories.length > 0 || a.findings.length > 0) && (
+        <ul className="mt-6">
+          {a.categories.map((c) => {
+            const rawInsight = a.biggestInsights?.find((i) => i.category === c.category)?.insight;
+            const insight = rawInsight ? cleanReportText(rawInsight) : undefined;
+            const questions = listQuestions(c.qnums);
+            return (
+              <li key={c.category} className="review-finding">
+                <div>
+                  <p className="font-semibold">{CATEGORY_LABEL[c.category] ?? c.category}</p>
+                  <p className="mt-0.5 text-[13px] tabular-nums text-muted-foreground">{c.qnums.length} missed · {c.percentOfMisses}% of misses</p>
+                </div>
+                <div className="max-w-[66ch] space-y-1.5">
+                  {/* An insight that opens with the same questions already names them. */}
+                  {!insight?.startsWith(`${questions},`) && <p className="text-muted-foreground">{questions}</p>}
+                  {insight && <p>{insight}</p>}
+                  {c.prescription && <p className="text-muted-foreground">{cleanReportText(c.prescription)}</p>}
+                </div>
+              </li>
+            );
+          })}
+          {a.findings.map((f) => {
+            const questions = findingQuestions(f.qnums, f.detail);
+            return (
+              <li key={`${f.rule}-${f.headline}`} className="review-finding">
+                <p className="font-semibold">{cleanReportText(f.headline)}</p>
+                <div className="max-w-[66ch] space-y-1.5">
+                  <p>{cleanReportText(f.detail)}</p>
+                  <p className="text-muted-foreground">{cleanReportText(f.prescription)}</p>
+                  {questions && <p className="text-[13px] text-muted-foreground">{questions}</p>}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+
+      {tables.length > 0 && (
+        <details className="review-tables">
+          <summary>Full breakdown</summary>
+          <div className="space-y-8 pt-4">
+            {tables.map(({ key, title, rows }) => {
+              const paced = rows.some((b) => b.paceRatio !== null);
+              const reviewed = rows.some((b) => b.recoveredInBlindReview || b.stuckAfterBlindReview);
+              return (
+                <div key={key} className="overflow-x-auto">
+                  <table className="w-full min-w-[30rem] text-sm tabular-nums [&_td]:py-2.5 [&_td]:pr-4 [&_th]:py-2 [&_th]:pr-4 [&_th]:text-left [&_th]:font-medium">
+                    <thead className="text-[13px] text-muted-foreground">
+                      <tr>
+                        <th scope="col" className="w-2/5 !text-sm !font-semibold text-foreground">{title}</th>
+                        <th scope="col">Right</th>
+                        <th scope="col">Typical time</th>
+                        {paced && <th scope="col">Against your pace</th>}
+                        {reviewed && <th scope="col">In blind review</th>}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {rows.map((b) => (
+                        <tr key={b.key} className="border-t border-border">
+                          <td>{b.key}</td>
+                          <td className={b.accuracyPercent < 60 ? 'review-wrong font-semibold' : undefined}>{b.correct} of {b.attempted}</td>
+                          <td className="text-muted-foreground">{formatDurationMs(b.medianTimeMs)}</td>
+                          {paced && <td className="text-muted-foreground">{b.paceRatio === null ? '' : `${b.paceRatio}x`}</td>}
+                          {reviewed && (
+                            <td className="text-muted-foreground">
+                              {b.recoveredInBlindReview || b.stuckAfterBlindReview
+                                ? `${b.recoveredInBlindReview} fixed, ${b.stuckAfterBlindReview} still missed`
+                                : ''}
+                            </td>
+                          )}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              );
+            })}
+          </div>
+        </details>
+      )}
+
+      {notCovered.length > 0 && (
+        <div className="mt-5 text-[13px] text-muted-foreground">
+          {notCovered.map((n) => <p key={n}>{n}</p>)}
+        </div>
+      )}
+    </section>
+  );
+}
+
 /**
  * Renders the stored section diagnosis with an explicit label saying which
  * version it is (first-pass vs blind review). Used on the section report, the
@@ -46,17 +147,12 @@ export function SectionDiagnosisBlock({
     return null;
   }
 
+  if (!compact) return <FullDiagnosis analysis={a} label={selected.label} />;
+
   return (
-    <div
-      className={cn(
-        'space-y-5',
-        compact
-          ? 'border-t border-border bg-muted/20 px-4 py-4'
-          : 'rounded-xl border border-border bg-card p-5',
-      )}
-    >
+    <div className="space-y-5 border-t border-border bg-muted/20 px-4 py-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className={cn('font-medium text-foreground', compact ? 'text-sm' : 'text-base')}>
+        <p className="text-sm font-medium text-foreground">
           {cleanReportText(a.headline)}
         </p>
         {selected.label && (

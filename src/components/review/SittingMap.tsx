@@ -29,7 +29,7 @@ interface Shared {
 export default function SittingMap({ parts, onJump, action, ...shared }: Shared & {
   parts: SittingPart[];
   onJump: (leg: number) => void;
-  action: React.ReactNode;
+  action?: React.ReactNode;
 }) {
   const open = parts.filter((part) => !sealedNotice(part, shared.self)).flatMap((part) => part.questions);
   const longest = Math.max(0, ...open.map((q) => q.timeMs ?? 0));
@@ -77,9 +77,11 @@ function Strip({ part, leg, top, self, jump, matches, markRef, onOpen }: Shared 
   const strip = React.useRef<HTMLDivElement>(null);
   const notice = sealedNotice(part, self);
   const { correct, total } = partScore(part);
-  const timed = questions.filter((q) => (q.timeMs ?? 0) > 0);
-  const average = timed.length ? timed.reduce((sum, q) => sum + (q.timeMs ?? 0), 0) / timed.length : null;
-  const height = (ms: number | null) => (average === null ? 45 : Math.max(7, Math.min(100, ((ms ?? 0) / top) * 100)));
+  // Per answer, as everywhere else: blanks would make the pace look faster than it was.
+  const answered = questions.filter((q) => q.answer && (q.timeMs ?? 0) > 0);
+  const average = answered.length ? answered.reduce((sum, q) => sum + (q.timeMs ?? 0), 0) / answered.length : null;
+  const timed = questions.some((q) => (q.timeMs ?? 0) > 0);
+  const height = (ms: number | null) => (!timed ? 45 : Math.max(7, Math.min(100, ((ms ?? 0) / top) * 100)));
   const name = partTitle(part);
 
   // One Tab stop for the strip, then arrows along it. 26 stops a section would bury the list.
@@ -101,7 +103,7 @@ function Strip({ part, leg, top, self, jump, matches, markRef, onOpen }: Shared 
         {!notice && (
           <p className="mt-0.5 text-[13px] tabular-nums text-muted-foreground">
             <span className="whitespace-nowrap">{correct} of {total} right</span>
-            {average !== null && <span className="whitespace-nowrap"> · {fmtTime(average)} average</span>}
+            {average !== null && <span className="whitespace-nowrap"> · {fmtTime(average)} per answer</span>}
           </p>
         )}
       </div>

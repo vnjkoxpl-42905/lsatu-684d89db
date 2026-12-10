@@ -29,7 +29,7 @@ import {
 } from '@/components/drill/official/InlineChoiceExplanation';
 import { useLrExplanation, type LrStyleKey } from '@/hooks/useLrExplanation';
 import SectionReviewWalk from '@/components/drill/SectionReviewWalk';
-import { sectionHistoryToWalkSession } from '@/components/section-report/sectionWalkAdapter';
+import { SectionReviewViewer } from '@/components/section-report/SectionReviewViewer';
 import type { SectionHistoryRow } from '@/lib/sectionHistory';
 import HelpSheet from '@/components/help/HelpSheet';
 import OfficialSessionStrip from '@/components/drill/official/OfficialSessionStrip';
@@ -613,6 +613,7 @@ function DrillContent() {
   const [sectionCreatedNow, setSectionCreatedNow] = React.useState(false);
   const [walkSelection, setWalkSelection] = React.useState<{
     row: SectionHistoryRow;
+    missedOnly?: boolean;
     initialQid?: string;
   } | null>(null);
   const savedCloseoutStatsRef = React.useRef<import('@/lib/sectionHistorySave').SectionQuestionStat[] | null>(null);
@@ -4224,18 +4225,13 @@ function DrillContent() {
   // nothing and writes nothing.
   if (postSectionScreen === 'review-walk') {
     if (walkSelection?.row) {
-      const walk = sectionHistoryToWalkSession(walkSelection.row);
-      const initialIndex = walkSelection.initialQid
-        ? Math.max(0, walk.session.questionQueue.indexOf(walkSelection.initialQid))
-        : 0;
       return (
-        <SectionReviewWalk
-          session={walk.session}
-          brResults={walk.brResults}
-          savedCorrectAnswers={walk.savedCorrectAnswers}
-          savedStatsByQid={walk.savedStatsByQid}
-          initialIndex={initialIndex}
-          onBack={() => {
+        <SectionReviewViewer
+          row={walkSelection.row}
+          startQid={walkSelection.initialQid}
+          missedOnly={walkSelection.missedOnly}
+          backLabel="Section results"
+          onClose={() => {
             setWalkSelection(null);
             setPostSectionScreen('score-report');
           }}
@@ -4291,8 +4287,8 @@ function DrillContent() {
             practiceTestRunId: ptRun?.runId,
           }, undefined) === 'released'}
           classId={classId}
-          onReviewSection={(qid, row) => {
-            setWalkSelection(row ? { row, initialQid: qid } : null);
+          onReviewSection={(qid, row, missedOnly) => {
+            setWalkSelection(row ? { row, initialQid: qid, missedOnly } : null);
             setPostSectionScreen('review-walk');
           }}
           onStartBlindReview={

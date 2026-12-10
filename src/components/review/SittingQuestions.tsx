@@ -16,6 +16,9 @@ import { useReviewRoute } from "./useReviewRoute";
  * Read-only: opening, filtering and stepping never write anything.
  */
 
+/** A question never reached has no time to give. */
+const spent = (q: SittingQuestion) => (q.answer || q.timeMs ? q.timeMs : null);
+
 const focusRing = "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2";
 
 export default function SittingQuestions({ parts, title, self, backLabel, headingLevel = 4, showPracticeLinks = false }: {
@@ -41,7 +44,8 @@ export default function SittingQuestions({ parts, title, self, backLabel, headin
   const types = React.useMemo(() => missedTypes(all), [all]);
   // A type from an old or edited link that this sitting never had narrows nothing.
   const onlyType = type && all.some((item) => item.q.qtype === type) ? type : null;
-  const listed = (q: SittingQuestion) => (!onlyMissed || !q.correct) && (!onlyType || q.qtype === onlyType);
+  const listed = (q: SittingQuestion) => (!onlyMissed || !q.correct)
+    && (!onlyType || (q.qtype === onlyType && (!onlyMissed || Boolean(q.answer))));
 
   // A link, or the map, can open a question the filters would hide. Then walk them all.
   // Settled when a question opens and kept until it closes, so a step never changes the list underfoot.
@@ -61,7 +65,7 @@ export default function SittingQuestions({ parts, title, self, backLabel, headin
   };
   const openFrom = (map: boolean, item: ReviewItem) => { fromMap.current = map; openItem(item); };
   const showTypes = types.length > 1;
-  const missedHere = onlyType ? missed.filter((item) => item.q.qtype === onlyType).length : missed.length;
+  const missedHere = onlyType ? missed.filter((item) => item.q.qtype === onlyType && item.q.answer).length : missed.length;
 
   return (
     <div className="space-y-10">
@@ -170,7 +174,7 @@ function PartTable({ part, shown, self, headingLevel, sectionRef, rowRef, onOpen
                   <td className="px-2 py-2.5 break-words sm:px-3">{q.qtype ?? "–"}</td>
                   <td className="px-2 py-2.5 sm:px-3"><AnswerCell q={q} /></td>
                   <td className={cn("hidden px-3 py-2.5 sm:table-cell", q.correct ? "text-muted-foreground" : "font-semibold")}>{q.correctAnswer ?? "–"}</td>
-                  <td className="hidden px-3 py-2.5 text-right tabular-nums text-muted-foreground sm:table-cell">{fmtTime(q.timeMs)}</td>
+                  <td className="hidden px-3 py-2.5 text-right tabular-nums text-muted-foreground sm:table-cell">{fmtTime(spent(q))}</td>
                   <td className="py-0.5 pr-1 text-right">
                     <button type="button" ref={(node) => rowRef(q, node)} aria-label={`Review ${q.label}`}
                       onClick={(event) => { event.stopPropagation(); onOpen(q); }}
@@ -204,7 +208,7 @@ function AnswerCell({ q }: { q: SittingQuestion }) {
         {!q.correct && q.correctAnswer && <span aria-hidden className="font-semibold sm:hidden">→ {q.correctAnswer}</span>}
         <span className="sr-only">{q.correct ? ", correct" : `, missed${q.correctAnswer ? `; correct answer ${q.correctAnswer}` : ""}`}</span>
       </span>
-      {q.timeMs != null && <span className="block text-xs tabular-nums text-muted-foreground sm:hidden">{fmtTime(q.timeMs)}</span>}
+      {spent(q) != null && <span className="block text-xs tabular-nums text-muted-foreground sm:hidden">{fmtTime(spent(q))}</span>}
       {q.blindReviewAnswer && <span className="block text-xs text-muted-foreground">Blind review: {q.blindReviewAnswer}</span>}
     </>
   );

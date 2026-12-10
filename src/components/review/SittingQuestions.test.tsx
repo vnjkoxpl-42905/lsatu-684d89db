@@ -153,7 +153,7 @@ describe("the map of the sitting", () => {
 });
 
 describe("missed by type", () => {
-  const typed = parts.map((part, p) => ({ ...part, questions: part.questions.map((q) => ({ ...q, qtype: p === 1 ? "Inference" : "Flaw" })) }));
+  const typed = parts.map((part, p) => ({ ...part, questions: part.questions.map((q) => ({ ...q, qtype: p === 1 ? "Inference" : "Flaw", answer: q.answer ?? "C" })) }));
 
   it("narrows the list and the walk to one type, and clears", () => {
     show({ parts: typed });
@@ -172,6 +172,11 @@ describe("missed by type", () => {
     fireEvent.click(screen.getByRole("button", { name: "Review missed questions" }));
     await screen.findByTestId("walk");
     expect(position()).toBe("1 of 2 missed");
+  });
+
+  it("never blames a question type for a blank", () => {
+    show();
+    expect(screen.queryByRole("button", { name: /of \d+ missed$/ })).not.toBeInTheDocument();
   });
 
   it("ignores a type the sitting never had, and says nothing when there is only one", () => {
