@@ -95,6 +95,12 @@ describe("Analytics question review", () => {
     expect(screen.getByTestId("passage")).toHaveAttribute("data-top", "500");
     rerender(view(9, 5));
     expect(screen.getByTestId("passage")).toHaveAttribute("data-top", "0");
+
+    // Scrolled here, not touched on the next passage, then back.
+    fireEvent.click(screen.getByTestId("passage"));
+    rerender(view(10, 7));
+    rerender(view(9, 5));
+    expect(screen.getByTestId("passage")).toHaveAttribute("data-top", "0");
   });
 
   it("says so when an RC passage or question cannot be found, and offers a retry on a failed load", async () => {

@@ -115,7 +115,9 @@ export function partsFromLegReviews(run: PracticeTestRun, reviews: PracticeTestL
 async function loadLrPart(studentId: string, id: string): Promise<SittingPart> {
   const report = await fetchOwnedSectionReport(studentId, id);
   if (report.state === "released") {
-    return { id, kind: "lr", section: report.row.section, status: "released", questions: lrQuestions(report.row), row: report.row };
+    const questions = lrQuestions(report.row);
+    // Sections saved before per-question answers were kept have a score and nothing to open.
+    return { id, kind: "lr", section: report.row.section, status: questions.length ? "released" : "missing", questions, row: report.row };
   }
   if (report.state === "sealed") {
     return { id, kind: "lr", section: report.section, status: "sealed", sealedReason: report.reason, questions: [] };

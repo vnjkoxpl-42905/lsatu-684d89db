@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const db = vi.hoisted(() => ({ run: null as Record<string, unknown> | null, filters: [] as unknown[], review: vi.fn() }));
+const db = vi.hoisted(() => ({ run: null as Record<string, unknown> | null, filters: [] as unknown[], review: vi.fn(), report: vi.fn() }));
 vi.mock("@/integrations/supabase/client", () => {
   const query = {
     select: () => query,
@@ -10,6 +10,7 @@ vi.mock("@/integrations/supabase/client", () => {
   return { supabase: { from: () => query } };
 });
 vi.mock("./practiceTestReview", () => ({ loadPracticeTestReview: db.review }));
+vi.mock("./sectionHistory", async (original) => ({ ...(await original<typeof import("./sectionHistory")>()), fetchOwnedSectionReport: db.report }));
 
 import { loadSittingReview, lrQuestions, partScore, partsFromLegReviews, partTitle, SittingUnavailableError } from "./sittingReview";
 import type { PracticeTestRun } from "./practiceTest";
@@ -33,6 +34,14 @@ describe("lrQuestions", () => {
     // An unanswered question counts as missed and shows no picked letter.
     expect(qs[2]).toMatchObject({ answer: null, correct: false });
     expect(partScore({ id: "x", kind: "lr", section: 2, status: "released", questions: qs })).toEqual({ correct: 1, total: 3 });
+  });
+});
+
+describe("standalone sections", () => {
+  it("says an old section with no saved answers has none, instead of none missed", async () => {
+    db.report.mockResolvedValue({ state: "released", row: { pt: 110, section: 2, questions: [], brResults: null } });
+    const parts = await loadSittingReview("u", { kind: "section", sectionIds: ["s1"] } as unknown as Parameters<typeof loadSittingReview>[1]);
+    expect(parts).toMatchObject([{ status: "missing", section: 2, questions: [] }]);
   });
 });
 

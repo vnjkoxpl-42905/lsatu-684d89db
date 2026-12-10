@@ -66,6 +66,8 @@ function RcAnalyticsReview({ target, onClose, backLabel, position, actions, onPr
   // Kept per passage, so a new passage is at its top on its very first render:
   // the pane reads this once, before any effect here could reset it.
   const [scroll, setScroll] = React.useState({ passageId: target.passageId, top: 0 });
+  // Dropped on the way out too, or coming back to a passage would reopen it partway down.
+  if (scroll.passageId !== target.passageId) setScroll({ passageId: target.passageId, top: 0 });
   const scrollTop = scroll.passageId === target.passageId ? scroll.top : 0;
   // Stepping starts each question at its top, not where the last one was left.
   const questionRef = React.useRef<HTMLDivElement>(null);
