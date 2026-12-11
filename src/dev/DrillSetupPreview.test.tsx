@@ -4,6 +4,8 @@ import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import DrillSetupPreview from './DrillSetupPreview';
 
+vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: null, authReady: true }) }));
+
 vi.mock('@/contexts/QuestionBankContext', () => ({
   QuestionBankProvider: ({ children }: { children: ReactNode }) => children,
   useQuestionBank: () => ({ manifest: {}, isLoading: false, error: null }),
@@ -20,8 +22,8 @@ describe('DrillSetupPreview navigation', () => {
     render(<MemoryRouter><DrillSetupPreview /></MemoryRouter>);
 
     fireEvent.click(screen.getByRole('button', { name: 'Back to practice options' }));
-    expect(screen.getByRole('heading', { name: 'Smart Drill' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Your practice' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Smart Drill' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Resume your drill/i })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Assigned work' })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Set up an LR drill' }));

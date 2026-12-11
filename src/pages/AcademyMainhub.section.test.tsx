@@ -438,7 +438,7 @@ describe("AcademyMainhub — the LR/RC section switch", () => {
 
   it("switches LR and RC in place without remounting or animating the surfaces", () => {
     renderHub("/classroom/drill?section=lr");
-    const hero = screen.getByText("Build the drill you need.").closest(".drill-observatory-hero");
+    const hero = screen.getByRole("region", { name: "Logical reasoning practice" });
     const practiceBay = screen.getByRole("region", { name: "Practice and insight workspace" });
 
     expect(hero).not.toHaveClass("drill-observatory-section-flip-face");

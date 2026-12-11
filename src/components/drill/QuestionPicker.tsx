@@ -748,7 +748,8 @@ export function QuestionPicker({ manifest, onStartDrill, onCancel }: QuestionPic
               the outer one reported no overflow while the inner one scrolled. */}
           <Table
             wrapperRef={tableScrollerRef}
-            wrapperClassName="flex-1"
+            wrapperClassName="lr-results-wrap flex-1"
+            className="lr-results-table"
             style={{ tableLayout: 'fixed', minWidth: TABLE_MIN_WIDTH }}
           >
             {/* Only the stem flexes; everything else is pinned so the table has
@@ -769,7 +770,9 @@ export function QuestionPicker({ manifest, onStartDrill, onCancel }: QuestionPic
                 <TableHead>
                   <Checkbox
                     aria-label="Select all questions on this page"
-                    checked={paginatedQuestions.length > 0 && paginatedQuestions.every(q => selectedQids.has(q.qid))}
+                    checked={paginatedQuestions.length > 0 && paginatedQuestions.every(q => selectedQids.has(q.qid))
+                      ? true
+                      : paginatedQuestions.some(q => selectedQids.has(q.qid)) ? 'indeterminate' : false}
                     onCheckedChange={(checked) => {
                       if (checked) {
                         setSelectedQids(prev => {
@@ -792,7 +795,7 @@ export function QuestionPicker({ manifest, onStartDrill, onCancel }: QuestionPic
                     16px padding (not the cell's 32) keeps the pair to 128px. */}
                 <TableHead className="px-2">Section</TableHead>
                 <TableHead className="px-2">Q#</TableHead>
-                <TableHead>Question</TableHead>
+                <TableHead scope="col">Question</TableHead>
                 <TableHead>Type</TableHead>
                 <TableHead
                   
@@ -830,12 +833,14 @@ export function QuestionPicker({ manifest, onStartDrill, onCancel }: QuestionPic
                     <TableCell className="py-0 font-medium tabular-nums">{q.pt}</TableCell>
                     <TableCell className="px-2 py-0 tabular-nums">{q.section}</TableCell>
                     <TableCell className="px-2 py-0 tabular-nums">{q.qnum}</TableCell>
-                    <TableCell className="py-0 text-sm">
+                    <TableCell className="lr-stem-cell py-0 text-sm">
+                      <span className="lr-row-reference">PT {q.pt} &middot; S{q.section} &middot; Q{q.qnum}</span>
                       {/* The column is the clamp now; a fixed max-width here
                           would stop the stem growing with the table. */}
                       <button type="button" className="line-clamp-2 w-full text-left leading-snug" title={q.questionStem} aria-label={`Preview PT ${q.pt} section ${q.section} question ${q.qnum}`} onClick={(event) => { event.stopPropagation(); setDrawerQid(q.qid); }}>
                         {q.questionStem}
                       </button>
+                      <span className="lr-row-meta">{q.qtype} &middot; {difficultyLabel(q.difficulty)}</span>
                     </TableCell>
                     <TableCell className="py-0">
                       <Badge
