@@ -5,7 +5,7 @@ import { toolError } from "../admin-client";
 import { requireAdmin } from "./_shared";
 import { resolveTeachingCatalogItem } from "../assignmentCatalog";
 import { sendNotifyEmail } from "../notify-email";
-import { prepareTeachingAssignment, teachingAssignmentRpc } from "../teachingAssignment";
+import { prepareTeachingAssignment, teachingAssignmentEmailType, teachingAssignmentRpc } from "../teachingAssignment";
 import { assignmentInput } from "./preview-teaching-assignment";
 
 export default defineTool({
@@ -41,7 +41,7 @@ export default defineTool({
           title: String(out.title),
           description: typeof out.description === "string" ? out.description : undefined,
           route: String(out.route),
-          assignmentType: String(out.assignment_type),
+          assignmentType: teachingAssignmentEmailType(out.assignment_type, settings),
         });
         try {
           out = await teachingAssignmentRpc(client, "mcp_record_teaching_assignment_email", {

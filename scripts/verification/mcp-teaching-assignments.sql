@@ -70,12 +70,14 @@ $$;
 
 \ir ../../supabase/migrations/20261127205500_mcp_lr_section_catalog.sql
 \ir ../../supabase/migrations/20261127210000_mcp_teaching_assignments.sql
+\ir ../../supabase/migrations/20261211120000_mcp_untimed_sections.sql
 
 insert into public.fixture_admins values ('10000000-0000-4000-8000-000000000001');
 insert into public.profiles values
  ('10000000-0000-4000-8000-000000000001','Fixture Teacher',null,true,true,true,true,null),
  ('20000000-0000-4000-8000-000000000001','Fixture Student Alpha',null,true,true,true,true,'advanced'),
- ('20000000-0000-4000-8000-000000000002','Fixture Student Beta',null,true,true,true,true,'intermediate');
+ ('20000000-0000-4000-8000-000000000002','Fixture Student Beta',null,true,true,true,true,'intermediate'),
+ ('20000000-0000-4000-8000-000000000003','Fixture Student Gamma',null,true,true,true,true,'beginner');
 insert into public.guided_drills values ('40000000-0000-4000-8000-000000000001','Fixture Guided Drill',12);
 insert into public.activities values ('50000000-0000-4000-8000-000000000001','Fixture Activity','Activity instructions',
  '{"steps":["Read","Recall"]}', 'text', '["original"]','timed',5,'PT150.S2');
@@ -229,5 +231,45 @@ begin
     perform public.mcp_preview_teaching_assignment(auth.uid(),pt150,'{}');
     raise exception 'teacher selected as student';
   exception when invalid_parameter_value then null; end;
+end $$;
+
+-- Untimed sections (20261211120000): LR and RC both save 'unlimited', and the
+-- Classroom title says so. Unknown modes are still refused.
+do $$
+declare
+  gamma uuid := '20000000-0000-4000-8000-000000000003';
+  lr jsonb := jsonb_build_object('kind','prep_test_section','pt',150,'section',2,'section_type','lr',
+    'question_ids', (select jsonb_agg(format('PT150-S2-Q%s', i) order by i) from generate_series(1,25) i));
+  rc jsonb := '{"kind":"prep_test_section","pt":150,"section":1,"section_type":"rc","question_ids":["1","2"]}';
+  untimed jsonb := '{"notify":false,"timing_mode":"unlimited"}';
+  preview jsonb;
+  out jsonb;
+begin
+  begin
+    perform public.mcp_preview_teaching_assignment(gamma,lr,'{"timing_mode":"99"}');
+    raise exception 'unknown timing mode unexpectedly accepted';
+  exception when invalid_parameter_value then null; end;
+
+  preview := public.mcp_preview_teaching_assignment(gamma,lr,untimed);
+  assert preview->>'timing_mode' = 'unlimited';
+  assert preview->>'title' = 'PT150.S2 (LR) · Untimed';
+  assert preview#>>'{metadata,section_timing_mode}' = 'unlimited';
+  out := public.mcp_execute_teaching_assignment(gamma,lr,untimed,preview->>'confirmation','untimed-lr-fixture');
+  assert out->>'route' = '/section/' || (out->>'assignment_id');
+  assert out->>'title' = 'PT150.S2 (LR) · Untimed';
+  assert exists(select from public.homework_assignments h where h.id=(out->>'assignment_id')::uuid
+    and h.student_id=gamma and h.section_timing_mode='unlimited' and h.set_title='PT150.S2 (LR) · Untimed');
+
+  preview := public.mcp_preview_teaching_assignment(gamma,rc,untimed);
+  assert preview->>'timing_mode' = 'unlimited';
+  assert preview->>'title' = 'PT150.S1 (RC) · Untimed';
+  out := public.mcp_execute_teaching_assignment(gamma,rc,untimed,preview->>'confirmation','untimed-rc-fixture');
+  assert out->>'route' = '/testing/sections/assigned/' || (out->>'assignment_id');
+  assert exists(select from public.homework_assignments h where h.id=(out->>'assignment_id')::uuid
+    and h.student_id=gamma and h.section_kind='rc' and h.section_timing_mode='unlimited'
+    and h.section_manifest_sha256=repeat('a',64) and h.question_qids=array['1','2']);
+
+  preview := public.mcp_preview_teaching_assignment(gamma,lr,'{"notify":false,"timing_mode":"52.5"}');
+  assert preview->>'title' = 'PT150.S2 (LR)';
 end $$;
 select 'MCP assignment regression fixture passed' as outcome;

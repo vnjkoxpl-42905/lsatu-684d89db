@@ -4,6 +4,18 @@ import { planBootcampAssignment } from "../bootcampAssignmentPlan";
 import { bootcampDays } from "../bootcampDays";
 import type { ConditionalAssignmentTarget } from "../conditionalBootcampAssignment";
 
+/** Saved in homework_assignments.section_timing_mode. "unlimited" is an untimed section. */
+export const SECTION_TIMING_MODES = ["35", "52.5", "70", "unlimited"] as const;
+
+/**
+ * The word the assignment email uses for this work. The database receipt
+ * says "timed section" for every PrepTest section; an untimed one must not.
+ */
+export function teachingAssignmentEmailType(receiptType: unknown, settings: { timing_mode?: string }): string {
+  const type = String(receiptType);
+  return type === "timed section" && settings.timing_mode === "unlimited" ? "untimed section" : type;
+}
+
 export const teachingAssignmentSettings = z.object({
   scheduled_for: z.string().date().optional().describe("Calendar date in time_zone. Unlocks at local midnight."),
   due_on: z.string().date().optional().describe("Calendar date in time_zone. Due at the end of that day."),
@@ -14,7 +26,9 @@ export const teachingAssignmentSettings = z.object({
   description: z.string().trim().min(1).max(4000).optional(),
   drill_level: z.enum(["beginner", "intermediate", "advanced"]).nullable().optional().describe("Defaults to the student profile level. Explicit null uses the drill's own range."),
   question_count: z.number().int().positive().max(2147483647).optional().describe("Guided-drill question count override."),
-  timing_mode: z.enum(["35", "52.5", "70"]).optional().describe("Minutes for an assigned timed PrepTest section. Defaults to 35."),
+  timing_mode: z.enum(SECTION_TIMING_MODES).optional().describe(
+    "Clock for an assigned PrepTest section (LR or RC). \"35\" is standard time and the default; \"52.5\" and \"70\" are the 1.5x and 2x accommodations; \"unlimited\" means untimed, no clock at all. Use \"unlimited\" whenever the teacher asks for an untimed section. The clock cannot be changed after assignment.",
+  ),
   assigned_day_ids: z.array(z.number().int().positive()).min(1).max(50).optional(),
   conditional_target: z.object({
     scope: z.enum(["course", "stage", "area", "skill", "general", "activity"]),

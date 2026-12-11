@@ -15,7 +15,7 @@ export const assignmentInput = {
 export default defineTool({
   name: "preview_teaching_assignment",
   title: "Preview an LSAT U teaching assignment",
-  description: "Admin only. Resolve a timed PrepTest section, guided drill, activity, or bootcamp for an exact student. Shows work, dates, notification effects, and any active duplicate. Ask the teacher to approve the preview before assigning.",
+  description: "Admin only. Resolve a PrepTest section (LR or RC, timed or untimed via settings.timing_mode), guided drill, activity, or bootcamp for an exact student. Shows work, dates, notification effects, and any active duplicate. Ask the teacher to approve the preview before assigning.",
   inputSchema: assignmentInput,
   annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
   handler: async (input, ctx) => {
