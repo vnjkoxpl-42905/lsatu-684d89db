@@ -15,9 +15,8 @@ import { SectionReport } from '@/components/section-report/SectionReport';
 import {
   buildDeferredBrSession,
   storedPaceMsPerQuestion,
-  sectionHistoryToWalkSession,
 } from '@/components/section-report/sectionWalkAdapter';
-import SectionReviewWalk from '@/components/drill/SectionReviewWalk';
+import { SectionReviewViewer } from '@/components/section-report/SectionReviewViewer';
 import { EnhancedBlindReview } from '@/components/drill/EnhancedBlindReview';
 import { recommend } from '@/lib/blindReviewRecommendations';
 import { sectionReleaseState } from '@/lib/sectionRelease';
@@ -51,6 +50,7 @@ function SectionReportSession({ historyId, userId }: { historyId?: string; userI
   const [refreshKey, setRefreshKey] = React.useState(0);
   const [walkRow, setWalkRow] = React.useState<SectionHistoryRow | null>(null);
   const [walkQid, setWalkQid] = React.useState<string | null>(qidParam);
+  const [walkMissedOnly, setWalkMissedOnly] = React.useState(false);
   const [openingWalk, setOpeningWalk] = React.useState(Boolean((walkParam || qidParam) && userId && historyId));
   const reportReturn = React.useRef<{ x: number; y: number; focus: HTMLElement | null } | null>(null);
 
@@ -158,6 +158,16 @@ function SectionReportSession({ historyId, userId }: { historyId?: string; userI
     return () => { active = false; };
   }, [startBlindReview, historyId, userId, setSearchParams]);
 
+  // The browser's Back closes a walk the report opened.
+  const walkInAddress = React.useRef(walkParam);
+  React.useEffect(() => {
+    const left = walkInAddress.current && !walkParam;
+    walkInAddress.current = walkParam;
+    if (!left) return;
+    setWalkRow(null);
+    setWalkQid(null);
+  }, [walkParam]);
+
   // If opened with ?walk=1 or ?qid=..., load the row directly so the walk opens immediately.
   React.useEffect(() => {
     if (!walkParam && !qidParam) {
@@ -178,6 +188,7 @@ function SectionReportSession({ historyId, userId }: { historyId?: string; userI
         if (res.state === 'released' && res.row.questions.length > 0) {
           setWalkRow(res.row);
           setWalkQid(qidParam);
+          setWalkMissedOnly(false);
         }
       })
       .catch(() => {
@@ -294,22 +305,19 @@ function SectionReportSession({ historyId, userId }: { historyId?: string; userI
   // Keep the report mounted during a walk opened from the report.
   let reviewWalk: React.ReactNode = null;
   if (walkRow) {
-    const walk = sectionHistoryToWalkSession(walkRow);
-    const initialIndex = walkQid
-      ? Math.max(0, walk.session.questionQueue.indexOf(walkQid))
-      : 0;
     reviewWalk = (
-      <SectionReviewWalk
-        session={walk.session}
-        brResults={walk.brResults}
-        savedCorrectAnswers={walk.savedCorrectAnswers}
-        savedStatsByQid={walk.savedStatsByQid}
-        initialIndex={initialIndex}
-        backLabel="Section report"
-        onBack={() => {
+      <SectionReviewViewer
+        key={walkRow.id}
+        row={walkRow}
+        startQid={walkQid}
+        missedOnly={walkMissedOnly}
+        onClose={() => {
           setWalkRow(null);
           setWalkQid(null);
-          if (walkParam || qidParam) {
+          // Opened from the report: step back to it, so Back does not meet it twice.
+          if (walkParam && (location.state as { openedWalk?: boolean } | null)?.openedWalk) {
+            navigate(-1);
+          } else if (walkParam || qidParam) {
             const next = new URLSearchParams(searchParams);
             next.delete('walk');
             next.delete('qid');
@@ -322,12 +330,12 @@ function SectionReportSession({ historyId, userId }: { historyId?: string; userI
 
   // A walk that has already loaded wins over a pending ?blindReview=1 read, as on main.
   if ((startBlindReview && !walkRow) || checkingBr) {
-    return <div className="light min-h-screen bg-background p-6 text-foreground" role="status">Opening blind review…</div>;
+    return <div className="review-page review-ground review-report p-6" role="status">Opening blind review…</div>;
   }
 
   // Only while the address still asks for a walk that has not loaded yet.
   if (openingWalk && (walkParam || qidParam) && !walkRow) {
-    return <div className="light min-h-screen bg-background p-6 text-foreground" role="status">Opening review walk…</div>;
+    return <div className="review-page review-ground review-report p-6" role="status">Opening your questions…</div>;
   }
 
   if (walkRow && !reportReturn.current) return reviewWalk;
@@ -340,7 +348,7 @@ function SectionReportSession({ historyId, userId }: { historyId?: string; userI
           initialResult={initialReport}
           onBack={() => navigate(returnTo)}
           backLabel={requestedReturn ? 'Back' : 'Back to History'}
-          onReviewSection={(qid, row, trigger) => {
+          onReviewSection={(qid, row, trigger, missedOnly) => {
             if (!row) return;
             // Safari does not focus a clicked button, so prefer the element that was activated.
             const focused = document.activeElement instanceof HTMLElement && document.activeElement !== document.body
@@ -353,6 +361,12 @@ function SectionReportSession({ historyId, userId }: { historyId?: string; userI
             };
             setWalkRow(row);
             setWalkQid(qid ?? null);
+            setWalkMissedOnly(Boolean(missedOnly));
+            // In the address, so the browser's Back closes the question, not the report.
+            const next = new URLSearchParams(searchParams);
+            next.set('walk', '1');
+            if (qid) next.set('qid', qid); else next.delete('qid');
+            setSearchParams(next, { state: { ...(location.state as object | null), openedWalk: true } });
           }}
           onStartOver={async (row) => {
             if (!userId || startingOver.current) return;

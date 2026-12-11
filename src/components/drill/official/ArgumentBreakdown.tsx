@@ -27,6 +27,8 @@ interface Props {
   fontScale?: number;
   open: boolean;
   onToggle: () => void;
+  /** Show the expander as a worded button instead of a bare chevron on a rule. */
+  labelled?: boolean;
 }
 
 export default function ArgumentBreakdown({
@@ -38,10 +40,11 @@ export default function ArgumentBreakdown({
   fontScale = 1,
   open,
   onToggle,
+  labelled = false,
 }: Props) {
   const styles = data?.styles ?? [];
   const { current, steps, borrowsStandard } = resolveBreakdownSteps(data, activeStyle);
-  const baseSize = 19 * fontScale;
+  const baseSize = (labelled ? 16 : 19) * fontScale;
 
   let body: React.ReactNode = null;
   if (open) {
@@ -114,7 +117,20 @@ export default function ArgumentBreakdown({
 
   return (
     <section aria-label="Argument breakdown" className="font-sans">
-      {/* A rule with the expander sitting on it: the only thing on screen while closed. */}
+      {labelled ? (
+        <div className="border-t border-slate-200">
+          <button
+            type="button"
+            onClick={onToggle}
+            aria-expanded={open}
+            className="flex min-h-11 w-full items-center justify-between gap-3 text-left text-sm font-semibold text-slate-900 hover:underline"
+          >
+            Argument breakdown
+            <ChevronDown size={16} aria-hidden className={cn("shrink-0 text-slate-600 motion-safe:transition-transform", open && "rotate-180")} />
+          </button>
+        </div>
+      ) : (
+      // A rule with the expander sitting on it: the only thing on screen while closed.
       <div className="relative flex items-center justify-center border-t border-slate-200">
         <button
           type="button"
@@ -127,6 +143,7 @@ export default function ArgumentBreakdown({
           {open ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
         </button>
       </div>
+      )}
       {open && <div className="mt-4 flex flex-col gap-4">{body}</div>}
     </section>
   );

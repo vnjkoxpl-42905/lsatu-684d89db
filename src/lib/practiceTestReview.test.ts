@@ -22,10 +22,10 @@ describe('mapLrReviewQuestions', () => {
 
 describe('mapRcReviewQuestions', () => {
   it('uses only the supplied first attempt and links to the completed session review', () => {
-    const passages = [{ text: 'The passage text', questions: [{ questionId: 481, position: 7, questionType: 'Inference', prompt: 'Which inference?', correctAnswer: 'D', choices: [{ letter: 'D', text: 'The supported inference' }] }] }] as Parameters<typeof mapRcReviewQuestions>[0];
+    const passages = [{ passageId: 9, text: 'The passage text', questions: [{ questionId: 481, position: 7, questionType: 'Inference', prompt: 'Which inference?', correctAnswer: 'D', choices: [{ letter: 'D', text: 'The supported inference' }] }] }] as Parameters<typeof mapRcReviewQuestions>[0];
     expect(mapRcReviewQuestions(passages, [{ question_id: 481, selected: 'B', is_correct: false, time_ms: 42000, flagged: true }], 'session-1'))
       .toEqual([expect.objectContaining({
-        number: 7, selected: 'B', correctAnswer: 'D', correct: false,
+        passageId: 9, number: 7, selected: 'B', correctAnswer: 'D', correct: false,
         timeMs: 42000, flagged: true, href: '/rc/drill?sessionId=session-1&review=1&q=481',
         rcContent: { passage: 'The passage text', prompt: 'Which inference?', choices: [{ letter: 'D', text: 'The supported inference' }] },
       })]);

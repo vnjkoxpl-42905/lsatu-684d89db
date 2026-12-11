@@ -11,7 +11,6 @@ vi.mock('../api/rcAssignedReview', async () => {
 });
 vi.mock('react-router-dom', async () => ({ ...await vi.importActual('react-router-dom'), useNavigate: () => saved.navigate }));
 vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: { id: 'owner' } }) }));
-vi.mock('@/components/drill/ScoreRing', () => ({ default: () => <span>Score</span> }));
 vi.mock('../api/rcProgress', async () => {
   const actual = await vi.importActual<typeof import('../api/rcProgress')>('../api/rcProgress');
   return {
@@ -43,7 +42,7 @@ describe('assigned RC results are sealed until blind review (B7)', () => {
     open();
     fireEvent.click(await screen.findByRole('button', { name: 'Blind review' }));
     expect(saved.navigate).toHaveBeenCalledWith('/rc/blind-review/assigned-child');
-    expect(screen.queryByText('Score')).not.toBeInTheDocument();
+    expect(screen.queryByText('First answers')).not.toBeInTheDocument();
     expect(saved.attempts).not.toHaveBeenCalled();
     expect(saved.passages).not.toHaveBeenCalled();
   });
@@ -51,15 +50,15 @@ describe('assigned RC results are sealed until blind review (B7)', () => {
   it('opens the report with the blind review result once the review is finished', async () => {
     saved.seal = { assigned: true, review: { sittingId: 'sitting-1', answers: [{ questionId: 10, letter: 'A' }, { questionId: 20, letter: 'A' }], completedAt: '2026-11-29T01:00:00Z' } };
     open();
-    expect((await screen.findAllByText('Score')).length).toBeGreaterThan(0);
-    expect(screen.getByText(/Blind review: 2 of 2 right, against 1 under the clock\./)).toBeInTheDocument();
+    expect((await screen.findAllByText('First answers')).length).toBeGreaterThan(0);
+    expect(screen.getByText('Blind review won back 1')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Blind review' })).not.toBeInTheDocument();
   });
 
   it('leaves a manual section exactly as before', async () => {
     saved.seal = { assigned: false, review: null };
     open();
-    expect((await screen.findAllByText('Score')).length).toBeGreaterThan(0);
-    expect(screen.queryByText(/Blind review:/)).not.toBeInTheDocument();
+    expect((await screen.findAllByText('First answers')).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/Blind review won/)).not.toBeInTheDocument();
   });
 });

@@ -54,6 +54,10 @@ interface Props {
   eliminated: boolean;
   /** Set once feedback is showing, so the row can carry the verdict colors. */
   revealed: boolean;
+  /** Question review, beside LR questions: mark a wrong pick the way LR does. */
+  markWrongPick?: boolean;
+  /** Names the pick, for a reader who did not make it. */
+  pickLabel?: string;
   onSelect: (letter: RcLetter) => void;
   onToggleElimination: (letter: RcLetter) => void;
   disabled?: boolean;
@@ -96,6 +100,8 @@ export function RcChoiceRow({
   selected,
   eliminated,
   revealed,
+  markWrongPick = false,
+  pickLabel = 'Your answer',
   onSelect,
   onToggleElimination,
   disabled,
@@ -114,6 +120,7 @@ export function RcChoiceRow({
   paneRef,
 }: Props) {
   const isCorrect = revealed && choice.correct;
+  const isWrongPick = markWrongPick && revealed && selected && !choice.correct;
   const effectiveEliminated = eliminated && !selected;
   const noCrossOut = disabled || eliminationDisabled || selected;
   const pickable = !disabled && !effectiveEliminated;
@@ -180,6 +187,8 @@ export function RcChoiceRow({
         'grid grid-cols-[auto_1fr_auto] items-start gap-3 px-3 py-1.5',
         isCorrect
           ? 'rc-choice-correct'
+          : isWrongPick
+            ? 'rc-choice-wrong'
           : selected
             ? PICKED_ROW
             : effectiveEliminated
@@ -195,7 +204,7 @@ export function RcChoiceRow({
         aria-describedby={textId}
         className={cn(
           'rc-choice-badge mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border font-semibold transition-all',
-          isCorrect
+          isCorrect || isWrongPick
             ? ''
             : selected
               ? `rc-choice-badge-selected ${PICKED_BADGE}`
@@ -236,9 +245,9 @@ export function RcChoiceRow({
         }}
         disabled={noCrossOut}
         aria-label={
-          selected ? `Choice ${choice.letter} is your answer and cannot be crossed out` : effectiveEliminated ? `Restore choice ${choice.letter}` : `Cross out choice ${choice.letter}`
+          selected ? `Choice ${choice.letter} is ${pickLabel === 'Your answer' ? 'your answer' : `the ${pickLabel.toLowerCase()}`} and cannot be crossed out` : effectiveEliminated ? `Restore choice ${choice.letter}` : `Cross out choice ${choice.letter}`
         }
-        title={selected ? 'Your answer' : effectiveEliminated ? 'Restore' : 'Cross out'}
+        title={selected ? pickLabel : effectiveEliminated ? 'Restore' : 'Cross out'}
         className={cn(
           'mt-0.5 p-1 transition-opacity',
           effectiveEliminated
