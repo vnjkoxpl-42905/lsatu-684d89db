@@ -19,7 +19,10 @@ import PracticeInsightStage from "@/components/mainhub/PracticeInsightStage";
 import AnalyticsStage from "@/components/mainhub/AnalyticsStage";
 import AssignedWorkPanel from "@/components/mainhub/AssignedWorkPanel";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import "@/components/mainhub/lr-practice-toolbar.css";
+import { LrPracticeActions, LrPracticeResumeRow } from "@/components/mainhub/LrPracticeActions";
+import { useLastActivity } from "@/hooks/useLastActivity";
+import { labelFor, resolveResumeTarget } from "@/lib/lastActivity";
 import { useQuestionBank } from "@/contexts/QuestionBankContext";
 import { QuestionPicker } from "@/components/drill/QuestionPicker";
 import QuestionJump from "@/components/questionfinder/QuestionJump";
@@ -39,67 +42,28 @@ import { cn } from "@/lib/utils";
 import type { TypeDrillConfig } from "@/types/drill";
 import { safeRcReturnTo } from "@/features/rc/lib/rcReturnTo";
 
-function MainhubHero({
-  section,
-  drillReturnTo,
-  onOpenBuilder,
-}: {
-  section: DrillSection;
+function MainhubHero({ drillReturnTo, onOpenBuilder }: {
   drillReturnTo: string;
   onOpenBuilder: () => void;
 }) {
   const navigate = useNavigate();
-
-  const startSmartDrill = React.useCallback(() => {
-    navigate(`/drill?${launchDrill({
-      kind: "smart-drill",
-      options: { returnTo: drillReturnTo },
-    })}`);
-  }, [drillReturnTo, navigate]);
+  const { data: activity } = useLastActivity();
+  const snapshot = activity?.state_snapshot;
 
   return (
-    <Card
-      data-section={section}
-      data-motion-enter data-motion-group className="drill-observatory-hero w-full border-0 bg-transparent p-0 shadow-none"
-    >
-      <div className="drill-observatory-hero-grid">
-        <div className="drill-observatory-smart flex flex-col justify-center">
-          <div className="flex flex-col gap-3">
-            <h1 data-motion-item>Smart Drill</h1>
-            <p data-motion-item className="drill-observatory-ink-70 max-w-[42ch] text-sm leading-[1.6]">
-              Let Smart Drill choose what would be most useful to practice next.
-            </p>
-          </div>
-          <Button data-motion-item
-            onClick={startSmartDrill}
-            className="drill-observatory-cta drill-observatory-smart-drill-pulse mt-5 w-fit"
-          >
-            Smart Drill
-          </Button>
-        </div>
-
-        <div data-motion-item className="drill-observatory-console w-full">
-          <div className="flex flex-col justify-center gap-5">
-            <div className="space-y-3">
-              <h2 className="drill-observatory-ink-full font-semibold leading-tight tracking-[-0.025em]">
-                Build the drill you need.
-              </h2>
-              <p className="drill-observatory-ink-70 max-w-[48ch] text-sm leading-[1.6]">
-                Pick PrepTests, question types, and difficulty. See the exact set before you start.
-              </p>
-            </div>
-            <Button
-              type="button"
-              onClick={onOpenBuilder}
-              className="drill-observatory-console-start"
-            >
-              Set up an LR drill
-              <ArrowRight className="h-3.5 w-3.5" strokeWidth={2} aria-hidden />
-            </Button>
-          </div>
-        </div>
-      </div>
-    </Card>
+    <>
+      {snapshot && snapshot.kind !== "bootcamp_step" && (
+        <LrPracticeResumeRow label={labelFor(snapshot)} onResume={() => {
+          const target = resolveResumeTarget(snapshot);
+          const state = target.path === "/drill" ? { ...(target.state as object), returnTo: drillReturnTo } : target.state;
+          navigate(target.path, { state });
+        }} />
+      )}
+      <LrPracticeActions
+        onSmartDrill={() => navigate(`/drill?${launchDrill({ kind: "smart-drill", options: { returnTo: drillReturnTo } })}`)}
+        onOpenBuilder={onOpenBuilder}
+      />
+    </>
   );
 }
 
@@ -481,22 +445,20 @@ export default function AcademyMainhub({
 
   return (
     <div data-section={section} className={cn("drill-observatory-root @container relative h-full w-full overflow-y-auto bg-transparent px-0 py-0 pb-12", section === "rc" && "rc-practice-workspace")}>
-      {/* 1140px and a 20px gap: the design's column. The three cards each carry
-          26-30px of internal padding, so the gap between them stays smaller than
-          their padding by design — they read as three objects on one field, not
-          as one split surface. */}
       <div className="drill-observatory-canvas relative mx-auto flex w-full max-w-[71.25rem] flex-col gap-5">
-        <nav data-motion-skip aria-label="Drills" className="drill-view-tabs flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
-          <div className="drill-destination-tabs flex flex-wrap gap-2">
-          {([ ["create", "Create"], ["in-progress", "In progress"], ["completed", "Completed"], ["saved", "Saved sets"] ] as const).map(([key, label]) => (
-            <Button key={key} type="button" size="sm" variant={view === key ? "default" : "ghost"} aria-current={view === key ? "page" : undefined} onClick={() => changeView(key)}>{label}</Button>
-          ))}
+        <div className={section === "lr" ? "lr-practice-toolbar" : "contents"}>
+          <nav data-motion-skip aria-label="Drills" className="drill-view-tabs flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
+            <div className="drill-destination-tabs flex flex-wrap gap-2">
+            {([ ["create", "Create"], ["in-progress", "In progress"], ["completed", "Completed"], ["saved", "Saved sets"] ] as const).map(([key, label]) => (
+              <Button key={key} type="button" size="sm" variant={view === key ? "default" : "ghost"} aria-current={view === key ? "page" : undefined} onClick={() => changeView(key)}>{label}</Button>
+            ))}
+            </div>
+            {!(section === "lr" && view === "create" && isLauncherStage) && <SectionToggle section={section} onChange={changeSection} />}
+          </nav>
+          <div data-motion-enter className={`drill-observatory-tools${section === "rc" && rcBuilderRequested ? " rc-builder-question-shortcut" : ""}`}>
+            <QuestionJump hideTrigger={section === "lr" && view === "create" && isLauncherStage} key={user?.id ?? "guest"} ref={questionFinderRef} enabled={finderEnabled} actorId={user?.id} returnTo={lookupReturnTo} tone={theme === "dark" ? "dark" : "light"} bank={section} withSearch={false} triggerLabel="Find a question" onDismiss={finishFinder} onPreviewClose={finishFinder} />
+            {searchParams.get("finder") === "open" && !perms.loading && !finderEnabled && <p role="alert">Question finder requires access to Drills.</p>}
           </div>
-          {!(section === "lr" && view === "create" && isLauncherStage) && <SectionToggle section={section} onChange={changeSection} />}
-        </nav>
-        <div data-motion-enter className={`drill-observatory-tools${section === "rc" && rcBuilderRequested ? " rc-builder-question-shortcut" : ""}`}>
-          <QuestionJump hideTrigger={section === "lr" && view === "create" && isLauncherStage} key={user?.id ?? "guest"} ref={questionFinderRef} enabled={finderEnabled} actorId={user?.id} returnTo={lookupReturnTo} tone={theme === "dark" ? "dark" : "light"} bank={section} withSearch={false} triggerLabel="Find a question" onDismiss={finishFinder} onPreviewClose={finishFinder} />
-          {searchParams.get("finder") === "open" && !perms.loading && !finderEnabled && <p role="alert">Question finder requires access to Drills.</p>}
         </div>
         {view === "saved" ? (section === "rc" ? (
           <section data-motion-enter className="rc-page rc-embedded rc-saved-workspace" aria-label="Saved RC drills">
@@ -561,30 +523,8 @@ export default function AcademyMainhub({
             assigned={<AssignedWorkPanel drillReturnTo={drillReturnTo} />}
           />}
         </> : <>
-        {/* The address row rides above the hero rather than inside it: the
-            route label row is decorative and aria-hidden, and the hero's two
-            columns are already the page's two primary actions. It sits in the
-            same place it occupies on Classroom Home — the band directly under
-            the top of the surface — so it is one control in one position across
-            both mounts. No access check here: the whole route is behind
-            has_drill_access.
-
-            Tone follows the theme because the row sits on the STAGE, not on a
-            card, and the stage is what the theme changes: cream in light,
-            near-black in dark. A hard-coded light tone inked its labels
-            dark-on-black in dark theme, the mirror of the 1.07:1 ivory-on-cream
-            fail it was written to fix. The section switch beside it follows the
-            same stage tokens; the finder's trigger is a dark pill either way. */}
-
-        {/* The hero stays mounted across section changes (its content swaps in
-            place so the LR/RC switch never shows an empty frame), and leaves
-            the page entirely while a stage is open. The launcher carries its
-            own title and return control; keeping a 400px hero above it put "Set up an
-            LR drill" on screen twice, 500px apart, and pushed the builder's
-            own title below the fold. */}
         {stage === "default" && (
           <MainhubHero
-            section={section}
             drillReturnTo={drillReturnTo}
             onOpenBuilder={() => openLauncher("type-drill")}
           />
@@ -610,11 +550,14 @@ export default function AcademyMainhub({
               !isWideLauncherStage && section !== "rc" &&
                 "@[760px]:grid-cols-[minmax(0,1.2fr)_minmax(340px,1fr)]",
             )}
+            data-lr-home={section === "lr" && stage === "default" ? "true" : undefined}
             data-stacked={isWideLauncherStage ? "true" : undefined}
           >
-            {/* The bay itself stays mounted and only its contents change. This
-                makes LR/RC a true in-place toggle, while Today remains the
-                unchanged live-status sibling beside it. */}
+            {!isLauncherStage && section === "lr" && (
+              <section className="drill-observatory-today-bay">
+                <AssignedWorkPanel drillReturnTo={drillReturnTo} />
+              </section>
+            )}
             <section
               data-section={section}
               data-motion-enter className="drill-observatory-practice-bay"
@@ -641,14 +584,12 @@ export default function AcademyMainhub({
               )}
             </section>
 
-            {!isLauncherStage && (section === "rc" ? (
+            {!isLauncherStage && section === "rc" && (
               <details className="rc-practice-assigned">
                 <summary>Assigned work <span>View homework from My Work</span></summary>
                 <AssignedWorkPanel drillReturnTo={drillReturnTo} />
               </details>
-            ) : <section className="drill-observatory-today-bay">
-              <AssignedWorkPanel drillReturnTo={drillReturnTo} />
-            </section>)}
+            )}
           </section>
         )}
         </>}

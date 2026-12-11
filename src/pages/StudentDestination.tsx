@@ -57,7 +57,7 @@ export function StudentDestination({ destination }: { destination: Destination }
   const showExamTabs = destination === "practice" && pathname.startsWith("/practice/exams");
   const visibleTabs = showExamTabs ? EXAM_TABS : config.tabs;
   // Admissions is staff-only by design; its padlock needs no plan explanation.
-  const hasPlanLock = visibleTabs.some((tab) => !tab.admin && tabAccess(tab, permissions) === "locked");
+  const hasPlanLock = destination !== "practice" && visibleTabs.some((tab) => !tab.admin && tabAccess(tab, permissions) === "locked");
   const noteId = `${destination}-locked-note`;
 
   const renderTabs = (tabs: DestinationTab[], row: "primary" | "exams") => tabs.map((tab) => {
@@ -99,7 +99,7 @@ export function StudentDestination({ destination }: { destination: Destination }
       {!showExamTabs && <header ref={headingRef} data-motion-enter data-motion-group className="student-destination-heading classroom-motion-local">
         <div>
           <h1 data-motion-item>{config.title}</h1>
-          <p data-motion-item>{destination === "practice" ? "Build a drill or continue your assigned work." : config.introduction}</p>
+          {destination !== "practice" && <p data-motion-item>{config.introduction}</p>}
         </div>
       </header>}
       {destination !== "practice" && <nav data-motion-skip className={destination === 'my-work' ? "student-destination-tabs student-destination-tabs-segmented" : "student-destination-tabs"} aria-label={`${config.title} sections`} aria-busy={permissions.loading || (permissions.readingCenterChecking && !permissions.has_classroom_access)}>
