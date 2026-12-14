@@ -17,7 +17,7 @@ describe('RC folio exposure preview', () => {
     let acknowledge!: () => void;
     api.record.mockImplementationOnce(() => new Promise<void>(resolve => { acknowledge = resolve; }));
     const onExposed = vi.fn(); mount(onExposed);
-    const reveal = screen.getByRole('button', { name: /Reveal passage and questions/ });
+    const reveal = screen.getByRole('button', { name: /Show passage and questions/ });
     fireEvent.click(reveal); fireEvent.click(reveal);
     expect(screen.queryByText(passage.text)).not.toBeInTheDocument();
     expect(api.record).toHaveBeenCalledTimes(1);
@@ -30,7 +30,7 @@ describe('RC folio exposure preview', () => {
   });
   it('retries the same durable request after a failed acknowledgement', async () => {
     api.record.mockRejectedValueOnce(new Error('Exposure save failed'));
-    mount(); fireEvent.click(screen.getByRole('button', { name: /Reveal passage and questions/ }));
+    mount(); fireEvent.click(screen.getByRole('button', { name: /Show passage and questions/ }));
     await screen.findByRole('alert');
     expect(screen.queryByText(passage.text)).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Retry passage text reveal' }));
@@ -39,7 +39,7 @@ describe('RC folio exposure preview', () => {
     expect(api.record.mock.calls.map(call => call[0].id)).toEqual(['request-one', 'request-one']);
   });
   it('collapses and expands acknowledged text without recording exposure again', async () => {
-    mount(); fireEvent.click(screen.getByRole('button', { name: /Reveal passage and questions/ }));
+    mount(); fireEvent.click(screen.getByRole('button', { name: /Show passage and questions/ }));
     await screen.findByText(passage.text);
     const hide = screen.getByRole('button', { name: 'Hide passage preview' });
     const controlled = hide.getAttribute('aria-controls');
@@ -52,9 +52,9 @@ describe('RC folio exposure preview', () => {
   });
   it('resets acknowledged text when the actor or passage scope changes without a parent remount', async () => {
     const onExposed = vi.fn(); const view = mount(onExposed);
-    fireEvent.click(screen.getByRole('button', { name: /Reveal passage and questions/ })); await screen.findByText(passage.text);
+    fireEvent.click(screen.getByRole('button', { name: /Show passage and questions/ })); await screen.findByText(passage.text);
     view.rerender(<RcExposurePreview actorId="other" passage={passage} index={0} presentation="folio" onExposed={onExposed} />);
-    expect(screen.queryByText(passage.text)).not.toBeInTheDocument(); expect(screen.getByRole('button', { name: /Reveal passage and questions/ })).toBeEnabled();
+    expect(screen.queryByText(passage.text)).not.toBeInTheDocument(); expect(screen.getByRole('button', { name: /Show passage and questions/ })).toBeEnabled();
     view.rerender(<RcExposurePreview actorId="other" passage={{ ...passage, passageId: 18, text: 'Second hidden passage.' }} index={0} presentation="folio" onExposed={onExposed} />);
     expect(screen.queryByText('Second hidden passage.')).not.toBeInTheDocument(); expect(onExposed).toHaveBeenCalledTimes(1);
   });
@@ -62,28 +62,28 @@ describe('RC folio exposure preview', () => {
     let acknowledge!: () => void;
     api.record.mockImplementationOnce(() => new Promise<void>(resolve => { acknowledge = resolve; }));
     const oldCallback = vi.fn(); const nextCallback = vi.fn(); const view = mount(oldCallback);
-    fireEvent.click(screen.getByRole('button', { name: /Reveal passage and questions/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Show passage and questions/ }));
     view.rerender(<RcExposurePreview actorId={changed === 'actor' ? 'other' : 'owner'} passage={changed === 'passage' ? { ...passage, passageId: 18, text: 'Second hidden passage.' } : passage} index={0} presentation="folio" onExposed={nextCallback} />);
     await act(async () => { acknowledge(); });
     expect(oldCallback).not.toHaveBeenCalled(); expect(nextCallback).not.toHaveBeenCalled();
     expect(screen.queryByText(passage.text)).not.toBeInTheDocument(); expect(screen.queryByText('Second hidden passage.')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Reveal passage and questions/ })).toBeEnabled();
+    expect(screen.getByRole('button', { name: /Show passage and questions/ })).toBeEnabled();
     expect(sessionStorage.getItem('lsatu:rc-builder-exposure:v1:owner:17')).toContain('request-one');
   });
   it('rejects retained requests belonging to another owner before revealing', async () => {
     sessionStorage.setItem('lsatu:rc-builder-exposure:v1:owner:17', JSON.stringify({ ...request, actorId: 'other' }));
-    mount(); fireEvent.click(screen.getByRole('button', { name: /Reveal passage and questions/ }));
+    mount(); fireEvent.click(screen.getByRole('button', { name: /Show passage and questions/ }));
     await screen.findByRole('alert'); expect(api.record).not.toHaveBeenCalled(); expect(screen.queryByText(passage.text)).not.toBeInTheDocument();
   });
   it('ignores a completed acknowledgement after unmount', async () => {
     let acknowledge!: () => void;
     api.record.mockImplementationOnce(() => new Promise<void>(resolve => { acknowledge = resolve; }));
     const onExposed = vi.fn(); const view = mount(onExposed);
-    fireEvent.click(screen.getByRole('button', { name: /Reveal passage and questions/ })); view.unmount(); acknowledge();
+    fireEvent.click(screen.getByRole('button', { name: /Show passage and questions/ })); view.unmount(); acknowledge();
     await waitFor(() => expect(api.record).toHaveBeenCalledTimes(1)); expect(onExposed).not.toHaveBeenCalled();
   });
   it('disables reveal without an owner and retains the default presentation for callers', () => {
-    const view = mount(vi.fn(), null); expect(screen.getByRole('button', { name: /Reveal passage and questions/ })).toBeDisabled();
+    const view = mount(vi.fn(), null); expect(screen.getByRole('button', { name: /Show passage and questions/ })).toBeDisabled();
     view.unmount(); render(<RcExposurePreview actorId="owner" passage={passage} index={0} onExposed={vi.fn()} />);
     expect(screen.getByRole('region', { name: 'Preview passage 1' })).toHaveClass('rc-review-passage');
   });

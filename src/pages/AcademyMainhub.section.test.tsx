@@ -515,9 +515,9 @@ describe("AcademyMainhub — the LR/RC section switch", () => {
     expect(screen.queryByText('RC active sitting')).not.toBeInTheDocument();
     fireEvent.change(screen.getByRole('combobox', { name: 'Filter RC history by timing' }), { target: { value: 'timed' } });
     expect(screen.getByText('RC active sitting')).toBeInTheDocument();
-    fireEvent.change(screen.getByRole('combobox', { name: 'Filter RC history by exposure' }), { target: { value: 'unknown' } });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Filter RC history by passages seen before' }), { target: { value: 'unknown' } });
     expect(screen.queryByText('RC active sitting')).not.toBeInTheDocument();
-    fireEvent.change(screen.getByRole('combobox', { name: 'Filter RC history by exposure' }), { target: { value: 'repeat' } });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Filter RC history by passages seen before' }), { target: { value: 'repeat' } });
     expect(screen.getByText('RC active sitting')).toBeInTheDocument();
     expect(screen.queryByText(/% correct/)).not.toBeInTheDocument();
   });

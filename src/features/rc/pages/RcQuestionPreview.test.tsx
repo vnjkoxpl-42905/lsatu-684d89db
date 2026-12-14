@@ -45,7 +45,7 @@ describe('read-only RC question lookup', () => {
     mocks.exposure.mockImplementation(() => new Promise<void>((resolve) => { acknowledge = resolve; }));
     mount('passage=10');
     fireEvent.click(await screen.findByRole('button', { name: 'Reveal passage' }));
-    await screen.findByRole('button', { name: 'Recording exposure…' });
+    await screen.findByRole('button', { name: 'Saving…' });
     expect(screen.queryByText('Passage body')).not.toBeInTheDocument();
     acknowledge(); await screen.findByText('Passage body');
     expect(mocks.exposure.mock.calls[0][0]).toMatchObject({ actorId: 'actor', passageId: 10, source: 'preview' });
@@ -105,7 +105,7 @@ describe('read-only RC question lookup', () => {
     await waitFor(() => expect(mocks.exposure).toHaveBeenCalledTimes(1));
     mocks.query = 'passage=10&q=3';
     view.rerender(<MemoryRouter initialEntries={['/rc/preview?passage=10']}><RcQuestionPreview /></MemoryRouter>);
-    await screen.findByRole('button', { name: 'Recording exposure…' }); resolve();
+    await screen.findByRole('button', { name: 'Saving…' }); resolve();
     await screen.findByRole('button', { name: 'Reveal passage and question' });
     expect(screen.queryByText('Passage body')).not.toBeInTheDocument(); expect(screen.queryByText('Question stem 3')).not.toBeInTheDocument();
     expect(sessionStorage.getItem('lsatu:rc-preview-exposure:v1:actor:10')).not.toBeNull();

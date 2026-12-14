@@ -398,7 +398,7 @@ describe('SectionSelector', () => {
       .filter((t): t is string => Boolean(t?.startsWith('PrepTest')));
     expect(freshTests).toEqual(['PrepTest 141']);
 
-    await openSelectShowing(/No recorded attempt or exposure/);
+    await openSelectShowing(/^Not seen yet$/);
     fireEvent.click(await screen.findByText(/^Any$/));
 
     await openPrepTests();
