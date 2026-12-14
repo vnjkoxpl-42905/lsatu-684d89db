@@ -426,7 +426,7 @@
       {
         "name": "assign_homework",
         "title": "Assign homework set to a student (admin)",
-        "description": "Admin only. Assign an existing homework set to a student and notify them (bell + inbox + email). Creates a homework_assignments row and a Classroom feed item. Get the set id from list_homework_sets and the student id from list_students.",
+        "description": "Admin only. Assign an existing homework set to a student and notify them (bell + inbox + email). Creates a homework_assignments row and a Classroom feed item. Get the set id from list_homework_sets and the student id from list_students. Saves no section clock: for a whole PrepTest section with a chosen clock, including untimed, use preview_teaching_assignment and assign_teaching_work with settings.timing_mode instead. A section set labelled untimed is refused here.",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": false,
@@ -616,7 +616,7 @@
       {
         "name": "preview_teaching_assignment",
         "title": "Preview an LSAT U teaching assignment",
-        "description": "Admin only. Resolve a timed PrepTest section, guided drill, activity, or bootcamp for an exact student. Shows work, dates, notification effects, and any active duplicate. Ask the teacher to approve the preview before assigning.",
+        "description": "Admin only. Resolve a PrepTest section (LR or RC, timed or untimed via settings.timing_mode), guided drill, activity, or bootcamp for an exact student. Shows work, dates, notification effects, and any active duplicate. Ask the teacher to approve the preview before assigning.",
         "annotations": {
           "readOnlyHint": true,
           "destructiveHint": false,
@@ -786,9 +786,10 @@
                   "enum": [
                     "35",
                     "52.5",
-                    "70"
+                    "70",
+                    "unlimited"
                   ],
-                  "description": "Minutes for an assigned timed PrepTest section. Defaults to 35."
+                  "description": "Clock for an assigned PrepTest section (LR or RC). \"35\" is standard time and the default; \"52.5\" and \"70\" are the 1.5x and 2x accommodations; \"unlimited\" means untimed, no clock at all. Use \"unlimited\" whenever the teacher asks for an untimed section. The clock cannot be changed after assignment."
                 },
                 "assigned_day_ids": {
                   "type": "array",
@@ -1087,9 +1088,10 @@
                   "enum": [
                     "35",
                     "52.5",
-                    "70"
+                    "70",
+                    "unlimited"
                   ],
-                  "description": "Minutes for an assigned timed PrepTest section. Defaults to 35."
+                  "description": "Clock for an assigned PrepTest section (LR or RC). \"35\" is standard time and the default; \"52.5\" and \"70\" are the 1.5x and 2x accommodations; \"unlimited\" means untimed, no clock at all. Use \"unlimited\" whenever the teacher asks for an untimed section. The clock cannot be changed after assignment."
                 },
                 "assigned_day_ids": {
                   "type": "array",
