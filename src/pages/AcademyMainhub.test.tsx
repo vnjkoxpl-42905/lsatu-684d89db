@@ -168,16 +168,16 @@ describe("AcademyMainhub", () => {
       </QueryClientProvider>,
     );
 
-    expect(screen.getByRole("heading", { name: "Smart Drill" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Logical reasoning practice" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Smart Drill" })).toBeInTheDocument();
     expect(
-      screen.getByText("Let Smart Drill choose what would be most useful to practice next."),
+      screen.getByText("Practice questions selected for you."),
     ).toBeInTheDocument();
     expect(screen.queryByText(/Welcome back/i)).not.toBeInTheDocument();
     // The Spline robot was cut in the 2026-08-01 reskin: the hero is two columns
     // (greeting + finder console) over the horizon image, with no third bay.
     expect(screen.queryByText("Robot scene")).not.toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Build the drill you need." })).toBeInTheDocument();
+    expect(screen.getByText("Choose question types, difficulty, or specific questions.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Set up an LR drill" })).toBeInTheDocument();
     // The LR launcher hides the finder's own trigger (hideTrigger); the builder carries the search.
     expect(screen.queryByRole("button", { name: "Find a question" })).not.toBeInTheDocument();
@@ -198,6 +198,9 @@ describe("AcademyMainhub", () => {
     // No second finder trigger on the LR launcher; the finder mounts but stays closed.
     expect(screen.queryAllByRole("button", { name: "Find a question" })).toHaveLength(0);
     expect(screen.getByRole("region", { name: "Assigned work" })).toBeInTheDocument();
+    const assignments = screen.getByRole("region", { name: "Assigned work" });
+    const insights = screen.getByRole("region", { name: "Practice and insight workspace" });
+    expect(assignments.compareDocumentPosition(insights) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(await screen.findByText("Nothing assigned right now.")).toBeInTheDocument();
     expect(screen.queryByText("Orbital workspace")).not.toBeInTheDocument();
     expect(
@@ -209,7 +212,7 @@ describe("AcademyMainhub", () => {
     // The hero leaves while a stage is open: the launcher carries its own
     // title and Cancel, and a 400px hero above it said "Set up an LR drill"
     // twice on one screen.
-    expect(screen.queryByRole("heading", { name: "Build the drill you need." })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Logical reasoning practice" })).not.toBeInTheDocument();
   });
 
   it("does not render the old personalized dateline", async () => {
@@ -298,7 +301,7 @@ describe("AcademyMainhub — Smart Drill explanation", () => {
   it("explains Smart Drill in plain language", async () => {
     renderHub();
     expect(
-      await screen.findByText("Let Smart Drill choose what would be most useful to practice next."),
+      await screen.findByText("Practice questions selected for you."),
     ).toBeInTheDocument();
   });
 

@@ -1,0 +1,32 @@
+.lr-practice-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  padding-block: 4px 12px;
+  border-bottom: 1px solid hsl(var(--border));
+}
+
+.lr-practice-toolbar .drill-view-tabs {
+  flex: 1 1 auto;
+  padding: 0;
+  border: 0;
+}
+
+.drill-observatory-root .lr-practice-toolbar .drill-observatory-tools {
+  margin: 0;
+}
+
+@container (max-width: 38rem) {
+  .lr-practice-toolbar .drill-destination-tabs {
+    display: grid;
+    width: 100%;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 2px;
+  }
+
+  .lr-practice-toolbar .drill-destination-tabs button {
+    min-width: 0;
+    padding-inline: 3px;
+  }
+}

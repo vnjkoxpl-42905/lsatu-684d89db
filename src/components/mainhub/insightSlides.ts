@@ -82,7 +82,7 @@ export function buildInsightSlides(
     },
     {
       id: "accuracy-trend",
-      kicker: "Accuracy trend",
+      kicker: "First-attempt accuracy",
       headline: analytics?.firstAttemptAccuracy != null
         ? fmtPct(analytics.firstAttemptAccuracy)
         : "No accuracy yet",
@@ -114,12 +114,12 @@ export function buildInsightSlides(
     },
     {
       id: "wrong-answer",
-      kicker: "Wrong answer signal",
+      kicker: "Recent misses",
       headline: topPriority && topPriority.recentMissRate > 0
-        ? `${Math.round(topPriority.recentMissRate * 100)}% recent misses`
+        ? `${Math.round(topPriority.recentMissRate * 100)}% missed`
         : "No recent misses",
       detail: topPriority && topPriority.recentMissRate > 0
-        ? `Concentrated in ${topPriority.label}`
+        ? `First attempts on ${topPriority.label} in the last 14 days`
         : "Review missed questions in your Journal",
       actionLabel: "Review your missed questions",
       actionHref: "/journal",

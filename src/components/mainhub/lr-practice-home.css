@@ -1,0 +1,159 @@
+.lr-home-actions {
+  color: hsl(var(--foreground));
+}
+
+.lr-home-actions h1 {
+  margin: 0 0 14px;
+  font-family: inherit;
+  font-size: clamp(1.55rem, 3cqw, 2rem);
+  font-weight: 600;
+  line-height: 1.18;
+  letter-spacing: -.035em;
+}
+
+.lr-home-choices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.lr-home-choices button, .lr-home-resume {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  text-align: left;
+  border-radius: 14px;
+  padding: 18px 20px;
+  min-width: 0;
+}
+
+.lr-home-choices button {
+  color: hsl(var(--foreground));
+  background: color-mix(in srgb, hsl(var(--card)) 86%, hsl(var(--foreground)));
+  border: 1px solid color-mix(in srgb, hsl(var(--border)) 65%, hsl(var(--foreground)));
+}
+
+.lr-home-choices button:hover {
+  border-color: hsl(var(--muted-foreground));
+}
+
+.lr-home-choices button > span, .lr-home-resume > span {
+  min-width: 0;
+  flex: 1;
+}
+
+.lr-home-choices svg, .lr-home-resume svg {
+  flex: none;
+}
+
+.lr-home-actions strong, .lr-home-resume strong {
+  display: block;
+  font-size: 1rem;
+  line-height: 1.35;
+  font-weight: 600;
+}
+
+.lr-home-actions small, .lr-home-resume small {
+  display: block;
+  margin-top: 4px;
+  font-size: .875rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.lr-home-actions small {
+  color: hsl(var(--muted-foreground));
+}
+
+.lr-home-resume {
+  width: 100%;
+  background: #23221f;
+  color: #fbf8f5;
+  border: 1px solid #44403b;
+}
+
+.lr-home-resume small {
+  color: #e0dcd7;
+}
+
+.lr-home-resume:hover {
+  background: #302e2a;
+}
+
+.lr-home-choices button:focus-visible, .lr-home-resume:focus-visible {
+  outline: 3px solid hsl(var(--ring));
+  outline-offset: 3px;
+}
+
+.drill-observatory-root [data-lr-home] .drill-observatory-insights {
+  gap: 0;
+}
+
+.drill-observatory-root [data-lr-home] .drill-observatory-insight {
+  padding-block: 10px;
+}
+
+.drill-observatory-root [data-lr-home] .drill-observatory-practice, .drill-observatory-root [data-lr-home] .drill-observatory-today {
+  min-width: 0;
+}
+
+.drill-observatory-root [data-lr-home] .drill-observatory-label {
+  font-size: .8rem;
+  letter-spacing: .04em;
+}
+
+.drill-observatory-root [data-lr-home] .drill-observatory-today-rail .truncate {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+@container (max-width: 42rem) {
+  .lr-home-choices {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+
+  .lr-home-choices button, .lr-home-resume {
+    padding: 14px 16px;
+  }
+}
+
+.drill-observatory-root [data-lr-home] {
+  grid-template-areas: "assignments" "insights";
+}
+
+[data-lr-home] .drill-observatory-today-bay {
+  grid-area: assignments;
+}
+
+[data-lr-home] .drill-observatory-practice-bay {
+  grid-area: insights;
+}
+
+.drill-observatory-root [data-lr-home] [data-empty] .drill-observatory-today-inner {
+  border: 1px solid hsl(var(--border));
+  background: hsl(var(--card));
+  box-shadow: none;
+  padding: 16px 20px;
+  gap: 4px;
+}
+
+.drill-observatory-root [data-lr-home] [data-empty] .drill-observatory-label {
+  color: hsl(var(--foreground));
+}
+
+.drill-observatory-root [data-lr-home] [data-empty] .drill-observatory-today-quiet {
+  margin: 0;
+  padding: 4px 0 0;
+  color: hsl(var(--muted-foreground));
+  background: transparent;
+  box-shadow: none;
+  border: 0;
+}
+
+@container (min-width: 760px) {
+  .drill-observatory-root [data-lr-home] {
+    grid-template-areas: "insights assignments";
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  }
+}

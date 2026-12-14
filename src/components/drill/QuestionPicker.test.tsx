@@ -125,21 +125,26 @@ const manifest: QuestionManifest = {
   ],
 };
 
-function setup(expanded = true) {
+function choose(mode: 'Pick for me' | "I'll choose") {
+  fireEvent.click(screen.getByRole('radio', { name: mode }));
+}
+
+/** `manual` opens the question list with every setting visible. */
+function setup(manual = true) {
   const onStartDrill = vi.fn();
   const onCancel = vi.fn();
   const view = render(
     <QuestionPicker manifest={manifest} onStartDrill={onStartDrill} onCancel={onCancel} />,
   );
-  if (expanded) {
-    fireEvent.click(screen.getByRole('button', { name: 'Add specific questions' }));
-    fireEvent.click(screen.getByRole('button', { name: 'More options' }));
-  }
+  if (manual) choose("I'll choose");
+  fireEvent.click(screen.getByRole('button', { name: 'More options' }));
   return { ...view, onStartDrill, onCancel };
 }
 
 function trigger(name: RegExp) {
-  return screen.getByRole('button', { name });
+  const fields = screen.getAllByRole('button', { name }).filter((button) => button.classList.contains('lr-field-control'));
+  expect(fields).toHaveLength(1);
+  return fields[0];
 }
 
 function togglePopoverOption(triggerName: RegExp, checkboxId: string) {
@@ -147,7 +152,7 @@ function togglePopoverOption(triggerName: RegExp, checkboxId: string) {
   const checkbox = document.getElementById(checkboxId);
   expect(checkbox).not.toBeNull();
   fireEvent.click(checkbox!);
-  fireEvent.click(trigger(triggerName));
+  fireEvent.click(screen.getByRole('button', { name: 'Done' }));
 }
 
 function pasteReferences(text: string) {
@@ -172,60 +177,76 @@ describe('QuestionPicker LR drill setup', () => {
     expect(onCancel).toHaveBeenCalledOnce();
   });
 
-  it('starts with the essential filters and reveals optional controls without starting practice', () => {
-    const { onStartDrill } = setup(false);
-    expect(screen.getByRole('group', { name: 'Question type' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Weaken', pressed: false })).toBeInTheDocument();
-    expect(screen.getByRole('group', { name: 'Difficulty' })).toBeInTheDocument();
+  it('starts as a short form that picks for the student, with no question list', () => {
+    const onStartDrill = vi.fn();
+    render(<QuestionPicker manifest={manifest} onStartDrill={onStartDrill} onCancel={vi.fn()} />);
+    expect(screen.getByRole('radio', { name: 'Pick for me' })).toBeChecked();
+    expect(trigger(/^Question type/)).toHaveTextContent('Any');
+    expect(trigger(/^Difficulty/)).toHaveTextContent('Any');
     expect(screen.getByRole('combobox', { name: 'Number of questions' })).toBeInTheDocument();
+    // Options stay closed until asked for: no wall of types on the page.
+    expect(screen.queryByText('Weaken')).not.toBeInTheDocument();
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
     expect(screen.queryByRole('searchbox')).not.toBeInTheDocument();
-    expect(screen.queryByRole('table')).not.toBeInTheDocument();
-    const specific = screen.getByRole('button', { name: 'Add specific questions' });
-    expect(specific).toHaveAttribute('aria-expanded', 'false');
-    fireEvent.click(specific);
-    expect(specific).toHaveAttribute('aria-expanded', 'true');
-    expect(screen.getByRole('searchbox', { name: 'Find questions by text or PrepTest reference' })).toBeInTheDocument();
-    expect(screen.getByRole('table')).toBeInTheDocument();
-    fireEvent.click(specific);
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'More options' }));
     expect(trigger(/^Reasoning/)).toBeInTheDocument();
     expect(trigger(/^Question features/)).toBeInTheDocument();
+    expect(trigger(/^PrepTest/)).toBeInTheDocument();
     expect(onStartDrill).not.toHaveBeenCalled();
     expect(mockRecordExposures).not.toHaveBeenCalled();
   });
 
+  it('swaps the question count for a list when the student chooses', () => {
+    setup();
+    expect(screen.getByRole('table')).toBeInTheDocument();
+    expect(screen.queryByRole('combobox', { name: 'Number of questions' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Start drill' })).toBeDisabled();
+    expect(screen.getByText('Add questions from the list.')).toBeInTheDocument();
+    choose('Pick for me');
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Preview drill' })).toBeEnabled();
+  });
+
+  it('says when closed options are still narrowing the drill', () => {
+    setup(false);
+    togglePopoverOption(/^PrepTest/, 'pt-101');
+    fireEvent.click(screen.getByRole('button', { name: 'More options' }));
+    expect(screen.getByRole('button', { name: 'More options (1 set)' })).toHaveAttribute('aria-expanded', 'false');
+  });
+
   it('combines PrepTest, section, reasoning, feature, and level filters', () => {
     setup();
-    togglePopoverOption(/^PrepTest selector/, 'pt-101');
-    togglePopoverOption(/^Section selector/, 'section-1');
+    togglePopoverOption(/^PrepTest/, 'pt-101');
+    togglePopoverOption(/^Section/, 'section-1');
     togglePopoverOption(/^Reasoning/, 'rt-Causation');
     togglePopoverOption(/^Question features/, 'feat-Alternative Cause');
-    fireEvent.click(document.getElementById('difficulty-easy')!);
+    togglePopoverOption(/^Difficulty/, 'difficulty-easy');
     expect(within(screen.getByRole('table')).getAllByRole('row')).toHaveLength(3);
   });
 
-  it('shows every question type on the page and marks the ones chosen', () => {
+  it('names the chosen question types on the closed field and clears them', () => {
     setup();
-    const group = screen.getByRole('group', { name: 'Question type' });
-    expect(within(group).getByText('Any type')).toBeInTheDocument();
-    fireEvent.click(within(group).getByRole('button', { name: 'Weaken' }));
-    expect(within(group).getByRole('button', { name: 'Weaken', pressed: true })).toBeInTheDocument();
-    expect(within(group).getByRole('button', { name: 'Strengthen', pressed: false })).toBeInTheDocument();
-    expect(within(group).getByText('1 selected')).toBeInTheDocument();
+    fireEvent.click(trigger(/^Question type/));
+    const panel = screen.getByRole('dialog', { name: 'Question type' });
+    fireEvent.click(within(panel).getByRole('checkbox', { name: 'Weaken' }));
+    expect(trigger(/^Question type/)).toHaveTextContent('Weaken');
+    expect(within(panel).getByRole('checkbox', { name: 'Strengthen' })).not.toBeChecked();
     expect(within(screen.getByRole('table')).getAllByRole('row')).toHaveLength(3);
-    fireEvent.click(within(group).getByRole('button', { name: 'Clear question types' }));
-    expect(within(group).getByText('Any type')).toBeInTheDocument();
+    fireEvent.click(within(panel).getByRole('button', { name: 'Clear' }));
+    expect(trigger(/^Question type/)).toHaveTextContent('Any');
+    fireEvent.click(within(panel).getByRole('button', { name: 'Done' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(within(screen.getByRole('table')).getAllByRole('row')).toHaveLength(8);
   });
 
   it('treats Easy, Medium and Hard as grouped difficulty choices', () => {
     setup();
-    fireEvent.click(document.getElementById('difficulty-hard')!);
+    togglePopoverOption(/^Difficulty/, 'difficulty-hard');
     expect(within(screen.getByRole('table')).getAllByRole('row')).toHaveLength(4);
     expect(screen.getByRole('button', { name: 'Preview PT 101 section 2 question 4' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Preview PT 101 section 1 question 5' })).toBeInTheDocument();
-    fireEvent.click(document.getElementById('difficulty-hard')!);
+    togglePopoverOption(/^Difficulty/, 'difficulty-hard');
     expect(within(screen.getByRole('table')).getAllByRole('row')).toHaveLength(8);
   });
 
@@ -242,13 +263,13 @@ describe('QuestionPicker LR drill setup', () => {
   it('clears one facet or all filters without removing exact picks', () => {
     setup();
     pasteReferences('PT101.S1.Q1');
-    togglePopoverOption(/^PrepTest selector/, 'pt-101');
+    togglePopoverOption(/^PrepTest/, 'pt-101');
     fireEvent.click(trigger(/^Reasoning/));
     fireEvent.click(document.getElementById('rt-Causation')!);
     const header = document.getElementById('rt-Causation')!.closest<HTMLElement>('[role=dialog]')!;
     fireEvent.click(within(header).getByRole('button', { name: 'Clear' }));
-    expect(trigger(/^PrepTest selector/)).toHaveAccessibleName(/101/);
-    fireEvent.click(screen.getByRole('button', { name: 'Reset options' }));
+    expect(trigger(/^PrepTest/)).toHaveAccessibleName(/101/);
+    fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
     expect(screen.getByRole('button', { name: 'Remove PT101 section 1 question 1' })).toBeInTheDocument();
     expect(within(screen.getByRole('table')).getAllByRole('row')).toHaveLength(8);
   });
@@ -259,16 +280,15 @@ describe('QuestionPicker LR drill setup', () => {
       target: { value: 'PT102.S2.Q6' },
     });
     expect(within(screen.getByRole('table')).getAllByRole('row')).toHaveLength(2);
-    expect(screen.getAllByRole('button', { name: 'Preview drill' })[0]).toBeEnabled();
   });
 
-  it('adds an exact PT, section, and question-number choice without starting a drill', () => {
+  it('adds a question from the list without starting a drill', () => {
     const { onStartDrill } = setup();
-    togglePopoverOption(/^PrepTest selector/, 'pt-101');
-    togglePopoverOption(/^Section selector/, 'section-2');
-    fireEvent.click(screen.getByRole('combobox', { name: 'Question number' }));
-    fireEvent.click(screen.getByRole('option', { name: 'Question 3' }));
+    togglePopoverOption(/^PrepTest/, 'pt-101');
+    togglePopoverOption(/^Section/, 'section-2');
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select PT101 section 2 question 3' }));
     expect(screen.getByRole('button', { name: 'Remove PT101 section 2 question 3' })).toBeInTheDocument();
+    expect(screen.getByText('1 question')).toBeInTheDocument();
     expect(onStartDrill).not.toHaveBeenCalled();
   });
 
@@ -288,7 +308,7 @@ describe('QuestionPicker LR drill setup', () => {
   });
 
   it('previews and launches the exact set shown', () => {
-    const { onStartDrill } = setup();
+    const { onStartDrill } = setup(false);
     previewSet();
     fireEvent.click(screen.getByRole('button', { name: 'Start drill' }));
     expect(onStartDrill).toHaveBeenCalledWith(expect.objectContaining({
@@ -303,38 +323,38 @@ describe('QuestionPicker LR drill setup', () => {
     }));
   });
 
-  it('guarantees exact picks and fills the remaining places from filters', () => {
+  it('launches only the chosen questions, whatever the list is narrowed to', () => {
     const { onStartDrill } = setup();
-    pasteReferences('PT102.S2.Q6');
-    togglePopoverOption(/^PrepTest selector/, 'pt-101');
-    previewSet();
+    pasteReferences('PT102.S2.Q6, PT101.S1.Q2');
+    togglePopoverOption(/^Section/, 'section-1');
     fireEvent.click(screen.getByRole('button', { name: 'Start drill' }));
-    expect(onStartDrill.mock.calls[0][0].selectedQids).toEqual([
-      'PT102-S2-Q6',
-      'PT101-S1-Q1',
-      'PT101-S1-Q2',
-      'PT101-S2-Q3',
-      'PT101-S2-Q4',
-    ]);
+    const config = onStartDrill.mock.calls[0][0];
+    expect(config.selectedQids).toEqual(['PT102-S2-Q6', 'PT101-S1-Q2']);
+    expect(config.count).toBe(2);
+    expect(config.sections).toBeUndefined();
   });
 
-  it('shows the actual fill pool and every launched question before starting', async () => {
+  it('keeps chosen questions out of a drill picked for the student, and keeps them for later', () => {
     const { onStartDrill } = setup();
     pasteReferences('PT102.S2.Q6');
-    togglePopoverOption(/^PrepTest selector/, 'pt-101');
-    expect(screen.getByRole('button', { name: 'Remove PT102 section 2 question 6' })).toBeInTheDocument();
-
+    choose('Pick for me');
     previewSet();
+    fireEvent.click(screen.getByRole('button', { name: 'Start drill' }));
+    expect(onStartDrill.mock.calls[0][0].selectedQids).not.toContain('PT102-S2-Q6');
+    choose("I'll choose");
+    expect(screen.getByRole('button', { name: 'Remove PT102 section 2 question 6' })).toBeInTheDocument();
+  });
+
+  it('shows every launched question before starting', async () => {
+    const { onStartDrill } = setup();
+    pasteReferences('PT102.S2.Q6, PT101.S2.Q4');
     const viewQuestions = screen.getByRole('button', { name: 'View questions' });
-    expect(viewQuestions).toHaveFocus();
     fireEvent.click(viewQuestions);
     const dialog = screen.getByRole('dialog', { name: 'Your drill' });
-    expect(dialog.querySelectorAll('details')).toHaveLength(5);
-    expect(within(dialog).getByText(/PT 102 · Section 2 · Question 6/)).toBeInTheDocument();
+    expect(dialog.querySelectorAll('details')).toHaveLength(2);
     expect(within(dialog).getByText(/PT 101 · Section 2 · Question 4/)).toBeInTheDocument();
     fireEvent.click(within(dialog).getByText(/PT 102 · Section 2 · Question 6/));
     expect(within(dialog).getByText('A rare botanical argument.')).toBeInTheDocument();
-    expect(within(dialog).getAllByText('Which answer most strengthens the argument?').length).toBeGreaterThan(0);
     expect(within(dialog).queryByText(/correct answer:/i)).not.toBeInTheDocument();
     expect(onStartDrill).not.toHaveBeenCalled();
     expect(mockRecordExposures).not.toHaveBeenCalled();
@@ -342,12 +362,18 @@ describe('QuestionPicker LR drill setup', () => {
     await waitFor(() => expect(viewQuestions).toHaveFocus());
     fireEvent.click(viewQuestions);
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Start drill' }));
-    expect(onStartDrill.mock.calls[0][0].selectedQids).toHaveLength(5);
+    expect(onStartDrill.mock.calls[0][0].selectedQids).toHaveLength(2);
+  });
+
+  it('moves focus to the questions once a drill is previewed', () => {
+    setup(false);
+    previewSet();
+    expect(screen.getByRole('button', { name: 'View questions' })).toHaveFocus();
   });
 
   it('blocks preview when filters cannot fill the remaining places', () => {
-    setup();
-    togglePopoverOption(/^PrepTest selector/, 'pt-102');
+    setup(false);
+    togglePopoverOption(/^PrepTest/, 'pt-102');
     expect(screen.getByText('Choose fewer questions, or broaden your choices.')).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: 'Preview drill' })[0]).toBeDisabled();
   });
@@ -363,64 +389,49 @@ describe('QuestionPicker LR drill setup', () => {
     expect(screen.getByRole('alert')).not.toHaveTextContent('PT101.S9.Q99');
   });
 
-  it('places an exact pick that is also in the pool exactly once', () => {
+  it('adds the same question once', () => {
     const { onStartDrill } = setup();
     pasteReferences('PT101.S1.Q2');
-    previewSet();
+    pasteReferences('PT101.S1.Q2, PT101.S1.Q1');
     fireEvent.click(screen.getByRole('button', { name: 'Start drill' }));
-    const launched: string[] = onStartDrill.mock.calls[0][0].selectedQids;
-    expect(launched).toHaveLength(5);
-    expect(launched[0]).toBe('PT101-S1-Q2');
-    expect(launched.filter((qid) => qid === 'PT101-S1-Q2')).toHaveLength(1);
-    expect(new Set(launched).size).toBe(5);
+    expect(onStartDrill.mock.calls[0][0].selectedQids).toEqual(['PT101-S1-Q2', 'PT101-S1-Q1']);
   });
 
-  it('blocks a set with more exact picks than places and says how to fix it', () => {
-    const { onStartDrill } = setup();
-    pasteReferences('PT101.S1.Q1, PT101.S1.Q2, PT101.S2.Q3, PT101.S2.Q4, PT101.S1.Q5, PT102.S2.Q6');
-    expect(screen.getAllByRole('button', { name: /Remove PT/ })).toHaveLength(6);
-    expect(screen.getByText('Increase the number of questions, or remove an added question.')).toBeInTheDocument();
-    for (const button of screen.getAllByRole('button', { name: 'Preview drill' })) expect(button).toBeDisabled();
-    expect(onStartDrill).not.toHaveBeenCalled();
-  });
-
-  it('clears a preview visibly when the composition changes, then launches only the new preview', () => {
-    const { onStartDrill } = setup();
+  it('clears a preview visibly when the settings change, then launches only the new preview', () => {
+    const { onStartDrill } = setup(false);
     previewSet();
-    expect(screen.getAllByRole('button', { name: 'Start drill' })).not.toHaveLength(0);
-    pasteReferences('PT102.S2.Q6');
+    expect(screen.getByRole('button', { name: 'Start drill' })).toBeInTheDocument();
+    togglePopoverOption(/^PrepTest/, 'pt-101');
     expect(screen.queryByRole('button', { name: 'Start drill' })).not.toBeInTheDocument();
-    expect(screen.getAllByText(/Your choices changed/)).not.toHaveLength(0);
-
+    expect(screen.getByText(/Your choices changed/)).toBeInTheDocument();
     previewSet();
     expect(screen.queryByText(/Your choices changed/)).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Start drill' }));
-    expect(onStartDrill.mock.calls[0][0].selectedQids[0]).toBe('PT102-S2-Q6');
+    expect(onStartDrill.mock.calls[0][0].pts).toEqual([101]);
   });
 
-  it('keeps the preview when only the discovery search changes', () => {
+  it('keeps the chosen drill when only the search changes', () => {
     setup();
-    previewSet();
+    pasteReferences('PT101.S1.Q1');
     fireEvent.change(screen.getByRole('searchbox', { name: 'Find questions by text or PrepTest reference' }), {
       target: { value: 'botanical' },
     });
-    expect(screen.getByRole('button', { name: 'Start drill' })).toBeInTheDocument();
-    expect(screen.queryByText(/Your choices changed/)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Start drill' })).toBeEnabled();
   });
 
-  it('opens specific questions and moves focus to search when editing a preview', () => {
+  it('hands a previewed drill over for editing and moves focus to search', () => {
     const { onStartDrill } = setup(false);
     previewSet();
     fireEvent.click(screen.getByRole('button', { name: 'Edit questions' }));
-    expect(screen.getByRole('button', { name: /Add specific questions/ })).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('radio', { name: "I'll choose" })).toBeChecked();
     expect(screen.getByRole('searchbox', { name: 'Find questions by text or PrepTest reference' })).toHaveFocus();
-    expect(screen.queryByRole('button', { name: 'Start drill' })).not.toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /Remove PT/ })).toHaveLength(5);
     expect(onStartDrill).not.toHaveBeenCalled();
     expect(mockRecordExposures).not.toHaveBeenCalled();
   });
 
   it('launches once when Start is pressed twice in one batch', () => {
-    const { onStartDrill } = setup();
+    const { onStartDrill } = setup(false);
     previewSet();
     const start = screen.getByRole('button', { name: 'Start drill' });
     act(() => {

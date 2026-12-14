@@ -14,9 +14,8 @@ import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { ArrowLeft, Check, ChevronDown, X, Search } from 'lucide-react';
+import { ArrowLeft, ChevronDown, X, Search } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { TypeDrillConfig } from '@/types/drill';
 import type { QuestionManifest, LRQuestion } from '@/lib/questionLoader';
@@ -43,28 +42,8 @@ import { useSavedSets } from '@/hooks/useSavedSets';
 import { Bookmark } from 'lucide-react';
 import { recordExposures } from '@/lib/questionExposure';
 import { LrQuestionInspectList } from './LrQuestionInspectList';
+import { LrBuilderField, LrBuilderOption } from './LrBuilderField';
 import { composeLRDrillSet, getLRDrillSetAvailability } from '@/lib/lrDrillSetComposition';
-
-function FilterMenuHeader({
-  title,
-  activeCount,
-  onClear,
-}: {
-  title: string;
-  activeCount: number;
-  onClear: () => void;
-}) {
-  return (
-    <div className="flex items-center justify-between gap-3">
-      <p className="text-sm font-medium">{title}</p>
-      {activeCount > 0 && (
-        <Button type="button" variant="ghost" size="sm" className="h-8 px-2 text-xs" onClick={onClear}>
-          Clear
-        </Button>
-      )}
-    </div>
-  );
-}
 
 interface QuestionPickerProps {
   manifest: QuestionManifest;
@@ -91,6 +70,9 @@ const QTYPE_GROUP_LABELS: Record<string, string> = {
   MATCH: 'Match',
   OTHER: 'Other',
 };
+/** Same ceiling as the largest size "Pick for me" offers. */
+const MAX_CHOSEN_QUESTIONS = 25;
+const NO_PICKS: ReadonlySet<string> = new Set();
 const difficultyLabel = (difficulty: number) => difficulty <= 2 ? 'Easy' : difficulty === 3 ? 'Medium' : 'Hard';
 
 /**
@@ -131,7 +113,10 @@ export function QuestionPicker({ manifest, onStartDrill, onCancel }: QuestionPic
   // Filter state
   const [filters, setFilters] = useState<FilterState>(() => createEmptyLRDrillFilters());
   const [discoverySearch, setDiscoverySearch] = useState('');
-  const [specificQuestionsOpen, setSpecificQuestionsOpen] = useState(false);
+  /* Two separate ways to build a drill. "auto" samples from the settings;
+     "manual" is exactly the questions the student adds, nothing else. */
+  const [mode, setMode] = useState<'auto' | 'manual'>('auto');
+  const isManual = mode === 'manual';
   const [moreFiltersOpen, setMoreFiltersOpen] = useState(false);
   
   // Selection state
@@ -177,7 +162,6 @@ export function QuestionPicker({ manifest, onStartDrill, onCancel }: QuestionPic
     [manifest]
   );
   
-  const [reasoningSearch, setReasoningSearch] = useState('');
   const [featureSearch, setFeatureSearch] = useState('');
 
   const allReasoningTypes = useMemo(
@@ -250,12 +234,6 @@ export function QuestionPicker({ manifest, onStartDrill, onCancel }: QuestionPic
     () => getVisibleLRDrillOptions(allSections, filters.sections, contextualCounts.sections),
     [allSections, contextualCounts.sections, filters.sections],
   );
-  const addressNumbers = useMemo(() => {
-    if (filters.prepTests.length !== 1 || filters.sections.length !== 1) return [];
-    return Array.from(new Set(allQuestions
-      .filter((question) => question.pt === filters.prepTests[0] && question.section === filters.sections[0])
-      .map((question) => question.qnum))).sort((a, b) => a - b);
-  }, [allQuestions, filters.prepTests, filters.sections]);
   const specVocabulary = useMemo<SpecVocabulary>(
     () => ({
       prepTests: allPTs,
@@ -337,20 +315,8 @@ export function QuestionPicker({ manifest, onStartDrill, onCancel }: QuestionPic
     setCurrentPage(1); // Reset to first page
   };
   
-  // Remove filter chip
-  const removeFilter = <K extends keyof FilterState>(
-    key: K,
-    value: FilterState[K] extends (infer U)[] ? U : never
-  ) => {
-    setFilters(prev => ({
-      ...prev,
-      [key]: (prev[key] as unknown[]).filter(v => v !== value)
-    }));
-    setCurrentPage(1);
-  };
-
   const clearArrayFilter = (
-    key: 'prepTests' | 'sections' | 'questionTypes' | 'reasoningTypes' | 'questionFeatures' | 'difficulties',
+    key: 'prepTests' | 'sections' | 'questionNumbers' | 'questionTypes' | 'reasoningTypes' | 'questionFeatures' | 'difficulties',
   ) => {
     setFilters((prev) => ({ ...prev, [key]: [] }));
     setCurrentPage(1);
@@ -360,7 +326,6 @@ export function QuestionPicker({ manifest, onStartDrill, onCancel }: QuestionPic
     setFilters(createEmptyLRDrillFilters());
     setDiscoverySearch('');
     setSearchIssues([]);
-    setReasoningSearch('');
     setFeatureSearch('');
     setCurrentPage(1);
   };
@@ -378,13 +343,18 @@ export function QuestionPicker({ manifest, onStartDrill, onCancel }: QuestionPic
     });
   };
   
-  const availability = getLRDrillSetAvailability(selectedQids, filteredQuestions, setSize);
-  const canGenerate = !availability.exceedsSize && availability.missingCount === 0;
-  const generateHint = availability.exceedsSize
-    ? 'Increase the number of questions, or remove an added question.'
-    : availability.missingCount > 0
-    ? 'Choose fewer questions, or broaden your choices.'
-    : null;
+  const availability = getLRDrillSetAvailability(NO_PICKS, filteredQuestions, setSize);
+  const tooManyChosen = selectedQids.size > MAX_CHOSEN_QUESTIONS;
+  const canGenerate = availability.missingCount === 0;
+  const drillHint = isManual
+    ? selectedQids.size === 0
+      ? 'Add questions from the list.'
+      : tooManyChosen
+      ? `A drill holds up to ${MAX_CHOSEN_QUESTIONS} questions. Remove ${selectedQids.size - MAX_CHOSEN_QUESTIONS} to start.`
+      : null
+    : canGenerate
+    ? null
+    : 'Choose fewer questions, or broaden your choices.';
   
   const hasAnyFilter =
     filters.prepTests.length > 0 ||
@@ -396,16 +366,21 @@ export function QuestionPicker({ manifest, onStartDrill, onCancel }: QuestionPic
     discoverySearch.trim() !== '' ||
     filters.questionNumbers.length > 0;
 
-  // Everything that decides which questions a preview may contain. Search is
-  // discovery only and is deliberately absent.
-  const compositionKey = JSON.stringify({ filters, setSize, picks: Array.from(selectedQids) });
-  const previewedQids = previewSnapshot?.key === compositionKey ? previewSnapshot.qids : null;
-  const previewIsStale = previewSnapshot !== null && previewedQids === null;
+  // Everything that decides which questions a generated preview may contain.
+  // Search and hand-added questions belong to the other mode.
+  const autoKey = JSON.stringify({ filters, setSize });
+  const generatedQids = previewSnapshot?.key === autoKey ? previewSnapshot.qids : null;
+  const previewIsStale = !isManual && previewSnapshot !== null && generatedQids === null;
+  // Hand-picked questions are their own preview: the list is already exact.
+  const previewedQids = isManual
+    ? selectedQids.size > 0 && !tooManyChosen ? Array.from(selectedQids) : null
+    : generatedQids;
+  const launchKey = `${mode}:${isManual ? Array.from(selectedQids).join(',') : autoKey}`;
 
-  // Materialize exact picks plus the remaining places from the filtered pool.
+  // Draw the drill from the filtered pool.
   const handleGeneratePreview = () => {
     const sample = composeLRDrillSet(
-      selectedQids,
+      NO_PICKS,
       allQuestions,
       filteredQuestions,
       setSize,
@@ -414,18 +389,18 @@ export function QuestionPicker({ manifest, onStartDrill, onCancel }: QuestionPic
     if (!sample) {
       toast({
         title: "Adjust your drill",
-        description: generateHint ?? "Check your choices.",
+        description: drillHint ?? "Check your choices.",
         variant: "destructive",
       });
       return;
     }
     launchingRef.current = false;
     pendingPreviewFocusRef.current = true;
-    setPreviewSnapshot({ key: compositionKey, qids: sample.map((q) => q.qid) });
+    setPreviewSnapshot({ key: autoKey, qids: sample.map((q) => q.qid) });
   };
 
   useEffect(() => {
-    if (specificQuestionsOpen && pendingEditFocusRef.current) {
+    if (isManual && pendingEditFocusRef.current) {
       pendingEditFocusRef.current = false;
       questionSearchRef.current?.focus();
     }
@@ -433,13 +408,14 @@ export function QuestionPicker({ manifest, onStartDrill, onCancel }: QuestionPic
       pendingPreviewFocusRef.current = false;
       viewQuestionsRef.current?.focus();
     }
-  }, [previewedQids, specificQuestionsOpen]);
+  }, [previewedQids, isManual]);
 
-  // Convert the current preview into an editable selection (qids land in selectedQids)
+  // Hand the generated drill over to "I'll choose", where it can be edited.
   const handleEditPreview = () => {
-    if (!previewedQids || previewedQids.length === 0) return;
-    setSelectedQids(new Set(previewedQids));
-    setPreviewSnapshot(null);
+    if (!generatedQids || generatedQids.length === 0) return;
+    pendingEditFocusRef.current = true;
+    setSelectedQids(new Set(generatedQids));
+    setMode('manual');
   };
 
   // The displayed preview is the launch contract. A filter or selection change
@@ -448,8 +424,8 @@ export function QuestionPicker({ manifest, onStartDrill, onCancel }: QuestionPic
     if (launchingRef.current) return;
     const previewQuestions = previewedQids?.map((qid) => questionBank.getQuestion(qid)) ?? [];
     if (
-      !canGenerate ||
-      previewQuestions.length !== setSize ||
+      previewQuestions.length === 0 ||
+      previewQuestions.length !== (isManual ? selectedQids.size : setSize) ||
       previewQuestions.some((question) => !question) ||
       new Set(previewedQids).size !== previewQuestions.length
     ) {
@@ -469,9 +445,11 @@ export function QuestionPicker({ manifest, onStartDrill, onCancel }: QuestionPic
       pts,
       count: questionsToUse.length,
       selectedQids: questionsToUse.map(q => q.qid),
-      qfeatures: filters.questionFeatures.length > 0 ? [...filters.questionFeatures] : undefined,
-      reasoningTypes: filters.reasoningTypes.length > 0 ? [...filters.reasoningTypes] : undefined,
-      sections: filters.sections.length > 0 ? [...filters.sections] : undefined,
+      // In "I'll choose" these only narrow the list being browsed, so they say
+      // nothing true about the drill.
+      qfeatures: !isManual && filters.questionFeatures.length > 0 ? [...filters.questionFeatures] : undefined,
+      reasoningTypes: !isManual && filters.reasoningTypes.length > 0 ? [...filters.reasoningTypes] : undefined,
+      sections: !isManual && filters.sections.length > 0 ? [...filters.sections] : undefined,
       searchQuery: undefined,
       // No question-number metadata. `selectedQids` above already carries the
       // resolved set, so passing it would duplicate state the runner does not
@@ -491,11 +469,11 @@ export function QuestionPicker({ manifest, onStartDrill, onCancel }: QuestionPic
     onStartDrill(config);
   };
   
-  // A changed composition closes the inspect dialog; the stale preview itself
-  // is already inactive through `compositionKey`, and says so in the summary.
+  // A changed drill closes the inspect dialog and may be launched afresh.
   useEffect(() => {
+    launchingRef.current = false;
     setPreviewDialogOpen(false);
-  }, [compositionKey]);
+  }, [launchKey]);
 
   // Reset reveal toggle whenever a different drawer opens
   useEffect(() => {
@@ -511,9 +489,167 @@ export function QuestionPicker({ manifest, onStartDrill, onCancel }: QuestionPic
     });
   };
   
-  // Before preview, these are candidate-pool statistics, not a promised mix.
-  const selectedDifficultyLabels = DIFFICULTY_GROUPS.filter((group) => group.values.some((value) => filters.difficulties.includes(value))).map((group) => group.label);
+  const selectedDifficultyLabels = DIFFICULTY_GROUPS
+    .filter((group) => group.values.every((value) => filters.difficulties.includes(value)))
+    .map((group) => group.label);
   const hasPreview = !!previewedQids && previewedQids.length > 0;
+  const isOffered = <T,>(counts: ReadonlyMap<T, number>, chosen: readonly T[], value: T) =>
+    (counts.get(value) ?? 0) > 0 || chosen.includes(value);
+
+  const questionTypeField = (
+    <LrBuilderField
+      key="types"
+      label="Question type"
+      choices={filters.questionTypes}
+      active={filters.questionTypes.length > 0}
+      onClear={() => clearArrayFilter('questionTypes')}
+      panelClassName="lr-field-panel-types"
+    >
+      {CANONICAL_QTYPES.groups.map((group) => {
+        const types = group.types.filter((qtype) => isOffered(contextualCounts.questionTypes, filters.questionTypes, qtype));
+        if (types.length === 0) return null;
+        const groupLabel = QTYPE_GROUP_LABELS[group.name] ?? group.name;
+        return (
+          <div key={group.name} className="lr-option-group" role="group" aria-label={groupLabel}>
+            <p aria-hidden>{groupLabel}</p>
+            {types.map((qtype) => (
+              <LrBuilderOption key={qtype} id={`qtype-${qtype}`} label={qtype} checked={filters.questionTypes.includes(qtype)} onToggle={() => toggleFilter('questionTypes', qtype)} />
+            ))}
+          </div>
+        );
+      })}
+    </LrBuilderField>
+  );
+
+  const difficultyField = (
+    <LrBuilderField
+      key="difficulty"
+      label="Difficulty"
+      choices={selectedDifficultyLabels.length === DIFFICULTY_GROUPS.length ? [] : selectedDifficultyLabels}
+      active={filters.difficulties.length > 0}
+      onClear={() => clearArrayFilter('difficulties')}
+    >
+      {DIFFICULTY_GROUPS.filter((group) => group.values.some((value) => isOffered(contextualCounts.difficulties, filters.difficulties, value))).map((group) => {
+        const checked = group.values.every((value) => filters.difficulties.includes(value));
+        return (
+          <LrBuilderOption
+            key={group.label}
+            id={`difficulty-${group.label.toLowerCase()}`}
+            label={group.label}
+            checked={checked}
+            onToggle={() => {
+              setFilters((previous) => ({
+                ...previous,
+                difficulties: checked
+                  ? previous.difficulties.filter((value) => !group.values.includes(value))
+                  : [...new Set([...previous.difficulties, ...group.values])],
+              }));
+              setCurrentPage(1);
+            }}
+          />
+        );
+      })}
+    </LrBuilderField>
+  );
+
+  const prepTestField = (
+    <LrBuilderField
+      key="preptests"
+      label="PrepTest"
+      choices={filters.prepTests.map((pt) => `PT ${pt}`)}
+      active={filters.prepTests.length > 0}
+      onClear={() => clearArrayFilter('prepTests')}
+      panelClassName="lr-field-panel-numbers"
+    >
+      <div className="lr-option-numbers">
+        {visiblePTs.map((pt) => (
+          <button
+            key={pt}
+            id={`pt-${pt}`}
+            type="button"
+            role="checkbox"
+            aria-checked={filters.prepTests.includes(pt)}
+            aria-label={`PrepTest ${pt}`}
+            onClick={() => toggleFilter('prepTests', pt)}
+          >
+            {pt}
+          </button>
+        ))}
+      </div>
+    </LrBuilderField>
+  );
+
+  const sectionField = (
+    <LrBuilderField
+      key="sections"
+      label="Section"
+      choices={filters.sections.map((section) => `Section ${section}`)}
+      active={filters.sections.length > 0}
+      onClear={() => clearArrayFilter('sections')}
+    >
+      {visibleSections.map((section) => (
+        <LrBuilderOption key={section} id={`section-${section}`} label={`Section ${section}`} checked={filters.sections.includes(section)} onToggle={() => toggleFilter('sections', section)} />
+      ))}
+    </LrBuilderField>
+  );
+
+  const reasoningField = (
+    <LrBuilderField
+      key="reasoning"
+      label="Reasoning"
+      choices={filters.reasoningTypes.map(reasoningTypeLabel)}
+      active={filters.reasoningTypes.length > 0}
+      onClear={() => clearArrayFilter('reasoningTypes')}
+    >
+      {allReasoningTypes.filter((type) => isOffered(contextualCounts.reasoningTypes, filters.reasoningTypes, type)).map((type) => (
+        <LrBuilderOption key={type} id={`rt-${type}`} label={reasoningTypeLabel(type)} checked={filters.reasoningTypes.includes(type)} onToggle={() => toggleFilter('reasoningTypes', type)} />
+      ))}
+    </LrBuilderField>
+  );
+
+  const featureField = (
+    <LrBuilderField
+      key="features"
+      label="Question features"
+      choices={filters.questionFeatures}
+      active={filters.questionFeatures.length > 0}
+      onClear={() => clearArrayFilter('questionFeatures')}
+    >
+      <div className="lr-option-search">
+        <Search className="h-4 w-4" aria-hidden />
+        <Input placeholder="Type to find one" aria-label="Search question features" value={featureSearch} onChange={(event) => setFeatureSearch(event.target.value)} />
+      </div>
+      {featureFamilies.map((family) => {
+        const query = featureSearch.trim().toLowerCase();
+        const features = family.features.filter((feature) =>
+          isOffered(contextualCounts.questionFeatures, filters.questionFeatures, feature) &&
+          (!query || feature.toLowerCase().includes(query) || family.label.toLowerCase().includes(query)),
+        );
+        if (features.length === 0) return null;
+        return (
+          <div key={family.id} className="lr-option-group" role="group" aria-label={family.label}>
+            <p aria-hidden>{family.label}</p>
+            {features.map((feature) => (
+              <LrBuilderOption key={feature} id={`feat-${feature}`} label={feature} checked={filters.questionFeatures.includes(feature)} onToggle={() => toggleFilter('questionFeatures', feature)} />
+            ))}
+          </div>
+        );
+      })}
+    </LrBuilderField>
+  );
+
+  const mainFields = isManual
+    ? [questionTypeField, difficultyField, prepTestField, sectionField]
+    : [questionTypeField, difficultyField];
+  const moreFields = isManual
+    ? [reasoningField, featureField]
+    : [prepTestField, sectionField, reasoningField, featureField];
+  // A closed "More options" still has to admit that something in it is set.
+  const moreFieldsSet = [
+    ...(isManual ? [] : [filters.prepTests, filters.sections]),
+    filters.reasoningTypes,
+    filters.questionFeatures,
+  ].filter((values) => values.length > 0).length;
 
   return (
     <div className="lr-builder @container flex flex-col h-full">
@@ -522,315 +658,37 @@ export function QuestionPicker({ manifest, onStartDrill, onCancel }: QuestionPic
         <Button variant="ghost" onClick={onCancel} className="gap-2"><ArrowLeft className="h-4 w-4" aria-hidden /> Back to practice</Button>
       </header>
       <div className="lr-builder-layout">
-        <Card className="lr-builder-filters">
-          <div className="lr-builder-section-heading">
-            <h2>Choose your questions</h2>
-            {hasAnyFilter && <Button variant="ghost" size="sm" onClick={clearAllFilters}>Reset options</Button>}
+        <Card className="lr-builder-settings" data-mode={mode}>
+          <fieldset className="lr-mode">
+            <legend>Questions</legend>
+            <div className="lr-mode-options">
+              {([['auto', 'Pick for me'], ['manual', "I'll choose"]] as const).map(([value, label]) => (
+                <label key={value} data-checked={mode === value}>
+                  <input type="radio" name="lr-builder-mode" value={value} checked={mode === value} onChange={() => setMode(value)} />
+                  {label}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+
+          <div className="lr-fields">{mainFields}</div>
+
+          <div className="lr-more">
+            <button type="button" className="lr-builder-disclosure" aria-expanded={moreFiltersOpen} aria-controls="lr-more-filters" onClick={() => setMoreFiltersOpen((open) => !open)}>
+              More options{!moreFiltersOpen && moreFieldsSet > 0 ? ` (${moreFieldsSet} set)` : ''}<ChevronDown className="h-4 w-4" aria-hidden />
+            </button>
+            {hasAnyFilter && <Button type="button" variant="ghost" size="sm" onClick={clearAllFilters}>Reset</Button>}
           </div>
-          {/* Question types and difficulty sit open on the page. A popover
-              holding 18 types flipped upward on laptop screens and hid its own
-              title, and a closed trigger could not show which types were on. */}
-          <div className="lr-builder-field" role="group" aria-labelledby="lr-qtype-label">
-            <div className="lr-builder-field-head">
-              <h3 id="lr-qtype-label">Question type</h3>
-              <span className="lr-builder-field-status">
-                {filters.questionTypes.length === 0 ? 'Any type' : `${filters.questionTypes.length} selected`}
-              </span>
-              {filters.questionTypes.length > 0 && (
-                <Button type="button" variant="ghost" size="sm" className="lr-builder-field-clear" aria-label="Clear question types" onClick={() => clearArrayFilter('questionTypes')}>
-                  Clear
-                </Button>
-              )}
-            </div>
-            <div className="lr-builder-type-groups">
-              {CANONICAL_QTYPES.groups.map((group) => {
-                const visibleTypes = group.types.filter((qtype) =>
-                  (contextualCounts.questionTypes.get(qtype) ?? 0) > 0 || filters.questionTypes.includes(qtype),
-                );
-                if (visibleTypes.length === 0) return null;
-                const groupLabel = QTYPE_GROUP_LABELS[group.name] ?? group.name;
-                return (
-                  <div key={group.name} className="lr-builder-type-group" role="group" aria-label={groupLabel}>
-                    <p className="lr-builder-type-group-label" aria-hidden>{groupLabel}</p>
-                    <div className="lr-builder-chips">
-                      {visibleTypes.map((qtype) => {
-                        const selected = filters.questionTypes.includes(qtype);
-                        return (
-                          <button
-                            key={qtype}
-                            type="button"
-                            id={`qtype-${qtype}`}
-                            className="lr-builder-chip"
-                            aria-pressed={selected}
-                            onClick={() => toggleFilter('questionTypes', qtype)}
-                          >
-                            {selected && <Check className="h-3.5 w-3.5" aria-hidden />}
-                            {qtype}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
+          {moreFiltersOpen && <div id="lr-more-filters" className="lr-fields">{moreFields}</div>}
 
-          <div className="lr-builder-field" role="group" aria-labelledby="lr-difficulty-label">
-            <div className="lr-builder-field-head">
-              <h3 id="lr-difficulty-label">Difficulty</h3>
-              <span className="lr-builder-field-status">
-                {selectedDifficultyLabels.length === 0 || selectedDifficultyLabels.length === DIFFICULTY_GROUPS.length
-                  ? 'Any difficulty'
-                  : selectedDifficultyLabels.join(', ')}
-              </span>
-            </div>
-            <div className="lr-builder-chips">
-              {DIFFICULTY_GROUPS.filter((group) => group.values.some((value) => filters.difficulties.includes(value) || (contextualCounts.difficulties.get(value) ?? 0) > 0)).map((group) => {
-                const selected = group.values.every((value) => filters.difficulties.includes(value));
-                return (
-                  <button
-                    key={group.label}
-                    type="button"
-                    id={`difficulty-${group.label.toLowerCase()}`}
-                    className="lr-builder-chip"
-                    aria-pressed={selected}
-                    onClick={() => {
-                      setFilters((previous) => ({ ...previous, difficulties: selected ? previous.difficulties.filter((value) => !group.values.includes(value)) : [...new Set([...previous.difficulties, ...group.values])] }));
-                      setCurrentPage(1);
-                    }}
-                  >
-                    {selected && <Check className="h-3.5 w-3.5" aria-hidden />}
-                    {group.label}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-          <button type="button" className="lr-builder-disclosure" aria-expanded={moreFiltersOpen} aria-controls="lr-more-filters" onClick={() => setMoreFiltersOpen((open) => !open)}>
-            <span>More options</span><ChevronDown className="h-4 w-4" aria-hidden />
-          </button>
-          {moreFiltersOpen && <div id="lr-more-filters" className="lr-builder-primary-filters">
-            {/* Reasoning Type Filter */}
-            <Popover>
-              <PopoverTrigger asChild>
-                <Button variant="outline" className="h-11 w-full min-w-0 justify-between px-4 text-sm">
-                  Reasoning
-                  <ChevronDown className="ml-2 h-4 w-4" />
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent className="drill-observatory-launcher-panel lr-builder-panel w-80 flex flex-col z-[1000] bg-popover" align="start" collisionPadding={16}>
-                <div className="space-y-3">
-                  <FilterMenuHeader
-                    title="Reasoning"
-                    activeCount={filters.reasoningTypes.length}
-                    onClear={() => clearArrayFilter('reasoningTypes')}
-                  />
-                  <div className="relative">
-                    <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-                    <Input
-                      placeholder="Search reasoning…"
-                      aria-label="Search reasoning"
-                      value={reasoningSearch}
-                      onChange={(e) => setReasoningSearch(e.target.value)}
-                      className="pl-8 h-9"
-                    />
-                  </div>
-                  <div className="space-y-2 max-h-[340px] overflow-y-auto">
-                    {allReasoningTypes
-                      .filter((rt) => {
-                        const count = contextualCounts.reasoningTypes.get(rt) ?? 0;
-                        if (count === 0 && !filters.reasoningTypes.includes(rt)) return false;
-                        if (!reasoningSearch) return true;
-                        return reasoningTypeLabel(rt).toLowerCase().includes(reasoningSearch.toLowerCase());
-                      })
-                      .map((rt) => {
-                        return (
-                          <div key={rt} className="flex items-center space-x-2">
-                            <Checkbox
-                              id={`rt-${rt}`}
-                              checked={filters.reasoningTypes.includes(rt)}
-                              onCheckedChange={() => toggleFilter('reasoningTypes', rt)}
-                            />
-                            <label htmlFor={`rt-${rt}`} className="text-sm cursor-pointer flex-1">
-                              {reasoningTypeLabel(rt)}
-                            </label>
-                          </div>
-                        );
-                      })}
-                  </div>
-                </div>
-              </PopoverContent>
-            </Popover>
+          {filters.questionNumbers.length > 0 && (
+            <button type="button" className="lr-number-choice" onClick={() => clearArrayFilter('questionNumbers')} aria-label={`Clear question numbers ${filters.questionNumbers.join(', ')}`}>
+              Question {filters.questionNumbers.join(', ')}<X className="h-3.5 w-3.5" aria-hidden />
+            </button>
+          )}
 
-            {/* Question Features Filter (Item F — family-grouped accordion).
-                The declared feature tags are bucketed into named families and
-                any future bank-only tags fall back to Other. Each family is a
-                collapsed disclosure; the family header shows the count of
-                selected features in that family. Search filters across all
-                families simultaneously. */}
-            <Popover>
-              <PopoverTrigger asChild>
-                <Button variant="outline" className="h-11 w-full min-w-0 justify-between px-4 text-sm">
-                  Question features
-                  <ChevronDown className="ml-2 h-4 w-4" />
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent className="drill-observatory-launcher-panel lr-builder-panel w-96 flex flex-col z-[1000] bg-popover" align="start" collisionPadding={16}>
-                <div className="space-y-3">
-                  <FilterMenuHeader
-                    title="Question features"
-                    activeCount={filters.questionFeatures.length}
-                    onClear={() => clearArrayFilter('questionFeatures')}
-                  />
-                  <div className="relative">
-                    <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-                    <Input
-                      placeholder="Search features…"
-                      aria-label="Search question features"
-                      value={featureSearch}
-                      onChange={(e) => setFeatureSearch(e.target.value)}
-                      className="pl-8 h-9"
-                    />
-                  </div>
-                  <div className="space-y-3 max-h-[360px] overflow-y-auto pr-1">
-                    {featureFamilies.map((family) => {
-                      // Apply search + zero-count filtering family-locally
-                      const visibleFeatures = family.features.filter((f) => {
-                        const count = contextualCounts.questionFeatures.get(f) ?? 0;
-                        if (count === 0 && !filters.questionFeatures.includes(f)) return false;
-                        if (!featureSearch) return true;
-                        return (
-                          f.toLowerCase().includes(featureSearch.toLowerCase()) ||
-                          family.label.toLowerCase().includes(featureSearch.toLowerCase())
-                        );
-                      });
-                      if (visibleFeatures.length === 0) return null;
-                      const selectedCount = visibleFeatures.filter((f) =>
-                        filters.questionFeatures.includes(f),
-                      ).length;
-                      // Auto-expand if any feature in this family is selected
-                      // or the user has typed a search query.
-                      const defaultOpen = selectedCount > 0 || !!featureSearch;
-                      return (
-                        <details
-                          key={family.id}
-                          open={defaultOpen}
-                          className="group/family rounded-md border border-border bg-card/60"
-                        >
-                          <summary className="cursor-pointer list-none flex items-center justify-between gap-2 px-2.5 py-1.5 select-none">
-                            <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground group-hover/family:text-foreground transition-colors">
-                              {family.label}
-                            </span>
-                            <ChevronDown className="h-3.5 w-3.5 text-muted-foreground transition-transform group-open/family:rotate-180" />
-                          </summary>
-                          <div className="space-y-1.5 px-3 pt-1 pb-2">
-                            {visibleFeatures.map((f) => {
-                              return (
-                                <div key={f} className="flex items-center space-x-2">
-                                  <Checkbox
-                                    id={`feat-${f}`}
-                                    checked={filters.questionFeatures.includes(f)}
-                                    onCheckedChange={() => toggleFilter('questionFeatures', f)}
-                                  />
-                                  <label htmlFor={`feat-${f}`} className="text-sm cursor-pointer flex-1">
-                                    {f}
-                                  </label>
-                                </div>
-                              );
-                            })}
-                          </div>
-                        </details>
-                      );
-                    })}
-                  </div>
-                </div>
-              </PopoverContent>
-            </Popover>
-
-          </div>}
-          {/* Additional choices remain removable without duplicating primary controls. */}
-          {(filters.prepTests.length > 0 || filters.reasoningTypes.length > 0 || filters.questionFeatures.length > 0 || filters.sections.length > 0 || filters.questionNumbers.length > 0) && (
-            <div className="flex flex-wrap gap-2 border-t border-border/60 px-5 py-4">
-              {filters.prepTests.map(pt => (
-                <Badge key={`pt-${pt}`} variant="secondary" className="gap-1">
-                  PT{pt}
-                  <X className="h-3 w-3 cursor-pointer" onClick={() => removeFilter('prepTests', pt)} />
-                </Badge>
-              ))}
-              {filters.reasoningTypes.map(rt => (
-                <Badge key={`rt-${rt}`} variant="secondary" className="gap-1">
-                  {reasoningTypeLabel(rt)}
-                  <X className="h-3 w-3 cursor-pointer" onClick={() => removeFilter('reasoningTypes', rt)} />
-                </Badge>
-              ))}
-              {filters.questionFeatures.map(f => (
-                <Badge key={`feat-${f}`} variant="secondary" className="gap-1">
-                  {f}
-                  <X className="h-3 w-3 cursor-pointer" onClick={() => removeFilter('questionFeatures', f)} />
-                </Badge>
-              ))}
-              {filters.sections.map(s => (
-                <Badge key={`section-${s}`} variant="secondary" className="gap-1">
-                  Section {s}
-                  <X className="h-3 w-3 cursor-pointer" onClick={() => removeFilter('sections', s)} />
-                </Badge>
-              ))}
-              {filters.questionNumbers.map((qnum) => (
-                <Badge key={`qnum-${qnum}`} variant="secondary" className="gap-1">
-                  Q{qnum}
-                  <X
-                    className="h-3 w-3 cursor-pointer"
-                    onClick={() => {
-                      setFilters((prev) => ({
-                        ...prev,
-                        questionNumbers: prev.questionNumbers.filter((n) => n !== qnum),
-                      }));
-                      setCurrentPage(1);
-                    }}
-                  />
-                </Badge>
-              ))}
-
-            </div>
-          )}        </Card>
-        <aside className="lr-builder-summary" data-testid="summary-rail" aria-label="Your drill">
-          <Card className="lr-builder-summary-card">
-            <h2>Your drill{hasPreview ? ' is ready' : ''}</h2>
-            <div className="lr-builder-count">
-              <label htmlFor="drill-set-size">Questions</label>
-              <Select value={setSize.toString()} onValueChange={(value) => setSetSize(Number(value))}>
-                <SelectTrigger id="drill-set-size" className="w-24" aria-label="Number of questions"><SelectValue /></SelectTrigger>
-                <SelectContent className="drill-observatory-launcher-panel lr-builder-panel">
-                  {setSizeOptions.map((number) => <SelectItem key={number} value={String(number)}>{number}</SelectItem>)}
-                </SelectContent>
-              </Select>
-            </div>
-            {selectedQids.size > 0 && <Button variant="ghost" size="sm" onClick={clearSelection}>Clear added questions</Button>}
-            {previewIsStale && <p className="lr-builder-note" role="status">Your choices changed. Preview your drill again before starting.</p>}
-            {hasPreview ? (
-              <div className="lr-builder-actions">
-                <Button onClick={handleLaunch} className="w-full">Start drill</Button>
-                <Button ref={viewQuestionsRef} type="button" variant="outline" className="w-full" onClick={() => setPreviewDialogOpen(true)}>View questions</Button>
-                <div className="lr-builder-secondary-actions">
-                  <Button variant="ghost" onClick={handleGeneratePreview}>Choose again</Button>
-                  <Button variant="ghost" onClick={() => { setSaveDialogName(''); setSaveDialogOpen(true); }}><Bookmark className="h-4 w-4" aria-hidden /> Save set</Button>
-                </div>
-                <Button variant="ghost" onClick={() => { pendingEditFocusRef.current = true; handleEditPreview(); setSpecificQuestionsOpen(true); }}>Edit questions</Button>
-              </div>
-            ) : <Button onClick={handleGeneratePreview} disabled={!canGenerate} className="w-full">Preview drill</Button>}
-            {generateHint && <p className="lr-builder-note" role="status">{generateHint}</p>}
-          </Card>
-        </aside>
-        <section className="lr-builder-specific">
-          <button type="button" className="lr-builder-disclosure" aria-expanded={specificQuestionsOpen} aria-controls="lr-specific-questions" onClick={() => setSpecificQuestionsOpen((open) => !open)}>
-            <span>Add specific questions</span><ChevronDown className="h-4 w-4" aria-hidden />
-          </button>
-          {specificQuestionsOpen && <div id="lr-specific-questions" className="lr-builder-specific-content">
-            <div className="space-y-3">
-              <div className="flex items-center justify-between gap-3">
-                <h2 className="text-sm font-semibold text-foreground">Find questions</h2>
-              </div>
+          {isManual && (
+            <div className="lr-browse">
               <div className="relative">
                 <Search className="pointer-events-none absolute left-4 top-3.5 h-4 w-4 text-white/65" aria-hidden />
                 <Input
@@ -880,142 +738,6 @@ export function QuestionPicker({ manifest, onStartDrill, onCancel }: QuestionPic
                   <p>Nothing was added. Check the PrepTest, section and question numbers.</p>
                 </div>
               )}
-            </div>
-
-            <div className="space-y-2 border-t border-border/50 pt-4">
-              <p className="text-xs text-muted-foreground">Search by words or choose a PrepTest and section, then add a question.</p>
-              <div className="grid min-w-0 gap-2 sm:grid-cols-3">
-            {/* PrepTest Filter */}
-            <Popover>
-              <PopoverTrigger asChild>
-                <Button variant="outline" aria-label={`PrepTest selector, ${filters.prepTests.length ? filters.prepTests.join(', ') : 'any'}`} className="h-11 w-full min-w-0 justify-between px-4 text-sm">
-                  {filters.prepTests.length === 1 ? `PT ${filters.prepTests[0]}` : 'PrepTests'}
-                  <ChevronDown className="ml-2 h-4 w-4" />
-                </Button>
-              </PopoverTrigger>
-              {/* A chip grid, not a checkbox column. Sixty PTs in a 400px-tall
-                  scrolling list showed about ten at a time, so picking a spread
-                  meant scrolling and hunting. Five across fits the whole bank
-                  in one glance. */}
-              <PopoverContent className="drill-observatory-launcher-panel lr-builder-panel w-[344px]" align="start" collisionPadding={16}>
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between gap-2 pb-1">
-                    <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                      PrepTests
-                    </span>
-                    {/* One action, not All + Clear. An empty selection already
-                        means every PT, so "All" and "Clear" would do the same
-                        thing under different names. */}
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className="h-7 px-2 text-xs"
-                      disabled={filters.prepTests.length === 0}
-                      onClick={() => clearArrayFilter('prepTests')}
-                    >
-                      Any PT
-                    </Button>
-                  </div>
-                  <div className="grid grid-cols-5 gap-1.5 max-h-[320px] overflow-y-auto pr-1">
-                    {visiblePTs.map(pt => {
-                      const active = filters.prepTests.includes(pt);
-                      const count = contextualCounts.prepTests.get(pt) ?? 0;
-                      return (
-                        <button
-                          key={pt}
-                          id={`pt-${pt}`}
-                          type="button"
-                          role="checkbox"
-                          aria-checked={active}
-                          aria-label={`PrepTest ${pt}`}
-                          title={`PrepTest ${pt}`}
-                          onClick={() => toggleFilter('prepTests', pt)}
-                          className={cn(
-                            'h-9 rounded-md border text-xs tabular-nums transition-colors',
-                            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                            active
-                              ? 'border-primary bg-primary text-primary-foreground font-semibold'
-                              : count === 0
-                              ? 'border-border/40 text-muted-foreground/40'
-                              : 'border-border text-foreground hover:bg-accent',
-                          )}
-                        >
-                          {pt}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              </PopoverContent>
-            </Popover>
-
-            {/* Section Filter (moved earlier per Item D) */}
-            <Popover>
-              <PopoverTrigger asChild>
-                <Button variant="outline" aria-label={`Section selector, ${filters.sections.length ? filters.sections.join(', ') : 'any'}`} className="h-11 w-full min-w-0 justify-between px-4 text-sm">
-                  {filters.sections.length === 1 ? `Section ${filters.sections[0]}` : 'Sections'}
-                  <ChevronDown className="ml-2 h-4 w-4" />
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent className="drill-observatory-launcher-panel lr-builder-panel w-56" align="start" collisionPadding={16}>
-                <div className="space-y-2">
-                  <FilterMenuHeader
-                    title="Sections"
-                    activeCount={filters.sections.length}
-                    onClear={() => clearArrayFilter('sections')}
-                  />
-                  {visibleSections.map((s) => (
-                    <div key={s} className="flex items-center space-x-2">
-                      <Checkbox
-                        id={`section-${s}`}
-                        checked={filters.sections.includes(s)}
-                        onCheckedChange={() => toggleFilter('sections', s)}
-                      />
-                      <label htmlFor={`section-${s}`} className="text-sm cursor-pointer flex-1">
-                        Section {s}
-                      </label>
-                    </div>
-                  ))}
-                </div>
-              </PopoverContent>
-            </Popover>
-
-            <Select
-              value=""
-              disabled={addressNumbers.length === 0}
-              onValueChange={(value) => {
-                const question = questionByAddress.get(`${filters.prepTests[0]}.${filters.sections[0]}.${value}`);
-                if (question) setSelectedQids((previous) => new Set([...previous, question.qid]));
-              }}
-            >
-              <SelectTrigger className="h-11 w-full text-sm" aria-label="Question number">
-                <SelectValue placeholder="Question number" />
-              </SelectTrigger>
-              <SelectContent className="drill-observatory-launcher-panel lr-builder-panel">
-                {addressNumbers.map((number) => (
-                  <SelectItem key={number} value={String(number)}>Question {number}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-
-              </div>
-              {selectedQids.size > 0 && (
-                <div className="flex flex-wrap items-center gap-2 pt-1" aria-label="Questions added to the set">
-                  {Array.from(selectedQids).map((qid) => {
-                    const question = questionBank.getQuestion(qid);
-                    if (!question) return null;
-                    return (
-                      <button key={qid} type="button" className="inline-flex h-8 items-center gap-1 rounded-md border border-border px-2 text-xs hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground" onClick={() => toggleQuestion(qid)} aria-label={`Remove PT${question.pt} section ${question.section} question ${question.qnum}`}>
-                        PT {question.pt} · Section {question.section} · Question {question.qnum}<X className="h-3 w-3" aria-hidden />
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-
-
-      <h2 className="mb-3">Questions</h2>
 
       {/* Results Table */}
       <Card className="flex-1 overflow-hidden flex flex-col mb-0">
@@ -1026,7 +748,8 @@ export function QuestionPicker({ manifest, onStartDrill, onCancel }: QuestionPic
               the outer one reported no overflow while the inner one scrolled. */}
           <Table
             wrapperRef={tableScrollerRef}
-            wrapperClassName="flex-1"
+            wrapperClassName="lr-results-wrap flex-1"
+            className="lr-results-table"
             style={{ tableLayout: 'fixed', minWidth: TABLE_MIN_WIDTH }}
           >
             {/* Only the stem flexes; everything else is pinned so the table has
@@ -1047,7 +770,9 @@ export function QuestionPicker({ manifest, onStartDrill, onCancel }: QuestionPic
                 <TableHead>
                   <Checkbox
                     aria-label="Select all questions on this page"
-                    checked={paginatedQuestions.length > 0 && paginatedQuestions.every(q => selectedQids.has(q.qid))}
+                    checked={paginatedQuestions.length > 0 && paginatedQuestions.every(q => selectedQids.has(q.qid))
+                      ? true
+                      : paginatedQuestions.some(q => selectedQids.has(q.qid)) ? 'indeterminate' : false}
                     onCheckedChange={(checked) => {
                       if (checked) {
                         setSelectedQids(prev => {
@@ -1070,7 +795,7 @@ export function QuestionPicker({ manifest, onStartDrill, onCancel }: QuestionPic
                     16px padding (not the cell's 32) keeps the pair to 128px. */}
                 <TableHead className="px-2">Section</TableHead>
                 <TableHead className="px-2">Q#</TableHead>
-                <TableHead>Question</TableHead>
+                <TableHead scope="col">Question</TableHead>
                 <TableHead>Type</TableHead>
                 <TableHead
                   
@@ -1108,12 +833,14 @@ export function QuestionPicker({ manifest, onStartDrill, onCancel }: QuestionPic
                     <TableCell className="py-0 font-medium tabular-nums">{q.pt}</TableCell>
                     <TableCell className="px-2 py-0 tabular-nums">{q.section}</TableCell>
                     <TableCell className="px-2 py-0 tabular-nums">{q.qnum}</TableCell>
-                    <TableCell className="py-0 text-sm">
+                    <TableCell className="lr-stem-cell py-0 text-sm">
+                      <span className="lr-row-reference">PT {q.pt} &middot; S{q.section} &middot; Q{q.qnum}</span>
                       {/* The column is the clamp now; a fixed max-width here
                           would stop the stem growing with the table. */}
                       <button type="button" className="line-clamp-2 w-full text-left leading-snug" title={q.questionStem} aria-label={`Preview PT ${q.pt} section ${q.section} question ${q.qnum}`} onClick={(event) => { event.stopPropagation(); setDrawerQid(q.qid); }}>
                         {q.questionStem}
                       </button>
+                      <span className="lr-row-meta">{q.qtype} &middot; {difficultyLabel(q.difficulty)}</span>
                     </TableCell>
                     <TableCell className="py-0">
                       <Badge
@@ -1167,9 +894,68 @@ export function QuestionPicker({ manifest, onStartDrill, onCancel }: QuestionPic
           </div>
         )}
       </Card>
-          </div>}
-        </section>
+            </div>
+          )}
+        </Card>
+
+        <aside className="lr-builder-summary" data-testid="summary-rail" aria-label="Your drill">
+          <Card className="lr-builder-summary-card">
+            <h2>Your drill{hasPreview && !isManual ? ' is ready' : ''}</h2>
+            {isManual ? (
+              selectedQids.size > 0 && (
+                <div className="lr-chosen">
+                  <div className="lr-builder-count">
+                    <span>{selectedQids.size} {selectedQids.size === 1 ? 'question' : 'questions'}</span>
+                    <Button variant="ghost" size="sm" onClick={clearSelection}>Remove all</Button>
+                  </div>
+                  <ul aria-label="Questions in your drill">
+                    {Array.from(selectedQids).map((qid) => {
+                      const question = questionBank.getQuestion(qid);
+                      if (!question) return null;
+                      return (
+                        <li key={qid}>
+                          <span>PT {question.pt} · S{question.section} · Q{question.qnum}</span>
+                          <button type="button" onClick={() => toggleQuestion(qid)} aria-label={`Remove PT${question.pt} section ${question.section} question ${question.qnum}`}><X className="h-3.5 w-3.5" aria-hidden /></button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              )
+            ) : (
+              <div className="lr-builder-count">
+                <label htmlFor="drill-set-size">Questions</label>
+                <Select value={setSize.toString()} onValueChange={(value) => setSetSize(Number(value))}>
+                  <SelectTrigger id="drill-set-size" className="w-24" aria-label="Number of questions"><SelectValue /></SelectTrigger>
+                  <SelectContent className="drill-observatory-launcher-panel lr-builder-panel">
+                    {setSizeOptions.map((number) => <SelectItem key={number} value={String(number)}>{number}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
+            {previewIsStale && <p className="lr-builder-note" role="status">Your choices changed. Preview your drill again before starting.</p>}
+            <div className="lr-builder-actions">
+              {hasPreview ? (
+                <>
+                  <Button onClick={handleLaunch} className="w-full">Start drill</Button>
+                  <Button ref={viewQuestionsRef} type="button" variant="outline" className="w-full" onClick={() => setPreviewDialogOpen(true)}>View questions</Button>
+                  <div className="lr-builder-secondary-actions">
+                    {!isManual && <Button variant="ghost" onClick={handleGeneratePreview}>Choose again</Button>}
+                    <Button variant="ghost" onClick={() => { setSaveDialogName(''); setSaveDialogOpen(true); }}><Bookmark className="h-4 w-4" aria-hidden /> Save set</Button>
+                  </div>
+                  {!isManual && <Button variant="ghost" onClick={handleEditPreview}>Edit questions</Button>}
+                </>
+              ) : isManual ? (
+                <Button disabled className="w-full">Start drill</Button>
+              ) : (
+                <Button onClick={handleGeneratePreview} disabled={!canGenerate} className="w-full">Preview drill</Button>
+              )}
+            </div>
+            {drillHint && <p className="lr-builder-note" role="status">{drillHint}</p>}
+          </Card>
+        </aside>
       </div>
+
       {/* Question Preview Drawer */}
       <Sheet open={!!drawerQid} onOpenChange={(open) => !open && setDrawerQid(null)}>
         <SheetContent side="right" className="drill-observatory-launcher-panel lr-builder-panel w-full sm:max-w-[480px] overflow-y-auto">
@@ -1339,7 +1125,7 @@ export function QuestionPicker({ manifest, onStartDrill, onCancel }: QuestionPic
                   try {
                     await saveSetMut.mutateAsync({
                       name,
-                      filter_state: encodeLRFilterState(filters),
+                      filter_state: encodeLRFilterState(isManual ? createEmptyLRDrillFilters() : filters),
                       question_ids: ids,
                     });
                     toast({ title: 'Set saved', description: `${name} is now in My Sets.` });
@@ -1373,7 +1159,7 @@ export function QuestionPicker({ manifest, onStartDrill, onCancel }: QuestionPic
                 try {
                   await saveSetMut.mutateAsync({
                     name,
-                    filter_state: encodeLRFilterState(filters),
+                    filter_state: encodeLRFilterState(isManual ? createEmptyLRDrillFilters() : filters),
                     question_ids: ids,
                   });
                   toast({ title: 'Set saved', description: `${name} is now in My Sets.` });
