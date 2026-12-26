@@ -237,3 +237,19 @@
 @media(min-width:901px) and (max-width:970px) {
   [data-teacher693] .s-mast nav [data-id=whiteboard] { display:none }
 }
+
+.classroom-root .classroom-teacher-dock.home-desk.home-obs{display:contents;--obs-serif:var(--serif693)}
+[data-teacher693] .classroom-teacher-dock .teacher-quick-dock{position:fixed;left:50%;transform:translateX(-50%);z-index:39}
+[data-teacher693] .classroom-teacher-dock .teacher-dock-panel{z-index:40}
+[data-teacher693].classroom-root:not(.classroom-root-home) .classroom-stage>.classroom-column{padding-bottom:105px!important}
+@media(max-width:850px){
+ [data-teacher693].classroom-root-drill .classroom-teacher-dock .teacher-quick-dock[data-expanded=false]{left:auto;right:12px;transform:none}
+}
+[data-teacher693].classroom-root-messages .classroom-teacher-dock .teacher-quick-dock[data-expanded=false],
+[data-teacher693].classroom-root-workspace .classroom-teacher-dock .teacher-quick-dock[data-expanded=false]{
+  left:auto;right:12px;transform:none;bottom:96px
+}
+@media(max-width:767px){
+ [data-teacher693].classroom-root-workspace .classroom-teacher-dock .teacher-quick-dock{bottom:calc(78px + env(safe-area-inset-bottom))}
+ [data-teacher693].classroom-root-workspace .classroom-teacher-dock .teacher-dock-panel{bottom:calc(145px + env(safe-area-inset-bottom))}
+}

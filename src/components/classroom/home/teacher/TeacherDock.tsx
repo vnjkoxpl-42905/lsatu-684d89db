@@ -30,6 +30,9 @@ const QUICK_ACTIONS = [
 
 /** Teacher Home shortcuts and their data-backed panels. */
 export function TeacherDock({
+  initiallyExpanded = false,
+  onPanel,
+  rosterError,
   students,
   rosterReady,
   unread,
@@ -38,6 +41,9 @@ export function TeacherDock({
   actorId,
   onOpen,
 }: {
+  initiallyExpanded?: boolean;
+  onPanel?: (panel: PanelKey | null) => void;
+  rosterError?: boolean;
   students: TeacherStudentRow[];
   rosterReady: boolean;
   unread: TeacherThreadRow[];
@@ -46,7 +52,7 @@ export function TeacherDock({
   actorId?: string;
   onOpen: (route: string) => void;
 }) {
-  const [view, setView] = React.useState<DockView>(null);
+  const [view, setView] = React.useState<DockView>(initiallyExpanded ? "quick" : null);
   const [query, setQuery] = React.useState("");
   const [assignOpen, setAssignOpen] = React.useState(false);
   const [assignStudentId, setAssignStudentId] = React.useState("");
@@ -60,6 +66,10 @@ export function TeacherDock({
   const unreadCountId = `${panelId}-unread`;
   const expanded = view === "quick";
   const open = expanded ? null : view;
+  React.useEffect(() => { onPanel?.(open); }, [open, onPanel]);
+  React.useEffect(() => {
+    if (initiallyExpanded) launcherRef.current?.focus({preventScroll:true});
+  }, [initiallyExpanded]);
 
   const close = React.useCallback((restoreFocus = true) => {
     setView(null);
@@ -122,7 +132,7 @@ export function TeacherDock({
   const results = (
     <ul className="obs-plist" aria-label="Matching students">
       {!rosterReady ? (
-        <li className="obs-ptext">Students are still loading.</li>
+        <li className="obs-ptext">{rosterError ? "Could not load students." : "Students are still loading."}</li>
       ) : !query.trim() ? null : matches.length ? (
         matches.map((s) => (
           <li key={s.id}>
@@ -181,7 +191,7 @@ export function TeacherDock({
               </li>
             ))
           ) : (
-            <li className="obs-ptext">No unread conversations.</li>
+            <li className="obs-ptext">{unreadTotal === null ? "Open the inbox to check messages." : "No unread conversations."}</li>
           )}
         </ul>
         <button className="obs-plink" onClick={() => go("/inbox")}>
@@ -242,7 +252,7 @@ export function TeacherDock({
             </li>
           ))}
           {!students.length ? (
-            <li className="obs-ptext">{rosterReady ? "No students yet." : "Students are still loading."}</li>
+            <li className="obs-ptext">{rosterReady ? "No students yet." : rosterError ? "Could not load students." : "Students are still loading."}</li>
           ) : null}
         </ul>
         <button className="obs-plink" onClick={() => go("/teacher/students")}>

@@ -215,6 +215,7 @@ export function readRcDraftAnswers(value: unknown): RcDraftAnswer[] {
 }
 
 export interface RcDrillConfig {
+  smartDrill?: boolean;
   training?: RcTrainingModes;
   /** Assignment-link provenance without claiming a separately tracked assignment session. */
   assignmentOrigin?: boolean;

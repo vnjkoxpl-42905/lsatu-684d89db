@@ -47,6 +47,23 @@ function regionState(query: {
   return "loading";
 }
 
+export function useTeacherRosterQuery(actorId: string | undefined, isAdmin: boolean) {
+  return useQuery<RosterInput[]>({
+    queryKey: teacherRosterQueryKey(actorId),
+    enabled: !!actorId && isAdmin,
+    staleTime: 5 * 60_000,
+    queryFn: async () => {
+      // The same Edge Function the Student Hub reads; it enforces admin itself.
+      const { data, error } = await supabase.functions.invoke(
+        "admin-manage-users",
+        { method: "GET" },
+      );
+      if (error) throw error;
+      return (data ?? []) as RosterInput[];
+    },
+  });
+}
+
 export function useTeacherHome(): {
   model: TeacherHomeModel;
   additionalTasks: ReturnType<typeof useTeacherTranscriptAssignments>;
@@ -64,20 +81,7 @@ export function useTeacherHome(): {
   const { displayName } = useClassroomLayout();
   const inbox = useInbox();
 
-  const rosterQuery = useQuery<RosterInput[]>({
-    queryKey: teacherRosterQueryKey(actorId),
-    enabled: !!actorId && isAdmin,
-    staleTime: 5 * 60_000,
-    queryFn: async () => {
-      // The same Edge Function the Student Hub reads; it enforces admin itself.
-      const { data, error } = await supabase.functions.invoke(
-        "admin-manage-users",
-        { method: "GET" },
-      );
-      if (error) throw error;
-      return (data ?? []) as RosterInput[];
-    },
-  });
+  const rosterQuery = useTeacherRosterQuery(actorId, isAdmin);
 
   const sessionsQuery = useQuery<SessionInput[]>({
     queryKey: teacherSessionsQueryKey(actorId),

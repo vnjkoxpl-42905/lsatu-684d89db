@@ -7,6 +7,7 @@
  * mocked at the module edge: auth, class id, the Supabase client (attempt
  * inserts are counted), the authored explanation query, and rrweb.
  */
+import { TooltipProvider as DrillTooltipProvider } from '@/components/ui/tooltip';
 import * as React from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
@@ -331,7 +332,7 @@ function renderDrill(spec: DrillRunSpec, search = '') {
   return render(
     <MemoryRouter initialEntries={[`/drill${search}`]}>
       <DrillRunSpecProvider spec={spec}>
-        <Drill />
+        <DrillTooltipProvider><Drill /></DrillTooltipProvider>
         <LocationProbe />
       </DrillRunSpecProvider>
     </MemoryRouter>,
@@ -643,6 +644,30 @@ describe('Drill review controls — filter drill (fixed + commit)', () => {
 });
 
 describe('Drill review controls — Smart Drill (adaptive)', () => {
+  it.each([['A', '-10'], ['B', '+10']])('scores committed choice %s once, even after changing the pick', async (choice, delta) => {
+    const total = (50 + Number(delta)) + '/100';
+    renderDrill(adaptiveSpec);
+    await waitForQuestion(18);
+    fireEvent.click(choiceButton(choice));
+    expect(screen.getByText('50/100')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+    expect(await screen.findByText(total)).toBeInTheDocument();
+    expect(await screen.findByText(delta)).toBeInTheDocument();
+    fireEvent.click(choiceButton('C'));
+    expect(screen.getByText(total)).toBeInTheDocument();
+    expect(insertCalls.attempts).toHaveLength(1);
+  });
+
+  it.each([['A', '40/100'], ['B', '60/100']])('scores %s on the classic Smart Drill layout', async (choice, total) => {
+    renderDrill(adaptiveSpec, '?layout=classic');
+    await waitForQuestion(18);
+    fireEvent.click(screen.getByText('Choice ' + choice + ' of 18'));
+    expect(screen.getByText('50/100')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Check Answer' }));
+    expect(await screen.findByText(total)).toBeInTheDocument();
+    expect(insertCalls.attempts).toHaveLength(1);
+  });
+
   it('logs a wrong adaptive answer in the Wrong Answer Journal', async () => {
     renderDrill(adaptiveSpec);
     await waitForQuestion(18);

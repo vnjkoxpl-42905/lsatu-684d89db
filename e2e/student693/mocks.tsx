@@ -10,6 +10,8 @@ export const authStub={getUser:async()=>({data:{user}}),getSession:async()=>({da
 const classroom={display_name:name,test_date:null}
 const dbKey='sample.notes.'+id
 const pages=()=>JSON.parse(localStorage.getItem(dbKey)??'[]')
+// Sample RC sessions and answers live only in this preview tab.
+const sampleReadingRows:Record<string,any[]> = {rc_drill_sessions:[], rc_attempts:[]}
 const table=(tableName:string)=>{
   let row:any,op='',start=0,end=Infinity
   const filters:Record<string,unknown>={}
@@ -19,6 +21,22 @@ const table=(tableName:string)=>{
       if(params.has('partial'))return {data:row,error:null}
       sessionStorage.setItem('sample.attempts', String(Number(sessionStorage.getItem('sample.attempts'))+1))
       return {error:new Error('Delivery disabled in this preview'),data:null}
+    }
+    if(Object.hasOwn(sampleReadingRows,tableName)){
+      const all=sampleReadingRows[tableName]
+      if(op==='insert'){
+        if(row.user_id!==id)return {data:null,error:new Error('Wrong owner')}
+        const now=new Date().toISOString()
+        all.push({status:'in_progress',started_at:now,attempted_at:now,...row})
+        filters.id=row.id
+      }
+      // The clock writer compares its previous JSON config before updating the row.
+      const rows=all.filter(x=>x.user_id===id&&Object.entries(filters).every(([key,value])=>{
+        if(key!=='config')return x[key]===value
+        return JSON.stringify(x.config)===(typeof value==='string'?value:JSON.stringify(value))
+      }))
+      if(op==='update')for(const entry of rows)Object.assign(entry,row)
+      return {data:structuredClone(single?rows[0]??null:rows.slice(start,end+1)),error:null,count:rows.length}
     }
     if(tableName!=='journal_pages')return {data:single?row??null:[],error:null,count:0}
     const all=pages()
@@ -43,7 +61,11 @@ const table=(tableName:string)=>{
   }})
   return q
 }
-export const supabase={storage:{from:()=>({upload:async()=>({error:new Error("Sample upload failed")})})},auth:authStub,from:table,rpc:async()=>({data:[],error:null}),channel:()=>table('mock'),removeChannel:()=>{},functions:{invoke:async()=>({data:null,error:new Error('Disabled in local preview')})}}
+export const supabase={storage:{from:()=>({upload:async()=>({error:new Error("Sample upload failed")})})},auth:authStub,from:table,rpc:async()=>({data:[],error:null}),channel:()=>table('mock'),removeChannel:()=>{},functions:{invoke:async(name:string,opts?:{method?:string,body?:{action?:string}})=>{
+  if(fixture==='staff' && name==='admin-manage-users' && opts?.method==='GET')return {data:useHubStudents().rows,error:null}
+  if(fixture==='staff' && name==='teacher-post-session-sync' && opts?.body?.action==='agenda')return {data:{ok:true,events:[]},error:null}
+  return {data:null,error:new Error('Disabled in local preview')}
+}}}
 export const useUserPermissions=()=>({loading:false,resolved:fixture!=='unresolved',resolvedFor:fixture==='stale'?'old-id':id,is_admin:fixture==="staff"||fixture==="stale",has_classroom_access:fixture!=="practice",has_drill_access:true,has_chat_access:fixture!=="restricted"&&fixture!=="practice",has_analytics_access:true,has_activity_access:true,has_schedule_access:true,has_practice_access:true,has_journal_access:fixture!=="restricted",has_flagged_access:true})
 export const useReadingCenterAccess=()=>({allowed:true,isPending:false})
 export const useUnreadMessageCount=()=>1
@@ -69,7 +91,7 @@ const today=new Date().toISOString()
 export const thread={id:'thread',subject:null,created_at:today,last_message_at:today,last_message:{body:'Can we move Friday to 5?',created_at:today,sender_id:'tutor'},participants:[person,{id:'a',user_id:user.id,is_admin:fixture==='staff',display_name:name}],unread:true}
 const messages=['Try asking which statement the other sentences support.','I narrowed it down to two close answers.','I picked six questions where the conclusion comes first. Which one was hardest to spot?'].map((body,i)=>({id:'sample-'+i,conversation_id:'thread',body,sender_id:i===1?user.id:'tutor',attachments:[],created_at:today}))
 export const useConversationMessages=()=>({messages,refresh:noop,deleteMessage:noop,loading:false})
-export const useInbox=()=>({conversations:[thread],refresh:noop,loading:false,unreadCount:1})
+export const useInbox=()=>({loaded:true,conversations:[thread],refresh:noop,loading:false,unreadCount:1})
 export const acknowledgeConversationMessages=noop
 export const useTypingIndicator=()=>({otherTyping:false,sendTyping:noop,stopTyping:noop})
 export const useNotifications=()=>({notifications:[],loading:false,unreadCount:0,markAllRead:noop,markSignupNotificationsRead:noop})

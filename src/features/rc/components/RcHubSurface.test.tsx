@@ -1122,6 +1122,14 @@ describe('RcHubSurface autostart', () => {
     await screen.findByText(/A selected passage now has recorded exposure/);
     expect(createSession).not.toHaveBeenCalled();
   });
+  it('carries the Smart Drill marker and per-question confirmation into the session', async () => {
+    mount('/classroom/drill?section=rc&count=1&start=1&smart=1&reveal=per_question');
+    await waitFor(() => expect(createSession).toHaveBeenCalledTimes(1));
+    expect(createSession.mock.calls[0][0]).toMatchObject({
+      smartDrill: true, source: 'adaptive', reveal: 'per_question',
+    });
+  });
+
   it('REPLACES the launcher URL when a link starts the drill itself', async () => {
     mount('/classroom/drill?section=rc&stage=type-drill&count=1&timing=untimed&reveal=per_passage&start=1');
 
