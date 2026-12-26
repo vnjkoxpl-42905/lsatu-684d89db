@@ -30,11 +30,12 @@ vi.mock('../lib/rcBank', () => ({ loadPassages: async () => {
     questions: [10, 20].map((questionId, index) => ({ questionId, position: index + 1, correctAnswer: 'A', questionType: 'Main point', difficulty: 3,
       choices: [{ letter: 'A', text: 'Right' }, { letter: 'B', text: 'Wrong' }] })) }];
 } }));
+import { StudentDesign } from '@/components/student693/StudentDesign';
 import RcResults from './RcResults';
 
-const open = () => render(<MemoryRouter initialEntries={['/rc/results/assigned-child']}><Routes><Route path="/rc/results/:sessionId" element={<RcResults />} /></Routes></MemoryRouter>);
+describe.each([['current design', false], ['redesign', true]])('assigned RC results are sealed until blind review (B7), %s', (_name, redesign) => {
+  const open = () => render(<StudentDesign.Provider value={redesign}><MemoryRouter initialEntries={['/rc/results/assigned-child']}><Routes><Route path="/rc/results/:sessionId" element={<RcResults />} /></Routes></MemoryRouter></StudentDesign.Provider>);
 
-describe('assigned RC results are sealed until blind review (B7)', () => {
   beforeEach(() => { saved.navigate.mockClear(); saved.attempts.mockClear(); saved.passages.mockClear(); });
 
   it('shows only the way into blind review, and loads no result, before the review is finished', async () => {
