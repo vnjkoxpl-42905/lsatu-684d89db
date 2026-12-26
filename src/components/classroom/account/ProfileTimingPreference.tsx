@@ -12,17 +12,12 @@ const OPTIONS: { value: TimingMode; label: string }[] = [
 /** Explicit account save, separate from the drawer's drill-only Apply/Cancel. */
 export function ProfileTimingPreference({ compact = false }: { compact?: boolean }) {
   const { settings, ownerId, ready, profileTimingMode, profileTimingStatus, profileTimingError, saveProfileTiming } = useUserSettings();
-  const [draft, setDraft] = React.useState<TimingMode>(settings.defaultTimingMode);
-  const touched = React.useRef(false);
-  const priorOwner = React.useRef(ownerId);
+  // Only an unsaved choice is held here. Otherwise the select reads the loaded
+  // timing directly, so it can never paint an older value than the status does.
+  const [edit, setEdit] = React.useState<{ ownerId: string | null; mode: TimingMode } | null>(null);
+  if (edit && edit.ownerId !== ownerId) setEdit(null);
+  const draft = edit?.ownerId === ownerId ? edit.mode : settings.defaultTimingMode;
   const id = React.useId();
-  React.useEffect(() => {
-    if (priorOwner.current !== ownerId) {
-      priorOwner.current = ownerId;
-      touched.current = false;
-      setDraft(settings.defaultTimingMode);
-    } else if (!touched.current) setDraft(settings.defaultTimingMode);
-  }, [ownerId, settings.defaultTimingMode]);
   const saving = profileTimingStatus === 'saving';
   const loading = profileTimingStatus === 'loading';
   const saved = profileTimingStatus === 'saved' && profileTimingMode === draft;
@@ -37,7 +32,7 @@ export function ProfileTimingPreference({ compact = false }: { compact?: boolean
         aria-describedby={`${id}-help ${id}-status`}
         value={draft}
         disabled={!ready || !ownerId || saving || loading}
-        onChange={event => { touched.current = true; setDraft(event.target.value as TimingMode); }}
+        onChange={event => { setEdit({ ownerId, mode: event.target.value as TimingMode }); }}
         className="classroom-account-select profile-timing-select"
         style={{ minHeight: 44, minWidth: 0, flex: '1 1 180px', width: 'auto' }}
       >{OPTIONS.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select>
@@ -46,7 +41,7 @@ export function ProfileTimingPreference({ compact = false }: { compact?: boolean
         className="classroom-account-ghost-button profile-timing-save"
         style={{ minHeight: 44, padding: '8px 12px', border: '1px solid var(--lsatu-field-border, #747773)', borderRadius: 8, color: 'inherit', background: 'transparent' }}
         disabled={!ready || !ownerId || saving || loading || saved}
-        onClick={async () => { if (await saveProfileTiming(draft)) touched.current = false; }}
+        onClick={async () => { if (await saveProfileTiming(draft)) setEdit(null); }}
       >{loading ? 'Checking…' : saving ? 'Saving…' : saved ? 'Saved to profile' : 'Save to profile'}</button>
     </div>
     <p id={`${id}-status`} role={profileTimingError ? 'alert' : 'status'} style={{ fontSize: 12, lineHeight: 1.5, margin: 0, opacity: .85 }}>
