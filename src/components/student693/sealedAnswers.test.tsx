@@ -120,7 +120,7 @@ const wrap = ({ children }: { children: ReactNode }) => (
 );
 const show = (screenUnderTest: ReactNode) => render(<>{screenUnderTest}</>, { wrapper: wrap });
 const drill = (area: 'LR' | 'RC') => (
-  <CustomDrill area={area} count={5} changeCount={() => {}} levels={[]} changeLevels={() => {}} total={100} description="All types"
+  <CustomDrill area={area} count={5} changeCount={() => {}} levels={[]} changeLevels={() => {}} description="All types"
     onFilters={() => {}} onPick={() => {}} onPreview={() => {}} disabled={false} />
 );
 
