@@ -1,5 +1,5 @@
-[data-student693] .student-destination:has(.drill-observatory-root) .student-destination-heading{display:none}
-[data-student693] .drill-observatory-root{
+:is([data-student693],[data-teacher693]) .student-destination:has(.drill-observatory-root) .student-destination-heading{display:none}
+:is([data-student693],[data-teacher693]) .drill-observatory-root{
   --surface:var(--panel693);color:var(--ink693);padding:0;background:transparent;
   .drill-observatory-canvas{max-width:1336px;gap:20px}
   .drill-view-tabs{border:none;padding:0;display:flex;flex-wrap:wrap;gap:18px}
@@ -60,7 +60,7 @@
 .s-smart span{border-left:1px solid #fff4;padding-left:10px;font-size:12px}
 @media(max-width:850px){.s-build{grid-template-columns:minmax(0,1fr);gap:0}.s-build .s-setup{padding:24px 22px 8px}.s-sky{min-height:260px;padding-top:15px}.s-sky .s-orbit{inset:0}.s-sky .s-smart{bottom:12px}}
 @media(max-width:600px){
- [data-student693] .drill-observatory-root{
+ :is([data-student693],[data-teacher693]) .drill-observatory-root{
    .drill-observatory-section-toggle{width:100%}
    .drill-observatory-section-toggle-option{flex:1;white-space:normal;padding:4px;font-size:12px}
    .drill-destination-tabs{gap:12px}.drill-destination-tabs button{font-size:12px}
@@ -68,7 +68,7 @@
  }
  .s-build .s-setup{padding:20px 14px 10px}.s-build footer{gap:8px}.s-build button{font-size:13px}.s-build footer button{font-size:12px}.s-build .s-preview{padding:0 11px;gap:5px}.s-build .s-total button:last-child{font-size:11px}.s-build .s-setup header{gap:3px}.s-build .s-setup header span{font-size:12px}.s-level{gap:4px}
 }
-[data-student693] .drill-observatory-root{
+:is([data-student693],[data-teacher693]) .drill-observatory-root{
  .drill-observatory-section-toggle{margin:0 auto 0 0!important}
  .s-build .s-setup header h2{font:435 clamp(36px,3.8vw,54px)/1.06 var(--serif693)!important;text-transform:none!important;letter-spacing:-.028em!important;margin:0!important;color:#fff9ed!important}
  .s-build .s-setup :is(button,label,span,strong,input,select,h3){font-family:var(--ui693)!important}
@@ -83,5 +83,5 @@
  .lr-builder[data-custom] .lr-builder-filters{scroll-margin:20px}
 }
 @media(max-width:520px){
- [data-student693] .drill-observatory-root .s-build .s-options .rc-builder-settings{grid-template-columns:minmax(0,1fr)}
+ :is([data-student693],[data-teacher693]) .drill-observatory-root .s-build .s-options .rc-builder-settings{grid-template-columns:minmax(0,1fr)}
 }

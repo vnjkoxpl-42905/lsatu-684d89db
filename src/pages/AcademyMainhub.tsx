@@ -24,7 +24,7 @@ import { useQuestionBank } from "@/contexts/QuestionBankContext";
 import { QuestionPicker } from "@/components/drill/QuestionPicker";
 import QuestionJump from "@/components/questionfinder/QuestionJump";
 import type { QuestionFinderHandle } from "@/components/questionfinder/QuestionFinder";
-import { useStudentDesign } from '@/components/student693/StudentDesign'
+import { TeacherDesign, useStudentDesign } from '@/components/student693/StudentDesign'
 import { SectionToggle } from "@/components/drill/SectionToggle";
 import { RcSavedSetsPanel } from "@/features/rc/components/RcSavedSetsPanel";
 import { RcPracticeLanding, RcPracticeResume } from "@/features/rc/components/RcPracticeLanding";
@@ -194,7 +194,8 @@ export default function AcademyMainhub({
   drillReturnTo?: string;
 }) {
   const perms = useUserPermissions();
-  const student = useStudentDesign();
+  const teacher = React.useContext(TeacherDesign);
+  const student = useStudentDesign() || teacher;
   const { user } = useAuth();
   const { setActive: setOrbitalActive } = useOrbitalActive();
   const { theme } = useTheme();
@@ -497,7 +498,7 @@ export default function AcademyMainhub({
           ))}
           </div>
           {(student || !(section === "lr" && view === "create" && isLauncherStage)) && <SectionToggle section={section} onChange={changeSection} full={student}/>}
-          {student&&perms.has_practice_access&&<div className="s-exams"><button onClick={()=>navigate('/practice/exams?view=section')}>Full section</button><button onClick={()=>navigate('/practice/exams?view=test')}>Full practice test</button></div>}
+          {student&&(perms.has_practice_access||perms.is_admin)&&<div className="s-exams"><button onClick={()=>navigate('/practice/exams?view=section')}>Full section</button><button onClick={()=>navigate('/practice/exams?view=test')}>Full practice test</button></div>}
         </nav>
         <div data-motion-enter className={`drill-observatory-tools${section === "rc" && rcBuilderRequested ? " rc-builder-question-shortcut" : ""}`}>
           <QuestionJump hideTrigger={view === "create" && (student || (section === "lr" && isLauncherStage))} key={user?.id ?? "guest"} ref={questionFinderRef} enabled={finderEnabled} actorId={user?.id} returnTo={lookupReturnTo} tone={theme === "dark" ? "dark" : "light"} bank={section} withSearch={false} triggerLabel="Find a question" onDismiss={finishFinder} onPreviewClose={finishFinder} />

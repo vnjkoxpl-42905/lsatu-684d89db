@@ -38,7 +38,7 @@ export default function StudentAnalyticsPage() {
   const name = current?.display_name || current?.email || null;
 
   return (
-    <div className="flex w-full flex-col items-start xl:flex-row">
+    <div className="teacher-analytics flex w-full flex-col items-start xl:flex-row">
       {!studentId && (
         <aside aria-label="Students" className="flex w-full shrink-0 flex-col overflow-hidden rounded-xl border border-black/10 bg-white/60 xl:sticky xl:top-4 xl:max-h-[calc(100dvh-2rem)] xl:w-56 2xl:w-64">
           <div className="border-b border-black/10 p-4">
@@ -72,7 +72,7 @@ export default function StudentAnalyticsPage() {
           </Link>
         )}
         {!studentId ? (
-          <div className="hidden flex-col items-center px-10 py-32 text-center text-slate-500 xl:flex">
+          <div className="roster-prompt hidden flex-col items-center px-10 py-32 text-center text-slate-500 xl:flex">
             <BarChart3 className="mb-3 h-10 w-10" aria-hidden />
             <p className="text-lg font-semibold text-slate-700">Pick a student</p>
             <p className="mt-1 max-w-sm text-sm">Their performance, tag priorities and every sitting they've done open here.</p>

@@ -326,8 +326,25 @@ describe('Student navigation in the app',()=>{
   it('keeps teacher navigation intact',async()=>{
     permissions.is_admin=true
     await mountStudentApp()
-    expect(rail()).toBeInTheDocument()
+    const teacher=screen.getByRole('navigation',{name:'Teacher navigation'})
+    expect(teacher.closest('[data-teacher693]')).toBeTruthy()
+    expect(teacher.closest('[data-student693]')).toBeNull()
     expect(screen.queryByRole('navigation',{name:'Student navigation'})).toBeNull()
+    expect(screen.queryByRole('button',{name:'Quick note and shortcuts'})).toBeNull()
+    for (const [name,path] of [['Teacher Workspace','/teacher/today'],['Whiteboard','/teacher/whiteboard'],['Students','/student-analytics']]) {
+      fireEvent.click(within(teacher).getByRole('button',{name}))
+      await waitFor(()=>expect(screen.getByTestId('where')).toHaveTextContent(path))
+    }
+  })
+  it('leaves the teacher design off until permissions resolve for this account',async()=>{
+    Object.assign(permissions,{is_admin:true,resolvedFor:'previous-account'})
+    try {
+      await mountStudentApp()
+      expect(screen.queryByRole('navigation',{name:'Teacher navigation'})).toBeNull()
+      expect(document.querySelector('[data-teacher693]')).toBeNull()
+    } finally {
+      delete permissions.resolvedFor
+    }
   })
   it('keeps chat, notes, reading and Analytics out when unavailable',async()=>{
     permissions.has_chat_access=false
