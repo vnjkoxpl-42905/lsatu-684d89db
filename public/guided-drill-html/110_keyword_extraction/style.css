@@ -139,7 +139,7 @@ h1 .tag, .row-name .tag { vertical-align: middle; }
 .field-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 6px; }
 .field-top label, .label { font-size: 15px; font-weight: 700; }
 .step-ref {
-  flex: none; min-height: 36px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--rule);
+  flex: none; min-height: 44px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--rule);
   background: none; font-size: 13px; font-weight: 600; color: var(--ink-2); cursor: pointer;
 }
 .step-ref:hover { border-color: var(--ink-2); color: var(--ink); }
