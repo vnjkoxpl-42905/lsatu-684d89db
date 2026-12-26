@@ -20,7 +20,7 @@ const LEVELS = [
 ];
 
 /** Every RC report under its score: the map, what was missed, then each passage's questions. */
-export function RcReportBody({ passages, items, attempts, timed, reviewed, onOpen }: {
+export function RcReportBody({ passages, items, attempts, timed, reviewed, leftAlone, onOpen }: {
   passages: RcPassage[];
   items: RcSessionItem[];
   /** First attempts only, so a review re-answer never changes the report. */
@@ -29,6 +29,8 @@ export function RcReportBody({ passages, items, attempts, timed, reviewed, onOpe
   timed: boolean;
   /** Blind review answers by question. Null when there was no blind review. */
   reviewed: ReadonlyMap<number, string> | null;
+  /** Questions not answered again in blind review. They keep their timed result. */
+  leftAlone?: ReadonlySet<number>;
   onOpen: (questionId: number) => void;
 }) {
   const [filter, setFilter] = React.useState<string | null>(null);
@@ -41,11 +43,13 @@ export function RcReportBody({ passages, items, attempts, timed, reviewed, onOpe
     const attempt = attempts.get(question.questionId);
     const picked = attempt?.selected ?? null;
     const second = reviewed?.get(question.questionId) ?? null;
+    const right = attempt?.isCorrect === true;
+    const kept = leftAlone?.has(question.questionId) === true;
     return {
       item, question, attempt, picked, second,
-      right: attempt?.isCorrect === true,
-      secondRight: second !== null && second === question.correctAnswer,
-      changed: reviewed !== null && second !== picked,
+      right,
+      secondRight: kept ? right : second !== null && second === question.correctAnswer,
+      changed: reviewed !== null && !kept && second !== picked,
       type: question.questionType || UNCLASSIFIED,
       level: LEVELS.find(({ holds }) => holds(question.difficulty ?? 0))!.key,
     };

@@ -211,7 +211,7 @@ export default function RcResults() {
       <div className="review-page review-ground review-report px-4 pt-12 sm:pt-20"><main className="review-card mx-auto max-w-2xl space-y-5 px-6 py-8 sm:px-9 sm:py-10">
         <h1 className="review-serif text-3xl">Section complete</h1>
         <p className="text-muted-foreground">
-          Blind review comes first. Answer each question again, untimed. Your score and the credited answers open when you finish.
+          Blind review comes first. Answer the questions again, untimed. Any you leave alone keep their timed answer. Your score and the credited answers open when you finish.
         </p>
         <div className="flex flex-wrap gap-3">
           <button type="button" className="review-btn review-cta" onClick={() => navigate(`/rc/blind-review/${encodeURIComponent(session.id)}`)}>Blind review</button>
@@ -227,10 +227,18 @@ export default function RcResults() {
   }
 
   const total = items.length;
-  // Blind review graded here, against the same answer key the report shows; a question left blank in review is not right.
-  const assignedReviewRight = assignedReview
-    ? items.filter((i) => assignedReview.answers.some((a) => a.questionId === i.question.questionId && a.letter === i.question.correctAnswer)).length
-    : 0;
+  // A question left alone in blind review keeps its timed result, with the
+  // saved verdict rather than a fresh grade. The rest are graded against the
+  // same answer key the report shows.
+  const reviewedLetters = new Map((assignedReview?.answers ?? [])
+    .filter((a) => items.some((i) => i.question.questionId === a.questionId))
+    .map((a) => [a.questionId, a.letter] as const));
+  const assignedReviewRight = items.filter((i) => {
+    const letter = reviewedLetters.get(i.question.questionId);
+    return letter === undefined ? firstAttempts.get(i.question.questionId)?.isCorrect === true : letter === i.question.correctAnswer;
+  }).length;
+  const leftAlone = assignedReview?.completedAt
+    ? new Set(items.map((i) => i.question.questionId).filter((id) => !reviewedLetters.has(id))) : undefined;
   const correct = items.filter(
     (i) => firstAttempts.get(i.question.questionId)?.isCorrect === true,
   ).length;
@@ -340,6 +348,7 @@ export default function RcResults() {
                 <ul className="flex flex-wrap gap-x-5 gap-y-1">
                   <li>{percent}% right</li>
                   {reviewScore !== null && <li>{blindReviewNote(correct, reviewScore)}</li>}
+                  {reviewScore !== null && <li>You answered {reviewedLetters.size} of {total} again</li>}
                 </ul>
               ),
             }}
@@ -400,7 +409,8 @@ export default function RcResults() {
 
         {revealed && (
           <RcReportBody key={session.id} passages={passages} items={items} attempts={firstAttempts} timed={isTimed}
-            reviewed={assignedReview?.completedAt ? new Map(assignedReview.answers.map((a) => [a.questionId, a.letter])) : null}
+            reviewed={assignedReview?.completedAt ? reviewedLetters : null}
+            leftAlone={leftAlone}
             onOpen={openQuestion} />
         )}
 
