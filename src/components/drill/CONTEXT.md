@@ -54,6 +54,13 @@ _Avoid_: pager (that is the RC per-question control that lives in the bar's
 `pager` slot), dots, progress bar (it is navigation, not a progress readout),
 and using "bubble" for an A-E answer choice.
 
+**Question Numbers**:
+The row of numbered buttons under a question in drills and Logical Reasoning timed sections
+(`question/QuestionFoot.tsx`). Same job and same rule as the Answer Navigator: where you are, what you answered,
+what you flagged, never whether it was right (ADR 0011). The ovals remain on the review screens and in Reading
+Comprehension.
+_Avoid_: bubbles, ovals (for this row)
+
 **Oval State**:
 What one oval in the Answer Navigator communicates: **current** (which question you are on), **answered** (a
 qid present in `attemptedQids`, meaning at least one recorded attempt), and
