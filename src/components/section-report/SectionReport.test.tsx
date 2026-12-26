@@ -11,7 +11,7 @@ import type { OwnedSectionReportResult, SectionHistoryRow } from '@/lib/sectionH
 const mockFetchOwnedSectionReport = vi.fn<
   (userId: string, historyId: string) => Promise<OwnedSectionReportResult>
 >();
-const primaryReviewFill = 'bg-[var(--section-review-action)]';
+const primaryReviewFill = 'review-cta';
 const mockToast = vi.hoisted(() => ({ error: vi.fn(), info: vi.fn() }));
 
 // jsdom does not implement window scrolling; tests that count calls spy on this stub.
@@ -23,6 +23,7 @@ vi.mock('@/components/drill/EnhancedBlindReview', () => ({
   EnhancedBlindReview: ({ onBack }: { onBack: () => void }) => <button onClick={onBack}>Leave blind review</button>,
 }));
 
+vi.mock('@/contexts/QuestionBankContext', () => ({ useQuestionBank: () => ({ isLoading: false, error: null }) }));
 vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: { id: 'u1' } }) }));
 vi.mock('@/components/drill/SectionReviewWalk', () => ({
   default: ({ onBack, initialIndex, session }: {
@@ -156,9 +157,9 @@ describe('SectionReport', () => {
     expect(screen.getByText('No prediction saved')).toBeTruthy();
     expect(screen.getByText('First-pass diagnosis')).toBeTruthy();
     expect(screen.getByText('Timing pressure cost late questions.')).toBeTruthy();
-    expect(screen.getByText(/At time: 0\/1 on the 1 questions you answered/)).toBeTruthy();
+    expect(screen.getByText(/In time: 0 right of 1 answered\. After time ran out: 1 right\s+of 1\./)).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Do blind review' })).toHaveClass(primaryReviewFill);
-    expect(screen.getByRole('button', { name: 'Open review walk' })).not.toHaveClass(primaryReviewFill);
+    expect(screen.getByRole('button', { name: 'Review missed questions' })).not.toHaveClass(primaryReviewFill);
   });
 
   it.each([0, 1])('separates %i overtime answers from blanks in a 26-question report', async (overtime) => {
@@ -176,10 +177,11 @@ describe('SectionReport', () => {
       row: { ...baseRow, questions, initialTotal: 26, initialScore: 10 + overtime },
     });
     render(<MemoryRouter><SectionReport historyId="hist-1" onBack={vi.fn()} /></MemoryRouter>);
-    expect(await screen.findByText(/At time: 10\/10/)).toBeTruthy();
-    expect(screen.getByText(new RegExp(`Overtime answers: ${overtime}\\.`))).toBeTruthy();
-    expect(screen.getByText(new RegExp(`Unanswered: ${16 - overtime}\\.`))).toBeTruthy();
-    expect(screen.getByText(/score above counts all 26/)).toBeTruthy();
+    expect((await screen.findByRole('button', { name: /^Unanswered/ })).textContent).toBe(`Unanswered ${16 - overtime}`);
+    // Blanks are never called late answers.
+    if (overtime) expect(screen.getByText(/In time: 10 right of 10 answered\. After time ran out: 1 right\s+of 1\./)).toBeTruthy();
+    else expect(screen.queryByText(/After time ran out/)).toBeNull();
+    expect(screen.queryAllByText('After time')).toHaveLength(overtime);
   });
 
   it('shows saved prediction and blind review diagnosis label when BR is complete', async () => {
@@ -209,7 +211,7 @@ describe('SectionReport', () => {
     await waitFor(() => expect(screen.getByText('Blind review diagnosis')).toBeTruthy());
     expect(screen.getByText(/You guessed 22/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Do blind review' })).toBeNull();
-    expect(screen.getByRole('button', { name: 'Open review walk' })).toHaveClass(primaryReviewFill);
+    expect(screen.getByRole('button', { name: 'Review missed questions' })).toHaveClass(primaryReviewFill);
   });
 
   it('shows replay for a recorded Training Sitting and nothing for a null log', async () => {
@@ -227,7 +229,7 @@ describe('SectionReport', () => {
 
     mockFetchOwnedSectionReport.mockResolvedValueOnce({ state: 'released', row: { ...baseRow, eventsJson: null } });
     render(<MemoryRouter><SectionReport historyId="hist-1" onBack={vi.fn()} /></MemoryRouter>);
-    expect(await screen.findByText(/At time:/)).toBeTruthy();
+    expect(await screen.findByText('First answers')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Replay' })).not.toBeInTheDocument();
     expect(screen.queryByText(/replay/i)).not.toBeInTheDocument();
   });
@@ -256,8 +258,8 @@ describe('SectionReport', () => {
     await waitFor(() => expect(screen.getByText('Section complete')).toBeTruthy());
     expect(screen.getByRole('button', { name: 'Do blind review' })).toHaveClass(primaryReviewFill);
     expect(screen.queryByText(/20\/25/)).toBeNull();
-    expect(screen.queryByText('Initial Score')).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Open review walk' })).toBeNull();
+    expect(screen.queryByText('First answers')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Review missed questions' })).toBeNull();
   });
 
   it('retries preparing blind review without showing a sealed result', async () => {
@@ -282,7 +284,7 @@ describe('SectionReport', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Retry loading questions' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Do blind review' }));
     expect(onStartBlindReview).toHaveBeenCalledWith(expect.objectContaining({ questionQids: ['frozen-q1'] }));
-    expect(screen.queryByText('Initial Score')).toBeNull();
+    expect(screen.queryByText('First answers')).toBeNull();
   });
 
   it('offers Start over only for standalone released sections when onStartOver is provided (F5)', async () => {
@@ -381,8 +383,9 @@ describe('SectionReport', () => {
     );
     await screen.findByText(/PT130\.S2/);
     fireEvent.click(screen.getByRole('button', { name: /^Q1\b/ }));
-    fireEvent.click(screen.getByRole('button', { name: /Open in review walk/i }));
-    expect(onReviewSection).toHaveBeenCalledWith('pt130-s2-q1', baseRow, expect.any(HTMLButtonElement));
+    expect(onReviewSection).toHaveBeenLastCalledWith('pt130-s2-q1', baseRow, expect.any(HTMLButtonElement), undefined);
+    fireEvent.click(screen.getByRole('button', { name: 'Review missed questions' }));
+    expect(onReviewSection).toHaveBeenLastCalledWith('pt130-s2-q1', baseRow, expect.any(HTMLButtonElement), true);
   });
 
   it('sorts filtered questions by time spent and restores question order', async () => {
@@ -428,8 +431,7 @@ describe('SectionReport', () => {
       );
       fireEvent.change(await screen.findByRole('combobox', { name: 'Sort by' }), { target: { value: 'time' } });
       fireEvent.click(screen.getByRole('button', { name: /^Flagged\b/ }));
-      fireEvent.click(screen.getByRole('button', { name: /^Q2\b/ }));
-      const trigger = screen.getByRole('button', { name: 'Open in review walk' });
+      const trigger = screen.getByRole('button', { name: /^Q2\b/ });
       // Safari leaves focus where it was when a button is clicked.
       screen.getByRole('combobox', { name: 'Sort by' }).focus();
       Object.defineProperty(window, 'scrollY', { configurable: true, value: 640 });
@@ -440,7 +442,7 @@ describe('SectionReport', () => {
       expect(scrollTo).toHaveBeenLastCalledWith({ left: 0, top: 0, behavior: 'instant' });
       fireEvent.click(returnButton);
       expect(screen.getByRole('combobox', { name: 'Sort by' })).toHaveValue('time');
-      expect(screen.getByRole('button', { name: 'Clear filter: Flagged' })).toBeVisible();
+      expect(screen.getByRole('button', { name: /^Flagged\b/ })).toHaveAttribute('aria-pressed', 'true');
       expect(screen.queryByRole('button', { name: /^Q1\b/ })).toBeNull();
       expect(trigger).toHaveFocus();
       expect(scrollTo).toHaveBeenCalledTimes(2);
@@ -496,17 +498,19 @@ describe('SectionReport', () => {
           </MemoryRouter>
         </QueryClientProvider>,
       );
-      expect(screen.getByRole('status')).toHaveTextContent('Opening review walk');
+      expect(screen.getByRole('status')).toHaveTextContent('Opening your questions');
       fireEvent.click(screen.getByRole('button', { name: 'Go to report' }));
       expect(await screen.findByRole('heading', { name: 'Question review' })).toBeVisible();
-      expect(screen.queryByText(/Opening review walk/)).toBeNull();
+      expect(screen.queryByText(/Opening your questions/)).toBeNull();
 
-      // Open the walk from the report, then go back to the original ?walk=1 entry.
-      fireEvent.click(screen.getByRole('button', { name: 'Open review walk' }));
+      // Open the questions from the report, then press the browser's Back.
+      fireEvent.click(screen.getByRole('button', { name: 'Review missed questions' }));
       expect(await screen.findByRole('button', { name: 'Return from question 1 of 2' })).toBeVisible();
-      fireEvent.click(screen.getByRole('button', { name: 'Browser back' }));
-      await waitFor(() => expect(screen.queryByText(/Opening review walk/)).toBeNull());
-      expect(screen.getByRole('button', { name: 'Return from question 1 of 2' })).toBeVisible();
+      // Back closes the question and leaves the student on the report.
+      fireEvent.click(screen.getByText('Browser back'));
+      expect(await screen.findByRole('heading', { name: 'Question review' })).toBeVisible();
+      expect(screen.queryByRole('button', { name: 'Return from question 1 of 2' })).toBeNull();
+      expect(screen.queryByText(/Opening your questions/)).toBeNull();
     } finally {
       scrollSpy.mockRestore();
       client.clear();
@@ -594,8 +598,8 @@ describe('SectionReport', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Go to Q2' }));
       fireEvent.click(screen.getByRole('button', { name: 'Browser back' }));
       expect(screen.getByRole('combobox', { name: 'Sort by' })).toHaveValue('time');
-      expect(screen.getByRole('button', { name: 'Clear filter: Flagged' })).toBeVisible();
-      expect(screen.queryByText(/Opening review walk/)).toBeNull();
+      expect(screen.getByRole('button', { name: /^Flagged\b/ })).toHaveAttribute('aria-pressed', 'true');
+      expect(screen.queryByText(/Opening your questions/)).toBeNull();
       expect(mockFetchOwnedSectionReport).toHaveBeenCalledTimes(2);
     } finally {
       client.clear();
@@ -612,7 +616,7 @@ describe('SectionReport', () => {
     try {
       fireEvent.click(await screen.findByRole('button', { name: 'Do blind review' }));
       expect(screen.getByRole('status')).toHaveTextContent('Opening blind review');
-      expect(screen.queryByRole('button', { name: 'Open review walk' })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Review missed questions' })).toBeNull();
       resolveCheck({ state: 'released', row: baseRow });
       expect(await screen.findByRole('button', { name: 'Leave blind review' })).toBeVisible();
       fireEvent.click(screen.getByRole('button', { name: 'Leave blind review' }));

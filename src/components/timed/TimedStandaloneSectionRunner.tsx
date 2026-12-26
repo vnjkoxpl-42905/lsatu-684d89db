@@ -414,7 +414,9 @@ export default function TimedStandaloneSectionRunner({ controllerFactory = facto
   }
   // Null until the account has acknowledged this section's report; never thrown during render.
   const reportLink = reportLinkFor(controller, state);
-  if (!error && !pending && !assignmentId && state?.snapshot.sitting.kind === 'rc' && state.snapshot.sitting.phase === 'complete' && reportLink) {
+  // Someone who pressed View results gets them, not a page with a link to them.
+  const wantsReport = state?.snapshot.sitting.kind === 'rc' || routeState?.viewResults === true;
+  if (!error && !pending && !assignmentId && wantsReport && state.snapshot.sitting.phase === 'complete' && !finishStep && reportLink) {
     return <Navigate to={reportLink} replace />;
   }
   const checkingStart = pending?.operation === 'start' || Boolean(error && state?.snapshot.sitting.phase === 'ready');

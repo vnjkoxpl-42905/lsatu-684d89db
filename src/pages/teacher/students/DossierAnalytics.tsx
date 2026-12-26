@@ -1,5 +1,5 @@
 import * as React from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { Brush, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { ArrowUpRight, ChevronDown, ChevronRight, Info, Search, Lightbulb } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
@@ -8,7 +8,11 @@ import { useQuestionBank } from "@/contexts/QuestionBankContext";
 import { useFirstAnswerProgress } from "@/hooks/useFirstAnswerProgress";
 import { isReleasedAnswer, orderedDistinctAnswers } from "@/lib/firstAnswerProgress";
 import { questionBank } from "@/lib/questionLoader";
+import { reveal } from "@/components/review/reveal";
 import type { AnalyticsReviewTarget } from "./AnalyticsQuestionReview";
+
+/** The open question and filter of a sitting review. They mean nothing without that sitting. */
+const REVIEW_PARAMS = ["leg", "q", "show", "type"];
 
 const AnalyticsQuestionReview = React.lazy(() => import("./AnalyticsQuestionReview"));
 const SittingReview = React.lazy(() => import("./SittingReview"));
@@ -36,7 +40,12 @@ const TABS: Array<[Tab, string]> = [
 const RANGES: Array<[string, number | null]> = [["All time", null], ["Last 14 days", 14], ["Last 21 days", 21], ["Last 30 days", 30], ["Last 60 days", 60]];
 const fmtDay = (iso: string) => new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric" });
 const fmtLong = (iso: string) => new Date(iso).toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric", year: "numeric" });
-const fmtTime = (ms: number | null) => (ms == null ? "–" : `${String(Math.floor(ms / 60000)).padStart(2, "0")}:${String(Math.round((ms % 60000) / 1000)).padStart(2, "0")}`);
+const fmtTime = (ms: number | null) => {
+  if (ms == null) return "–";
+  // Round first: 59.6 seconds is 01:00, not 00:60.
+  const seconds = Math.round(ms / 1000);
+  return `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
+};
 
 function goalKey(studentId: string) { return `lsatu-analytics-goal:${studentId}`; }
 function readGoal(studentId: string) {
@@ -46,7 +55,13 @@ function readGoal(studentId: string) {
 /** The dossier's Analytics tab. */
 export default function DossierAnalytics() {
   const { studentId, studentName } = useDossier();
-  return <StudentAnalyticsView studentId={studentId} studentName={studentName} runHref={(id) => `../analytics/runs/${id}`} />;
+  // The teacher workspace is light grey with white cards in both themes, so its
+  // tokens stay light too, with quiet text and hairlines dark enough for the grey.
+  return (
+    <div className="light px-3 sm:px-0 [--border:0_0%_0%/0.16] [--card:0_0%_100%] [--muted-foreground:200_10%_28%]">
+      <StudentAnalyticsView studentId={studentId} studentName={studentName} runHref={(id) => `../analytics/runs/${id}`} />
+    </div>
+  );
 }
 
 /** One student's analytics. Used by the dossier tab and the standalone page. */
@@ -60,6 +75,7 @@ export function StudentAnalyticsView({ studentId, studentName, runHref, audience
   runHref: (runId: string) => string;
 }) {
   const navigate = useNavigate();
+  const location = useLocation();
   const { isLoading: bankLoading } = useQuestionBank();
   const [tab, setTab] = React.useState<Tab>("overview");
   const [questionTag, setQuestionTag] = React.useState("all");
@@ -81,16 +97,28 @@ export function StudentAnalyticsView({ studentId, studentName, runHref, audience
     if (s.drillRunId) { navigate(runHref(s.drillRunId)); return; }
     if (!isReviewableSitting(s)) return;
     const next = new URLSearchParams(searchParams);
+    for (const stale of REVIEW_PARAMS) next.delete(stale);
     next.set("sitting", s.id);
-    setSearchParams(next);
+    setSearchParams(next, { state: { openedSitting: true } });
   };
+  const openedFromList = !!(location.state as { openedSitting?: boolean } | null)?.openedSitting;
+  // Going back takes a moment. A second press in that time must not leave Analytics.
+  const closing = React.useRef(false);
+  React.useEffect(() => { closing.current = false; }, [sittingParam]);
   const closeSitting = () => {
+    if (closing.current) return;
+    closing.current = true;
+    // Opened from the list: step back to it. Opened from a link: no list is behind it.
+    if (openedFromList) { navigate(-1); return; }
     const next = new URLSearchParams(searchParams);
-    next.delete("sitting");
-    setSearchParams(next);
+    for (const key of ["sitting", ...REVIEW_PARAMS]) next.delete(key);
+    setSearchParams(next, { replace: true });
   };
   const name = studentName || "This student";
   const openedSitting = sittingParam ? sittings.find((s) => s.id === sittingParam && isReviewableSitting(s)) : undefined;
+  // The row a closed review goes back to, however it was closed.
+  const returnRow = React.useRef<string | null>(null);
+  if (openedSitting) returnRow.current = openedSitting.id;
 
   if (isLoading || bankLoading) return <p role="status" className="p-6 text-sm text-black/60">Loading {name}'s analytics…</p>;
   if (error || !data) return <p role="alert" className="p-6 text-sm text-red-700">Analytics could not be loaded. Try again.</p>;
@@ -100,7 +128,7 @@ export function StudentAnalyticsView({ studentId, studentName, runHref, audience
     return (
       <div className={cn("mx-auto w-full max-w-6xl px-1 py-5 sm:px-5", className)}>
         <React.Suspense fallback={<p role="status" className="text-sm text-slate-600">Opening {openedSitting.title}…</p>}>
-          <SittingReview studentId={studentId} sitting={openedSitting} self={audience === "student"}
+          <SittingReview studentId={studentId} sitting={openedSitting} self={audience === "student"} takeFocus={openedFromList}
             backLabel={tab === "overview" ? "Back to analytics" : `Back to ${openedSitting.kind === "preptest" ? "PrepTests" : "sections"}`}
             onBack={() => { if (tab !== "overview") setTab(backTab); closeSitting(); }} />
         </React.Suspense>
@@ -134,12 +162,12 @@ export function StudentAnalyticsView({ studentId, studentName, runHref, audience
               try { localStorage.setItem(goalKey(studentId), String(g)); } catch { /* per-device only */ }
             }}
             onReview={reviewTag} compact />
-          <PracticeHistory sittings={sittings} onOpen={openSitting} />
+          <PracticeHistory returnRow={returnRow} sittings={sittings} onOpen={openSitting} />
         </>
       )}
-      {tab === "drills" && <PracticeHistory sittings={sittings} onOpen={openSitting} only="drill" />}
-      {tab === "sections" && <PracticeHistory sittings={sittings} onOpen={openSitting} only="section" />}
-      {tab === "preptests" && <PracticeHistory sittings={sittings} onOpen={openSitting} only="preptest" />}
+      {tab === "drills" && <PracticeHistory returnRow={returnRow} sittings={sittings} onOpen={openSitting} only="drill" />}
+      {tab === "sections" && <PracticeHistory returnRow={returnRow} sittings={sittings} onOpen={openSitting} only="section" />}
+      {tab === "preptests" && <PracticeHistory returnRow={returnRow} sittings={sittings} onOpen={openSitting} only="preptest" />}
       {tab === "tags" && (
         <TagAnalytics tags={tags} goal={goal} goalDraft={goalDraft} setGoalDraft={setGoalDraft}
           onSaveGoal={() => { const g = Math.max(120, Math.min(180, Number(goalDraft) || 165)); setGoal(g); try { localStorage.setItem(goalKey(studentId), String(g)); } catch { /* */ } }}
@@ -300,7 +328,20 @@ function TagAnalytics({ tags, goal, goalDraft, setGoalDraft, onSaveGoal, onRevie
 
 /* --------------------------------------------------------------- History */
 
-function PracticeHistory({ sittings, onOpen, only }: { sittings: Sitting[]; onOpen: (s: Sitting) => void; only?: SittingKind }) {
+function PracticeHistory({ sittings, onOpen, only, returnRow }: {
+  sittings: Sitting[];
+  onOpen: (s: Sitting) => void;
+  only?: SittingKind;
+  /** Holds the row to go back to after a review closes. Used once. */
+  returnRow: React.MutableRefObject<string | null>;
+}) {
+  const list = React.useRef<HTMLDivElement>(null);
+  React.useEffect(() => {
+    const row = returnRow.current && [...(list.current?.querySelectorAll<HTMLElement>("[data-sitting]") ?? [])]
+      .find((node) => node.dataset.sitting === returnRow.current);
+    returnRow.current = null;
+    if (row) reveal(row, false);
+  }, [returnRow]);
   const [filter, setFilter] = React.useState<"all" | SittingKind>(only ?? "all");
   const rows = sittings.filter((s) => (filter === "all" ? true : s.kind === filter));
   const bar = (v: number | null) => (
@@ -311,7 +352,7 @@ function PracticeHistory({ sittings, onOpen, only }: { sittings: Sitting[]; onOp
   return (
     <section aria-label="Practice history">
       {!only && <h3 className="mb-4 font-serif text-3xl font-semibold text-slate-800">Practice history</h3>}
-      <div className="overflow-hidden rounded-[20px] border-2 border-black/10 bg-white">
+      <div ref={list} className="overflow-hidden rounded-[20px] border-2 border-black/10 bg-white">
         {!only && (
           <div className="flex flex-wrap items-center gap-4 border-b-2 border-black/10 p-3 sm:p-5">
             <div className="inline-flex overflow-hidden rounded-xl border-2 border-black/10" role="tablist">
@@ -325,7 +366,7 @@ function PracticeHistory({ sittings, onOpen, only }: { sittings: Sitting[]; onOp
           </div>
         )}
         {rows.length === 0 ? <p className="px-6 py-10 text-center text-sm text-slate-500">Nothing here yet.</p> : rows.map((s) => (
-          <button key={s.id} type="button" onClick={() => onOpen(s)} disabled={!s.drillRunId && !isReviewableSitting(s)}
+          <button key={s.id} data-sitting={s.id} type="button" onClick={() => onOpen(s)} disabled={!s.drillRunId && !isReviewableSitting(s)}
             className="grid w-full grid-cols-1 items-center gap-3 border-b border-black/10 px-6 py-5 text-left last:border-0 enabled:hover:bg-slate-50 disabled:cursor-default sm:grid-cols-[1fr_auto]">
             <span>
               <span className="font-semibold text-slate-800">{s.title}</span>{" "}
@@ -342,7 +383,7 @@ function PracticeHistory({ sittings, onOpen, only }: { sittings: Sitting[]; onOp
           </button>
         ))}
       </div>
-      <p className="mt-2 text-xs text-slate-500">Open any row to review it question by question.</p>
+      {rows.length > 0 && <p className="mt-2 text-xs text-slate-500">Open any row to review it question by question.</p>}
     </section>
   );
 }
@@ -478,7 +519,7 @@ function QuestionsTable({ practice, studentId, tag, setTag }: {
         </table>
       </div>
       {selected && <React.Suspense fallback={<p role="status">Opening review…</p>}>
-        <AnalyticsQuestionReview target={selected} onClose={() => setSelected(null)} returnFocus={() => opener.current?.focus()} />
+        <AnalyticsQuestionReview target={selected} onClose={() => setSelected(null)} returnFocus={() => opener.current?.focus()} self={!studentId} />
       </React.Suspense>}
     </section>
   );

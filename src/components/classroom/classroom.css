@@ -3135,8 +3135,10 @@ html:not(.light) .drill-setup-preview {
 
 /* ---- Wrong answers ---- */
 
+/* clip, not hidden: hidden makes the shell a scroll container, and the sticky
+   rail then scrolls away with the page. */
 .classroom-root.classroom-root-journal {
-  overflow-x: hidden;
+  overflow-x: clip;
 }
 
 .classroom-root.classroom-root-journal-detail {
@@ -3582,7 +3584,7 @@ html:not(.light) .drill-setup-preview {
     height: auto;
     min-height: 100dvh;
     overflow: visible;
-    overflow-x: hidden;
+    overflow-x: clip;
   }
 
   .classroom-root.classroom-root-journal-detail .classroom-sidebar {
@@ -3649,6 +3651,12 @@ html:not(.light) .drill-setup-preview {
 
   .classroom-root.classroom-root-drill .classroom-mobile-bar {
     background: var(--classroom-drill-page);
+  }
+
+  /* A full-screen question review brings its own way back. The bar used to
+     paint over it and hide the button that closes it. */
+  body:has([data-fullscreen-review]) .classroom-mobile-bar {
+    z-index: 1;
   }
 
   .classroom-root .classroom-mobile-menu-button {

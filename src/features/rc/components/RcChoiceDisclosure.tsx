@@ -18,6 +18,8 @@ interface Props {
   isPicked: boolean;
   open: boolean;
   onToggle: () => void;
+  /** Names the marked pick, for a reader who is not the student who made it. */
+  pickLabel?: string;
 }
 
 /** Dual tags are one string joined with " / ". Split on exactly that. */
@@ -40,7 +42,7 @@ export function isDisclosureEmpty(choice: RcChoice, isPicked: boolean): boolean 
   return !choice.tag && !choice.explanation;
 }
 
-export function RcChoiceDisclosure({ choice, isPicked, open, onToggle }: Props) {
+export function RcChoiceDisclosure({ choice, isPicked, open, onToggle, pickLabel = 'Your answer' }: Props) {
   if (isDisclosureEmpty(choice, isPicked)) return null;
 
   const tags = splitTag(choice.tag);
@@ -61,7 +63,7 @@ export function RcChoiceDisclosure({ choice, isPicked, open, onToggle }: Props) 
         {choice.percent != null && (
           <span className="rc-disclosure-percent">{choice.percent}% imported answer share</span>
         )}
-        {isPicked && <span className="rc-tag-chip rc-tag-outline">Your answer</span>}
+        {isPicked && <span className="rc-tag-chip rc-tag-outline">{pickLabel}</span>}
       </div>
 
       {hasProse && (

@@ -1,6 +1,5 @@
 import * as React from 'react';
-import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
+import { SittingSkeleton } from '@/components/review/SittingHeader';
 import { ArrowLeft } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useSectionAnswerPopularity } from '@/hooks/useAnswerPopularity';
@@ -25,6 +24,20 @@ function SectionReportWithPopularity(props: SectionReportViewProps) {
   return <SectionReportView {...props} popularity={popularity} />;
 }
 
+function ReportNotice({ onBack, backLabel, children }: { onBack: () => void; backLabel: string; children: React.ReactNode }) {
+  return (
+    <div className="review-page review-ground review-report">
+      <div className="mx-auto max-w-2xl px-4 pt-4 sm:px-6 sm:pt-6">
+        <button type="button" onClick={onBack}
+          className="-ml-2 inline-flex min-h-11 items-center gap-2 rounded-lg px-2 text-sm font-semibold hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">
+          <ArrowLeft className="h-4 w-4" aria-hidden />{backLabel}
+        </button>
+        <div className="review-card mt-6 px-6 py-8 text-[15px]">{children}</div>
+      </div>
+    </div>
+  );
+}
+
 export interface SectionReportProps {
   historyId?: string | null;
   /** Immediate in-memory view model while a newly-saved row loads, or for legacy callers without a historyId. */
@@ -36,7 +49,7 @@ export interface SectionReportProps {
   onBack: () => void;
   backLabel?: string;
   /** Called when the user opens the read-only review walk (with optional qid and loaded row). */
-  onReviewSection?: (qid?: string, row?: SectionHistoryRow, trigger?: HTMLElement) => void;
+  onReviewSection?: (qid?: string, row?: SectionHistoryRow, trigger?: HTMLElement, missedOnly?: boolean) => void;
   /** Called when the user clicks "Do blind review" on a released or sealed section. */
   onStartBlindReview?: (context: {
     historyId: string;
@@ -121,7 +134,7 @@ export function SectionReport({
         data={fallbackData}
         onBack={onBack}
         backLabel={backLabel}
-        onReviewSection={onReviewSection ? (qid, trigger) => onReviewSection(qid, undefined, trigger) : undefined}
+        onReviewSection={onReviewSection ? (qid, trigger, missedOnly) => onReviewSection(qid, undefined, trigger, missedOnly) : undefined}
         onStartBlindReview={
           !fallbackData.brUsed && onStartBlindReview
             ? () =>
@@ -140,50 +153,26 @@ export function SectionReport({
 
   if (loading && !result) {
     return (
-      <div className="light min-h-screen bg-background text-foreground flex items-center justify-center p-6">
-        <p role="status" className="text-sm text-muted-foreground">
-          Loading section report...
-        </p>
+      <div className="review-page review-ground review-report">
+        <div className="mx-auto max-w-7xl px-4 pt-20 sm:px-6"><SittingSkeleton label="Loading section report..." /></div>
       </div>
     );
   }
 
   if (error) {
     return (
-      <div className="light min-h-screen bg-background text-foreground pb-12">
-        <div className="max-w-xl mx-auto px-4 sm:px-6 pt-12">
-          <Button variant="ghost" size="sm" onClick={onBack} className="mb-4">
-            <ArrowLeft className="w-4 h-4 mr-2" />
-            {backLabel}
-          </Button>
-          <Card className="p-6 space-y-4 text-center">
-            <p role="alert" className="text-sm text-destructive">
-              {error}
-            </p>
-            <Button variant="outline" size="sm" onClick={() => setRetryCount((n) => n + 1)}>
-              Try again
-            </Button>
-          </Card>
-        </div>
-      </div>
+      <ReportNotice onBack={onBack} backLabel={backLabel}>
+        <p role="alert">{error}</p>
+        <button type="button" className="review-btn review-btn-quiet mt-5" onClick={() => setRetryCount((n) => n + 1)}>Try again</button>
+      </ReportNotice>
     );
   }
 
   if (!result || result.state === 'not-found') {
     return (
-      <div className="light min-h-screen bg-background text-foreground pb-12">
-        <div className="max-w-xl mx-auto px-4 sm:px-6 pt-12">
-          <Button variant="ghost" size="sm" onClick={onBack} className="mb-4">
-            <ArrowLeft className="w-4 h-4 mr-2" />
-            {backLabel}
-          </Button>
-          <Card className="p-6 text-center">
-            <p role="status" className="text-sm text-muted-foreground">
-              This section report was not found in your account.
-            </p>
-          </Card>
-        </div>
-      </div>
+      <ReportNotice onBack={onBack} backLabel={backLabel}>
+        <p role="status">This section report was not found in your account.</p>
+      </ReportNotice>
     );
   }
 
@@ -240,7 +229,7 @@ export function SectionReport({
       ) : undefined}
       onBack={onBack}
       backLabel={backLabel}
-      onReviewSection={onReviewSection ? (qid, trigger) => onReviewSection(qid, row, trigger) : undefined}
+      onReviewSection={onReviewSection ? (qid, trigger, missedOnly) => onReviewSection(qid, row, trigger, missedOnly) : undefined}
       onStartOver={canStartOver ? () => onStartOver!(row) : undefined}
       pendingPrediction={pendingPrediction}
       retryingPrediction={retryingPrediction}

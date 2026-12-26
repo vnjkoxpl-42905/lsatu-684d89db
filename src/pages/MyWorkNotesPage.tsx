@@ -8,6 +8,16 @@ import { noteBodyToText, textToNoteBody } from "@/components/my-work/studentNote
 import "./myWorkNotes.css";
 import "./myWorkNotesRefinement.css";
 
+function isPlainNote(body: JournalPage["body"]) {
+  const clean = (value: unknown, type: string, field: string) =>
+    !!value && typeof value === "object" && (value as {type?: string}).type === type
+      && Object.keys(value).every(key => key === "type" || key === field);
+  return clean(body, "doc", "content") && (body.content ?? []).every(node => {
+    const content = (node as {content?: unknown[]})?.content;
+    return clean(node, "paragraph", "content") && (!content || content.every(text => clean(text, "text", "text")));
+  });
+}
+
 type Draft = { title: string; body: string; baseline: string | null };
 const draftKey = (user: string, note: string) => `my-work-note-draft:${encodeURIComponent(user)}:${encodeURIComponent(note)}`;
 function updatedDate(value: string): string {
@@ -22,6 +32,14 @@ function StudentNotesSection() {
   const selectedId = params.get("note");
   const [draft, setDraft] = useState<Draft>({ title: "", body: "", baseline: null });
   const [dirty, setDirty] = useState(false);
+  const activeNote = useRef(selectedId);
+  activeNote.current = selectedId;
+  const mounted = useRef(false);
+  const inFlight = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [storageError, setStorageError] = useState(false);
@@ -33,9 +51,15 @@ function StudentNotesSection() {
   const notes = useMemo(() => (query.data ?? []).filter((page) => page.type === "doc" && page.user_id === user?.id)
     .sort((a, b) => b.updated_at.localeCompare(a.updated_at)), [query.data, user?.id]);
   const selected = notes.find((page) => page.id === selectedId);
-  const removeDraft = (id: string) => {
+  // A plain-text editor cannot write back rich text, links or media without loss.
+  const copyRequired = !!selected && draft.body !== noteBodyToText(selected.body)
+    && !isPlainNote(selected.body);
+  const removeDraft = (id: string, expected?: string) => {
     if (!user) return;
-    try { sessionStorage.removeItem(draftKey(user.id, id)); } catch { setStorageError(true); }
+    try {
+      const key = draftKey(user.id, id);
+      if (expected === undefined || sessionStorage.getItem(key) === expected) sessionStorage.removeItem(key);
+    } catch { if (mounted.current) setStorageError(true); }
   };
   useEffect(() => {
     if (!user || !selectedId) { loaded.current = null; setDirty(false); return; }
@@ -75,30 +99,42 @@ function StudentNotesSection() {
     setParams(next); setDirty(false); setSaved(false); setSaveError(null);
   };
   const save = async (overwriteVersion?: string) => {
-    if (!selectedId || saving || !user) return;
+    if (!selectedId || inFlight.current || !user) return;
+    const submitted = JSON.stringify(draft);
+    inFlight.current = true;
     setSaving(true); setSaveError(null); setSaved(false);
     try {
+      let current: JournalPage | undefined;
       if (selectedId !== "new") {
-        const current = (await listPages()).find((page) => page.id === selectedId && page.user_id === user.id && page.type === "doc");
+        current = (await listPages()).find((page) => page.id === selectedId && page.user_id === user.id && page.type === "doc");
         if (!current) throw new Error("This note is unavailable in your account.");
+        if (!mounted.current || activeNote.current !== selectedId) return;
         if (current.updated_at !== (overwriteVersion ?? draft.baseline)) { setConflict(current); return; }
       }
       const nextTitle = draft.title.trim() || "Untitled note";
-      const nextBody = textToNoteBody(draft.body);
-      const page = selectedId === "new"
-        ? await createPage({ title: nextTitle, body: nextBody, properties: { origin: "my_work_note" } })
+      if (!mounted.current || activeNote.current !== selectedId) return;
+      const sameBody = current && draft.body === noteBodyToText(current.body);
+      const nextBody = sameBody ? current.body : textToNoteBody(draft.body);
+      const copy = !!current && !sameBody && !isPlainNote(current.body);
+      const page = selectedId === "new" || copy
+        ? await createPage({ expectedOwnerId:user.id, title: copy ? nextTitle + " (copy)" : nextTitle, body: nextBody, properties: { origin: "my_work_note" } })
         : await updateMyNotePage(selectedId, nextTitle, nextBody, overwriteVersion ?? draft.baseline ?? undefined);
+      if (page.user_id !== user.id) throw new Error("Account changed. Your draft was kept.");
+      removeDraft(selectedId, submitted);
+      if (!mounted.current || activeNote.current !== selectedId) {
+        void queryClient.invalidateQueries({ queryKey });
+        return;
+      }
       queryClient.setQueryData<JournalPage[]>(queryKey, (old = []) => [page, ...old.filter((item) => item.id !== page.id)]);
-      removeDraft(selectedId);
       setDraft({ title: page.title, body: noteBodyToText(page.body), baseline: page.updated_at });
       setDirty(false); setConflict(null); setSaved(true);
-      if (selectedId === "new") {
+      if (selectedId === "new" || copy) {
         loaded.current = draftKey(user.id, page.id);
         const next = new URLSearchParams(params); next.set("view", "mine"); next.set("note", page.id); setParams(next, { replace: true });
       }
       void queryClient.invalidateQueries({ queryKey });
-    } catch (error) { setSaveError(error instanceof Error ? error.message : "Your note could not be saved."); }
-    finally { setSaving(false); }
+    } catch (error) { if (mounted.current && activeNote.current === selectedId) setSaveError(error instanceof Error ? error.message : "Your note could not be saved."); }
+    finally { inFlight.current = false; setSaving(false); }
   };
   const useServerVersion = () => {
     if (!conflict || !selectedId || !window.confirm("Replace this unsaved draft with the saved account version?")) return;
@@ -117,11 +153,12 @@ function StudentNotesSection() {
       {selectedId !== "new" && !selected ? <p>This note is unavailable in your account.</p> : <>
         <label>Title<input disabled={saving} type="text" value={draft.title} onChange={(event) => change("title", event.target.value)} placeholder="Untitled note" maxLength={200} /></label>
         <label>Note<textarea disabled={saving} value={draft.body} onChange={(event) => change("body", event.target.value)} placeholder="Write what you want to remember…" rows={10} /></label>
+        {copyRequired && <p className="my-work-note-notice">This note has formatting or attachments. Your edits will be saved as a plain text copy. The original stays intact.</p>}
         {dirty && <p role="status" className="my-work-note-notice">Unsaved draft. Save to keep it in your account.</p>}
         {saveError && <p role="alert" className="my-work-note-error">{saveError}</p>}
         {saved && <p role="status" className="my-work-note-saved">Saved to your account.</p>}
-        {conflict && <div role="alert" className="my-work-note-notice"><p>A newer account version exists. Your draft has been kept. Choose which version to keep.</p><button type="button" className="classroom-button" disabled={saving} onClick={useServerVersion}>Use account version</button><button type="button" className="classroom-button" disabled={saving} onClick={() => void save(conflict.updated_at)}>Replace account version with my draft</button></div>}
-        <div className="my-work-notes-actions"><button type="button" className="classroom-button classroom-button-primary" disabled={saving || !!conflict} onClick={() => void save()}>{saving ? "Saving…" : "Save note"}</button><button type="button" className="classroom-button" disabled={saving} onClick={() => navigate(null)}>Close</button></div>
+        {conflict && <div role="alert" className="my-work-note-notice"><p>A newer account version exists. Your draft has been kept. Choose which version to keep.</p><button type="button" className="classroom-button" disabled={saving} onClick={useServerVersion}>Use account version</button><button type="button" className="classroom-button" disabled={saving} onClick={() => void save(conflict.updated_at)}>{!isPlainNote(conflict.body) && draft.body !== noteBodyToText(conflict.body) ? "Save my draft as a copy" : "Replace account version with my draft"}</button></div>}
+        <div className="my-work-notes-actions"><button type="button" className="classroom-button classroom-button-primary" disabled={saving || !!conflict} onClick={() => void save()}>{saving ? "Saving…" : copyRequired ? "Save a copy" : "Save note"}</button><button type="button" className="classroom-button" disabled={saving} onClick={() => navigate(null)}>Close</button></div>
       </>}
     </div> : <div className="my-work-notes-prompt">Choose a note to read or write a new one.</div>}</div>}
   </section>;
@@ -129,6 +166,7 @@ function StudentNotesSection() {
 
 export default function MyWorkNotesPage() {
   const [params, setParams] = useSearchParams();
+  const {user} = useAuth();
   const personal = params.get("view") === "mine" || params.has("note");
-  return <div className="my-work-notes-page">{personal ? <StudentNotesSection /> : <TeachingNotesArchive onOpenPersonalNotes={() => { const next = new URLSearchParams(params); next.set("view", "mine"); setParams(next); }} />}</div>;
+  return <div className="my-work-notes-page">{personal ? <StudentNotesSection key={user?.id} /> : <TeachingNotesArchive onOpenPersonalNotes={() => { const next = new URLSearchParams(params); next.set("view", "mine"); setParams(next); }} />}</div>;
 }

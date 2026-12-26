@@ -82,6 +82,21 @@ interface Props {
   savedCorrectAnswers?: Record<string, string>;
   /** Saved per-question outcomes so missing bank questions still show their saved record. */
   savedStatsByQid?: Record<string, SectionQuestionStat>;
+  /** Number each question as its section did, not by its place in the queue. */
+  useQuestionNumbers?: boolean;
+  /**
+   * For a page that brings its own header and step buttons: the question only,
+   * no exam frame or question strip, always on `initialIndex`. Every choice
+   * shows its tag and share, and the pick and the credited answer start
+   * explained. Try again hides all of it until the student asks.
+   */
+  bare?: boolean;
+  /** Names the saved first answer, for a reader who did not give it. */
+  pickLabel?: string;
+  /** Shows a saved flag as a mark instead of a button. */
+  flagReadOnly?: boolean;
+  /** With bare: false while Try again hides the answer, so the page around it can too. */
+  onAnswerShownChange?: (shown: boolean) => void;
 }
 
 /** Which tabs this section can offer. BR appears only if a review happened. */
@@ -96,12 +111,21 @@ const TAB_LABELS: Record<ReviewTab, string> = {
   br: 'BR',
 };
 
-export default function SectionReviewWalk({ session, brResults, onBack, backLabel = 'Section results', initialIndex, initialTab = 'clean', notepadEnabled, onIndexChange, variant = 'section', headerExtras, savedCorrectAnswers, savedStatsByQid }: Props) {
+/** The same three views, worded for the bare walk. */
+const BARE_TAB_LABELS: Record<ReviewTab, string> = {
+  actual: 'First answer',
+  br: 'Blind review',
+  clean: 'Try again',
+};
+
+export default function SectionReviewWalk({ session, brResults, onBack, backLabel = 'Section results', initialIndex, initialTab = 'clean', notepadEnabled, onIndexChange, variant = 'section', headerExtras, savedCorrectAnswers, savedStatsByQid, useQuestionNumbers = false, bare = false, pickLabel = 'Your answer', flagReadOnly = false, onAnswerShownChange }: Props) {
   const drillVariant = variant === 'drill';
   const [analysisOpen, setAnalysisOpen] = React.useState(false);
   const [analysisStyle, setAnalysisStyle] = React.useState<LrStyleKey | null>(null);
   const qids = session.questionQueue;
-  const [currentIndex, setCurrentIndex] = React.useState(initialIndex ?? 0);
+  const [ownIndex, setCurrentIndex] = React.useState(initialIndex ?? 0);
+  // Bare reads the prop directly, so stepping never shows the last question for a frame.
+  const currentIndex = bare ? initialIndex ?? 0 : ownIndex;
   React.useEffect(() => {
     if (initialIndex !== undefined) setCurrentIndex(initialIndex);
   }, [initialIndex]);
@@ -125,6 +149,15 @@ export default function SectionReviewWalk({ session, brResults, onBack, backLabe
   const tabs = React.useMemo(() => reviewTabsFor(brResults), [brResults]);
 
   const currentQid = qids[currentIndex];
+  // Bare only. Kept with its question, so stepping lands on the saved answer.
+  const [bareView, setBareView] = React.useState<{ qid: string; tab: ReviewTab; answer: boolean } | null>(null);
+  const bareTab = bareView?.qid === currentQid ? bareView.tab : 'actual';
+  const bareRevealed = bareTab !== 'clean' || (bareView?.qid === currentQid && bareView.answer);
+  // Forget it on the way out, so coming back starts on the saved answer too.
+  React.useEffect(() => () => setBareView(null), [currentQid]);
+  const onAnswerShownRef = React.useRef(onAnswerShownChange);
+  onAnswerShownRef.current = onAnswerShownChange;
+  React.useLayoutEffect(() => { onAnswerShownRef.current?.(bareRevealed); }, [bareRevealed, currentQid]);
   const question = questionBank.getQuestion(currentQid);
   const attempt = session.attempts.get(currentQid);
   const brResult = brResults?.find((b) => b.qid === currentQid);
@@ -137,7 +170,8 @@ export default function SectionReviewWalk({ session, brResults, onBack, backLabe
     },
     // Only fetched once the student asks to see answers. A review walk taken
     // cold should not be quietly pulling the answer down in the background.
-    showAnswers || drillVariant,
+    // The bare walk opens on the saved answer and its notes.
+    showAnswers || drillVariant || bare,
   );
   React.useEffect(() => { setAnalysisOpen(false); }, [currentQid]);
 
@@ -180,6 +214,17 @@ export default function SectionReviewWalk({ session, brResults, onBack, backLabe
   const savedStat = savedStatsByQid?.[currentQid];
   const effectiveCorrectAnswer =
     savedCorrectAnswers?.[currentQid] ?? savedStat?.correctAnswer ?? question?.correctAnswer ?? '';
+
+  if (!question && bare) {
+    return (
+      <div className="min-h-0 flex-1 overflow-y-auto px-6 py-10">
+        <div className="mx-auto max-w-2xl text-slate-900">
+          <p className="text-lg font-semibold">Question text is no longer available.</p>
+          <p className="mt-2 text-sm text-slate-600">This question has left the question bank. The result above is the one saved from this sitting.</p>
+        </div>
+      </div>
+    );
+  }
 
   if (!question) {
     return (
@@ -273,6 +318,120 @@ export default function SectionReviewWalk({ session, brResults, onBack, backLabe
   }
 
   const noop = () => {};
+  const pickFresh = (letter: string) => setFreshPicks((prev) => {
+    const next = { ...prev };
+    if (next[currentQid] === letter) delete next[currentQid];
+    else next[currentQid] = letter;
+    return next;
+  });
+  const toggleEliminated = (letter: string) => setEliminatedByQid((prev) => {
+    const eliminated = new Set(prev.get(currentQid));
+    if (eliminated.has(letter)) eliminated.delete(letter);
+    else eliminated.add(letter);
+    return new Map(prev).set(currentQid, eliminated);
+  });
+
+  if (bare) {
+    const pick = bareTab === 'actual' ? attempt?.selectedAnswer || ''
+      : bareTab === 'br' ? brResult?.brAnswer || '' : freshPicks[currentQid] ?? '';
+    const bareTabs: ReviewTab[] = brResult?.brAnswer ? ['actual', 'br', 'clean'] : ['actual', 'clean'];
+    return (
+      <>
+        <div className="review-toolbar hidden shrink-0 lg:block">
+          <OfficialDrillToolbar
+            highlightMode={highlightMode}
+            setHighlightMode={setHighlightMode}
+            timerLabel=""
+            searchTerm={searchTerm}
+            setSearchTerm={setSearchTerm}
+            fontScale={fontScale}
+            setFontScale={setFontScale}
+          />
+        </div>
+        <OfficialQuestionPane
+          // A new question starts at its top, in both columns.
+          key={question.qid}
+          question={{
+            qid: question.qid,
+            qnum: question.qnum,
+            stimulus: question.stimulus,
+            questionStem: question.questionStem,
+            answerChoices: question.answerChoices,
+          }}
+          displayNumber={(useQuestionNumbers && (savedStat?.qnum || question.qnum)) || currentIndex + 1}
+          selectedAnswer={pick}
+          // Cross-outs belong to the try, not to the saved answers or the answer key.
+          eliminatedAnswers={(!bareRevealed && eliminatedByQid.get(currentQid)) || new Set<string>()}
+          isFlagged={savedStat?.flagged === true}
+          flagReadOnly
+          stackedScroll
+          answerRevealed={bareRevealed}
+          correctAnswer={effectiveCorrectAnswer}
+          inlineNotes={bareRevealed ? inlineNotes : null}
+          choiceNoteExpanders
+          initialOpenLetters={[effectiveCorrectAnswer, pick].filter(Boolean)}
+          pickLabel={bareTab === 'actual' ? pickLabel : bareTab === 'br' ? 'Blind review answer' : 'Your new answer'}
+          belowStimulus={!bareRevealed || explanation === undefined ? undefined
+            // Some questions have choice notes and no breakdown.
+            : explanation?.hasAuthored ? explanation.styles.some((s) => s.steps.length > 0) && (
+              <ArgumentBreakdown
+                labelled
+                data={explanation}
+                activeStyle={analysisStyle}
+                onStyleChange={setAnalysisStyle}
+                fontScale={fontScale}
+                open={analysisOpen}
+                onToggle={() => setAnalysisOpen((v) => !v)}
+              />
+            ) : (
+              <p className="border-t border-slate-200 pt-3 text-sm text-slate-600">No written explanation for this question yet.</p>
+            )}
+          highlights={questionHighlights.highlightsFor(question.qid)}
+          highlightMode={highlightMode}
+          searchTerm={searchTerm}
+          fontScale={fontScale}
+          onAnswerSelect={(letter) => { if (bareTab === 'clean') pickFresh(letter); }}
+          onEliminate={toggleEliminated}
+          onToggleFlag={noop}
+          onTextSelection={(regions) => questionHighlights.applySelection(question.qid, highlightMode, regions)}
+          onHighlightClick={(id) => {
+            if (highlightMode === 'erase') questionHighlights.removeHighlight(question.qid, id);
+          }}
+          aboveChoices={
+            <div className="flex flex-wrap items-center justify-between gap-x-4 border-b border-slate-200">
+              <div role="group" aria-label="Answer shown" className="flex">
+                {bareTabs.map((t) => (
+                  <button
+                    key={t}
+                    type="button"
+                    aria-pressed={bareTab === t}
+                    onClick={() => setBareView({ qid: currentQid, tab: t, answer: false })}
+                    className={cn(
+                      '-mb-px min-h-11 border-b-2 px-3 text-sm font-semibold transition-colors',
+                      bareTab === t
+                        ? 'border-slate-900 text-slate-900'
+                        : 'border-transparent text-slate-600 hover:text-slate-900',
+                    )}
+                  >
+                    {BARE_TAB_LABELS[t]}
+                  </button>
+                ))}
+              </div>
+              {bareTab === 'clean' && (
+                <button
+                  type="button"
+                  onClick={() => setBareView({ qid: currentQid, tab: 'clean', answer: !bareRevealed })}
+                  className="min-h-11 px-1 text-sm font-semibold text-slate-900 underline underline-offset-4 hover:no-underline"
+                >
+                  {bareRevealed ? 'Hide answer' : 'Show answer'}
+                </button>
+              )}
+            </div>
+          }
+        />
+      </>
+    );
+  }
 
   return (
     <OfficialDrillFrame
@@ -332,10 +491,10 @@ export default function SectionReviewWalk({ session, brResults, onBack, backLabe
           questionStem: question.questionStem,
           answerChoices: question.answerChoices,
         }}
-        displayNumber={currentIndex + 1}
+        displayNumber={(useQuestionNumbers && (savedStat?.qnum || question.qnum)) || currentIndex + 1}
         selectedAnswer={shownAnswer}
         eliminatedAnswers={eliminatedByQid.get(currentQid) ?? new Set<string>()}
-        isFlagged={false}
+        isFlagged={savedStat?.flagged === true}
         answerRevealed={showAnswers}
         correctAnswer={effectiveCorrectAnswer}
         inlineNotes={showAnswers || drillVariant ? inlineNotes : null}
@@ -360,22 +519,11 @@ export default function SectionReviewWalk({ session, brResults, onBack, backLabe
         // the record says happened. Fresh picks, cross-outs, and highlights
         // are temporary marks for this review.
         onAnswerSelect={(letter) => {
-          if (tab !== 'clean') return;
-          setFreshPicks((prev) => {
-            const next = { ...prev };
-            if (next[currentQid] === letter) delete next[currentQid];
-            else next[currentQid] = letter;
-            return next;
-          });
+          if (tab === 'clean') pickFresh(letter);
         }}
-        onEliminate={(letter) => {
-          setEliminatedByQid((prev) => {
-            const eliminated = new Set(prev.get(currentQid));
-            if (eliminated.has(letter)) eliminated.delete(letter);
-            else eliminated.add(letter);
-            return new Map(prev).set(currentQid, eliminated);
-          });
-        }}
+        onEliminate={toggleEliminated}
+        flagReadOnly={flagReadOnly}
+        pickLabel={tab === 'actual' ? pickLabel : undefined}
         onToggleFlag={noop}
         onTextSelection={(regions) =>
           questionHighlights.applySelection(question.qid, highlightMode, regions)
@@ -416,7 +564,7 @@ export default function SectionReviewWalk({ session, brResults, onBack, backLabe
                   : tab === 'actual'
                     ? attempt?.selectedAnswer
                       ? `First answer: ${attempt.selectedAnswer}`
-                      : 'You left this one blank'
+                      : pickLabel === 'Your answer' ? 'You left this one blank' : 'Left blank'
                     : brResult?.brAnswer
                       ? `Blind review: ${brResult.brAnswer}`
                       : 'Not revisited in blind review'}

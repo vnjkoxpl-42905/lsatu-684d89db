@@ -2,7 +2,7 @@ vi.mock('@/components/notifications/NotificationBell', () => ({ default: () => <
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import React from "react";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const { permissions, readingCenter, railPrefs, unreadFeed } = vi.hoisted(() => ({
@@ -289,3 +289,84 @@ it("opens the Testing Centre menu on an exam detail page and marks All Exams cur
   fireEvent.click(attempts);
   await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent("/practice/exams/attempts"));
 });
+
+// The Wrong answers list used to stay open beside exam results, Schedule and
+// Booking after a visit to the Journal, squeezing them into a narrow column.
+it.each(["/testing/test/run-1", "/schedule", "/booking"])("closes the remembered section list on %s", async (path) => {
+  function Go() {
+    const navigate = useNavigate();
+    return <button type="button" onClick={() => navigate(path)}>go</button>;
+  }
+  const { container } = render(
+    <MemoryRouter initialEntries={["/journal"]}>
+      <Routes><Route element={<ClassroomLayout />}><Route path="*" element={<><Where /><Go /></>} /></Route></Routes>
+    </MemoryRouter>,
+  );
+  await screen.findByTestId("where");
+  expect(container.querySelector(".classroom-section-list")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "go" }));
+  await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent(path));
+  expect(container.querySelector(".classroom-section-list")).not.toBeInTheDocument();
+  expect(container.querySelector(".classroom-root-journal")).not.toBeInTheDocument();
+});
+
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+
+async function mountStudentApp(){
+  render(<QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false}}})}>
+    <MemoryRouter initialEntries={["/classroom"]}>
+      <Routes><Route element={<ClassroomLayout studentRedesign />}>
+        <Route path="*" element={<Where />} />
+      </Route></Routes>
+    </MemoryRouter>
+  </QueryClientProvider>)
+  await screen.findByTestId('where')
+}
+describe('Student navigation in the app',()=>{
+  it('keeps teacher navigation intact',async()=>{
+    permissions.is_admin=true
+    await mountStudentApp()
+    const teacher=screen.getByRole('navigation',{name:'Teacher navigation'})
+    expect(teacher.closest('[data-teacher693]')).toBeTruthy()
+    expect(teacher.closest('[data-student693]')).toBeNull()
+    expect(screen.queryByRole('navigation',{name:'Student navigation'})).toBeNull()
+    expect(screen.queryByRole('button',{name:'Quick note and shortcuts'})).toBeNull()
+    for (const [name,path] of [['Teacher Workspace','/teacher/today'],['Whiteboard','/teacher/whiteboard'],['Students','/student-analytics']]) {
+      fireEvent.click(within(teacher).getByRole('button',{name}))
+      await waitFor(()=>expect(screen.getByTestId('where')).toHaveTextContent(path))
+    }
+  })
+  it('leaves the teacher design off until permissions resolve for this account',async()=>{
+    Object.assign(permissions,{is_admin:true,resolvedFor:'previous-account'})
+    try {
+      await mountStudentApp()
+      expect(screen.queryByRole('navigation',{name:'Teacher navigation'})).toBeNull()
+      expect(document.querySelector('[data-teacher693]')).toBeNull()
+    } finally {
+      delete permissions.resolvedFor
+    }
+  })
+  it('keeps chat, notes, reading and Analytics out when unavailable',async()=>{
+    permissions.has_chat_access=false
+    await mountStudentApp()
+    for(const name of ['Messages','Quick note and shortcuts','Reading Center','Analytics']) {
+      expect(screen.queryByRole('button',{name})).toBeNull()
+    }
+  })
+  it('shows the assigned Reading Center without opening classroom notes',async()=>{
+    readingCenter.allowed=true
+    await mountStudentApp()
+    expect(screen.getByRole('button',{name:'Reading Center'})).toBeInTheDocument()
+    expect(screen.queryByRole('button',{name:'Quick note and shortcuts'})).toBeNull()
+  })
+  it('preserves entitled tools and the Schedule link',async()=>{
+    permissions.has_analytics_access=true
+    permissions.has_classroom_access=true
+    await mountStudentApp()
+    for(const name of ['Quick note and shortcuts','Analytics','Search LSAT U','Messages']){
+      expect(screen.getByRole('button',{name})).toBeInTheDocument()
+    }
+    fireEvent.click(within(screen.getByRole('navigation',{name:'Student navigation'})).getByRole('button',{name:'Schedule'}))
+    await waitFor(()=>expect(screen.getByTestId('where')).toHaveTextContent('/schedule'))
+  })
+})

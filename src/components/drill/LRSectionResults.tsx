@@ -30,7 +30,7 @@ interface LRSectionResultsProps {
    */
   savedHistoryId?: string | null;
   /** Opens the read-only walk over the saved section (with optional clicked qid + row). */
-  onReviewSection?: (qid?: string, row?: SectionHistoryRow) => void;
+  onReviewSection?: (qid?: string, row?: SectionHistoryRow, missedOnly?: boolean) => void;
   /** Opens blind review from the results screen when it was skipped earlier. */
   onStartBlindReview?: () => void;
   /** Starts the next fresh sitting generation for a standalone section. */
@@ -113,7 +113,7 @@ export function LRSectionResults({
       sectionClock={sectionClock}
       onBack={onBack}
       backLabel={backLabel}
-      onReviewSection={onReviewSection ? (qid, row) => onReviewSection(qid, row) : undefined}
+      onReviewSection={onReviewSection ? (qid, row, _trigger, missedOnly) => onReviewSection(qid, row, missedOnly) : undefined}
       onStartBlindReview={onStartBlindReview ? () => onStartBlindReview() : undefined}
       onStartOver={onStartOver ? () => onStartOver() : undefined}
       pendingPrediction={pendingPrediction}

@@ -25,43 +25,58 @@ const review = { sittingId: 'sit', completedAt: 'now', answers: [{ questionId: 1
 
 const show = (withReview = true) => render(<MemoryRouter><RcSelfChosenReport session={session} passages={passages} items={items}
   attempts={attempts} review={withReview ? review : null} returnTo="/practice/exams/attempts" /></MemoryRouter>);
-const cells = (question: string) => within(screen.getByRole('rowheader', { name: new RegExp(`^${question}\\b`) }).closest('tr')!).getAllByRole('cell').map(cell => cell.textContent);
+const list = () => within(screen.getByRole('region', { name: 'Question review' }));
+const row = (number: number) => list().queryByRole('button', { name: new RegExp(`^Q${number}\\b`) });
+const filter = (name: RegExp) => screen.getByRole('button', { name });
 
 describe('self-chosen RC report', () => {
   it('shows section totals, marks every answer, and keeps type, level, time and popularity per question', () => {
     show();
-    expect(screen.getAllByRole('definition').map(dd => dd.textContent)).toEqual(['1 / 3', '2 / 3', '1', '30:30', '1']);
-    expect(screen.getByRole('rowheader', { name: /^Q1\b/ })).toHaveTextContent('Main point · Level 2');
-    expect(cells('Q1')).toEqual(['A, right', 'A, right', 'A62% chose it', '1:00']);
-    // 100 seconds against the 75-second pace.
-    expect(cells('Q2')).toEqual(['B, missed', 'C, rightChanged', 'C', '1:40+0:25 over the 1:15 pace']);
-    expect(cells('Q3')).toEqual(['Blank, missed', 'Blank, missed', 'D', '0:05']);
-    expect(screen.getByRole('img', { name: 'Flagged' }).closest('tr')).toHaveTextContent('Q2');
-    expect(screen.getByText(/Timed 1\/2 · Reviewed 2\/2 · 2:40 recorded · difficulty 3/)).toBeInTheDocument();
+    expect(screen.getAllByRole('definition').map(dd => dd.textContent)).toEqual(['2 of 3', '1', '30:30', '1']);
+    expect(row(1)).toHaveTextContent(/Main point.*Level 2.*1:00.*A, correct/);
+    // 100 seconds against the 75-second pace, then fixed in blind review.
+    expect(row(2)).toHaveTextContent(/flagged.*Inference.*Level 5.*0:25 over pace.*Review: C, right.*1:40.*B, missed; correct answer C/);
+    expect(row(3)).toHaveTextContent(/0:05.*Blank, missed; correct answer D/);
+    expect(row(3)).not.toHaveTextContent('Review:');
+    expect(screen.getByText(/1 of 2 right · 2 after review · 1:20 per answer/)).toBeInTheDocument();
+    expect(screen.getByText('Difficulty 3')).toBeInTheDocument();
   });
 
-  it('lists the weakest question types first and filters by type, difficulty and outcome', () => {
+  it('opens what else was saved about a question', () => {
     show();
-    const types = within(screen.getByRole('heading', { name: 'By question type' }).parentElement!).getAllByRole('button');
-    expect(types.map(button => button.textContent)).toEqual(['Inference 0/2', 'Main point 1/1']);
-    fireEvent.click(types[0]);
-    expect(screen.getByRole('status')).toHaveTextContent('2 of 3 questions · Inference');
-    expect(screen.queryByRole('rowheader', { name: /^Q1\b/ })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: /^Harder/ }));
-    expect(screen.getAllByRole('table')).toHaveLength(1);
-    expect(screen.getByRole('rowheader', { name: /^Q2\b/ })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Changed in review' }));
-    expect(screen.getByRole('status')).toHaveTextContent('1 of 3 questions · changed in review');
-    fireEvent.click(screen.getByRole('button', { name: 'Changed in review' }));
-    expect(screen.getByRole('status')).toHaveTextContent('All 3 questions');
-    expect(screen.getAllByRole('table')).toHaveLength(2);
+    fireEvent.click(screen.getByRole('button', { name: 'More about question 1' }));
+    expect(screen.getByText(/Kept A/)).toBeVisible();
+    expect(within(screen.getAllByRole('group', { name: 'Test takers' })[0]).getByText('62%')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'More about question 2' }));
+    expect(screen.getByText(/B to C/)).toBeVisible();
   });
 
-  it('leaves review columns and the review filter out when results were opened without blind review', () => {
+  it('filters by type, difficulty and outcome', () => {
+    show();
+    const types = within(screen.getByRole('region', { name: 'Missed by question type' })).getAllByRole('button');
+    expect(types.map(button => button.textContent)).toEqual(['Inference1 of 1 missed']);
+    fireEvent.click(types[0]);
+    expect(screen.getByText('2 of 3 questions')).toBeInTheDocument();
+    expect(row(1)).toBeNull();
+    fireEvent.click(filter(/^Hard/));
+    expect(row(2)).not.toBeNull();
+    expect(row(3)).toBeNull();
+    fireEvent.click(filter(/^Clear filter/));
+    expect(screen.getByText('3 of 3 questions')).toBeInTheDocument();
+    fireEvent.click(filter(/^Changed in review 1/));
+    expect([row(1), row(3)]).toEqual([null, null]);
+    expect(row(2)).not.toBeNull();
+    fireEvent.click(filter(/^Unanswered 1/));
+    expect(row(3)).not.toBeNull();
+    expect(row(2)).toBeNull();
+  });
+
+  it('leaves every mention of review out when results were opened without it', () => {
     show(false);
-    expect(screen.queryByText('Blind review score')).toBeNull();
-    expect(screen.queryByRole('columnheader', { name: 'Reviewed' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Changed in review' })).toBeNull();
-    expect(cells('Q2')).toEqual(['B, missed', 'C', '1:40+0:25 over the 1:15 pace']);
+    expect(screen.queryByText('Blind review')).toBeNull();
+    expect(screen.queryByText(/after review/)).toBeNull();
+    expect(screen.queryByRole('button', { name: /Changed in review/ })).toBeNull();
+    expect(row(2)).toHaveTextContent(/0:25 over pace.*B, missed; correct answer C/);
+    expect(row(2)).not.toHaveTextContent('Review:');
   });
 });

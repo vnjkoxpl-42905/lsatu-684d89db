@@ -196,6 +196,16 @@ describe('standalone account section runner', () => {
     await screen.findByRole('button', { name: 'View section report' }); expect(controller.close).not.toHaveBeenCalled();
     expect(screen.queryByText('Verified question')).toBeNull();
   });
+  it('goes straight to the report when the student pressed View results', async () => {
+    controller.load.mockResolvedValue(state('complete')); controller.clock.mockReturnValue({ writer: 'terminal', remainingMs: 0 });
+    controller.reportHref.mockReturnValue('/review/section/history');
+    render(<QueryClientProvider client={queryClient}><MemoryRouter initialEntries={[{ pathname: `/testing/sections/${work}`, state: { viewResults: true } }]}><Routes>
+      <Route path="/testing/sections/:sittingId" element={<Runner controllerFactory={factory} />} />
+      <Route path="/review/section/:historyId" element={<div>Section report</div>} />
+    </Routes></MemoryRouter></QueryClientProvider>);
+    expect(await screen.findByText('Section report')).toBeInTheDocument();
+    expect(controller.close).not.toHaveBeenCalled();
+  });
   it('keeps a finished section on screen when its report is not acknowledged yet, and checks again on request', async () => {
     const rc = state('complete'); rc.snapshot.sitting.kind = 'rc';
     controller.load.mockResolvedValue(rc); controller.clock.mockReturnValue({ writer: 'terminal', remainingMs: 0 });

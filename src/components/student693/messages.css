@@ -1,0 +1,32 @@
+[data-student693].classroom-root>.classroom-messages-stage{padding:16px 0 0!important;max-width:1200px;margin:0 auto;width:94%!important;background:none}
+[data-student693] .classroom-messages-stage .msgs-scope{--msg-page:var(--paper693);--msg-panel:var(--panel693);--msg-ink:var(--ink693);--msg-meta:var(--muted693);--msg-line:var(--line693);background:var(--paper693);font-family:var(--ui693)}
+.s-tutor{flex:none;background:var(--panel693);border-radius:18px 18px 0 0;z-index:5}
+.s-tutor header,.s-tutor button,.s-find{display:flex;align-items:center;gap:9px}
+.s-tutor header{position:relative;isolation:isolate;overflow:hidden;min-height:78px;gap:16px;padding:13px 22px;background:linear-gradient(104deg,#383634,#191818 60%,#252423);color:#fff9ef;border-radius:18px;box-shadow:0 3px 12px #120d0614}
+.s-tutor header:after{content:"";position:absolute;inset:-130% 18% 12% 23%;z-index:-1;background:repeating-radial-gradient(ellipse at 15% 5%,transparent 0 4px,#dba76338 4px 4.6px);transform:rotate(-17deg);mask-image:linear-gradient(90deg,transparent,black,transparent)}
+.s-tutor header img{width:44px;filter:brightness(0) saturate(100%) invert(92%) sepia(17%) saturate(340%)}
+.s-tutor h1{font:465 27px/1.04 var(--serif693);letter-spacing:-.02em;color:#fff9f1;margin:0}
+.s-tutor p{font-size:14px;margin:4px 0 0}
+.s-tutor header p{color:#efe8de}
+.s-tutor header div{margin-right:auto}
+.s-tutor button{min-height:44px;padding:0 12px;justify-content:center;border-radius:12px;font-weight:550}
+.s-tutor header button:last-child{border:1px solid #ffffff42}
+.s-tutor header button:is(:hover,[aria-expanded=true]){background:#ffffff16}
+.s-find,.s-shared{padding:6px 14px;border-bottom:1px solid var(--line693);color:var(--ink693)}
+.s-find input{border:none;flex:1;min-width:0;background:transparent;font-size:16px}
+.s-find button{padding:0;min-width:40px}
+.s-find output{font-size:12px}
+.s-shared{overflow:auto;max-height:30dvh}
+.s-shared button{overflow-wrap:anywhere;text-align:left}
+.s-shared button:hover{background:var(--paper693)}
+@media(max-width:600px){
+ [data-student693].classroom-root>.classroom-messages-stage{padding-top:6px!important;width:calc(100% - 14px)!important}
+ .s-tutor header{gap:6px;padding:10px 12px;min-height:72px;border-radius:13px}
+ .s-tutor header img{width:31px}
+ .s-tutor header h1{font-size:22px}
+ .s-tutor header p{font-size:12px}
+ .s-tutor header p span,.s-tutor header button:first-of-type span{display:none}
+ .s-tutor header button{font-size:13px;min-width:42px;padding:0 8px;gap:5px}
+ .s-find{padding:5px;gap:2px}
+ .s-find input{font-size:14px}
+}

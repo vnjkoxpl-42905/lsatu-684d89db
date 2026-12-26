@@ -153,7 +153,6 @@ describe('LRSectionResults (F6)', () => {
 
     await waitFor(() => expect(screen.getAllByText(/100%/).length).toBeGreaterThan(0));
     fireEvent.click(screen.getByRole('button', { name: /^Q2 Strengthen/ }));
-    fireEvent.click(screen.getByRole('button', { name: /Open in review walk/i }));
-    expect(onReviewSection).toHaveBeenCalledWith('pt130-s2-q2', savedRowFromTabA);
+    expect(onReviewSection).toHaveBeenCalledWith('pt130-s2-q2', savedRowFromTabA, undefined);
   });
 });

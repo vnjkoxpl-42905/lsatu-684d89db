@@ -47,6 +47,8 @@ interface Props {
   content: InlineChoiceNote;
   /** The dropdown is open. Only meaningful when the note has prose. */
   open: boolean;
+  /** Names the marked pick, for a reader who is not the student who made it. */
+  pickLabel?: string;
 }
 
 /** True when there is nothing real to render for this letter. */
@@ -104,6 +106,7 @@ export default function InlineChoiceExplanation({
   isSelected,
   content,
   open,
+  pickLabel = "Your answer",
 }: Props) {
   const { tag, studentPercent, note } = content;
   const hasNote = hasChoiceNoteProse(content);
@@ -134,7 +137,7 @@ export default function InlineChoiceExplanation({
         )}
         {isSelected && (
           <span className="choice-note__selection">
-            Your answer
+            {pickLabel}
           </span>
         )}
       </div>

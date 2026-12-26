@@ -25,7 +25,7 @@ function ActorRcReviewSuggestions({ actorId, sessionId, items, firstAttempts }: 
     return () => { current = false; };
   }, [actorId, sessionId, lowConfidence, revision]);
   const suggestions = rcReviewRecommendations(items, firstAttempts, learning, { flagged, unanswered, lowConfidence, timeThresholdMs: timeThreshold ? Number(timeThreshold) * 1000 : null });
-  return <details className="mx-auto max-w-7xl rounded border p-4">
+  return <details className="review-card px-5 py-2 text-foreground">
     <summary className="min-h-11 cursor-pointer py-2 font-semibold">Review suggestions</summary>
     <p className="text-sm">Choose your own reasons to review. These suggestions use your flags, answers, recorded time and optional confidence, and do not reveal correctness.</p>
     <div className="my-3 flex flex-wrap gap-3">

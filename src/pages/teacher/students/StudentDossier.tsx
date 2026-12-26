@@ -83,8 +83,12 @@ export default function StudentDossier() {
 
   if (!studentId) return null;
 
+  // On phones this header would leave the tab a sliver to scroll in, so the
+  // whole dossier scrolls instead. Messages keeps a fixed pane for its thread.
+  const fixedPane = bodyKey.endsWith('/messages');
+
   return (
-    <section className="flex h-full w-full flex-col" aria-label="Student dossier">
+    <section className={cn('flex w-full flex-col', fixedPane ? 'h-full' : 'min-h-full shrink-0 md:h-full md:min-h-0 md:shrink')} aria-label="Student dossier">
       <header className="shrink-0 border-b border-black/10 px-5 pb-0 pt-4">
         <button
           type="button"
@@ -148,7 +152,7 @@ export default function StudentDossier() {
         </nav>
       </header>
 
-      <div ref={motionBody} className="classroom-motion-root classroom-motion-local min-h-0 flex-1 overflow-y-auto">
+      <div ref={motionBody} className={cn('classroom-motion-root classroom-motion-local flex-1', fixedPane ? 'min-h-0 overflow-y-auto' : 'md:min-h-0 md:overflow-y-auto')}>
         <Outlet context={context} />
       </div>
 

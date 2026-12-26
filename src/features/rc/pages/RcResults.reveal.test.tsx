@@ -5,7 +5,6 @@ import type { RcDrillSession } from '../lib/rcTypes';
 const mocks = vi.hoisted(() => ({ session: {} as RcDrillSession, reveal: vi.fn(), exclude: vi.fn(), create: vi.fn(), get: vi.fn(), navigate: vi.fn(), route: 'done', correctWithSkips: false }));
 vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: { id: 'owner' } }) }));
 vi.mock('react-router-dom', async () => ({ ...await vi.importActual('react-router-dom'), useNavigate: () => mocks.navigate, useParams: () => ({ sessionId: mocks.route }) }));
-vi.mock('@/components/drill/ScoreRing', () => ({ default: () => <span>Score ring</span> }));
 vi.mock('../api/rcProgress', () => ({ getSession: (...args: unknown[]) => mocks.get(...args), getSessionAttempts: async () => mocks.correctWithSkips
   ? [{ questionId: 10, selected: 'A', isCorrect: true, isFirstAttempt: true, timeMs: 1000 }, { questionId: 11, selected: null, isCorrect: false, isFirstAttempt: true, timeMs: 0 }]
   : [{ questionId: 10, selected: 'B', isCorrect: false, isFirstAttempt: true, timeMs: 1000 }], revealSessionResults: (...args: unknown[]) => mocks.reveal(...args), setSessionExcluded: (...args: unknown[]) => mocks.exclude(...args), createSession: (...args: unknown[]) => mocks.create(...args) }));
@@ -24,11 +23,11 @@ describe('RC results release', () => {
     mocks.reveal.mockImplementation(() => new Promise(resolve => { acknowledge = resolve; }));
     show();
     fireEvent.click(await screen.findByRole('button', { name: 'Reveal score and answers' }));
-    expect(screen.queryByText('Score ring')).toBeNull();
-    expect(screen.queryByText('Every question')).toBeNull();
+    expect(screen.queryByText('First answers')).toBeNull();
+    expect(screen.queryByText('Your answer sheet')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Drill your misses' })).toBeNull();
     acknowledge({ ...mocks.session, config: { ...mocks.session.config, resultsRevealedAt: '2026-10-17T12:00:00Z' } });
-    expect(await screen.findByText('Every question')).toBeInTheDocument();
+    expect(await screen.findByText('Your answer sheet')).toBeInTheDocument();
     expect(mocks.reveal).toHaveBeenCalledWith('done', 'owner');
   });
   it('keeps feedback hidden after a rejected reveal and allows blind review', async () => {
@@ -36,7 +35,7 @@ describe('RC results release', () => {
     show();
     fireEvent.click(await screen.findByRole('button', { name: 'Reveal score and answers' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Reveal did not save');
-    expect(screen.queryByText('Score ring')).toBeNull();
+    expect(screen.queryByText('First answers')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Review without answers' }));
     expect(mocks.navigate).toHaveBeenCalledWith('/rc/drill?sessionId=done&review=1');
   });
@@ -96,7 +95,7 @@ describe('RC results release', () => {
     view.rerender(<MemoryRouter><Routes><Route path="*" element={<RcResults />} /></Routes></MemoryRouter>);
     await screen.findByRole('button', { name: 'Review without answers' });
     acknowledge({ ...mocks.session, config: { ...mocks.session.config, resultsRevealedAt: '2026-10-17T12:00:00Z' } });
-    await waitFor(() => expect(screen.queryByText('Score ring')).toBeNull());
+    await waitFor(() => expect(screen.queryByText('First answers')).toBeNull());
     expect(screen.getByRole('button', { name: 'Review without answers' })).toBeInTheDocument();
   });
   it('refuses a recovered UUID belonging to a different payload', async () => {

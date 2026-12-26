@@ -1,0 +1,80 @@
+// Isolated sample data for the local design walk. No production client is imported.
+const params = new URLSearchParams(location.search)
+const fixture = params.get('fixture')
+const name = fixture === 'staff' ? 'Joshua' : fixture === 'morgan' ? 'Morgan' : fixture === 'alex' ? 'Alex' : 'Josh'
+const id = '00000000-0000-4000-9000-00000000693'+(name==='Alex'?'1':name==='Morgan'?'2':'0')
+export const mode = params.get('mode') ?? 'all'
+export const user={id,email:'student@example.invalid',user_metadata:{display_name:name},app_metadata:{student_design:name==='Alex'}}
+export const useAuth=()=>({user,authReady:true,session:null,signOut:async()=>({error:null})})
+export const authStub={getUser:async()=>({data:{user}}),getSession:async()=>({data:{session:null}}),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}})}
+const classroom={display_name:name,test_date:null}
+const dbKey='sample.notes.'+id
+const pages=()=>JSON.parse(localStorage.getItem(dbKey)??'[]')
+const table=(tableName:string)=>{
+  let row:any,op='',start=0,end=Infinity
+  const filters:Record<string,unknown>={}
+  const result=(single:boolean)=>{
+    if(tableName==='profiles')return {data:single?classroom:[classroom],error:null}
+    if(tableName==='messages'&&op==='insert'){
+      if(params.has('partial'))return {data:row,error:null}
+      sessionStorage.setItem('sample.attempts', String(Number(sessionStorage.getItem('sample.attempts'))+1))
+      return {error:new Error('Delivery disabled in this preview'),data:null}
+    }
+    if(tableName!=='journal_pages')return {data:single?row??null:[],error:null,count:0}
+    const all=pages()
+    if(op && params.has('fail'))return {data:null,error:new Error('Sample save failed')}
+    const rows=all.filter((x:any)=>x.user_id===id&&Object.keys(filters).every(k=>x[k]===filters[k]))
+    if(op==='insert'){
+      if(row.user_id!==id)return {data:null,error:new Error('Wrong owner')}
+      all.push(row)
+    }
+    if(op==='update'&&rows.length===1)Object.assign(rows[0],row,{updated_at:new Date().toISOString()})
+    if(op)localStorage.setItem(dbKey,JSON.stringify(all))
+    return {data:op==='insert'?row:single?rows[0]??null:rows.slice(start,end+1),error:null,count:rows.length}
+  }
+  const q:any=new Proxy({}, {get:(_,k)=>{
+    if(k==='then') return (resolve:any)=>resolve(result(false))
+    if(k==='single'||k==='maybeSingle')return async()=>result(true)
+    if(k==='range')return (a:number,b:number)=>{start=a;end=b;return q}
+    if(k==='eq')return (field:string,v:unknown)=>{filters[field]=v;return q}
+    if(k==='update')return (r:any)=>{row=r;op='update';return q}
+    if(k==='insert')return (r:any)=>{op='insert';row={is_archived:false,...r,id:r.id??crypto.randomUUID(),created_at:new Date().toISOString(),updated_at:new Date().toISOString()};return q}
+    return ()=>q
+  }})
+  return q
+}
+export const supabase={storage:{from:()=>({upload:async()=>({error:new Error("Sample upload failed")})})},auth:authStub,from:table,rpc:async()=>({data:[],error:null}),channel:()=>table('mock'),removeChannel:()=>{},functions:{invoke:async()=>({data:null,error:new Error('Disabled in local preview')})}}
+export const useUserPermissions=()=>({loading:false,resolved:fixture!=='unresolved',resolvedFor:fixture==='stale'?'old-id':id,is_admin:fixture==="staff"||fixture==="stale",has_classroom_access:fixture!=="practice",has_drill_access:true,has_chat_access:fixture!=="restricted"&&fixture!=="practice",has_analytics_access:true,has_activity_access:true,has_schedule_access:true,has_practice_access:true,has_journal_access:fixture!=="restricted",has_flagged_access:true})
+export const useReadingCenterAccess=()=>({allowed:true,isPending:false})
+export const useUnreadMessageCount=()=>1
+const assignment={key:'local',refId:'local',kind:'guided',status:'assigned',sourceTable:'guided_drill_assignments',title:'Recall the main point',route:'/practice/drills',subtitle:'Guided drill',isUnread:true,createdAt:new Date().toISOString(),dueAt:new Date().toISOString()}
+const openRows=[assignment,{...assignment,key:'local2',refId:'local2',title:'Practice conclusion questions',status:'in_progress'}]
+export const rows=fixture==='empty'?[]:fixture==='practice'?[
+  {...assignment,route:'/guided/local',title:'Assigned guided exercise'},
+  {...assignment,key:'hidden',sourceTable:'homework_assignments',title:'Assigned classroom exercise'}
+]:name==='Josh'?openRows:[...openRows,{...assignment,key:'finished',status:'completed',title:'Reviewed section',isUnread:false}].map(r=>({...r,title:name+' '+r.title,key:id+r.key,refId:id+r.key}))
+export const useAssignedTodoFeed=()=>({rows,loading:false,failed:false,retry:()=>{},evidenceWarnings:[]})
+export const routeWithReturnTo=(url:string)=>url
+export const usePracticeRating=()=>({profile:{bySkill:new Map(),eligibleCount:48,calibration:{count:48,expectedCorrect:30,actualCorrect:32},LR:{count:60,rating:1452},RC:{count:40,rating:1410},overall:{count:100,rating:1431}},loading:false,refresh:()=>{}})
+export const useRailPrefs=()=>({prefs:{order:['home','my-work','practice','testing','review','library','schedule'],hidden:[],groups:{}}})
+export const useOrbitalActive=()=>({active:false,setActive:noop})
+function noop(){}
+export const useSelectedHubStudent=()=>({student:null,loading:false})
+export const useStudentEmail=()=>({data:null,isLoading:false})
+export const useHubStudents=()=>({loading:false,rows:['Hana Ito','Celia Moreno','Marcus Lee','Lydia Park','Zoë Adams','Ivory Chen'].map((display_name,i)=>({
+  display_name,class_id:'sample-'+i,email:'student'+i+'@example.test',role:'student',last_seen_at:new Date(Date.now()-i*3600000).toISOString()
+}))})
+const person=fixture==='staff'?{id:'j',user_id:'tutor',is_admin:false,display_name:'Celia Moreno'}:{id:'j',user_id:'tutor',is_admin:true,display_name:'Joshua'}
+const today=new Date().toISOString()
+export const thread={id:'thread',subject:null,created_at:today,last_message_at:today,last_message:{body:'Can we move Friday to 5?',created_at:today,sender_id:'tutor'},participants:[person,{id:'a',user_id:user.id,is_admin:fixture==='staff',display_name:name}],unread:true}
+const messages=['Try asking which statement the other sentences support.','I narrowed it down to two close answers.','I picked six questions where the conclusion comes first. Which one was hardest to spot?'].map((body,i)=>({id:'sample-'+i,conversation_id:'thread',body,sender_id:i===1?user.id:'tutor',attachments:[],created_at:today}))
+export const useConversationMessages=()=>({messages,refresh:noop,deleteMessage:noop,loading:false})
+export const useInbox=()=>({conversations:[thread],refresh:noop,loading:false,unreadCount:1})
+export const acknowledgeConversationMessages=noop
+export const useTypingIndicator=()=>({otherTyping:false,sendTyping:noop,stopTyping:noop})
+export const useNotifications=()=>({notifications:[],loading:false,unreadCount:0,markAllRead:noop,markSignupNotificationsRead:noop})
+export const clearConversationNotifications=noop
+export const notificationsQueryKey=()=>['sample']
+export const notificationsUnreadQueryKey=()=>['sample-unread']
+export const loadNotifications=async()=>[]
+export const loadNotificationsUnreadCount=async()=>0

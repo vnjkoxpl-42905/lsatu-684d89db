@@ -15,6 +15,8 @@ export interface PracticeTestReviewQuestion {
   flagged: boolean | null;
   blindReviewAnswer: string | null;
   href: string;
+  /** RC only: the passage the question belongs to. */
+  passageId?: number;
   rcContent?: {
     passage: string;
     prompt: string | null;
@@ -69,6 +71,7 @@ export function mapRcReviewQuestions(passages: RcPassage[], attempts: FirstRcAtt
       flagged: typeof attempt?.flagged === 'boolean' ? attempt.flagged : null,
       blindReviewAnswer: null,
       href: `/rc/drill?sessionId=${encodeURIComponent(sessionId)}&review=1&q=${question.questionId}`,
+      passageId: passage.passageId,
       rcContent: {
         passage: passage.text,
         prompt: question.prompt,
@@ -86,6 +89,8 @@ async function readLrReview(userId: string, run: PracticeTestRun, leg: PracticeT
     .eq('practice_test_leg', legIndex)
     .eq('pt', run.pt)
     .eq('section', leg.section)
+    // A section held for blind review must never open here.
+    .not('release_requires_br', 'is', true)
     .order('completed_at', { ascending: false })
     .limit(1);
   if (error) throw error;

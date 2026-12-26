@@ -8,7 +8,6 @@ vi.mock('../api/rcProtectedRelease', () => ({ assertRcParentReleased: async () =
 vi.mock('react-router-dom', async () => ({ ...await vi.importActual('react-router-dom'), useNavigate: () => saved.navigate }));
 vi.mock('../api/rcAssignedReview', () => ({ loadAssignedRcSeal: async () => ({ assigned: false, review: null }), isAssignedRcSealed: () => false }));
 vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: { id: 'owner' } }) }));
-vi.mock('@/components/drill/ScoreRing', () => ({ default: () => <span>Score</span> }));
 vi.mock('../api/rcProgress', async () => {
   const actual = await vi.importActual<typeof import('../api/rcProgress')>('../api/rcProgress');
   return {
@@ -28,7 +27,7 @@ describe('protected RC retry boundary', () => {
     render(<MemoryRouter initialEntries={['/rc/results/protected-child']}><Routes><Route path="/rc/results/:sessionId" element={<RcResults />} /></Routes></MemoryRouter>);
     expect(await screen.findByText('This section stays sealed until the whole practice test is complete.')).toBeInTheDocument();
     expect(saved.attempts).not.toHaveBeenCalled();
-    expect(screen.queryByText('Score')).not.toBeInTheDocument();
+    expect(screen.queryByText('First answers')).not.toBeInTheDocument();
     saved.sealed = false;
   });
   it('refuses a retry from a protected source section', async () => {
@@ -38,13 +37,13 @@ describe('protected RC retry boundary', () => {
     expect(button).toBeDisabled(); fireEvent.click(button);
     expect(saved.create).not.toHaveBeenCalled();
     expect(screen.getByRole('button', { name: 'Exclude from analytics' })).toBeDisabled();
-    expect(screen.getByText('Section elapsed time').previousElementSibling).toHaveTextContent('1:07');
+    expect(screen.getByText('Section time').nextElementSibling).toHaveTextContent('1:07');
   });
   it('discloses a corrected key while retaining the recorded historical score and protected controls', async () => {
     saved.historical = true;
     render(<MemoryRouter initialEntries={['/rc/results/protected-child']}><Routes><Route path="/rc/results/:sessionId" element={<RcResults />} /></Routes></MemoryRouter>);
-    expect(await screen.findByRole('status')).toHaveTextContent('This report preserves the recorded score and shows the current credited answer.');
-    expect(screen.getByText('25%')).toBeInTheDocument();
+    expect(await screen.findByText(/This report preserves the recorded score and shows the current credited answer\./)).toBeInTheDocument();
+    expect(screen.getByText('25% right')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Exclude from analytics' })).toBeDisabled();
     saved.historical = false;
   });

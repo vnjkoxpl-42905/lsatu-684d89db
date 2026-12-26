@@ -83,7 +83,7 @@ describe('LRSectionResults answer timeline', () => {
     );
 
     expect(screen.getByTitle('A at 0:30')).toBeTruthy();
-    expect(screen.getByTitle('B at 1:30')).toBeTruthy();
+    expect(screen.getByText(/A at 0:30, then B at 1:30/)).toBeTruthy();
   });
 
   it('measures against the clock the student actually sat', () => {
@@ -94,7 +94,7 @@ describe('LRSectionResults answer timeline', () => {
     );
 
     // The clock they sat, named the way they chose it.
-    expect(screen.getByText(/pace · 52:30 section · Time and a half/)).toBeTruthy();
+    expect(screen.getByText(/your pace: 52:30 a question for\s+52:30 \(Time and a half\)/)).toBeTruthy();
   });
 
   it('separates what was answered inside the clock from what came after', () => {
@@ -105,8 +105,7 @@ describe('LRSectionResults answer timeline', () => {
     );
 
     // q1 was answered at the buzzer and got it wrong; q2 came after.
-    expect(screen.getByText(/At time: 0\/1 on the 1 questions you answered/)).toBeTruthy();
-    expect(screen.getByText(/Overtime answers: 1. Correct in overtime: 1. Unanswered: 0./)).toBeTruthy();
-    expect(screen.getByText(/· overtime/)).toBeTruthy();
+    expect(screen.getByText(/In time: 0 right of 1 answered\. After time ran out: 1 right\s+of 1\./)).toBeTruthy();
+    expect(screen.getByText('After time')).toBeTruthy();
   });
 });

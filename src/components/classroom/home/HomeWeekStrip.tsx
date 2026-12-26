@@ -2,12 +2,14 @@ import type { HomeWeekDay } from "./homeModel";
 
 /** The shared seven-day band. Empty dates never imply verified availability. */
 export function HomeWeekStrip({
+  compact,
   days,
   range,
   onDayOpen,
   emptyLabel = "No items shown",
   description,
 }: {
+  compact?: boolean;
   days: HomeWeekDay[];
   range: string;
   onDayOpen?: () => void;
@@ -18,6 +20,7 @@ export function HomeWeekStrip({
     <section className="classroom-home-week" aria-label="Next seven days" data-home-reveal>
       <header className="classroom-home-week-heading">
         <h2>Next seven days</h2>
+        {compact && onDayOpen && <button type="button" className="s-schedule" onClick={onDayOpen}>Schedule</button>}
         <span className="classroom-home-week-rule" aria-hidden="true" />
         <span className="classroom-home-week-range">{range}</span>
       </header>
@@ -26,13 +29,16 @@ export function HomeWeekStrip({
         <ol className="classroom-home-days">
           {days.map((day) => {
             const label = day.label ?? emptyLabel;
+            const short = compact && day.label
+              ? /^session/i.test(label) ? "Lesson" : /due/i.test(label) ? "Due" : label
+              : label;
             const className = `classroom-home-day${day.isToday ? " classroom-home-day-today" : ""}`;
             const content = <>
               <span className="classroom-home-day-head">
                 <span className="classroom-home-day-abbr">{day.abbr}</span>
                 <span className="classroom-home-day-num">{day.dayNum}</span>
               </span>
-              <span className="classroom-home-day-label" title={label}>{label}</span>
+              <span className="classroom-home-day-label" title={label} aria-label={label}>{short}</span>
             </>;
             return <li key={day.iso}>
               {onDayOpen ? <button type="button" className={className} onClick={onDayOpen} aria-current={day.isToday ? "date" : undefined}>{content}</button>

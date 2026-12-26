@@ -155,14 +155,22 @@ async function requireUserId(): Promise<string> {
 /** All non-archived pages for the current user (the full tree + all rows). */
 export async function listPages(): Promise<JournalPage[]> {
   const userId = await requireUserId();
-  const { data, error } = await supabase
-    .from('journal_pages')
-    .select('*')
-    .eq('user_id', userId)
-    .eq('is_archived', false)
-    .order('sort_order', { ascending: true });
-  if (error) throw error;
-  return (data ?? []).map(toPage);
+  const pages = new Map<string, JournalPage>();
+  const size = 500;
+  for (let offset = 0; ; offset += size) {
+    const { data, error } = await supabase.from('journal_pages').select('*')
+      .eq('user_id', userId).eq('is_archived', false)
+      .order('sort_order', { ascending: true }).order('id', { ascending: true })
+      .range(offset, offset + size - 1);
+    if (error) throw error;
+    const previous = pages.size;
+    for (const row of data ?? []) {
+      if (row.user_id !== userId) throw new Error('The signed-in account changed. Reload your notes.');
+      pages.set(row.id, toPage(row));
+    }
+    if (!data || data.length < size) return [...pages.values()];
+    if (pages.size === previous) throw new Error('Your notes changed while loading. Try again.');
+  }
 }
 
 export async function getPage(id: string): Promise<JournalPage | null> {
@@ -178,6 +186,7 @@ export async function getPage(id: string): Promise<JournalPage | null> {
 }
 
 export async function createPage(input: {
+  expectedOwnerId?: string;
   parent_page_id?: string | null;
   title?: string;
   icon?: string | null;
@@ -187,6 +196,9 @@ export async function createPage(input: {
   sort_order?: number;
 }): Promise<JournalPage> {
   const user_id = await requireUserId();
+  if (input.expectedOwnerId !== undefined && user_id !== input.expectedOwnerId) {
+    throw new Error('Your account changed. Switch back to save this draft.');
+  }
   const { data, error } = await supabase
     .from('journal_pages')
     .insert({
@@ -202,6 +214,7 @@ export async function createPage(input: {
     .select('*')
     .single();
   if (error) throw error;
+  if (!data?.id || data.user_id !== user_id) throw new Error('Could not verify this note. Check your notes before saving again.');
   return toPage(data);
 }
 
@@ -229,7 +242,8 @@ export async function updateMyNotePage(id: string, title: string, body: TiptapDo
     .update({ title, body: body as unknown as Json })
     .eq('id', id)
     .eq('user_id', userId)
-    .eq('type', 'doc');
+    .eq('type', 'doc')
+    .eq('is_archived', false);
   if (expectedUpdatedAt) request = request.eq('updated_at', expectedUpdatedAt);
   const { data, error } = await request.select('*')
     .maybeSingle();

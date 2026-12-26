@@ -31,6 +31,22 @@ function recoveredQuestion(): RcQuestion {
 describe('a recovered RC question in review', () => {
   const question = recoveredQuestion();
 
+  it('leaves the verdict to the page when quiet, and still says what is missing', () => {
+    const { rerender } = render(<MemoryRouter><RcReviewLayer quiet question={question} firstPick="B" /></MemoryRouter>);
+    expect(screen.queryByText(/Credited answer/)).not.toBeInTheDocument();
+    expect(screen.getByText('No written explanation for this question yet.')).toBeInTheDocument();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    rerender(<MemoryRouter><RcReviewLayer quiet question={{ ...question,
+      choices: question.choices.map(choice => ({ ...choice, explanation: choice.letter === 'C' ? 'Reasoning.' : null })) }} firstPick="B" /></MemoryRouter>);
+    expect(screen.getByText('No written explanation for A, B, D, E yet.')).toBeInTheDocument();
+  });
+
+  it('names the student, not "you", when someone else is reading', () => {
+    render(<MemoryRouter><RcReviewLayer question={question} firstPick={null} pickLabel="Student's answer" /></MemoryRouter>);
+    expect(screen.getByText(/left blank/)).toBeInTheDocument();
+    expect(screen.queryByText(/you /)).not.toBeInTheDocument();
+  });
+
   it('discloses partial coverage and omits blank walkthrough blocks', () => {
     render(<MemoryRouter><RcReviewLayer question={{ ...question,
       explanationBlocks: [{ heading: 'Empty heading', body: '  ' }, { heading: 'Reasoning', body: 'Authored reasoning.' }],

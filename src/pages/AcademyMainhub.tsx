@@ -24,6 +24,7 @@ import { useQuestionBank } from "@/contexts/QuestionBankContext";
 import { QuestionPicker } from "@/components/drill/QuestionPicker";
 import QuestionJump from "@/components/questionfinder/QuestionJump";
 import type { QuestionFinderHandle } from "@/components/questionfinder/QuestionFinder";
+import { TeacherDesign, useStudentDesign } from '@/components/student693/StudentDesign'
 import { SectionToggle } from "@/components/drill/SectionToggle";
 import { RcSavedSetsPanel } from "@/features/rc/components/RcSavedSetsPanel";
 import { RcPracticeLanding, RcPracticeResume } from "@/features/rc/components/RcPracticeLanding";
@@ -109,10 +110,12 @@ function MainhubHero({
  * hub the second place to do the same thing.
  */
 function LauncherStage({
+  student=false,
   section,
   drillReturnTo,
   onCancel,
 }: {
+  student?: boolean;
   section: DrillSection;
   drillReturnTo: string;
   onCancel: () => void;
@@ -170,7 +173,7 @@ function LauncherStage({
 
         {!isLoading && !error && manifest && (
           <div className="drill-observatory-launcher-panel">
-            <QuestionPicker
+            <QuestionPicker student={student} onSmart={()=>navigate(`/drill?${launchDrill({kind:"smart-drill",options:{returnTo:drillReturnTo}})}`)}
               manifest={manifest}
               onStartDrill={(config) => start("type-drill", config)}
               onCancel={onCancel}
@@ -191,6 +194,8 @@ export default function AcademyMainhub({
   drillReturnTo?: string;
 }) {
   const perms = useUserPermissions();
+  const teacher = React.useContext(TeacherDesign);
+  const student = useStudentDesign() || teacher;
   const { user } = useAuth();
   const { setActive: setOrbitalActive } = useOrbitalActive();
   const { theme } = useTheme();
@@ -299,11 +304,11 @@ export default function AcademyMainhub({
       return () => { active = false; };
     }
     void Promise.all([
-      listStandaloneDrillRuns(user.id),
-      listSessions(),
-      view === "in-progress" ? loadDrillResumeSession(user.id, "drill::adaptive") : Promise.resolve(null),
+      section === "lr" ? listStandaloneDrillRuns(user.id) : Promise.resolve([]),
+      section === "rc" ? listSessions() : Promise.resolve([]),
+      section === "lr" && view === "in-progress" ? loadDrillResumeSession(user.id, "drill::adaptive") : Promise.resolve(null),
       // Titles are a nicety: if the index is unavailable the cards keep their generic names.
-      loadAllIndexPassages().catch(() => []),
+      section === "rc" ? loadAllIndexPassages().catch(() => []) : Promise.resolve([]),
     ]).then(async ([lr, allRc, smartDrill, indexPassages]) => {
       const rc = allRc.filter((session) => session.userId === user.id && !session.config.practiceTestRunId && !session.config.timedSectionSittingId && session.config.source !== "assignment" &&
         (session.status === "completed" || session.status === "in_progress"));
@@ -492,10 +497,11 @@ export default function AcademyMainhub({
             <Button key={key} type="button" size="sm" variant={view === key ? "default" : "ghost"} aria-current={view === key ? "page" : undefined} onClick={() => changeView(key)}>{label}</Button>
           ))}
           </div>
-          {!(section === "lr" && view === "create" && isLauncherStage) && <SectionToggle section={section} onChange={changeSection} />}
+          {(student || !(section === "lr" && view === "create" && isLauncherStage)) && <SectionToggle section={section} onChange={changeSection} full={student}/>}
+          {student&&(perms.has_practice_access||perms.is_admin)&&<div className="s-exams"><button onClick={()=>navigate('/practice/exams?view=section')}>Full section</button><button onClick={()=>navigate('/practice/exams?view=test')}>Full practice test</button></div>}
         </nav>
         <div data-motion-enter className={`drill-observatory-tools${section === "rc" && rcBuilderRequested ? " rc-builder-question-shortcut" : ""}`}>
-          <QuestionJump hideTrigger={section === "lr" && view === "create" && isLauncherStage} key={user?.id ?? "guest"} ref={questionFinderRef} enabled={finderEnabled} actorId={user?.id} returnTo={lookupReturnTo} tone={theme === "dark" ? "dark" : "light"} bank={section} withSearch={false} triggerLabel="Find a question" onDismiss={finishFinder} onPreviewClose={finishFinder} />
+          <QuestionJump hideTrigger={view === "create" && (student || (section === "lr" && isLauncherStage))} key={user?.id ?? "guest"} ref={questionFinderRef} enabled={finderEnabled} actorId={user?.id} returnTo={lookupReturnTo} tone={theme === "dark" ? "dark" : "light"} bank={section} withSearch={false} triggerLabel="Find a question" onDismiss={finishFinder} onPreviewClose={finishFinder} />
           {searchParams.get("finder") === "open" && !perms.loading && !finderEnabled && <p role="alert">Question finder requires access to Drills.</p>}
         </div>
         {view === "saved" ? (section === "rc" ? (
@@ -541,9 +547,16 @@ export default function AcademyMainhub({
             })()}
           </section>
         ) : section === "rc" && stage !== "analytics" ? <>
-          {rcBuilderRequested ? <section data-motion-enter className="rc-create-workspace rounded-xl border border-border bg-card p-5 sm:p-7" aria-label="RC drill setup">
-            <button type="button" className="rc-practice-back" onClick={closeRcBuilder}>Back to RC practice</button>
-            <RcHubSurface embedded showHistory={false} openPickerOnEntry={searchParams.get('builder') === 'manual'} />
+          {student && isRcLanding && runsLoadedKey === runsRequestKey && runsError && (
+            <p role="alert">Could not check for unfinished reading drills. <button type="button" className="underline" onClick={refreshRuns}>Try again</button></p>
+          )}
+          {student && isRcLanding && runsLoadedKey === runsRequestKey && !runsError && runsOwner===user?.id && !runsLoading && (() => {
+            const recent=runs.find(run=>run.section==='rc' && run.status==='in_progress' && run.continueTo)
+            return recent ? <RcPracticeResume title={recent.title} detail={recent.detail} onResume={()=>navigate(recent.continueTo!)}/> : null
+          })()}
+          {student || rcBuilderRequested ? <section data-motion-enter className="rc-create-workspace rounded-xl border border-border bg-card p-5 sm:p-7" aria-label="RC drill setup">
+            {!student&&<button type="button" className="rc-practice-back" onClick={closeRcBuilder}>Back to RC practice</button>}
+            <RcHubSurface key={student && searchParams.get("start")==="1"?"quick":"custom"} student={student} embedded showHistory={false} openPickerOnEntry={searchParams.get('builder') === 'manual'} />
           </section> : <RcPracticeLanding
             onChooseAutomatic={() => openRcBuilder('automatic')}
             onChooseManual={() => openRcBuilder('manual')}
@@ -560,6 +573,7 @@ export default function AcademyMainhub({
             </>}
             assigned={<AssignedWorkPanel drillReturnTo={drillReturnTo} />}
           />}
+          {student && <AssignedWorkPanel drillReturnTo={drillReturnTo}/>}
         </> : <>
         {/* The address row rides above the hero rather than inside it: the
             route label row is decorative and aria-hidden, and the hero's two
@@ -582,7 +596,7 @@ export default function AcademyMainhub({
             own title and return control; keeping a 400px hero above it put "Set up an
             LR drill" on screen twice, 500px apart, and pushed the builder's
             own title below the fold. */}
-        {stage === "default" && (
+        {!student && stage === "default" && (
           <MainhubHero
             section={section}
             drillReturnTo={drillReturnTo}
@@ -607,7 +621,7 @@ export default function AcademyMainhub({
           <section
             className={cn(
               "drill-observatory-deck grid grid-cols-1 items-start",
-              !isWideLauncherStage && section !== "rc" &&
+              !student && !isWideLauncherStage && section !== "rc" &&
                 "@[760px]:grid-cols-[minmax(0,1.2fr)_minmax(340px,1fr)]",
             )}
             data-stacked={isWideLauncherStage ? "true" : undefined}
@@ -623,8 +637,11 @@ export default function AcademyMainhub({
               }
               data-tour={stage === "default" ? "mainhub-practice" : "mainhub-launcher"}
             >
-              {isLauncherStage ? (
-                <LauncherStage
+              {student && isLauncherStage && (
+                <button type="button" className="mb-3 min-h-11 rounded-lg px-3 text-sm font-medium underline underline-offset-4" onClick={closeStage}>Back to practice</button>
+              )}
+              {student || isLauncherStage ? (
+                <LauncherStage key={user?.id} student={student}
                   section={section}
                   drillReturnTo={drillReturnTo}
                   onCancel={closeStage}
@@ -641,6 +658,7 @@ export default function AcademyMainhub({
               )}
             </section>
 
+            {student && !isLauncherStage && <details className="s-insights"><summary>Practice insights</summary><PracticeInsightStage section={section} drillReturnTo={drillReturnTo} onOpenAnalytics={openAnalytics} onOpenLauncher={openLauncher} canOpenAnalytics={canOpenAnalytics} canOpenJournal={canOpenJournal}/></details>}
             {!isLauncherStage && (section === "rc" ? (
               <details className="rc-practice-assigned">
                 <summary>Assigned work <span>View homework from My Work</span></summary>

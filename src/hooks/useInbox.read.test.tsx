@@ -1,6 +1,6 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-const state = vi.hoisted(() => ({ user: { id: 'viewer-a' } as { id: string } | null, read: vi.fn(), condition: vi.fn(), messages: vi.fn(), visible: true, focused: true }));
+const state = vi.hoisted(() => ({ user: { id: 'viewer-a' } as { id: string } | null, read: vi.fn(), condition: vi.fn(), messages: vi.fn(), files: vi.fn(), visible: true, focused: true }));
 vi.mock('@/hooks/useNotifications', () => ({ clearConversationNotifications: vi.fn().mockResolvedValue(undefined) }));
 vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: state.user }) }));
 vi.mock('@/integrations/supabase/client', () => ({ supabase: {
@@ -12,8 +12,8 @@ vi.mock('@/integrations/supabase/client', () => ({ supabase: {
     const chain: any = {
       select: () => chain, update: (value: any) => { update = true; values = value; return chain; },
       eq: (key: string, value: unknown) => { filters[key] = value; return chain; },
-      order: () => chain, or: (condition: string) => { state.condition(condition); return chain; }, maybeSingle: () => chain, in: () => chain, range: (from: number, to: number) => { filters.range = { from, to }; return chain; },
-      then: (resolve: any, reject: any) => Promise.resolve(table === 'messages' ? state.messages(filters) : update ? state.read(values, filters) : { data: [], error: null }).then(resolve, reject),
+      order: () => chain, or: (condition: string) => { state.condition(condition); return chain; }, maybeSingle: () => chain, in: (_key:string, ids:string[]) => { filters.ids = ids; return chain; }, range: (from: number, to: number) => { filters.range = { from, to }; return chain; },
+      then: (resolve: any, reject: any) => Promise.resolve(table === 'messages' ? state.messages(filters) : table === 'message_attachments' ? state.files(filters.ids) : update ? state.read(values, filters) : { data: [], error: null }).then(resolve, reject),
     };
     return chain;
   },
@@ -27,6 +27,7 @@ beforeEach(() => {
   vi.spyOn(document, 'hasFocus').mockImplementation(() => state.focused);
   Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => state.visible ? 'visible' : 'hidden' });
   state.condition.mockReset();
+  state.files.mockReset().mockResolvedValue({data:[], error:null});
   state.messages.mockReset().mockResolvedValue({ data: [incoming()], error: null });
   state.read.mockReset().mockImplementation((values, filters) => ({ data: [{ conversation_id: filters.conversation_id, ...values }], error: null }));
 });
@@ -91,6 +92,18 @@ describe('conversation read acknowledgment', () => {
     await waitFor(() => expect(state.read).toHaveBeenCalledTimes(1));
     expect(state.read.mock.calls[0][0].last_read_at).toBe('2026-10-27T14:00:00.000Z');
     expect(state.messages).toHaveBeenCalledTimes(2);
+    expect(state.files.mock.calls.map(([ids])=>ids.length)).toEqual([80,80,80,80,80,80,21]);
+    expect(state.files.mock.calls.at(-1)?.[0].at(-1)).toBe('latest');
+  });
+
+  it('keeps a conversation unread when a file request fails and can recover',async()=>{
+    state.files.mockResolvedValueOnce({error:{message:'offline'}});
+    const {result}=renderHook(()=>useConversationMessages('c1'));
+    await waitFor(()=>expect(result.current.error).toMatch(/Files/));
+    expect(state.read).not.toHaveBeenCalled();
+    await act(async()=>{await result.current.refresh()});
+    await waitFor(()=>expect(state.read).toHaveBeenCalledTimes(1));
+    expect(result.current.error).toBeNull();
   });
 
   it('rejects a mismatched authenticated reader before writing any participant', async () => {

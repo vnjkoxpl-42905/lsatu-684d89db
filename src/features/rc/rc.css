@@ -992,6 +992,26 @@
   color: var(--rc-correct-ink);
 }
 
+/* Question review only, where an RC question sits beside LR ones. */
+.rc-choice-wrong {
+  border-color: var(--rc-wrong);
+  background: var(--rc-wrong-soft);
+}
+
+.rc-choice-wrong .rc-choice-badge {
+  border-color: #c62a2f;
+  background: #c62a2f;
+  color: #ffffff;
+}
+
+.rc-review-quiet { margin: 14px 0 0; }
+
+.rc-review-none {
+  margin: 12px 0 0;
+  font-size: 14px;
+  color: #475569;
+}
+
 /* Keep assigned titles readable beside their status on narrow RC landings. */
 @media (max-width: 480px) {
   .drill-observatory-root .rc-practice-landing .drill-observatory-today-rail {

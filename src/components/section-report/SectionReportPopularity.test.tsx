@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { SectionReport, type SectionReportProps } from './SectionReport';
@@ -67,6 +67,11 @@ function showReport(result: OwnedSectionReportResult = { state: 'released', row 
   return renderReport({ historyId: row.id, initialResult: result });
 }
 
+/** The shares sit behind each row's arrow. */
+async function openDetails() {
+  (await screen.findAllByRole('button', { name: /^More about question/ })).forEach((button) => fireEvent.click(button));
+}
+
 describe('section report answer popularity', () => {
   beforeEach(() => {
     vi.resetAllMocks();
@@ -80,6 +85,7 @@ describe('section report answer popularity', () => {
       data: [percentages(q1, [0, 5, 15, 20, sum - 40])], error: null,
     });
     showReport();
+    await openDetails();
     const bars = await screen.findByRole('group', { name: 'Test takers' });
     expect(within(bars).getAllByRole('listitem').map((item) => item.textContent)).toEqual([
       'A 0%', 'B 5%', 'C 15%', 'D 20%', `E ${sum - 40}%`,
@@ -99,6 +105,7 @@ describe('section report answer popularity', () => {
       data: [...invalid, percentages(q2, [31, 23, 20, 16, 10])], error: null,
     });
     showReport();
+    await openDetails();
     await screen.findByText('31%');
     expect(screen.getAllByRole('group', { name: 'Test takers' })).toHaveLength(1);
   });
@@ -109,6 +116,7 @@ describe('section report answer popularity', () => {
       error: null,
     });
     showReport();
+    await openDetails();
     await screen.findByText('30%');
     const groups = screen.getAllByRole('group', { name: 'Test takers' });
     expect(groups).toHaveLength(2);
@@ -141,6 +149,7 @@ describe('section report answer popularity', () => {
       data: [percentages(q1, [45, 25, 15, 10, 5])], error: null,
     });
     renderReport({ fallbackData: sectionHistoryToReportData(row), fallbackPopularityReleased: true });
+    await openDetails();
     expect(await screen.findByRole('group', { name: 'Test takers' })).toBeInTheDocument();
     expect(inFilter).toHaveBeenCalledExactlyOnceWith('qid', [q1, q2]);
   });

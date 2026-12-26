@@ -21,9 +21,13 @@ interface Props {
   sourceLabel?: string;
   actorId?: string | null;
   showTutorPrompt?: boolean;
+  /** The page around this already says how the question went: walkthrough only. */
+  quiet?: boolean;
+  /** Names the pick, for a reader who is not the student who made it. */
+  pickLabel?: string;
 }
 
-export function RcReviewLayer({ question, firstPick, secondPick, sourceLabel, actorId, showTutorPrompt = true }: Props) {
+export function RcReviewLayer({ question, firstPick, secondPick, sourceLabel, actorId, showTutorPrompt = true, quiet = false, pickLabel }: Props) {
   const navigate = useNavigate();
   const location = useLocation();
   const askJoshua = () => {
@@ -49,13 +53,31 @@ export function RcReviewLayer({ question, firstPick, secondPick, sourceLabel, ac
   const hasAnything = hasWalkthrough || hasChoiceProse;
   const missingChoiceLetters = question.choices.filter(choice => !choice.explanation?.trim()).map(choice => choice.letter);
 
+  if (quiet) {
+    const media = question.explanationMedia?.length ? <RcExplanationMedia media={question.explanationMedia} /> : null;
+    const missing = !hasAnything ? (media ? null : 'No written explanation for this question yet.')
+      : missingChoiceLetters.length > 0 ? `No written explanation for ${missingChoiceLetters.join(', ')} yet.` : null;
+    return (
+      <>
+        {(hasWalkthrough || media) && (
+          <div className="rc-review rc-review-quiet">
+            {hasWalkthrough && <RcExplanationBlocks blocks={blocks} openFirst={!gotItRight} resetKey={question.questionId} />}
+            {media}
+          </div>
+        )}
+        {missing && <p className="rc-review-none">{missing}</p>}
+      </>
+    );
+  }
+
   return (
     <div className="rc-review">
       <div className={`rc-verdict${gotItRight ? ' rc-verdict-right' : ' rc-verdict-wrong'}`}>
         <strong>{gotItRight ? 'Correct' : 'Not quite'}</strong>
         <span className="rc-verdict-detail">
           Credited answer {question.correctAnswer}
-          {latestPick ? ` · you chose ${latestPick}` : ' · you skipped this one'}
+          {pickLabel ? ` · ${latestPick ? `${pickLabel} ${latestPick}` : 'left blank'}`
+            : latestPick ? ` · you chose ${latestPick}` : ' · you skipped this one'}
         </span>
         {secondPick && (
           <span className="rc-verdict-detail">
