@@ -2,14 +2,14 @@
    At 1440: the existing shell column supplies the outer edges; all inner text
    shares its 24px inset. The phone uses 16px outer and 16px inner gutters. */
 .classroom-root .my-work-notes-page {
-  --notes-shadow: 0 2px 6px rgb(55 43 26 / .06);
-  --notes-control-edge: #91897c;
+  --notes-shadow: 0 2px 6px rgb(22 29 34 / .06);
+  --notes-control-edge: #85898d;
   --notes-ease: cubic-bezier(.23,1,.32,1);
   font-family: Outfit, sans-serif;
 }
 html.dark .classroom-root .my-work-notes-page {
   --notes-shadow: none;
-  --notes-control-edge: #788174;
+  --notes-control-edge: #92989e;
 }
 .classroom-root .student-destination:has(.my-work-notes-page) .student-destination-heading { margin-bottom: 20px; }
 .classroom-root .student-destination:has(.my-work-notes-page) .student-destination-heading h1 {
@@ -35,7 +35,7 @@ html.dark .classroom-root .my-work-notes-page {
 .classroom-root .teaching-notes-filters button[aria-pressed=true] { background: var(--notes-paper); border-color: var(--notes-edge); font-weight: 500; text-decoration: none; }
 .classroom-root .teaching-notes-filter-count { font-size: .75rem; font-variant-numeric: tabular-nums; }
 .classroom-root .teaching-notes-type { gap: 8px; flex-wrap: nowrap; }
-.classroom-root .notes-select-trigger { width: auto; min-width: 9.25rem; max-width: 100%; height: auto; min-height: 44px; border: 1px solid var(--notes-control-edge); border-radius: 8px; background: var(--notes-paper); color: var(--notes-ink); font: 400 .875rem/1.4 Outfit,sans-serif; padding: 10px 12px; gap: 16px; box-shadow: none; }
+.classroom-root .notes-select-trigger { width: auto; min-width: 9.25rem; max-width: 100%; height: auto; min-height: 44px; border: 1px solid var(--notes-control-edge); border-radius: 8px; background: var(--notes-paper); color: var(--notes-ink); font: 400 .875rem/1.4 Inter693,Arial,sans-serif; padding: 10px 12px; gap: 16px; box-shadow: none; }
 .classroom-root .notes-select-trigger:focus { box-shadow: none; }
 .classroom-root .notes-select-trigger:focus-visible { outline: 2px solid var(--notes-focus); outline-offset: 3px; }
 .classroom-root .notes-select-trigger[data-state=open] { border-color: var(--notes-focus); background: var(--notes-hover); }
@@ -43,17 +43,17 @@ html.dark .classroom-root .my-work-notes-page {
 
 /* Radix content is portaled to body: it owns its palette, not inherited page vars. */
 .notes-select-content.notes-select-content {
-  --menu-paper: #fffdf8; --menu-ink: #282d28; --menu-selected: #eee9df; --menu-hover: #f5f1e9; --menu-edge: #d8d0c4; --menu-focus: #444c43;
+  --menu-paper: #ffffff; --menu-ink: #191c1e; --menu-selected: #e7eaec; --menu-hover: #f1f3f5; --menu-edge: #dfe2e5; --menu-focus: #252a2e;
   background: var(--menu-paper); color: var(--menu-ink); border: 1px solid var(--menu-edge); border-radius: 12px;
   box-shadow: 0 2px 4px rgb(40 35 28 / .08), 0 12px 28px -8px rgb(40 35 28 / .2);
   padding: 4px; min-width: max(11rem,var(--radix-select-trigger-width)); max-width: calc(100vw - 24px);
   max-height: min(360px,var(--radix-select-content-available-height));
-  font: 400 .875rem/1.5 Outfit,sans-serif;
+  font: 400 .875rem/1.5 Inter693,Arial,sans-serif;
   transform-origin: var(--radix-select-content-transform-origin);
   transform: none; /* GSAP clears to this resting position, without a utility-transform jump. */
   animation: none !important;
 }
-html.dark .notes-select-content { --menu-paper: #282e29; --menu-ink: #f1eee6; --menu-selected: #3c443c; --menu-hover: #333b33; --menu-edge: #626b5e; --menu-focus: #e4dfd3; box-shadow: 0 2px 4px rgb(0 0 0 / .2),0 12px 28px -8px rgb(0 0 0 / .45); }
+html.dark .notes-select-content { --menu-paper: #1d2124; --menu-ink: #f1f2f1; --menu-selected: #383f44; --menu-hover: #2a3035; --menu-edge: #60686e; --menu-focus: #f1f2f1; box-shadow: 0 2px 4px rgb(0 0 0 / .2),0 12px 28px -8px rgb(0 0 0 / .45); }
 .notes-select-content [data-radix-select-viewport] { padding: 0; }
 .notes-select-content .notes-select-option { min-height: 44px; padding: 10px 14px 10px 34px; border-radius: 7px; color: var(--menu-ink); font: inherit; outline-offset: -2px; cursor: pointer; }
 .notes-select-option[data-state=checked] { background: var(--menu-selected); font-weight: 500; }
@@ -62,7 +62,7 @@ html.dark .notes-select-content { --menu-paper: #282e29; --menu-ink: #f1eee6; --
 .notes-select-option[data-disabled] { opacity: 1; color: #77746e; cursor: not-allowed; }
 .notes-select-option > span:first-child { left: 12px; }
 
-.classroom-root .teaching-notes-month { display: flex; align-items: center; gap: 12px; margin: 28px 0 8px; font: 500 .8125rem/1.5 Outfit,sans-serif; color: var(--notes-meta); }
+.classroom-root .teaching-notes-month { display: flex; align-items: center; gap: 12px; margin: 28px 0 8px; font: 500 .8125rem/1.5 Inter693,Arial,sans-serif; color: var(--notes-meta); }
 .classroom-root .teaching-notes-month::after { content: ''; flex: 1; height: 1px; background: var(--notes-edge); }
 .classroom-root .teaching-note-card { padding: 20px 8px; gap: 12px; border-bottom-color: var(--notes-edge); }
 .classroom-root .teaching-note-card-content { gap: 6px 24px; }
@@ -92,12 +92,12 @@ html.dark .notes-select-content { --menu-paper: #282e29; --menu-ink: #f1eee6; --
 .classroom-root .my-work-notes-list li + li { border-color: transparent; margin-top: 4px; }
 .classroom-root .my-work-notes-list button { border: 1px solid transparent; border-radius: 8px; padding: 12px; min-height: 72px; }
 .classroom-root .my-work-notes-list .my-work-note-selected { background: var(--notes-paper); border-color: var(--notes-edge); }
-.classroom-root .my-work-notes-list strong { font: 450 1rem/1.4 Fraunces,Georgia,serif; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.classroom-root .my-work-notes-list strong { font: 450 1rem/1.4 News693,Georgia,serif; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .classroom-root .my-work-notes-list span { font-size: .8125rem; font-variant-numeric: tabular-nums; }
 .classroom-root .my-work-notes-editor { padding: 24px; gap: 20px; }
 .classroom-root .my-work-notes-editor label { gap: 8px; font-size: .875rem; font-weight: 500; color: var(--notes-ink); }
-.classroom-root .my-work-notes-editor input { min-height: 44px; font: 400 1.25rem/1.4 Fraunces,Georgia,serif; }
-.classroom-root .my-work-notes-editor textarea { font: 400 1rem/1.7 Outfit,sans-serif; min-height: 240px; }
+.classroom-root .my-work-notes-editor input { min-height: 44px; font: 400 1.25rem/1.4 News693,Georgia,serif; }
+.classroom-root .my-work-notes-editor textarea { font: 400 1rem/1.7 Inter693,Arial,sans-serif; min-height: 240px; }
 .classroom-root .my-work-notes-editor input::placeholder,.classroom-root .my-work-notes-editor textarea::placeholder { color: var(--notes-meta); opacity: 1; }
 .classroom-root .my-work-notes-page .classroom-button { border-radius: 8px; min-height: 44px; transition: background-color 140ms ease,border-color 140ms ease,transform 140ms var(--notes-ease); }
 .classroom-root .my-work-notes-actions .classroom-button-primary { background: var(--notes-ink); color: var(--notes-paper); border-color: var(--notes-ink); }
@@ -109,10 +109,10 @@ html.dark .notes-select-content { --menu-paper: #282e29; --menu-ink: #f1eee6; --
 .classroom-root .my-work-notes-workspace:has(.my-work-notes-list > p) .my-work-notes-list { border-right: 0; border-bottom: 1px solid var(--notes-edge); }
 .classroom-root .my-work-notes-workspace:has(.my-work-notes-list > p) .my-work-notes-prompt { justify-self: start; text-align: left; padding: 24px; }
 .classroom-root .classroom-note-reader { background: var(--notes-paper); border: 1px solid var(--notes-edge); border-radius: 16px; padding: clamp(20px,4vw,48px); box-shadow: var(--notes-shadow); }
-.classroom-root .classroom-note-reader h1 { font: 400 clamp(1.5rem,3vw,2rem)/1.25 Fraunces,Georgia,serif; max-width: 30ch; letter-spacing: -.02em; }
+.classroom-root .classroom-note-reader h1 { font: 400 clamp(1.5rem,3vw,2rem)/1.25 News693,Georgia,serif; max-width: 30ch; letter-spacing: -.02em; }
 .classroom-root .classroom-note-reader .classroom-note-standfirst { color: var(--notes-meta); font-size: 1rem; line-height: 1.65; max-width: 65ch; }
 .classroom-root .classroom-note-reader .classroom-prose { color: var(--notes-ink); font-size: 1rem; line-height: 1.75; max-width: 68ch; }
-.classroom-root .classroom-note-reader .classroom-prose h2 { font: 400 1.5rem/1.35 Fraunces,Georgia,serif; letter-spacing: -.01em; }
+.classroom-root .classroom-note-reader .classroom-prose h2 { font: 400 1.5rem/1.35 News693,Georgia,serif; letter-spacing: -.01em; }
 .classroom-root .classroom-note-reader .classroom-detail-actions { border-top: 1px solid var(--notes-edge); padding-top: 24px; margin-top: 32px; }
 
 @media (hover:hover) and (pointer:fine) {
@@ -177,3 +177,79 @@ html.dark .notes-select-content { --menu-paper: #282e29; --menu-ink: #f1eee6; --
   .notes-select-option[data-highlighted] { outline: 2px solid Highlight; }
   .classroom-root .teaching-notes-filters button[aria-pressed=true] { border-color: Highlight; text-decoration: underline; }
 }
+
+.classroom-root .my-work-notes-page {
+  --classroom-ink: var(--notes-ink);
+  --classroom-page: var(--notes-paper);
+  --classroom-surface: var(--notes-paper);
+  --classroom-line: var(--notes-edge);
+  --classroom-hover: var(--notes-hover);
+  --classroom-meta-text: var(--notes-meta);
+  font-family: Inter693, Arial, sans-serif;
+}
+.classroom-root[data-student693] .student-destination:has(nav[aria-label^="My Work"]) .student-destination-heading {
+  background:none; padding:0; margin-bottom:14px; color:var(--ink693);
+}
+.classroom-root[data-student693] .student-destination:has(nav[aria-label^="My Work"]) .student-destination-heading h1 {
+  font:450 clamp(34px,3.2vw,48px)/1.1 var(--serif693); color:inherit;
+}
+.classroom-root[data-student693] .student-destination:has(nav[aria-label^="My Work"]) .student-destination-heading p,
+.classroom-root .teaching-notes-intro p { display:none; }
+.classroom-root[data-student693] .student-destination:has(nav[aria-label^="My Work"]) .student-destination-tabs {
+  padding:0; border:0; border-bottom:1px solid var(--line693); border-radius:0; gap:clamp(12px,2vw,28px); background:none;
+}
+.classroom-root[data-student693] .student-destination .student-destination-tabs-segmented .student-destination-tab {
+  background:none; border:0; padding:8px 0; flex:0 0 auto; border-radius:0; color:var(--muted693);
+}
+.classroom-root[data-student693] .student-destination .student-destination-tabs-segmented .student-destination-tab-active {
+  color:var(--ink693); box-shadow:inset 0 -2px currentColor;
+}
+.classroom-root .teaching-notes-organized .teaching-notes-organized-paper {
+  padding:0; border:0; box-shadow:none; background:transparent; border-radius:0;
+}
+.classroom-root .teaching-notes-organized .teaching-notes-intro { margin-bottom:12px; align-items:center; }
+.classroom-root .teaching-notes-organized .teaching-notes-intro h2 { font:470 clamp(23px,2vw,30px)/1.15 News693,Georgia,serif; }
+.classroom-root .teaching-notes-archive-heading { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+.classroom-root .teaching-notes-month { color:var(--notes-ink); font-weight:600; margin:23px 0 12px; }
+.classroom-root .teaching-notes-organized .teaching-note-card { align-items:start; gap:15px; grid-template-columns:38px minmax(0,1fr); }
+.classroom-root .teaching-note-document { padding:0; align-items:center; width:38px; height:38px; border-radius:12px; background:var(--notes-plane); }
+.classroom-root .teaching-notes-organized .teaching-note-lead {
+  padding:clamp(18px,2.3vw,34px); border-radius:16px;
+  background:radial-gradient(ellipse at 93% 130%,#454d54 0%,transparent 52%),linear-gradient(115deg,#282d31,#141719);
+  --notes-ink:#fff; --notes-meta:#d5dade; --notes-paper:#181b1e; --notes-plane:#ffffff18;
+  color:white; box-shadow:0 8px 20px -14px #10141880;
+}
+.classroom-root .teaching-note-lead .teaching-note-title { font-size:clamp(24px,2.2vw,34px); line-height:1.15; }
+.classroom-root .teaching-note-lead .teaching-note-read { justify-self:end; border-radius:24px; padding-inline:17px; }
+.classroom-root .teaching-note-lead:hover .teaching-note-read { background:#e4e9ed; }
+.classroom-root .teaching-note-card:hover .teaching-note-title { text-decoration:underline; text-decoration-thickness:1px; text-underline-offset:4px; }
+.classroom-root .teaching-note-excerpt { max-width:76ch; }
+.classroom-root .teaching-note-card .teaching-note-read { min-height:38px; }
+.classroom-root .teaching-note-card time { padding-top:0; }
+.classroom-root .teaching-note-card .teaching-note-unread { font-size:12px; padding:1px 7px; border-radius:6px; }
+@media(max-width:700px) {
+  .classroom-root .teaching-note-lead .teaching-note-read { justify-self:start; margin-top:6px; }
+  .classroom-root .teaching-notes-archive .teaching-note-card:not(.teaching-note-lead) .teaching-note-read { display:none; }
+  .classroom-root[data-student693] .student-destination .student-destination-tabs-segmented .student-destination-tab { font-size:13px; gap:4px; }
+  .classroom-root .teaching-notes-organized .teaching-notes-intro h2 { font-size:22px; }
+}
+
+.classroom-root[data-note-transition-mode=reader]:has([data-note-reader]) :is(.classroom-section-list,.classroom-section-overlay) {
+  --classroom-panel:var(--panel693,#fff);
+  --classroom-ink:var(--ink693,#191c1e);
+  --classroom-meta-text:var(--muted693,#565b60);
+  --classroom-active:var(--ink693,#191c1e);
+  --classroom-active-ink:var(--panel693,#fff);
+  --classroom-hover:var(--paper693,#f5f6f7);
+  --classroom-line:var(--line693,#dfe2e5);
+  font-family:Inter693,Arial,sans-serif;
+}
+.classroom-root[data-student693]:has([data-note-reader]) > .classroom-section-list {
+  width:100%; height:100%; min-height:0; margin:0; padding:0;
+}
+.classroom-root:has([data-note-reader]) .classroom-section-card { background:var(--classroom-panel); border-radius:0; padding:24px 20px; }
+.classroom-root:has([data-note-reader]) .classroom-panel-item { padding:12px; overflow-wrap:anywhere; }
+.classroom-root:has([data-note-reader]) .classroom-panel-item-active:hover { background:var(--classroom-active); }
+.classroom-root:has([data-note-reader]) .classroom-panel-item-active time { opacity:.84; }
+.classroom-root:has([data-note-reader]) .classroom-panel-list { grid-template-columns:minmax(0,1fr); }
+.classroom-root:has([data-note-reader]) .classroom-panel-item-active .classroom-unread-dot { background:var(--classroom-active-ink); }

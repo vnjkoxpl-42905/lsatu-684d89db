@@ -117,13 +117,22 @@ export function useStudentClassroomItems(studentId: string | null) {
     queryKey: ['classroom-items-admin', studentId],
     enabled: !!studentId,
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from('classroom_items')
-        .select('*')
-        .eq('student_id', studentId)
-        .order('created_at', { ascending: false });
-      if (error) throw error;
-      return (data ?? []) as ClassroomItem[];
+      if (!studentId) return [];
+      const items = new Map<string, ClassroomItem>();
+      const pageSize = 1000;
+      for (let offset = 0; ; offset += pageSize) {
+        const { data, error } = await supabase
+          .from('classroom_items')
+          .select('*')
+          .eq('student_id', studentId)
+          .order('created_at', { ascending: false })
+          .order('id', { ascending: true })
+          .range(offset, offset + pageSize - 1);
+        if (error) throw error;
+        const page = (data ?? []) as ClassroomItem[];
+        for (const item of page) items.set(item.id, item);
+        if (page.length < pageSize) return [...items.values()];
+      }
     },
   });
 }

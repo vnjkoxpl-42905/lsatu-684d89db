@@ -25,38 +25,38 @@
 .classroom-root .my-work-notes-page button:focus-visible, .classroom-root .my-work-notes-page input:focus-visible, .classroom-root .my-work-notes-page textarea:focus-visible { outline: 2px solid var(--notes-focus); outline-offset: 3px; }
 @media (max-width: 700px) { .classroom-root .my-work-notes-workspace { grid-template-columns: 1fr; } .classroom-root .my-work-notes-list { border-bottom: 1px solid var(--classroom-line); border-right: 0; max-height: 220px; overflow-y: auto; } .classroom-root .my-work-notes-heading { flex-direction: column; } }
 
-/* Material scope: Notes only. Current warm-paper brief supersedes the older flat preset. */
+/* Keep the archive, editor and reader on the same neutral surfaces. */
 .classroom-root .my-work-notes-page {
-  --notes-paper: #fffdf8;
-  --notes-plane: #f2ede4;
-  --notes-hover: #f7f2e9;
-  --notes-ink: #282d28;
-  --notes-meta: #625f57;
-  --notes-edge: #d8d0c4;
-  --notes-control-edge: #837c70;
-  --notes-focus: #444c43;
-  --notes-shadow: 0 1px 2px rgb(55 43 26 / .06), 0 8px 20px -12px rgb(55 43 26 / .22);
+  --notes-paper: #ffffff;
+  --notes-plane: #eff1f3;
+  --notes-hover: #f6f7f8;
+  --notes-ink: #191c1e;
+  --notes-meta: #565b60;
+  --notes-edge: #dfe2e5;
+  --notes-control-edge: #85898d;
+  --notes-focus: #252a2e;
+  --notes-shadow: 0 1px 2px rgb(22 29 34 / .06), 0 8px 20px -12px rgb(22 29 34 / .22);
   color: var(--notes-ink);
 }
 html.dark .classroom-root .my-work-notes-page {
-  --notes-paper: #222724;
-  --notes-plane: #2c322d;
-  --notes-hover: #303630;
-  --notes-ink: #f1eee6;
-  --notes-meta: #c2bfb6;
-  --notes-edge: #495048;
-  --notes-control-edge: #90988c;
-  --notes-focus: #e4dfd3;
+  --notes-paper: #1d2124;
+  --notes-plane: #282d31;
+  --notes-hover: #31373c;
+  --notes-ink: #f1f2f1;
+  --notes-meta: #bdc0c3;
+  --notes-edge: #40474c;
+  --notes-control-edge: #92989e;
+  --notes-focus: #f1f2f1;
   --notes-shadow: 0 1px 2px rgb(0 0 0 / .2), 0 8px 20px -12px rgb(0 0 0 / .5);
 }
 .classroom-root .teaching-notes-home { padding-top: .25rem; }
 .classroom-root .teaching-notes-intro { display:flex; justify-content:space-between; align-items:center; gap:1.5rem; margin:0 0 1.25rem; }
-.classroom-root .teaching-notes-intro h2 { font:400 clamp(1.5rem,2.5vw,1.875rem)/1.2 Fraunces,'Iowan Old Style',Georgia,serif; margin:0 0 .5rem; }
+.classroom-root .teaching-notes-intro h2 { font:400 clamp(1.5rem,2.5vw,1.875rem)/1.2 News693,Georgia,serif; margin:0 0 .5rem; }
 .classroom-root .teaching-notes-intro p { color:var(--notes-meta); font-size:.9375rem; line-height:1.6; margin:0; max-width:58ch; }
 .classroom-root .teaching-notes-personal-link { flex:none; background:transparent; color:var(--notes-ink); border-color:var(--notes-control-edge); min-height:44px; font-size:.875rem; white-space:normal; }
 .classroom-root .teaching-notes-archive { background:var(--notes-paper); border:1px solid var(--notes-edge); border-radius:14px; box-shadow:var(--notes-shadow); padding:1.25rem 1.5rem; }
 .classroom-root .teaching-notes-archive-heading { display:flex; align-items:baseline; justify-content:space-between; gap:1rem; margin-bottom:.875rem; }
-.classroom-root .teaching-notes-archive-heading h3 { font:400 1.25rem/1.3 Fraunces,'Iowan Old Style',Georgia,serif; margin:0; }
+.classroom-root .teaching-notes-archive-heading h3 { font:400 1.25rem/1.3 News693,Georgia,serif; margin:0; }
 .classroom-root .teaching-notes-archive-heading > span { color:var(--notes-meta); font-size:.75rem; line-height:1.5; text-align:right; }
 .classroom-root .teaching-notes-controls { display:flex; gap:.75rem; margin-bottom:1.25rem; }
 .classroom-root .teaching-notes-search { display:flex; align-items:center; gap:.625rem; border:1px solid var(--notes-control-edge); background:var(--notes-paper); padding:0 .75rem; border-radius:7px; min-height:44px; flex:1; min-width:0; color:var(--notes-meta); }
@@ -73,7 +73,7 @@ html.dark .classroom-root .my-work-notes-page {
 .classroom-root .teaching-note-card-content { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:start; gap:.375rem 1.25rem; min-width:0; }
 .classroom-root .teaching-note-meta { grid-column:1/-1; grid-row:1; color:var(--notes-meta); font-size:.75rem; display:flex; flex-wrap:wrap; align-items:center; gap:.5rem; line-height:1.5; }
 .classroom-root .teaching-note-unread { background:var(--notes-plane); color:var(--notes-ink); font-size:.75rem; line-height:1.5; padding:0 .375rem; border-radius:4px; font-weight:600; }
-.classroom-root .teaching-note-title { grid-column:1; grid-row:2; font:500 1.25rem/1.35 Fraunces,'Iowan Old Style',Georgia,serif; overflow-wrap:anywhere; }
+.classroom-root .teaching-note-title { grid-column:1; grid-row:2; font:500 1.25rem/1.35 News693,Georgia,serif; overflow-wrap:anywhere; }
 .classroom-root .teaching-note-card time { grid-column:2; grid-row:2; color:var(--notes-meta); font-size:.75rem; line-height:1.5; padding-top:.25rem; }
 .classroom-root .teaching-note-excerpt { grid-column:1; grid-row:3; color:var(--notes-meta); font-size:.9375rem; line-height:1.6; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; overflow-wrap:anywhere; max-width:68ch; }
 .classroom-root .teaching-note-read { grid-column:2; grid-row:3; align-self:end; display:flex; justify-content:flex-end; align-items:center; gap:.5rem; font-size:.875rem; font-weight:600; line-height:1.5; padding:.5rem 0; }
@@ -92,8 +92,8 @@ html.dark .classroom-root .my-work-notes-page {
 .classroom-root .teaching-notes-load span { color:var(--notes-meta); }
 .classroom-root .teaching-notes-state,.classroom-root .teaching-notes-no-results,.classroom-root .teaching-notes-empty { padding:1.5rem; border:1px solid var(--notes-edge); border-radius:10px; color:var(--notes-meta); background:var(--notes-paper); font-size:.9375rem; line-height:1.6; }
 .classroom-root .teaching-notes-no-results { border:0; padding:1rem 0; }
-.classroom-root .teaching-notes-empty h3 { font:400 1.5rem/1.3 Fraunces,'Iowan Old Style',Georgia,serif; color:var(--notes-ink); }
-.classroom-root .my-work-notes-heading h2 { font:400 1.5rem/1.3 Fraunces,'Iowan Old Style',Georgia,serif; }
+.classroom-root .teaching-notes-empty h3 { font:400 1.5rem/1.3 News693,Georgia,serif; color:var(--notes-ink); }
+.classroom-root .my-work-notes-heading h2 { font:400 1.5rem/1.3 News693,Georgia,serif; }
 .classroom-root .my-work-notes-heading p,.classroom-root .my-work-notes-editor label,.classroom-root .my-work-notes-list > p,.classroom-root .my-work-notes-prompt { color:var(--notes-meta); font-size:.875rem; }
 .classroom-root .my-work-notes-editor input,.classroom-root .my-work-notes-editor textarea { color:var(--notes-ink); background:var(--notes-paper); border-color:var(--notes-control-edge); font-size:.9375rem; }
 .classroom-root .my-work-notes-workspace { background:var(--notes-paper); border-color:var(--notes-edge); box-shadow:var(--notes-shadow); }

@@ -46,6 +46,20 @@ describe('Schedule', () => {
     expect(within(month).queryByRole('button', { name: /nothing scheduled/ })).toBeNull();
   });
 
+  it('has a single date tab stop and supports moving across week boundaries', () => {
+    render(tree());
+    const month = screen.getByRole('group', { name: format(new Date(), 'MMMM yyyy') });
+    const today = month.querySelector('[aria-current=date]')!;
+    expect(month.querySelectorAll('button[tabindex="0"]')).toHaveLength(1);
+    fireEvent.keyDown(today, { key: 'ArrowRight' });
+    const next = new Date();
+    next.setDate(next.getDate() + 1);
+    expect(month.querySelector('[aria-pressed=true]')).toHaveAccessibleName(format(next, 'EEEE, MMMM d, yyyy') + ', nothing scheduled');
+    fireEvent.click(screen.getByRole('button', { name: 'week' }));
+    const week = screen.getByRole('group', { name: 'Choose a day this week' });
+    expect(week.querySelector('[aria-pressed=true]')).toHaveAccessibleName(format(next, 'EEEE, MMMM d, yyyy') + ', nothing scheduled');
+  });
+
   it('offers a booking when the chosen day is really empty', () => {
     render(tree());
     expect(screen.getByText('Nothing scheduled.')).toBeInTheDocument();

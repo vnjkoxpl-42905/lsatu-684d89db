@@ -39,3 +39,19 @@ describe('teaching note archive', () => {
     expect(archiveShown('999999')).toBe(10000);
   });
 });
+
+it('finds historical notes by month, description and secondary body with plain previews', () => {
+  const item = note('lesson', { content_html: '<h2>Rules</h2><p>Try an example</p>',
+    content_markdown: '- [ ] **Read** the passage', description: 'After our session' });
+  const text = new Map([[item.id, teachingNoteText(item)]]);
+  expect(text.get(item.id)).toBe('Rules. Try an example');
+  for (const query of ['October 2026', 'after our session', 'read the passage', 'an example']) {
+    expect(filterTeachingNotes([item], text, query, false)).toEqual([item]);
+  }
+});
+
+it('keeps same-title records and sorts by instant across offsets', () => {
+  const newer = note('b', { title: 'Recap', created_at: '2026-10-01T23:00:00-05:00' });
+  const older = note('a', { title: 'Recap', created_at: '2026-10-02T01:00:00Z' });
+  expect(orderedTeachingNotes([older, newer])).toEqual([newer, older]);
+});
