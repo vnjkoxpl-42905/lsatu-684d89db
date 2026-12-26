@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -64,6 +64,8 @@ vi.mock('@/pages/teacher/students/AnalyticsInsights', () => ({ default: () => nu
 
 import PracticeInsightStage from '@/components/mainhub/PracticeInsightStage';
 import AnalyticsStage from '@/components/mainhub/AnalyticsStage';
+import { usePracticeRating } from '@/hooks/usePracticeRating';
+import { scoreSmartAnswer } from '@/components/drill/SmartDrillProgress';
 import { HomeRatingCard } from '@/components/classroom/home/HomeRatingCard';
 import { SectionReport } from '@/components/section-report/SectionReport';
 import { useTagStats } from '@/hooks/useTagStats';
@@ -123,6 +125,7 @@ const drill = (area: 'LR' | 'RC') => (
 );
 
 beforeEach(() => {
+  localStorage.removeItem('lsatu.smart-score.v1.' + ME);
   db.tables = { attempts: [], section_history: [], section_review_records: [], practice_test_runs: [], rc_attempts: [], rc_drill_sessions: [], bootcamp_kv: [], profiles: [], daily_stats: [] };
 });
 
@@ -153,25 +156,30 @@ describe.each(SEALS)('redesigned screens and $name', ({ seal, release }) => {
     expect((await screen.findAllByText('50%')).length).toBeGreaterThan(0);
   });
 
-  it('the Home rating does not count it, then counts it once released', async () => {
-    const view = show(<HomeRatingCard overall onOpen={() => {}} />);
-    expect(await screen.findByText('10 more questions')).toBeInTheDocument();
-    view.unmount();
+  it('keeps the underlying LR and overall ratings sealed until release', async () => {
+    const sealed = renderHook(() => usePracticeRating(), { wrapper: wrap });
+    await waitFor(() => expect(sealed.result.current.profile?.overall.count).toBe(0));
+    expect(sealed.result.current.profile?.LR.count).toBe(0);
+    expect(sealed.result.current.error).toBeFalsy();
+    sealed.unmount();
     release();
-    show(<HomeRatingCard overall onOpen={() => {}} />);
-    await waitFor(() => expect(screen.queryByText('Loading')).not.toBeInTheDocument());
-    expect(screen.queryByText(/more question/)).not.toBeInTheDocument();
-    expect(screen.queryByText('Unavailable')).not.toBeInTheDocument();
+    const open = renderHook(() => usePracticeRating(), { wrapper: wrap });
+    await waitFor(() => expect(open.result.current.profile?.overall.count).toBe(COUNT));
+    expect(open.result.current.profile?.LR.count).toBe(COUNT);
+    expect(open.result.current.profile?.RC.count).toBe(0);
   });
 
-  it('the Custom Drill rating stays pending in LR and RC, then the LR rating opens once released', async () => {
-    const view = show(<>{drill('LR')}{drill('RC')}</>);
-    await waitFor(() => expect(screen.getAllByText('Pending')).toHaveLength(2));
+  it('keeps Home and both Practice Orbs on the Smart Drill score before and after section release', async () => {
+    const orbs = <><HomeRatingCard overall onOpen={() => {}} />{drill('LR')}{drill('RC')}</>;
+    const view = show(orbs);
+    expect(screen.getAllByText('50/100')).toHaveLength(3);
+    act(() => scoreSmartAnswer(ME, 'lr:smart-control', true));
+    await waitFor(() => expect(screen.getAllByText('60/100')).toHaveLength(3));
     view.unmount();
     release();
-    show(drill('LR'));
-    const label = await screen.findByText('Logical Reasoning rating');
-    await waitFor(() => expect(within(label).getByText(/^\d{3,4}$/)).toBeInTheDocument());
+    show(orbs);
+    expect(screen.getAllByText('60/100')).toHaveLength(3);
+    expect(screen.queryByText(/Pending|more questions|Reasoning rating/)).toBeNull();
   });
 
   it('the tag numbers beside a reviewed drill leave it out, then include it once released', async () => {
