@@ -28,7 +28,7 @@ test('repeated drags over one sentence never change the passage text', async ({ 
   await open(page);
   await expect(page.getByText('It is well known that many species')).toBeVisible();
   expect(await stimulusText(page)).toBe(passage);
-  await page.getByLabel('Marker').selectOption('yellow');
+  await page.getByRole('button', { name: 'Yellow highlighter' }).click();
   const drags: [number, number][] = [[0, 40], [6, 44], [14, 28], [10, 41], [20, 38], [3, 44], [0, 44], [18, 30]];
   for (const [from, to] of drags) { await drag(page, from, to); expect(await stimulusText(page)).toBe(passage); }
   const marked = await page.evaluate(() => Array.from(document.querySelectorAll('.hl')).map(node => node.textContent).join(''));
@@ -38,8 +38,8 @@ test('repeated drags over one sentence never change the passage text', async ({ 
 
 test('the eraser clears part of a highlight by dragging, with no repeated text', async ({ page }) => {
   await open(page);
-  await page.getByLabel('Marker').selectOption('yellow'); await drag(page, 0, 44);
-  await page.getByLabel('Marker').selectOption('erase'); await drag(page, 14, 28);
+  await page.getByRole('button', { name: 'Yellow highlighter' }).click(); await drag(page, 0, 44);
+  await page.getByRole('button', { name: 'Eraser' }).click(); await drag(page, 14, 28);
   expect(await stimulusText(page)).toBe(passage);
   const marks = await page.evaluate(() => Array.from(document.querySelectorAll('.hl')).map(node => node.textContent));
   expect(marks.join('')).not.toContain(sentence.slice(14, 28).trim());

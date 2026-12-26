@@ -26,7 +26,13 @@ vi.mock('@/integrations/supabase/client', () => ({
     },
     from: (table: string) => {
       if (table === 'timed_section_sittings_v1') {
-        return { select: () => ({ eq: async () => ({ data: mockState.timedSittings, error: null }) }) };
+        return { select: () => ({
+          eq: async () => ({ data: mockState.timedSittings, error: null }),
+          in: async (_column: string, ids: unknown[]) => ({ data: mockState.timedSittings.filter((row) => ids.includes(row.id)), error: null }),
+        }) };
+      }
+      if (table === 'timed_section_rc_reviews_v1') {
+        return { select: () => ({ in: async () => ({ data: [], error: null }) }) };
       }
       if (table === 'self_chosen_rc_reviews_v1') {
         return { select: () => ({ in: () => ({ in: async () => ({ data: mockState.pending, error: null }) }) }) };

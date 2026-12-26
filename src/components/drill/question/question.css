@@ -1,0 +1,243 @@
+/* The question screen, in the same ink, paper and type as Home, Practice and
+   Results. Everything is scoped to .q-screen, and to .q-pop for the menus and
+   dialogs it opens, which render outside it. */
+@font-face{font-family:Inter693;src:url('../../student693/assets/inter-latin-variable.woff2') format('woff2');font-weight:100 900;font-display:swap}
+@font-face{font-family:News693;src:url('../../student693/assets/newsreader.woff2') format('woff2');font-weight:200 800;font-display:swap}
+.q-screen,.q-pop{
+  --ink:#191c1e;--paper:#fafafa;--panel:#fff;--muted:#565b60;--line:#171b1f23;--soft:#f3f4f4;--edge:#878d92;
+  --on-ink:#fff;--right:#1f6a43;--wrong:#a5352b;--right-wash:#f2f8f4;--wrong-wash:#fcf4f3;
+  --serif:News693,Georgia,serif;--ui:Inter693,Arial,sans-serif;
+  color:var(--ink);font:450 14px/1.45 var(--ui);letter-spacing:-.012em;
+}
+.q-screen{height:100vh;height:100dvh;display:flex;flex-direction:column;overflow:hidden;background:var(--paper)}
+.q-screen.dark,.q-pop.dark{
+  --ink:#f1f2f1;--paper:#141719;--panel:#1d2124;--muted:#bdc0c3;--line:#ffffff29;--soft:#282d31;--edge:#868c91;
+  --on-ink:#141719;--right:#8fd0a9;--wrong:#f0a59d;--right-wash:#1d2b24;--wrong-wash:#32211f;color-scheme:dark;
+}
+:where(.q-screen) :where(button,input){font:inherit;color:inherit;letter-spacing:inherit}
+.q-screen button:focus-visible,.q-screen input:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.q-screen button:disabled{cursor:not-allowed}
+
+/* One bar: where you are, the tools, the clock. */
+.q-top{display:flex;align-items:center;gap:6px;min-height:56px;padding:0 20px;background:var(--panel);border-bottom:1px solid var(--line);flex:none}
+.q-crumbs{display:flex;align-items:center;gap:10px;min-width:0;flex:0 1 auto;margin-right:6px}
+.q-title{font:480 20px/1.25 var(--serif);letter-spacing:-.02em;margin:0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.q-back{display:inline-flex;align-items:center;gap:2px;min-height:36px;color:var(--muted);font-weight:550;white-space:nowrap;flex:0 6 auto;min-width:26px}
+.q-back svg{flex:none}.q-back span{overflow:hidden;text-overflow:ellipsis}.q-official{font-style:normal}
+button.q-back{margin-left:-6px;padding-right:2px}
+button.q-back:hover:not(:disabled){color:var(--ink);text-decoration:underline;text-underline-offset:4px}
+.q-tools-row{margin-left:auto}
+.q-gap{flex:1}
+.q-progress{flex:1;white-space:nowrap}
+.q-progress [role=status]{color:var(--muted)}
+.q-progress strong{color:var(--ink)}
+@container question (max-width:540px){.q-foot .q-progress{order:-1;flex-basis:100%}}
+.q-rule{width:1px;height:22px;background:var(--line);margin:0 8px;flex:none}
+.q-btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-width:36px;height:36px;padding:0 9px;border-radius:9px;border:1px solid transparent;background:transparent;transition:background-color .15s,border-color .15s;white-space:nowrap;flex:none}
+.q-btn:hover:not(:disabled){background:var(--soft)}
+.q-btn[aria-pressed=true],.q-btn[data-state=open]{background:var(--soft);border-color:var(--ink)}
+.q-btn:disabled{opacity:.42}
+.q-word{padding:0 12px;font-weight:550}
+.q-finish{border-color:var(--edge);margin-left:6px}
+.q-aa{font-weight:600;font-size:17px}
+.q-marks{display:flex;gap:2px}.q-marks-menu{display:none}
+.q-review{gap:4px;border-left:1px solid var(--line);margin-left:6px;padding-left:10px}
+.q-word[aria-pressed=true],.q-word[aria-pressed=true]:hover:not(:disabled){background:var(--ink);color:var(--on-ink);border-color:var(--ink)}
+.q-tools{display:flex;align-items:center;gap:2px}
+.q-swatch{width:19px;height:19px;border-radius:50%;box-shadow:inset 0 0 0 1px #0000002e}
+.q-find{display:flex;align-items:center;gap:7px;height:36px;padding:0 10px;border:1px solid var(--edge);border-radius:9px;background:var(--panel);width:190px}
+.q-find svg{flex:none}
+.q-find input{border:0;outline:0!important;background:none;min-width:0;width:100%}
+.q-find:focus-within{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink)}
+.q-find input::placeholder{color:var(--muted)}
+.q-clock{display:flex;align-items:center;gap:4px;border-left:1px solid var(--line);margin-left:6px;padding-left:10px}
+.q-clock [role=timer]{font:600 16px/1 var(--ui);font-variant-numeric:tabular-nums;min-width:46px;text-align:right}
+.q-clock [data-over=true]{color:var(--wrong)}
+.q-timebar{height:2px;background:var(--line);flex:none;margin-top:-1px;position:relative;z-index:1}
+.q-timebar span{display:block;height:100%;background:var(--ink);transform-origin:left;transition:transform 1s linear}
+.q-timebar[data-low=true] span{background:var(--wrong)}
+
+/* The two columns meet at the divider, so both texts stay close on a wide screen. */
+.q-main{position:relative;flex:1;min-height:0;display:flex}
+.q-work{flex:1;min-width:0;display:flex}
+/* The question answers to its own width, not the window's: docked notes take 380px of it. */
+.q-stage{flex:1;min-width:0;display:flex;flex-direction:column;container:question/inline-size}
+.q-body{flex:1;min-height:0;display:flex;flex-direction:column}
+.q-dock{flex:none;width:380px;border-left:1px solid var(--line)}
+.q-dock>*{box-shadow:none;border:0;font-family:var(--ui)!important}
+.q-scrim{display:none}
+/* A message or a check that belongs to the section: failed marks, leave, finish. */
+.q-notice{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;padding:10px 20px;background:var(--panel);border-bottom:1px solid var(--line);flex:none}
+.q-notice p{margin:0;margin-right:auto;font-size:15px;font-weight:550}
+.q-split{flex:1;min-width:0;min-height:0;display:grid;grid-template-columns:minmax(0,43fr) minmax(0,57fr)}
+.q-left,.q-right{min-width:0;min-height:0;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column}
+.q-left{border-right:1px solid var(--line);background:var(--paper)}
+.q-right{background:var(--panel)}
+.q-stim{width:100%;max-width:35.5em;margin-left:auto;padding:22px 44px 22px 32px;font-family:var(--serif);line-height:1.56;letter-spacing:-.003em;font-weight:430;white-space:pre-wrap;flex:none}
+.q-stim p{margin:0 0 .85em}.q-stim p:last-child{margin:0}
+.q-under{width:100%;max-width:580px;margin-left:auto;padding:0 44px 24px 32px;flex:none}
+.q-ask{width:100%;max-width:51em;padding:22px 32px 12px 28px;line-height:1.45;flex:none}
+.q-head{display:grid;grid-template-columns:44px minmax(0,1fr) auto;align-items:start;padding-left:10px;margin-bottom:10px}
+.q-num{font:460 1.72em/1 var(--serif);font-variant-numeric:lining-nums tabular-nums;letter-spacing:-.03em;width:30px;text-align:center;margin-top:-.03em}
+.q-stem{font-weight:620;letter-spacing:-.016em;text-wrap:pretty}
+.q-flag{margin:-6px 0 0 10px;color:var(--muted)}
+.q-flag[aria-pressed=true]{color:var(--ink);background:transparent;border-color:transparent}
+.q-flag[aria-pressed=true] svg{fill:currentColor}
+
+.q-reason{margin:0 0 10px 54px;font-size:13.5px;font-weight:550;color:var(--muted)}
+.q-extra{display:flex}
+.q-list{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+.q-row{position:relative;display:grid;grid-template-columns:30px minmax(0,1fr) auto auto;column-gap:14px;align-items:start;padding:8px 6px 8px 10px;border-bottom:1px solid var(--line);transition:background-color .15s}
+.q-row:hover{background:var(--soft)}
+.q-letter{width:30px;height:30px;border-radius:50%;border:1px solid var(--edge);display:grid;place-items:center;font-weight:600!important;font-size:14px!important;letter-spacing:0!important;background:var(--panel);transition:background-color .15s,color .15s,border-color .15s}
+.q-row:not([data-locked=true]):hover .q-letter{border-color:var(--ink)}
+.q-text{min-width:0;padding-top:.16em;overflow-wrap:anywhere;cursor:pointer}
+.q-row[data-locked=true] .q-text{cursor:default}
+.q-cross{color:var(--edge)}
+.q-row:hover .q-cross,.q-cross:focus-visible{color:var(--ink)}
+.q-cross.q-btn{min-width:30px;height:30px;padding:0}
+
+/* My answer: ink ring, ink letter. It reads from across the room without a colour. */
+.q-row[data-state=picked]{background:var(--soft);box-shadow:inset 0 0 0 2px var(--ink);border-radius:10px;border-color:transparent}
+.q-row[data-state=picked] .q-letter,.q-row[data-picked=true]:not([data-state=wrong]):not([data-state=right]) .q-letter{background:var(--ink);border-color:var(--ink);color:var(--on-ink)}
+.q-row[data-state=out] .q-text{color:var(--muted);text-decoration:line-through;text-decoration-thickness:1px;text-decoration-color:var(--muted)}
+.q-row[data-state=out] .q-letter{color:var(--muted);border-style:dashed;text-decoration:line-through}
+.q-row[data-state=out] .q-cross{color:var(--ink)}
+.q-row[data-state=right]{background:var(--right-wash);box-shadow:inset 0 0 0 1.5px var(--right);border-radius:10px;border-color:transparent}
+.q-row[data-state=right] .q-letter{background:var(--right);border-color:var(--right);color:var(--panel)}
+.q-row[data-state=wrong]{background:var(--wrong-wash);box-shadow:inset 0 0 0 1.5px var(--wrong);border-radius:10px;border-color:transparent}
+.q-row[data-state=wrong] .q-letter{background:var(--wrong);border-color:var(--wrong);color:var(--panel)}
+.q-verdict{display:inline-flex;align-items:center;gap:5px;height:30px;font-size:13px;font-weight:620;white-space:nowrap}
+[data-state=right] .q-verdict{color:var(--right)}[data-state=wrong] .q-verdict{color:var(--wrong)}
+.q-note{grid-column:2/-1;min-width:0}
+.q-note .choice-note{font-family:var(--ui);color:var(--ink);margin-top:4px;--note-muted:var(--muted)}
+.q-note .choice-note__tag{background:none;color:var(--ink);padding:0;font-weight:620;font-size:13px}
+.q-note [data-correct=true] .choice-note__tag{color:var(--right)}
+.q-note .choice-note__bar{background:var(--line);height:4px}
+.q-note .choice-note__bar-fill,.q-note [data-correct=true] .choice-note__bar-fill{background:var(--ink)}
+.q-note .choice-note__popularity .choice-note__percent,.q-note [data-correct=true] .choice-note__popularity .choice-note__percent{background:none;color:var(--muted);padding:0;font-weight:500}
+.q-note .choice-note__panel,.q-note [data-correct=true] .choice-note__panel{background:none;border:0;box-shadow:none;padding:0;margin:4px 0 6px}
+.q-note .choice-note__heading{display:none}
+.q-note .choice-note__prose{margin:0;line-height:1.6;max-width:62ch}
+.q-note .choice-note__selection{color:var(--muted)}
+.q-screen .choice-note-toggle{margin:0;width:30px;height:30px;border-radius:9px;border-color:transparent;background:transparent;color:var(--ink);position:relative}
+.q-screen .choice-note-toggle::before{content:"";position:absolute;inset:-7px}
+.q-screen .choice-note-toggle:hover{background:var(--soft)}
+.q-screen .choice-note-toggle[aria-expanded=true]{background:var(--soft);border-color:var(--ink);color:var(--ink)}
+.q-reset{margin:8px 0 0 48px}
+.q-reset .q-btn{color:var(--muted);height:32px;font-size:13px;padding:0 8px;margin-left:-8px}
+.q-reset .q-btn:not(:disabled){color:var(--ink)}
+
+.q-more{position:sticky;bottom:0;margin-top:auto;display:flex;justify-content:center;border-top:1px solid var(--line);flex:none;z-index:2}
+.q-left .q-more{background:var(--paper)}.q-right .q-more{background:var(--panel)}
+.q-more button{width:100%;height:34px;display:flex;align-items:center;justify-content:center;gap:5px;font-size:13px;font-weight:550;background:none;border:0}
+
+/* Numbers you can hit. A number is a question, never a verdict. */
+.q-foot{display:flex;align-items:center;gap:16px;min-height:60px;padding:0 20px;background:var(--panel);border-top:1px solid var(--line);flex:none}
+.q-nums{flex:1;min-width:0;display:flex;justify-content:safe center;gap:5px;list-style:none;margin:0;padding:6px 2px;overflow-x:auto;scrollbar-width:none}
+.q-nums button{position:relative;width:34px;height:34px;border-radius:9px;border:1px solid var(--edge);background:var(--panel);font-weight:560;font-variant-numeric:tabular-nums;font-size:13.5px}
+.q-nums button:disabled{opacity:.55}
+.q-nums button:hover:not([aria-current]):not(:disabled){border-color:var(--ink)}
+.q-nums button[data-done=true]{background:var(--soft);border-color:transparent;box-shadow:inset 0 -3px 0 var(--ink);border-radius:9px 9px 5px 5px}
+.q-nums button[aria-current]{background:var(--ink);border-color:var(--ink);color:var(--on-ink);box-shadow:none}
+.q-nums svg{position:absolute;top:-4px;right:-3px;fill:var(--ink);stroke:var(--panel)}
+.q-nums [aria-current] svg{fill:var(--panel);stroke:var(--ink)}
+.q-pill{height:42px;padding:0 20px;border-radius:30px;border:1px solid var(--edge);background:var(--panel);font-weight:570!important;white-space:nowrap;flex:none;transition:background-color .15s,border-color .15s}
+.q-pill:hover:not(:disabled){border-color:var(--ink)}
+.q-pill:disabled{opacity:.42}
+.q-pill[data-main=true]{background:var(--ink);border-color:var(--ink);color:var(--on-ink);padding:0 26px}
+.q-quiet{border-color:transparent;padding-inline:0}
+.q-quiet:hover:not(:disabled){border-color:transparent;text-decoration:underline;text-underline-offset:4px}
+.q-moves{display:flex;gap:10px;flex:none}
+.q-reveal{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:550;white-space:nowrap;cursor:pointer;flex:none}
+.q-reveal [role=switch][data-state=checked]{background:var(--ink)}.q-reveal [role=switch][data-state=unchecked]{background:var(--edge)}
+.q-reveal [role=switch]>span{background:var(--panel)}
+.q-paused{position:absolute;inset:0;z-index:20;background:var(--paper);display:grid;place-content:center;justify-items:center;gap:10px;text-align:center}
+.q-paused h2{font:470 34px/1.1 var(--serif);letter-spacing:-.025em;margin:0}
+.q-paused p{margin:0 0 12px;color:var(--muted);font-size:15px}
+
+/* Menus and the directions dialog. */
+.q-pop{background:var(--panel)!important;color:var(--ink)!important;border:1px solid var(--line)!important;border-radius:12px}
+.q-menu{padding:6px}
+.q-menu button{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:44px;padding:0 12px;border-radius:8px;text-align:left}
+.q-menu button:hover{background:var(--soft)}
+.q-menu button[aria-pressed=true]{font-weight:650;box-shadow:inset 0 0 0 1.5px var(--ink)}
+.q-menu button:focus-visible{outline:2px solid var(--ink);outline-offset:-2px}
+.q-dialog{padding:32px;font-size:17px;line-height:1.55}
+.q-dialog h2{font:470 28px/1.15 var(--serif);letter-spacing:-.02em}
+.q-dialog p{margin:0}
+
+/* Bookmark, notepad: shared controls that bring their own look elsewhere. */
+.q-tools-row>div:not(.q-marks) button:not([role=dialog] button){min-width:36px;height:36px;border-radius:9px;background:transparent;color:var(--ink);border:1px solid transparent}
+.q-tools-row>div:not(.q-marks) button:not([role=dialog] button):hover:not(:disabled){background:var(--soft)}
+.q-tools-row>div:not(.q-marks) button[aria-label="Bookmarks and study marks"]{min-width:26px;padding:0}
+.q-tools-row>div:not(.q-marks) button:is([aria-pressed=true],[aria-expanded=true]):not([role=dialog] button){background:var(--soft);border-color:var(--ink)}
+.q-tools-row>div:not(.q-marks) button svg{width:18px;height:18px;stroke-width:1.8}
+.q-tools-row [role=status]{color:var(--ink);font-weight:600}
+
+/* Older pieces that sit inside this screen are painted for a white page. */
+:is(.q-screen,.q-pop).dark :is(.text-slate-950,.text-slate-900,.text-slate-800,.text-slate-700){color:var(--ink)}
+:is(.q-screen,.q-pop).dark :is(.text-slate-600,.text-slate-500,.text-slate-400){color:var(--muted)}
+:is(.q-screen,.q-pop).dark .bg-white{background-color:var(--panel)}
+:is(.q-screen,.q-pop).dark :is(.bg-slate-50,.bg-slate-100,.bg-slate-200){background-color:var(--soft)}
+:is(.q-screen,.q-pop).dark :is(.border-slate-100,.border-slate-200,.border-slate-300,.border){border-color:var(--line)}
+:is(.q-screen,.q-pop).dark .text-sky-800{color:var(--ink)}
+:is(.q-screen,.q-pop).dark .bg-slate-900{background-color:var(--ink);color:var(--on-ink)}
+:is(.q-screen,.q-pop).dark :is(.hover\:bg-slate-50,.hover\:bg-slate-100):hover{background-color:var(--soft)}
+/* A highlight multiplies into white paper. On dark paper that would swallow the words. */
+.q-screen.dark mark{background-color:rgba(56,189,248,.4)!important}
+.q-screen.dark [data-highlight-id]{mix-blend-mode:normal!important;text-decoration-color:currentColor!important}
+
+@container question (max-width:1439px){.q-nums{gap:4px}.q-nums button{width:31px}}
+@container question (max-width:1023px){
+  .q-split{display:block;overflow-y:auto}
+  .q-left,.q-right{overflow:visible}
+  .q-left{border-right:0;border-bottom:1px solid var(--line)}
+  .q-stim,.q-ask,.q-under{max-width:42em;margin-inline:auto}
+  .q-more{display:none}
+}
+@container question (max-width:860px){
+  .q-foot{flex-wrap:wrap;gap:8px 12px;padding-block:8px}
+  .q-nums{order:-1;flex-basis:100%}
+  .q-foot .q-gap{flex:1}
+  .q-moves{margin-left:auto}
+}
+/* The directions page is built light; in dark it takes this screen's colours. */
+.q-screen.dark :is(.section-directions-view,.section-directions-bar,.section-directions){background:var(--paper);color:var(--ink)}
+.q-screen.dark .section-directions-card{background:var(--panel);color:var(--ink);border-color:var(--line)}
+.q-screen.dark .section-directions-card :is(h1,p,strong){color:var(--ink)}
+.q-screen.dark :is(.section-directions-questions,.section-directions-go){background:var(--ink);color:var(--on-ink)}
+@media (max-width:1599px){.q-official{display:none}}
+@media (max-width:1439px){.q-top{gap:3px;padding-inline:16px}.q-find{width:132px}.q-top .q-rule{margin:0 3px}}
+@media (max-width:1199px){
+  .q-top{flex-wrap:wrap;padding-block:8px;row-gap:4px}
+  .q-crumbs{flex:1 1 0}
+  .q-tools-row{order:9;flex-basis:100%;margin-left:0}
+}
+@media (max-width:767px){
+  .q-dock{position:absolute;inset:0 0 0 auto;z-index:12;width:min(380px,100%);box-shadow:-8px 0 24px #1618191f}
+  .q-scrim{display:block;position:absolute;inset:0;z-index:11;background:#16181933;border:0}
+}
+@media (max-width:639px){
+  .q-top{padding-inline:14px}.q-title{font-size:18px}.q-back~.q-back,.q-title-number{display:none}
+  .q-crumbs{flex-basis:calc(100% - 130px)}
+  .q-clock{border:0;padding:0;margin:0}
+  .q-directions{order:3;margin-left:-9px}.q-review{order:4;border:0;padding:0;margin-left:auto}.q-finish{order:5;margin-left:4px}
+  .q-tools-row{justify-content:space-between;gap:0}
+  .q-tools-row .q-rule,.q-marks{display:none}.q-marks-menu{display:inline-flex}
+  .q-marks-menu[data-on=true]{background:var(--soft);border-color:var(--ink)}
+  .q-btn,.q-cross.q-btn,.q-tools-row>div:not(.q-marks) button:not([role=dialog] button){min-width:44px;height:44px}
+  .q-tools-row>div:not(.q-marks) button[aria-label="Bookmarks and study marks"]{min-width:30px}
+  .q-word{padding:0 10px}
+  .q-top[data-review=true]:has(.q-finish) .q-tools-row{flex:1 1 220px}.q-top[data-review=true] .q-finish{order:10;padding:0 8px;font-size:13px}
+  .q-find{width:44px;height:44px;padding:0 13px;border-color:transparent;position:relative}
+  .q-find:focus-within,.q-find:has(input:not(:placeholder-shown)){width:136px;border-color:var(--ink)}
+  .q-find:not(:focus-within) input:placeholder-shown{opacity:0;position:absolute;inset:0;cursor:pointer}
+  .q-stim{padding:20px 18px}.q-under{padding:0 18px 20px}.q-ask{padding:18px 12px 16px}
+  .q-head{padding-left:6px}.q-row{padding:10px 2px 10px 6px;column-gap:12px}
+  .q-cross.q-btn{margin:-7px 0}.q-back{min-height:44px}.q-reveal{min-height:44px}
+  .q-foot{padding-inline:14px}.q-nums{gap:6px;justify-content:safe center}.q-nums button{width:44px;height:44px}
+  .q-foot .q-pill{height:44px}.q-foot:has(.q-reveal){column-gap:6px}.q-foot:has(.q-reveal) .q-pill{padding-inline:15px}.q-foot:has(.q-reveal) .q-moves{gap:6px}
+  .q-notice{padding-inline:14px}
+}
+@media (prefers-reduced-motion:reduce){.q-screen *{transition:none!important;animation:none!important}}

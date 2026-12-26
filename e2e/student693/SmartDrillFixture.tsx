@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import OfficialDrillFrame from '@/components/drill/official/OfficialDrillFrame'
-import OfficialQuestionPane from '@/components/drill/official/OfficialQuestionPane'
-import OfficialSmartDrillBar from '@/components/drill/official/OfficialSmartDrillBar'
+import QuestionScreen from '@/components/drill/question/QuestionScreen'
+import QuestionPane from '@/components/drill/question/QuestionPane'
+import QuestionFoot from '@/components/drill/question/QuestionFoot'
 import { user } from './mocks'
 import { SmartDrillProgress, scoreSmartAnswer } from '@/components/drill/SmartDrillProgress'
 import type { DrillSession } from '@/types/drill'
@@ -38,19 +38,22 @@ export default function SmartDrillFixture() {
     setEliminated(new Set())
   }
   if (params.get('drill') !== 'smart-drill') return null
-  return <OfficialDrillFrame notepadEnabled={false} header={<div className="px-5 py-3 font-semibold">Smart Drill · Sample questions</div>}>
-    <OfficialQuestionPane key={q.qid} question={q} displayNumber={index+1} selectedAnswer={pick}
+  function submit() {
+    if (!pick || saved) return
+    scoreSmartAnswer(user.id, crypto.randomUUID(), pick === q.answer)
+    setAttempts(new Map(attempts).set(q.qid, {selectedAnswer:pick, correct:pick===q.answer, timeMs:0, timestamp:Date.now()}))
+  }
+  return <QuestionScreen
+    top={<div className="px-5 py-3 font-semibold">Smart Drill · Sample questions</div>}
+    foot={<QuestionFoot end={{ label: 'End', onClick: end }} progress={<SmartDrillProgress />}
+      actions={saved ? [{label: index === items.length - 1 ? 'Finish' : 'Next', main:true, onClick:next}] : [
+        {label:'Skip', onClick:next}, {label:'Submit', main:true, disabled:!pick, onClick:submit},
+      ]} />}
+  >
+    <QuestionPane key={q.qid} question={q} displayNumber={index+1} selectedAnswer={pick}
       eliminatedAnswers={eliminated} isFlagged={flag} answerRevealed={saved} correctAnswer={q.answer}
       highlights={[]} highlightMode="none" onAnswerSelect={setPick} onToggleFlag={()=>setFlag(!flag)}
       onEliminate={letter=>{const updated=new Set(eliminated);if(!updated.delete(letter))updated.add(letter);setEliminated(updated)}}
       onTextSelection={()=>false} onHighlightClick={()=>{}}/>
-    <OfficialSmartDrillBar primaryAction={saved?'next':'submit'} primaryDisabled={!pick}
-      primaryLabel={saved && index===items.length-1?'Finish':undefined}
-      pager={<SmartDrillProgress/>}
-      onSubmit={()=>{
-        if (!pick||saved) return
-        scoreSmartAnswer(user.id, crypto.randomUUID(), pick===q.answer)
-        setAttempts(new Map(attempts).set(q.qid,{selectedAnswer:pick,correct:pick===q.answer,timeMs:0,timestamp:Date.now()}))
-      }} onNext={next} onSkip={next} skipDisabled={saved} onEnd={end}/>
-  </OfficialDrillFrame>
+  </QuestionScreen>
 }

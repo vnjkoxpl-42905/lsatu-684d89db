@@ -9,7 +9,7 @@ const auth = vi.hoisted(() => ({ owner: 'owner' }));
 vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: { id: auth.owner } }) }));
 vi.mock('@/lib/practiceTestStore', () => ({ getPracticeTestDeviceId: () => 'device' }));
 vi.mock('@/components/drill/official/OfficialDrillFrame', () => ({ default: ({ header, children, isPaused, onResume }: { header: React.ReactNode; children: React.ReactNode; isPaused: boolean; onResume(): void }) => <div>{header}{isPaused ? <button onClick={onResume}>Resume section</button> : children}</div> }));
-vi.mock('@/components/drill/official/OfficialQuestionPane', () => ({ default: ({ question, selectedAnswer, onAnswerSelect, interactionLocked }: { question: { qid: string }; selectedAnswer: string; onAnswerSelect(value: string): void; interactionLocked: boolean }) => <div data-testid="question-pane">{question.qid}<span>{selectedAnswer}</span><button disabled={interactionLocked} onClick={() => onAnswerSelect('B')}>Choose B</button></div> }));
+vi.mock('@/components/drill/question/QuestionPane', () => ({ default: ({ question, selectedAnswer, onAnswerSelect, interactionLocked }: { question: { qid: string }; selectedAnswer: string; onAnswerSelect(value: string): void; interactionLocked: boolean }) => <div data-testid="question-pane">{question.qid}<span>{selectedAnswer}</span><button disabled={interactionLocked} onClick={() => onAnswerSelect('B')}>Choose B</button></div> }));
 function fixture(owner = 'owner'): TimedChildState {
   const questions = [1, 2].map(qnum => ({ qid: `Q${qnum}`, qnum, pt: 101, section: 1, qtype: 'Must Be True', difficulty: 3, stimulus: 'Text', questionStem: 'Prompt', answerChoices: { A: 'A', B: 'B', C: 'C', D: 'D', E: 'E' }, correctAnswer: 'A' }));
   return { snapshot: { parent: { id: 'run', user_id: owner, pt: 101, current_leg: 0, timed_phase: 'leg-running', timed_frozen_legs: [{ kind: 'lr' }], section_seconds: 35 },
@@ -36,7 +36,7 @@ afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
 describe('official timed child integration boundaries', () => {
   it('acknowledges the latest checkpoint and account pause before returning to the PrepTest', async () => {
     await mount();
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /^PrepTest$/ })); await Promise.resolve(); });
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'PrepTest 101' })); await Promise.resolve(); });
     expect(checkpoint).toHaveBeenCalledTimes(1); expect(control).toHaveBeenCalledWith(expect.anything(), 'pause');
     expect(screen.getByText('PrepTest parent')).toBeInTheDocument();
   });

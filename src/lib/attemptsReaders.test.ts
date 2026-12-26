@@ -98,6 +98,28 @@ describe('attempts readers', () => {
     expect(violations).toEqual([]);
   });
 
+  // `attempts` holds section answers before blind review or the rest of the
+  // practice test is finished. A screen that shows LR results must read them
+  // through `loadReleasedLrAnswers`. Add a file here only with its reason.
+  it('reads attempts directly only where no unreleased section answer can be shown', () => {
+    const reviewed: Record<string, string> = {
+      'src/lib/releasedLrAnswers.ts': 'applies the release rule',
+      'src/lib/firstAnswerSources.ts': 'keeps drill modes only; sections come from readReleasedSectionRows',
+      'src/components/hub/StudentOverview.tsx': 'a count of rows, with no answers',
+      'src/components/teacher/bootcamps/hooks/useBootcampMetrics.ts': 'bootcamp drill modes only',
+      'src/lib/sectionFreshness.ts': 'question ids only, to mark a section as seen',
+      'src/lib/adaptiveEngine.ts': 'picks Smart Drill questions; shows no answers',
+      'src/components/analytics/BreakdownPanel.tsx': 'not mounted on any screen',
+      'src/lib/drillHistory.ts': 'not mounted on any screen',
+      'src/lib/drillIntelligence.ts': 'not mounted on any screen',
+    };
+    const readers = walk('src').filter((file) => {
+      const text = readFileSync(file, 'utf8').replace(/^\s*(\*|\/\/).*$/gm, '');
+      return /\.from\(\s*(['"`])attempts\1[^)]*\)\s*\.select\(/.test(text);
+    });
+    expect(readers.sort()).toEqual(Object.keys(reviewed).sort());
+  });
+
   it('inventories server attempts readers that still need their own filtering policy', () => {
     const readers = walk('supabase/functions').flatMap(file => {
       const count = unfilteredLines(readFileSync(file, 'utf8'), file).length;

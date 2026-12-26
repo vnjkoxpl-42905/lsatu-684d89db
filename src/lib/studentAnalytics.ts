@@ -1,5 +1,8 @@
 import { supabase } from "@/integrations/supabase/client";
-import { excludeUncountedAttempts } from '@/lib/attemptsFilter';
+import { loadReleasedLrAnswers } from '@/lib/releasedLrAnswers';
+import { completedPracticeTestRunIds } from '@/lib/sectionRelease';
+import { rcResultReleased, rcTimedSittingIds, resolveRcPracticeTestParent, type RcSessionSourceRow } from '@/lib/firstAnswerProgress';
+import { pendingRcReviews } from '@/features/rc/api/rcPendingReviews';
 import { isPracticeTestRunComplete, readReleasedSectionRows } from '@/lib/sectionRelease';
 import { fetchSectionReviewRecords, hasCompletedBlindReview, type SectionReviewRecord } from '@/lib/sectionReviewRecord';
 import { parseOwnedDrillRun, type StandaloneDrillRun } from "@/lib/drillRunLedger";
@@ -72,14 +75,8 @@ export interface StudentPractice {
 
 /** A student's id in LSAT U is profiles.class_id, which is their auth user id. */
 export async function loadStudentPractice(studentId: string): Promise<StudentPractice> {
-  const [attempts, practiceTests, drills] = await Promise.all([
-    excludeUncountedAttempts(
-      supabase.from("attempts")
-        .select("qid,pt,section,qnum,qtype,level,mode,selected_answer,correct,time_ms,timestamp_iso,br_answer,br_outcome"),
-    )
-      .eq("class_id", studentId)
-      .order("timestamp_iso", { ascending: true })
-      .limit(10000),
+  const [lr, practiceTests, drills] = await Promise.all([
+    loadReleasedLrAnswers(studentId),
     supabase.from("practice_test_runs")
       .select("id,pt,status,completed_at,raw_correct,raw_total,scaled_score")
       .eq("user_id", studentId)
@@ -87,9 +84,7 @@ export async function loadStudentPractice(studentId: string): Promise<StudentPra
     loadStudentDrillRuns(studentId),
   ]);
   const rc = await loadRcAttempts(studentId);
-  if (attempts.error) throw attempts.error;
   if (practiceTests.error) throw practiceTests.error;
-  const lr = (attempts.data ?? []) as AttemptRow[];
   const practiceTestRows = (practiceTests.data ?? []) as PracticeTestRow[];
   const completedRuns = new Set(
     practiceTestRows
@@ -179,25 +174,82 @@ export function drillAnswersMissingFrom(attempts: AttemptRow[], drills: Standalo
   return out;
 }
 
-/** The student's Reading Comprehension answers, labelled and tagged from the RC tables. */
+const RC_PAGE = 500;
+const RC_CHUNK = 100;
+
+async function rcPages<T>(read: (from: number, to: number) => PromiseLike<{ data: unknown; error: unknown }>): Promise<T[]> {
+  const rows: T[] = [];
+  for (let from = 0; ; from += RC_PAGE) {
+    const { data, error } = await read(from, from + RC_PAGE - 1);
+    if (error) throw error;
+    const page = (data ?? []) as T[];
+    rows.push(...page);
+    if (page.length < RC_PAGE) return rows;
+  }
+}
+
+const chunks = (ids: number[]) => Array.from({ length: Math.ceil(ids.length / RC_CHUNK) }, (_, i) => ids.slice(i * RC_CHUNK, (i + 1) * RC_CHUNK));
+
+interface SavedRcAttempt { session_id: string; question_id: number; passage_id: number; selected: string | null; is_correct: boolean | null; time_ms: number | null; created_at: string }
+
+/**
+ * A finished ordinary drill that showed each answer as the student went. Those
+ * results were never hidden, and drills from before 2026-10-17 carry no saved
+ * reveal marker, so the marker rule alone would drop them.
+ */
+function rcAnswersShownInDrill(session: RcSessionSourceRow): boolean {
+  const config = (session.config ?? {}) as { reveal?: unknown; timedSectionSittingId?: unknown };
+  return session.status === "completed" && resolveRcPracticeTestParent(session).kind === "none"
+    && !session.timed_section_sitting_id && !config.timedSectionSittingId
+    && (config.reveal === "per_passage" || config.reveal === "per_question");
+}
+
+/** RC sessions whose results this student may see: the Progress rule, plus drills that showed answers as they went. */
+async function releasedRcSessions(studentId: string): Promise<{ released: Set<string>; excluded: Set<string> }> {
+  const sessions = await rcPages<RcSessionSourceRow>((from, to) => supabase.from("rc_drill_sessions")
+    .select("id,user_id,status,completed_at,excluded_from_analytics,practice_test_run_id,practice_test_leg,timed_section_sitting_id,config")
+    .eq("user_id", studentId).order("id").range(from, to));
+  const parents = sessions.flatMap((session) => {
+    const parent = resolveRcPracticeTestParent(session);
+    return parent.kind === "run" ? [parent.id] : [];
+  });
+  const [completedRuns, pending] = await Promise.all([completedPracticeTestRunIds(parents), pendingRcReviews(rcTimedSittingIds(sessions))]);
+  return {
+    released: new Set(sessions.filter((session) => rcResultReleased(session, completedRuns, pending) || rcAnswersShownInDrill(session)).map((session) => session.id)),
+    excluded: new Set(sessions.filter((session) => session.excluded_from_analytics).map((session) => session.id)),
+  };
+}
+
+/**
+ * The student's Reading Comprehension answers, labelled and tagged from the RC
+ * tables. A question whose result is not open yet stays in the list without its
+ * answer, verdict or time, so it never reaches a score or a tag.
+ */
 export async function loadRcAttempts(studentId: string): Promise<AttemptRow[]> {
-  const { data: rows, error } = await supabase.from("rc_attempts")
-    .select("question_id,passage_id,selected,is_correct,time_ms,created_at")
-    .eq("user_id", studentId)
-    .order("created_at", { ascending: true })
-    .limit(10000);
-  if (error) throw error;
-  if (!rows?.length) return [];
-  const qIds = [...new Set(rows.map((r) => r.question_id))];
-  const pIds = [...new Set(rows.map((r) => r.passage_id))];
-  const [qs, ps] = await Promise.all([
-    supabase.from("rc_questions").select("question_id,preptest,section,position,question_type,correct_answer,difficulty").in("question_id", qIds),
-    supabase.from("rc_passages").select("passage_id,topic").in("passage_id", pIds),
+  const [saved, sessions] = await Promise.all([
+    rcPages<SavedRcAttempt>((from, to) => supabase.from("rc_attempts")
+      .select("session_id,question_id,passage_id,selected,is_correct,time_ms,created_at")
+      .eq("user_id", studentId)
+      .order("created_at", { ascending: true }).order("id").range(from, to)),
+    releasedRcSessions(studentId),
   ]);
-  if (qs.error) throw qs.error;
-  const qMeta = new Map((qs.data ?? []).map((q) => [q.question_id, q]));
-  const topic = new Map((ps.data ?? []).map((x) => [x.passage_id, x.topic]));
+  const rows = saved.filter((r) => !sessions.excluded.has(r.session_id));
+  if (!rows.length) return [];
+  const qMeta = new Map<number, { question_id: number; preptest: number | null; section: number | null; position: number | null; question_type: string | null; correct_answer: string | null; difficulty: number | null }>();
+  const topic = new Map<number, string | null>();
+  await Promise.all([
+    ...chunks([...new Set(rows.map((r) => r.question_id))]).map(async (ids) => {
+      const { data, error } = await supabase.from("rc_questions").select("question_id,preptest,section,position,question_type,correct_answer,difficulty").in("question_id", ids);
+      if (error) throw error;
+      for (const q of data ?? []) qMeta.set(q.question_id, q);
+    }),
+    ...chunks([...new Set(rows.map((r) => r.passage_id))]).map(async (ids) => {
+      const { data } = await supabase.from("rc_passages").select("passage_id,topic").in("passage_id", ids);
+      for (const x of data ?? []) topic.set(x.passage_id, x.topic);
+    }),
+  ]);
   return rows.map((r) => {
+    const open = sessions.released.has(r.session_id);
     const q = qMeta.get(r.question_id);
     const tags: Array<[string, string]> = [];
     if (q?.question_type) tags.push([q.question_type, "RC Question Stem"]);
@@ -206,10 +258,10 @@ export async function loadRcAttempts(studentId: string): Promise<AttemptRow[]> {
     return {
       qid: `rc:${r.question_id}`, pt: q?.preptest ?? null, section: q?.section ?? null, qnum: q?.position ?? null,
       qtype: q?.question_type ?? null, level: q?.difficulty ?? null, mode: "rc",
-      selected_answer: r.selected ?? null, correct: r.is_correct ?? null, time_ms: r.time_ms ?? null,
+      selected_answer: open ? r.selected ?? null : null, correct: open ? r.is_correct ?? null : null, time_ms: open ? r.time_ms ?? null : null,
       timestamp_iso: r.created_at, br_answer: null, br_outcome: null,
       kind: "rc", label: q ? `PT${q.preptest}.S${q.section}.Q${q.position}` : `RC question ${r.question_id}`,
-      tags, correct_answer: q?.correct_answer ?? null,
+      tags, correct_answer: open ? q?.correct_answer ?? null : null,
     } satisfies AttemptRow;
   });
 }

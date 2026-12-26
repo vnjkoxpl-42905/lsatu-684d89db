@@ -24,7 +24,7 @@ vi.mock('@/components/timed/RcTimedReader', () => ({
 }));
 vi.mock('@/lib/highlightUtils', async importOriginal => ({ ...(await importOriginal<typeof import('@/lib/highlightUtils')>()), captureSelectionAcross: () => nextCapture }));
 let nextCapture: { section: 'stimulus'; start: number; end: number; text: string }[] = [];
-vi.mock('@/components/drill/official/OfficialQuestionPane', () => ({ default: ({ question, onAnswerSelect, interactionLocked, highlights, onTextSelection, onEliminate, onToggleFlag }: { question: { questionStem: string }; onAnswerSelect(answer: string): void; onEliminate(letter: string): void; onToggleFlag(): void; interactionLocked: boolean; highlights: { start: number; end: number }[]; onTextSelection(regions: unknown[]): boolean }) => <div>{question.questionStem}<span data-testid="lr-marks">{highlights.map(value => `${value.start}-${value.end}`).join(',')}</span><button onClick={() => onTextSelection([])}>Drag select</button><button disabled={interactionLocked} onClick={() => onAnswerSelect('A')}>Select A</button><button disabled={interactionLocked} onClick={() => onEliminate('B')}>Toggle cross B</button><button disabled={interactionLocked} onClick={onToggleFlag}>Toggle LR flag</button></div> }));
+vi.mock('@/components/drill/question/QuestionPane', () => ({ default: ({ question, onAnswerSelect, interactionLocked, highlights, onTextSelection, onEliminate, onToggleFlag }: { question: { questionStem: string }; onAnswerSelect(answer: string): void; onEliminate(letter: string): void; onToggleFlag(): void; interactionLocked: boolean; highlights: { start: number; end: number }[]; onTextSelection(regions: unknown[]): boolean }) => <div>{question.questionStem}<span data-testid="lr-marks">{highlights.map(value => `${value.start}-${value.end}`).join(',')}</span><button onClick={() => onTextSelection([])}>Drag select</button><button disabled={interactionLocked} onClick={() => onAnswerSelect('A')}>Select A</button><button disabled={interactionLocked} onClick={() => onEliminate('B')}>Toggle cross B</button><button disabled={interactionLocked} onClick={onToggleFlag}>Toggle LR flag</button></div> }));
 function state(phase = 'running'): TimedSectionState {
   return { snapshot: { sitting: { id: work, owner_id: owner, pt: 140, section: 1, kind: 'lr', source_kind: 'manual-canonical', phase, budget_ms: 2100000 }, pending: null },
     questions: [{ qid: 'q1', qnum: 1, questionStem: 'Verified question', stimulus: 'Text', answerChoices: { A: 'a', B: 'b', C: 'c', D: 'd', E: 'e' }, correctAnswer: 'A', qtype: 'Necessary Assumption', difficulty: 3 }],
@@ -411,10 +411,10 @@ describe('standalone account section runner', () => {
   it('keeps LR highlights on this device, cuts overlaps, and restores them after a reload', async () => {
     const view = mount();
     await screen.findByText('Verified question');
-    fireEvent.change(screen.getByLabelText('Marker'), { target: { value: 'yellow' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Yellow highlighter' }));
     nextCapture = [{ section: 'stimulus', start: 0, end: 4, text: 'Text' }];
     fireEvent.click(screen.getByRole('button', { name: 'Drag select' }));
-    fireEvent.change(screen.getByLabelText('Marker'), { target: { value: 'pink' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Pink highlighter' }));
     nextCapture = [{ section: 'stimulus', start: 2, end: 6, text: 'xt ab' }];
     fireEvent.click(screen.getByRole('button', { name: 'Drag select' }));
     expect(screen.getByTestId('lr-marks').textContent).toBe('0-2,2-6');

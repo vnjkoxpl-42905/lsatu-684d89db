@@ -102,9 +102,7 @@ export default function OfficialSmartDrillBar({
         )}
 
         {pager ? (
-          <div className={onSkip
-            ? "order-last flex w-full min-w-0 items-center sm:order-none sm:w-auto sm:flex-1"
-            : "order-last flex w-full min-w-0 items-end self-stretch lg:order-none lg:w-auto lg:flex-1"}>{pager}</div>
+          <div className="order-last flex w-full min-w-0 items-end self-stretch lg:order-none lg:w-auto lg:flex-1">{pager}</div>
         ) : null}
 
         {/* Right cluster */}
