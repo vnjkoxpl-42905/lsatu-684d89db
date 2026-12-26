@@ -334,6 +334,7 @@ describe('Student navigation in the app',()=>{
     for (const [name,path] of [['Teacher Workspace','/teacher/today'],['Whiteboard','/teacher/whiteboard'],['Students','/student-analytics']]) {
       fireEvent.click(within(teacher).getByRole('button',{name}))
       await waitFor(()=>expect(screen.getByTestId('where')).toHaveTextContent(path))
+      expect(await screen.findByRole('button',{name:'Open quick actions'})).toBeInTheDocument()
     }
   })
   it('leaves the teacher design off until permissions resolve for this account',async()=>{
@@ -349,6 +350,7 @@ describe('Student navigation in the app',()=>{
   it('keeps chat, notes, reading and Analytics out when unavailable',async()=>{
     permissions.has_chat_access=false
     await mountStudentApp()
+    expect(screen.queryByRole('navigation',{name:'Teacher dock'})).toBeNull()
     for(const name of ['Messages','Quick note and shortcuts','Reading Center','Analytics']) {
       expect(screen.queryByRole('button',{name})).toBeNull()
     }

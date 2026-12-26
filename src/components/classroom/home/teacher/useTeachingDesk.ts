@@ -89,6 +89,19 @@ function useDeskQuery(
     refetchInterval: 120_000,
   });
 }
+const provider = async (action: "agenda" | "email") => {
+  const { data, error } = await supabase.functions.invoke(
+    "teacher-post-session-sync",
+    { body: { action } },
+  );
+  if (error) throw error;
+  return decodeDeskProvider(action, data);
+};
+
+export function useTeacherAgenda(actorId: string | undefined, enabled: boolean) {
+  return useDeskQuery(actorId, enabled, "agenda", () => provider("agenda"));
+}
+
 export function useTeachingDesk(
   actorId: string | undefined,
   isAdmin: boolean,
@@ -141,17 +154,7 @@ export function useTeachingDesk(
       _student_id: null,
     }),
   );
-  const provider = async (action: "agenda" | "email") => {
-    const { data, error } = await supabase.functions.invoke(
-      "teacher-post-session-sync",
-      { body: { action } },
-    );
-    if (error) throw error;
-    return decodeDeskProvider(action, data);
-  };
-  const agenda = useDeskQuery(actorId, enabled, "agenda", () =>
-    provider("agenda"),
-  );
+  const agenda = useTeacherAgenda(actorId, enabled);
   const email = useDeskQuery(actorId, enabled, "email", () =>
     provider("email"),
   );

@@ -30,48 +30,21 @@
  .student-destination [aria-label="Student analytics"]{background:#fafafa;color:#181a1d;border-radius:16px;padding-inline:clamp(12px,2.3vw,34px);color-scheme:light}
  [aria-label="Student analytics"] :is(h2,h3){font-family:var(--serif693);font-weight:485;letter-spacing:-.02em}
  [aria-label="Analytics sections"] button{min-height:42px;color:#53565c}
- .drill-observatory-root .drill-observatory-canvas{width:100%!important;max-width:1336px!important}
- .drill-observatory-root .drill-view-tabs{display:flex!important;flex-wrap:wrap!important;width:100%!important;max-width:none!important;gap:12px!important;align-items:center!important;justify-content:space-between!important}
- .drill-view-tabs .drill-observatory-section-toggle{flex:none!important;margin:0 auto 0 0!important;width:max-content!important}
- .drill-view-tabs .drill-destination-tabs{order:3!important;flex:1 0 100%!important;flex-wrap:wrap!important}
- .drill-observatory-tools:has(button){margin-block:-6px}
+
  .s-build .s-setup header{gap:6px}
- .s-build .s-setup h3{font-size:12px}
  .s-build .s-setup button{min-height:44px}
- .s-build .s-setup .s-filters{min-height:58px}
- .s-build .s-setup .s-filters strong{font-size:16px}
  .s-build .s-setup .s-preview{min-height:48px}
  .s-tools:has(section){z-index:80}
  .msgs-scope{--msg-accent:var(--ink693);--msg-meta-soft:var(--muted693)}
 }
-@media(min-width:1150px){
- [data-student693] .s-build .s-setup{
-   display:grid;grid-template-columns:112px minmax(0,1fr);column-gap:12px;row-gap:12px;align-items:center;
-   >:not(h3,.s-total,.s-level){grid-column:1/-1;margin-block:0}
-   h3{display:block;letter-spacing:.035em;margin:0}
-   h3 small{display:block;margin:4px 0 0}
- }
-}
+
 @media(max-width:700px){
  [data-student693].classroom-root{
-   .drill-view-tabs .drill-observatory-section-toggle{width:100%!important;max-width:100%!important;display:flex!important;position:relative!important}
-   .drill-view-tabs .drill-observatory-section-toggle-option{flex:1 1 50%!important;padding:4px!important;font-size:12px!important;min-width:0!important}
-   .drill-view-tabs .s-exams{margin:auto;justify-content:center;font-size:13px}
-   .drill-view-tabs .drill-destination-tabs{justify-content:space-between;gap:5px!important}
-   .drill-destination-tabs button{font-size:12px!important}
-   .drill-observatory-root .s-build .s-setup header h2{font-size:clamp(27px,7.5vw,36px)!important}
+
    .s-build .s-setup header span{font-size:11px}
-   .s-build .s-setup .s-filters strong{font-size:14px}
    .s-build .s-setup footer{justify-content:space-between}
-   .s-tools{bottom:0;left:0;right:0;display:flex;align-items:center;justify-content:space-evenly;background:var(--panel693);border-top:1px solid var(--line693);min-height:56px;padding-bottom:env(safe-area-inset-bottom)}
-   .s-tools .s-mobile-action{display:inline-flex;min-height:44px;align-items:center;justify-content:center;font-size:13px}
-   &:has(.s-tools):not(:has(.classroom-messages-stage))>main{margin-bottom:calc(56px + env(safe-area-inset-bottom))!important}
-   .s-tools>section{bottom:calc(55px + env(safe-area-inset-bottom))!important}
-   .s-tools .s-pencil{display:flex;align-items:center;gap:6px;white-space:nowrap;border-radius:30px;padding:0 16px;min-height:42px;box-shadow:0 4px 18px #0002}
-   .s-tools .s-pencil:after{content:"Quick note"}
-   .s-tools>section{bottom:50px;right:50%;transform:translateX(50%);width:min(94vw,360px)}
    .classroom-column{padding-bottom:24px!important}
-   &:has(.classroom-messages-stage) .s-tools{display:none}
+
  }
 }
 @media(max-width:460px){
@@ -83,8 +56,85 @@
  }
 }
 
-@media(min-width:701px){.s-tools .s-mobile-action{display:none}}
+[data-student693].classroom-root {
+ .s-tools{
+   --edge:calc(14px + env(safe-area-inset-bottom));
+   --cy:clamp(99px,var(--dock-y),100dvh - var(--edge) - 26px);
+   --cx:clamp(min(152px,50vw),var(--dock-x),100vw - min(152px,50vw));
+   position:fixed;top:var(--cy);left:var(--cx);bottom:auto;right:auto;
+   transform:translate(-50%,-50%);width:max-content;max-width:calc(100vw - 16px);
+   display:flex;align-items:center;gap:2px;padding:5px;
+   background:linear-gradient(175deg,#303437,#171a1c);color:#fffaf0;border:1px solid #fff3;
+   border-radius:28px;box-shadow:0 6px 22px #0003,inset 0 1px #fff1;
+   >button{display:grid;place-items:center;min-height:42px;width:42px;padding:0;color:inherit;background:none;border-radius:50%}
+   >button:is(:hover,:focus-visible,[aria-expanded=true]):not(.s-minimize){background:#ffffff24;color:white}
+   >button.s-minimize:hover{background:#ffffff24;color:white}
+   >button:focus-visible{outline:2px solid #f5d49a;outline-offset:-2px}
+   >button.s-grip{width:32px;cursor:grab;touch-action:none;color:#cacdcf}
+   >button.s-grip:active{cursor:grabbing}
+   >button.s-minimize{width:34px;color:#d1d3d4}
+   &[data-collapsed=true]>button:not(.s-minimize){display:none}
+   &[data-collapsed=true]>.s-minimize{width:42px}
+   &[data-draft=true]>.s-pencil{box-shadow:inset 0 -3px #edc47d}
+   >section,.s-placement{
+      position:absolute;top:auto;bottom:calc(100% + 10px);right:auto;
+      left:clamp(calc(50% + var(--panel-width)/2 - var(--cx) + 8px),50%,calc(100vw - var(--cx) - var(--panel-width)/2 + 50% - 8px));
+      transform:translateX(-50%);width:var(--panel-width);max-height:calc(var(--cy) - 46px);overflow:auto;
+   }
+   >section{--panel-width:min(360px,100vw - 20px)}
+   .s-placement{--panel-width:min(264px,100vw - 20px);display:flex;align-items:center;justify-content:space-evenly;background:var(--panel693);color:var(--ink693);border:1px solid var(--line693);border-radius:16px;padding:4px;box-shadow:0 6px 26px #0002;font-size:13px}
+   .s-placement button[aria-pressed=true]{background:var(--ink693);color:var(--panel693)}
+   &[data-upper=true]:is([data-dock=float])>:is(section,.s-placement){top:calc(100% + 10px);bottom:auto;max-height:calc(100dvh - var(--cy) - 48px)}
+   &:not([data-dock=float]){
+     --cy:clamp(min(50dvh,186px),var(--dock-y),max(50dvh,100dvh - 148px));
+     left:4px;transform:translateY(-50%);flex-direction:column;padding:3px;gap:0;
+     >button.s-grip{min-height:30px;width:42px}
+     >button.s-minimize{min-height:36px;width:42px}
+     >section,.s-placement{left:calc(100% + 6px);right:auto;transform:translateY(-50%);top:50%;bottom:auto;max-width:calc(100vw - 68px);max-height:min(370px,2 * min(var(--cy),100dvh - var(--cy)) - 14px)}
+     &[data-dock=right]{left:auto;right:4px}
+     &[data-dock=right]>:is(section,.s-placement){left:auto;right:calc(100% + 6px)}
+   }
+ }
+ &:has(.s-tools[data-dock=float])>main{padding-bottom:calc(80px + env(safe-area-inset-bottom))!important;scroll-padding-bottom:80px}
+ @media(min-width:941px) and (pointer:fine){
+   &.classroom-root-home:has(.student-home-scene):has(.s-tools[data-dock=float]){
+     height:100dvh!important;
+     grid-template-rows:auto minmax(0,1fr)!important;
+     >main{height:calc(100% - 76px)!important;padding-bottom:0!important;overflow-y:auto!important}
+   }
+ }
+ &:has(.s-tools[data-dock=left])>main{margin-left:50px!important}
+ &:has(.s-tools[data-dock=right])>main{margin-right:50px!important}
+ @media(max-width:940px),(pointer:coarse){
+   &:has(.s-tools[data-dock=float])>main{margin-bottom:calc(76px + env(safe-area-inset-bottom))!important;padding-bottom:0!important}
+   &:has(.classroom-messages-stage) .s-tools{display:none}
+   &:has(.classroom-messages-stage)>main{padding-bottom:0!important;margin-inline:0!important}
+ }
+ @media(max-height:280px){
+   .s-tools:not([data-dock=float])>button{min-height:30px}
+ }
+}
 
+:is([data-student693],[data-teacher693]).classroom-root {
+ .drill-observatory-root .drill-observatory-canvas{width:100%!important;max-width:1336px!important}
+ .drill-observatory-root .drill-view-tabs{display:flex!important;flex-wrap:wrap!important;width:100%!important;max-width:none!important;gap:12px!important;align-items:center!important;justify-content:space-between!important}
+ .drill-view-tabs .drill-observatory-section-toggle{flex:none!important;margin:0 auto 0 0!important;width:max-content!important}
+ .drill-view-tabs .drill-destination-tabs{order:3!important;flex:1 0 100%!important;flex-wrap:wrap!important}
+ .drill-observatory-tools:has(button){margin-block:-6px}
+}
+@media(max-width:700px){
+ :is([data-student693],[data-teacher693]).classroom-root {
+   .drill-view-tabs .drill-observatory-section-toggle{width:100%!important;max-width:100%!important;display:flex!important;position:relative!important}
+   .drill-view-tabs .drill-observatory-section-toggle-option{flex:1 1 50%!important;padding:4px!important;font-size:12px!important;min-width:0!important}
+   .drill-view-tabs .s-exams{margin:auto;justify-content:center;font-size:13px}
+   .drill-observatory-root .drill-view-tabs{gap:3px!important}
+   .drill-observatory-root .s-build .s-setup{gap:10px;padding-block:12px 4px}
+   .drill-observatory-root .s-build .s-sky{min-height:228px}
+   .drill-view-tabs .drill-destination-tabs{justify-content:space-between;gap:5px!important}
+   .drill-destination-tabs button{font-size:12px!important}
+   .drill-observatory-root .s-build .s-setup header h2{font-size:clamp(27px,7.5vw,36px)!important}
+ }
+}
 .s-open-list{display:none}
 @media(max-width:1279px){
  :is([data-student693],[data-teacher693]).classroom-root:has(>.s-open-list){grid-template-columns:minmax(0,1fr)!important;grid-template-rows:auto auto minmax(0,1fr)!important}
@@ -120,19 +170,12 @@
  button:hover{background:#ffffff17;color:white}
 }
 [data-student693] .drill-observatory-root{
- .s-total{gap:6px;border-radius:0}
- .s-total>button{border-radius:9px;background:#ffffff0d}
- .s-total>button[aria-pressed=true]{background:#f9f5ea;color:#16191b}
  .drill-observatory-tools:not(:has(button:not([hidden]),[role=alert])){display:none!important}
- .s-setup .s-filters strong{line-height:1.35;white-space:normal;overflow-wrap:anywhere;text-align:left}
- .s-setup .s-filters span{flex:none}
- .s-setup .s-filters{gap:8px;padding:12px 14px}
 }
 .s-panel input[type=search]{color:var(--ink693)}
 .s-tutor .s-shared{padding-block:12px}
 .s-tutor .s-shared h2{font:450 22px/1.15 var(--serif693)}
 @media(max-width:520px){
- [data-student693] .drill-observatory-root .s-total{gap:3px}
  [data-student693] .s-sky .s-motion{top:0;right:0}
 }
 

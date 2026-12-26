@@ -28,6 +28,10 @@ button.q-back{margin-left:-6px;padding-right:2px}
 button.q-back:hover:not(:disabled){color:var(--ink);text-decoration:underline;text-underline-offset:4px}
 .q-tools-row{margin-left:auto}
 .q-gap{flex:1}
+.q-progress{flex:1;white-space:nowrap}
+.q-progress [role=status]{color:var(--muted)}
+.q-progress strong{color:var(--ink)}
+@container question (max-width:540px){.q-foot .q-progress{order:-1;flex-basis:100%}}
 .q-rule{width:1px;height:22px;background:var(--line);margin:0 8px;flex:none}
 .q-btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-width:36px;height:36px;padding:0 9px;border-radius:9px;border:1px solid transparent;background:transparent;transition:background-color .15s,border-color .15s;white-space:nowrap;flex:none}
 .q-btn:hover:not(:disabled){background:var(--soft)}

@@ -1,5 +1,5 @@
 import { CustomDrill } from "@/components/student693/CustomDrill";
-import { useState, useEffect, useMemo, useRef } from 'react';
+import { useState, useEffect, useMemo, useRef, type ReactNode } from 'react';
 import './lr-builder.css';
 import {
   parseSpec,
@@ -127,8 +127,26 @@ function getSearchMode(value: string): 'text' | 'exact' | 'range' {
   return 'text';
 }
 
+function SetupPanel({ compact, open, title, close, children, returnTo }: {
+  compact: boolean; open: boolean; title: string; close: () => void; children: ReactNode;
+  returnTo: () => HTMLElement | null
+}) {
+  if (!compact) return <>{children}</>
+  return <Dialog open={open} onOpenChange={next=>{if(!next)close()}}>
+    <DialogContent className="drill-edit-panel" aria-describedby={undefined}
+      onCloseAutoFocus={event=>{event.preventDefault();returnTo()?.focus({preventScroll:true})}}>
+      <DialogTitle>{title}</DialogTitle>
+      <div className="drill-edit-body drill-observatory-root">
+        <div className="lr-builder">{children}</div>
+      </div>
+      <Button type="button" onClick={close}>Done</Button>
+    </DialogContent>
+  </Dialog>
+}
+
 export function QuestionPicker({ manifest, onStartDrill, onCancel, student=false, onSmart }: QuestionPickerProps) {
   const [optionsOpen,setOptionsOpen]=useState(false);
+  const editTrigger = useRef<HTMLButtonElement | null>(null);
   const { user } = useAuth();
   const { toast } = useToast();
   
@@ -542,7 +560,7 @@ export function QuestionPicker({ manifest, onStartDrill, onCancel, student=false
 
   return (
     <div className="lr-builder @container flex flex-col h-full" data-custom={student?true:undefined} data-options={optionsOpen} data-selection={specificQuestionsOpen}>
-      {student && <CustomDrill area="LR" total={filteredQuestions.length}
+      {student && <CustomDrill area="LR"
         description={[
           filters.questionTypes.length ? filters.questionTypes.join(', ') : 'All question types',
           ...filters.reasoningTypes, ...filters.questionFeatures,
@@ -553,29 +571,28 @@ export function QuestionPicker({ manifest, onStartDrill, onCancel, student=false
         levels={filters.difficulties} changeLevels={difficulties=>{setFilters(prev=>({...prev,difficulties}));setCurrentPage(1)}}
         count={setSize} changeCount={setSetSize} disabled={!canGenerate} hint={generateHint}
         filtersOpen={optionsOpen}
-        onFilters={()=>{
-          setOptionsOpen(!optionsOpen)
-          if(!optionsOpen) requestAnimationFrame(()=>document.getElementById('student-lr-filters')?.focus())
-        }}
-        onPick={()=>{pendingEditFocusRef.current=true;setSpecificQuestionsOpen(true);requestAnimationFrame(()=>questionSearchRef.current?.focus())}}
+        onFilters={event=>{editTrigger.current=event.currentTarget;setOptionsOpen(true)}}
+        onPick={event=>{editTrigger.current=event.currentTarget;setSpecificQuestionsOpen(true)}}
         previewRef={viewQuestionsRef}
         onPreview={()=>{
           if (!hasPreview) handleGeneratePreview()
           setPreviewDialogOpen(true)
         }}
         onSmart={onSmart}
-        extras={<><span>Untimed</span>
+        extras={<>
           {selectedQids.size > 0 && <button type="button" onClick={clearSelection}>Clear added questions</button>}
           <button type="button" disabled={!canGenerate} onClick={()=>{
           if(!hasPreview)handleGeneratePreview();
           setSaveDialogName('');setSaveDialogOpen(true)
-        }}>Save set</button></>}/>}
+        }}><Bookmark size={16}/> Save set</button></>}/>}
 
       <header className="lr-builder-header">
         <h1>Build an LR drill</h1>
         <Button variant="ghost" onClick={onCancel} className="gap-2"><ArrowLeft className="h-4 w-4" aria-hidden /> Back to practice</Button>
       </header>
       <div className="lr-builder-layout">
+        <SetupPanel compact={student} title="Filters" open={optionsOpen}
+          close={()=>setOptionsOpen(false)} returnTo={()=>editTrigger.current}>
         <Card className="lr-builder-filters" id={student?"student-lr-filters":undefined} tabIndex={student?-1:undefined}>
           <div className="lr-builder-section-heading">
             <h2>Choose your questions</h2>
@@ -847,7 +864,9 @@ export function QuestionPicker({ manifest, onStartDrill, onCancel, student=false
               ))}
 
             </div>
-          )}        </Card>
+          )}
+        </Card>
+        </SetupPanel>
         {!student && <aside className="lr-builder-summary" data-testid="summary-rail" aria-label="Your drill">
           <Card className="lr-builder-summary-card">
             <h2>Your drill{hasPreview ? ' is ready' : ''}</h2>
@@ -876,6 +895,8 @@ export function QuestionPicker({ manifest, onStartDrill, onCancel, student=false
             {generateHint && <p className="lr-builder-note" role="status">{generateHint}</p>}
           </Card>
         </aside>}
+        <SetupPanel compact={student} title="Pick questions" open={specificQuestionsOpen}
+          close={()=>setSpecificQuestionsOpen(false)} returnTo={()=>editTrigger.current}>
         <section className="lr-builder-specific">
           <button type="button" className="lr-builder-disclosure" aria-expanded={specificQuestionsOpen} aria-controls="lr-specific-questions" onClick={() => setSpecificQuestionsOpen((open) => !open)}>
             <span>Add specific questions</span><ChevronDown className="h-4 w-4" aria-hidden />
@@ -1223,6 +1244,7 @@ export function QuestionPicker({ manifest, onStartDrill, onCancel, student=false
       </Card>
           </div>}
         </section>
+        </SetupPanel>
       </div>
       {/* Question Preview Drawer */}
       <Sheet open={!!drawerQid} onOpenChange={(open) => !open && setDrawerQid(null)}>
@@ -1343,7 +1365,7 @@ export function QuestionPicker({ manifest, onStartDrill, onCancel, student=false
       </Sheet>
 
       <Dialog open={previewDialogOpen} onOpenChange={setPreviewDialogOpen}>
-        <DialogContent onCloseAutoFocus={(event) => { event.preventDefault(); (student && specificQuestionsOpen && !hasPreview ? questionSearchRef.current : viewQuestionsRef.current)?.focus(); }} className="drill-observatory-launcher-panel lr-builder-panel max-w-3xl max-h-[85vh] overflow-y-auto flex flex-col [&>button]:right-1 [&>button]:top-1 [&>button]:flex [&>button]:h-11 [&>button]:w-11 [&>button]:items-center [&>button]:justify-center">
+        <DialogContent onCloseAutoFocus={(event) => { event.preventDefault(); (student && specificQuestionsOpen ? questionSearchRef.current : viewQuestionsRef.current)?.focus(); }} className="drill-observatory-launcher-panel lr-builder-panel max-w-3xl max-h-[85vh] overflow-y-auto flex flex-col [&>button]:right-1 [&>button]:top-1 [&>button]:flex [&>button]:h-11 [&>button]:w-11 [&>button]:items-center [&>button]:justify-center">
           <DialogHeader>
             <DialogTitle>Your drill</DialogTitle>
             <DialogDescription className="sr-only">
@@ -1362,6 +1384,7 @@ export function QuestionPicker({ manifest, onStartDrill, onCancel, student=false
               <Button type="button" variant="ghost" onClick={() => {
                 setPreviewDialogOpen(false)
                 handleEditPreview()
+                editTrigger.current = viewQuestionsRef.current
                 setSpecificQuestionsOpen(true)
               }}>Edit questions</Button>
             </>}
