@@ -4,6 +4,7 @@ import MissedTypes from '@/components/review/MissedTypes';
 import { reveal } from '@/components/review/reveal';
 import ReviewRow, { TestTakers } from '@/components/review/ReviewRow';
 import { missedTypes, reviewQueue } from '@/components/review/reviewQueue';
+import { useStudentDesign } from '@/components/student693/StudentDesign';
 import SittingMap from '@/components/review/SittingMap';
 import { clock, rcReportParts } from '../lib/rcReportParts';
 import type { RcSessionItem } from '../lib/rcSession';
@@ -34,6 +35,7 @@ export function RcReportBody({ passages, items, attempts, timed, reviewed, onOpe
   const [expanded, setExpanded] = React.useState<Set<number>>(new Set());
   const heading = React.useRef<HTMLHeadingElement>(null);
 
+  const student = useStudentDesign();
   const rows = items.map((item) => {
     const { question } = item;
     const attempt = attempts.get(question.questionId);
@@ -53,6 +55,7 @@ export function RcReportBody({ passages, items, attempts, timed, reviewed, onOpe
   const tests: Record<string, (row: Row) => boolean> = {
     incorrect: (row) => row.picked !== null && !row.right,
     unanswered: (row) => row.picked === null,
+    won: (row) => student && !!reviewed && !row.right && row.secondRight,
     changed: (row) => row.changed,
     flagged: (row) => row.attempt?.flagged === true,
   };
@@ -67,6 +70,7 @@ export function RcReportBody({ passages, items, attempts, timed, reviewed, onOpe
     { value: null, label: 'All questions', count: rows.length },
     { value: 'incorrect', label: 'Incorrect', count: rows.filter(tests.incorrect).length },
     { value: 'unanswered', label: 'Unanswered', count: rows.filter(tests.unanswered).length },
+    { value: 'won', label: 'Won back', count: rows.filter(tests.won).length },
     { value: 'changed', label: 'Changed in review', count: rows.filter(tests.changed).length },
     { value: 'flagged', label: 'Flagged', count: rows.filter(tests.flagged).length },
   ].filter(({ value, count }) => value === null || count > 0);

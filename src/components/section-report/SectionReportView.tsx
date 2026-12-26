@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { useStudentDesign } from '@/components/student693/StudentDesign';
 import { ArrowLeft, Lock, X } from 'lucide-react';
 import MissedTypes from '@/components/review/MissedTypes';
 import { reveal } from '@/components/review/reveal';
@@ -17,6 +18,7 @@ import { buildFocusAreas, type SectionReportData } from './sectionReportModel';
 import '@/components/review/review.css';
 
 const noop = () => {};
+const wonBack = (stat: SectionQuestionStat) => !stat.initialCorrect && stat.brCorrect === true && Boolean(stat.brAnswer) && stat.brAnswer !== UNANSWERED;
 const isAnswered = (stat: SectionQuestionStat) => Boolean(stat.initialAnswer) && stat.initialAnswer !== UNANSWERED;
 
 const LEVELS = [
@@ -176,6 +178,7 @@ export function SectionReportView({
   title,
 }: SectionReportViewProps) {
   const [expandedRows, setExpandedRows] = React.useState<Set<string>>(new Set());
+  const student = useStudentDesign();
   const [activeFilter, setActiveFilter] = React.useState<string | null>(null);
   const [sortByTime, setSortByTime] = React.useState(false);
   const questionHeading = React.useRef<HTMLHeadingElement>(null);
@@ -228,6 +231,7 @@ export function SectionReportView({
     if (level) return level.holds(stat.difficulty);
     if (activeFilter === 'incorrect') return !stat.initialCorrect && isAnswered(stat);
     if (activeFilter === 'unanswered') return !isAnswered(stat);
+    if (activeFilter === 'won') return brUsed && wonBack(stat);
     return stat.flagged;
   };
   const displayStats = stats.filter(listed)
@@ -238,6 +242,7 @@ export function SectionReportView({
     { value: null, label: 'All questions', count: stats.length },
     { value: 'incorrect', label: 'Incorrect', count: answered.length - right(answered) },
     { value: 'unanswered', label: 'Unanswered', count: blanks },
+    { value: 'won', label: 'Won back', count: student && brUsed ? stats.filter(wonBack).length : 0 },
     { value: 'flagged', label: 'Flagged', count: stats.filter((stat) => stat.flagged).length },
   ].filter(({ value, count }) => value === null || count > 0);
 
@@ -274,7 +279,7 @@ export function SectionReportView({
   );
 
   return (
-    <div className="review-page review-ground review-report pb-16">
+    <div data-student-report={student||undefined} className="review-page review-ground review-report pb-16">
       <div className="mx-auto max-w-7xl space-y-8 px-4 pt-4 sm:px-6 sm:pt-6">
         {pendingPrediction != null && onRetryPrediction && (
           <PredictionRetryBanner

@@ -23,8 +23,9 @@ const ORDER: DrillSection[] = ["lr", "rc"];
 export function SectionToggle({
   section,
   onChange,
-  className,
+  className, full=false,
 }: {
+  full?:boolean;
   section: DrillSection;
   onChange: (next: DrillSection) => void;
   className?: string;
@@ -87,7 +88,7 @@ export function SectionToggle({
                 }
               />
             )}
-            <span className="relative z-[1]">{DRILL_SECTION_LABELS[id].short}</span>
+            <span className="relative z-[1]">{full?DRILL_SECTION_LABELS[id].full:DRILL_SECTION_LABELS[id].short}</span>
           </button>
         );
       })}

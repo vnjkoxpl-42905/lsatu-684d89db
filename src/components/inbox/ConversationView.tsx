@@ -1,3 +1,6 @@
+import { useStudentDesign } from '@/components/student693/StudentDesign'
+import { useSavedMessages } from '@/components/student693/useSavedMessages'
+import { TutorHeader } from '@/components/student693/TutorHeader';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDown, ArrowLeft, ChevronDown, Clock3, RotateCcw } from 'lucide-react';
 import { toast } from 'sonner';
@@ -346,6 +349,8 @@ export function ConversationView({
     .filter((n) => n && n !== 'User');
 
   const adminView = is_admin && !studentFacing;
+  const newHeader = useStudentDesign() && !adminView && stageLayout && !hideHeader;
+  const bookmarks=useSavedMessages(newHeader?user?.id:undefined,conversation.id)
 
   const headerName = adminView
     ? formattedNames.join(', ') || conversation.subject || 'Conversation'
@@ -366,7 +371,9 @@ export function ConversationView({
 
   return (
     <div className={cn('msgs-scope flex h-full flex-col', stageLayout ? 'msgs-stage-paper' : 'bg-[var(--msg-page)]')}>
-      {!hideHeader && (
+      {!hideHeader && newHeader && <TutorHeader key={conversation.id} messages={messages} online={!!participantOnline} jump={jumpToMessage} saved={bookmarks.saved}/>}
+      {newHeader && bookmarks.failure && <p role="alert">Saved messages are unavailable in this browser. Your conversation is still here.</p>}
+      {!hideHeader && !newHeader && (
         <div className="flex shrink-0 flex-col border-b border-[var(--msg-line)] bg-[var(--msg-panel)]">
           <div className={cn('flex items-center gap-4 px-4 py-3.5', stageLayout ? 'sm:px-6' : 'sm:px-6 lg:px-8')}>
             {onBack && (
@@ -519,7 +526,7 @@ export function ConversationView({
                   Start the conversation with Joshua
                 </div>
                 <p className="mt-1.5 text-sm font-medium text-[var(--msg-meta)]">
-                  Questions, homework, screenshots of your work — everything lives in this one thread.
+                  Keep your questions, homework and screenshots together here.
                 </p>
                 <div className="mt-6 flex flex-col items-center gap-2">
                   {STUDENT_PROMPTS.map((prompt) => (
@@ -554,6 +561,8 @@ export function ConversationView({
                   </div>
                   {section.clusters.map((cluster) => (
                     <MessageBubble
+                      studentStage={newHeader}
+                      bookmarks={newHeader?bookmarks:undefined}
                       key={`${section.key}-${cluster.senderId}-${cluster.createdAt}`}
                       cluster={cluster}
                       onPreviewAttachment={setPreviewAttachment}
@@ -647,8 +656,10 @@ export function ConversationView({
 
       <div className="shrink-0 border-t border-[var(--msg-line)] bg-[var(--msg-panel)]/95 backdrop-blur-md">
         <MessageComposer
+          key={JSON.stringify([user?.id, conversation.id])}
           contextDraft={contextDraft}
           conversationId={conversation.id}
+          onPartialSave={() => { refresh(); onMessageSent?.(); }}
           onSent={() => { refresh(); onMessageSent?.(); }}
           studentFacing={studentFacing}
           seed={composerSeed}

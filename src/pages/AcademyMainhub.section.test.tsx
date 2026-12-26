@@ -197,7 +197,8 @@ function BackButton() {
   );
 }
 
-function renderHub(entry: string, previous?: string) {
+import { StudentDesign } from '@/components/student693/StudentDesign'
+function renderHub(entry: string, previous?: string, redesigned=false) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={queryClient}>
@@ -206,7 +207,7 @@ function renderHub(entry: string, previous?: string) {
         initialIndex={previous ? 1 : 0}
         future={{ v7_relativeSplatPath: true, v7_startTransition: true }}
       >
-        <AcademyMainhub />
+        <StudentDesign.Provider value={redesigned}><AcademyMainhub /></StudentDesign.Provider>
         <UrlProbe />
         <BackButton />
       </MemoryRouter>
@@ -736,3 +737,17 @@ describe("Question finder URL ownership", () => {
     expect(url().get("finder")).toBeNull();
   });
 });
+
+describe('Custom Drill in the student app',()=>{
+  it('shows LR creation directly with the section switch and assigned work',async()=>{
+    renderHub('/practice/drills?section=lr', undefined, true)
+    expect(await screen.findByRole('region',{name:'Unified LR drill builder'})).toBeInTheDocument()
+    expect(lrSwitch()).toHaveAttribute('aria-pressed','true')
+    expect(await screen.findByRole('region',{name:'Assigned work'})).toBeInTheDocument()
+  })
+  it('opens RC directly and retains assigned work',async()=>{
+    renderHub('/practice/drills?section=rc',undefined,true)
+    expect(await screen.findByRole('region',{name:'RC drill builder'})).toBeInTheDocument()
+    expect(await screen.findByRole('region',{name:'Assigned work'})).toBeInTheDocument()
+  })
+})

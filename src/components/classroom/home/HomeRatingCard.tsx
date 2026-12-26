@@ -5,20 +5,20 @@ import { launchDrill } from "@/lib/drillLaunch";
 
 export type RatingResult = Pick<ReturnType<typeof usePracticeRating>, "profile" | "loading" | "error"> & { refresh: () => unknown };
 
-type OrbitProps = { onOpen: (route: string) => void; children?: ReactNode };
+type OrbitProps = { overall?: boolean; onOpen: (route: string) => void; children?: ReactNode };
 
 export function HomeRatingCard(props: OrbitProps) {
   return <HomeOrbitRating {...props} result={usePracticeRating()} />;
 }
 
-export function HomeOrbitRating({ result, onOpen, children }: OrbitProps & { result: RatingResult }) {
-  const track = result.profile?.LR;
+export function HomeOrbitRating({ result, onOpen, children, overall }: OrbitProps & { result: RatingResult }) {
+  const track = overall ? result.profile?.overall : result.profile?.LR;
   const remaining = Math.max(0, MIN_RATED_ANSWERS - (track?.count ?? 0));
 
   return (
     <>
       <div className="student-orbit-rating">
-        <span>LR rating</span>
+        <span>{overall ? "Overall rating" : "LR rating"}</span>
         {result.loading ? <span role="status">Loading</span>
           : !result.profile ? <span>Unavailable</span>
           : remaining > 0 ? <span>{remaining} more {remaining === 1 ? "question" : "questions"}</span>
@@ -32,6 +32,7 @@ export function HomeOrbitRating({ result, onOpen, children }: OrbitProps & { res
           aria-label="Start LR Smart Drill"
           onClick={() => onOpen(`/drill?${launchDrill({ kind: "smart-drill", options: { returnTo: "/classroom" } })}`)}
         >
+          {overall && "LR Smart Drill"}
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinejoin="round" aria-hidden="true">
             <path d="M13.5 3 5 13h6l-1 8 9-11h-6l.5-7Z" />
           </svg>

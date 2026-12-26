@@ -1,3 +1,5 @@
+import { useStudentDesign } from '@/components/student693/StudentDesign'
+import { Meridian } from "@/components/student693/Meridian";
 import { HomeDockChat } from "./HomeDockChat";
 import { useSearchParams } from "react-router-dom";
 import { HomePrototypeSwitcher, StudentEclipse, StudentPreviewDock } from "./StudentHomePrototype";
@@ -271,11 +273,18 @@ export function ClassroomHomeView({
   const rootRef = React.useRef<HTMLDivElement>(null);
   useHomeFeedback(rootRef);
   const finderRef = React.useRef<QuestionFinderHandle>(null);
-  const continueRow = pickContinueWork(
+  const modern = useStudentDesign() && !model.isAdmin && !preview;
+  const [choice,setChoice]=React.useState<{actor?:string;key:string}|null>(null)
+  const defaultRow = pickContinueWork(
     model.continueRow !== undefined ? (model.continueRow ? [model.continueRow] : []) : model.rows,
     model.access,
     model.isAdmin,
   );
+  const choices = Array.from(new Map([defaultRow,model.hero?.row,...model.rows]
+    .filter((r):r is HomeRow=>!!r).map(r=>[r.key,r])).values())
+  const eligible = modern ? choices.filter(row=>row.key===model.hero?.row.key || !!pickContinueWork([row],model.access,model.isAdmin)) : []
+  const selected = modern && choice && choice.actor===(actorId??undefined) ? eligible.find(r=>r.key===choice.key) : null
+  const continueRow = selected ?? defaultRow
   const showWork = !loading && !model.workFailed;
   /*
    * One featured item. Continue (the earliest real deadline) wins; the hero is
@@ -283,12 +292,12 @@ export function ClassroomHomeView({
    * can add its prose and progress to it. Either way the featured key is left
    * out of the list below, so no assignment is offered twice.
    */
-  const featuredContinue = showWork ? continueRow : null;
+  const featuredContinue = showWork && !(selected && selected.key===model.hero?.row.key) ? continueRow : null;
   const heroForContinue =
     featuredContinue && model.hero && model.hero.row.key === featuredContinue.key ? model.hero : null;
   const featuredHero = showWork && !featuredContinue ? model.hero : null;
   const featuredKey = featuredContinue?.key ?? featuredHero?.row.key ?? null;
-  const upNext = model.rows.filter((row) => row.key !== featuredKey);
+  const upNext = (modern ? choices : model.rows).filter((row) => row.key !== featuredKey);
   const remainingNew = Math.max(0, model.newCount - ((featuredContinue ?? featuredHero?.row)?.isNew ? 1 : 0));
   const [briefing, setBriefing] = React.useState<SectionBriefingData | null>(null);
 
@@ -332,6 +341,7 @@ export function ClassroomHomeView({
   const featuredRow = featuredContinue ?? featuredHero?.row ?? null;
   const featuredHeroData = heroForContinue ?? featuredHero;
 
+  const scene = modern ? <Meridian /> : <StudentEclipse />;
   const questionFinder = (
     permissionsResolved && model.access.drill ? <div className="classroom-home-finderbar">
               <QuestionFinder key={actorId ?? "guest"} ref={finderRef} enabled={permissionsResolved && model.access.drill} actorId={actorId} returnTo="/classroom" />
@@ -339,10 +349,11 @@ export function ClassroomHomeView({
   );
   const weekStrip = (
     <HomeWeekStrip
+        compact={modern}
         days={model.week}
         range={model.weekLabel}
         onDayOpen={model.access.schedule ? () => handleOpen("/schedule") : undefined}
-        emptyLabel={loading ? "Loading…" : model.workFailed ? "Unavailable" : "No items shown"}
+        emptyLabel={loading ? "Loading…" : model.workFailed ? "Unavailable" : modern ? "None" : "No items shown"}
       />
   );
 
@@ -376,11 +387,12 @@ export function ClassroomHomeView({
           ) : null}
         </header>
         <div className="student-home-scene">
+          {modern && permissionsResolved && model.access.drill && <button type="button" className="s-rc-action" onClick={()=>handleOpen("/practice/drills?section=rc&count=1&start=1&returnTo=%2Fclassroom")}>RC Smart Drill</button>}
           {permissionsResolved && model.access.drill ? (
             previewRating
-              ? <HomeOrbitRating result={previewRating} onOpen={handleOpen}><StudentEclipse /></HomeOrbitRating>
-              : <HomeRatingCard onOpen={handleOpen}><StudentEclipse /></HomeRatingCard>
-          ) : <StudentEclipse />}
+              ? <HomeOrbitRating overall={modern} result={previewRating} onOpen={handleOpen}>{scene}</HomeOrbitRating>
+              : <HomeRatingCard overall={modern} onOpen={handleOpen}>{scene}</HomeRatingCard>
+          ) : scene}
         </div>
       </section>
 
@@ -398,6 +410,13 @@ export function ClassroomHomeView({
                   className="classroom-home-focus classroom-home-feature"
                   aria-label={featuredContinue ? "Next assignment" : "Pick up where you left off"}
                 >
+                  {modern && <div className="folio" aria-hidden="true">
+                    <div className="folio-inner">
+                      <div className="sheets"/><div className="ribbon"/>
+                      <div className="cover"><div className="rules"/><div className="clip"/></div>
+                      <div className="pen"><i/></div>
+                    </div>
+                  </div>}
                   <div className="classroom-home-feature-main">
                     <span className="classroom-home-feature-eyebrow">
                       {featuredContinue
@@ -421,7 +440,7 @@ export function ClassroomHomeView({
                         featuredRow.meta
                       )}
                     </p>
-                    {nextAction && !featuredHeroData?.prose && !featuredContinue?.dueToday && !featuredContinue?.overdue ? <p className="classroom-home-feature-reason">{nextAction.reason}</p> : null}
+                    {nextAction && !selected && !featuredHeroData?.prose && !featuredContinue?.dueToday && !featuredContinue?.overdue ? <p className="classroom-home-feature-reason">{nextAction.reason}</p> : null}
                     {featuredHeroData?.prose ? (
                       <p className="classroom-home-feature-prose">{featuredHeroData.prose}</p>
                     ) : null}
@@ -430,10 +449,10 @@ export function ClassroomHomeView({
                         <button
                           type="button"
                           className="classroom-home-cta"
-                          aria-label={`${nextAction?.label ?? "Open"} assigned work`}
+                          aria-label={`${selected?.actionLabel ?? nextAction?.label ?? "Open"} assigned work`}
                           onClick={() => handleOpenRow(featuredContinue)}
                         >
-                          {nextAction?.label ?? "Open"}
+                          {selected ? selected.actionLabel : nextAction?.label ?? "Open"}
                           <ArrowRightIcon aria-hidden="true" />
                         </button>
                       ) : (
@@ -446,6 +465,12 @@ export function ClassroomHomeView({
                           <ArrowRightIcon aria-hidden="true" />
                         </button>
                       )}
+                      {modern && eligible.length>1 && <label className="s-switch-work">Change
+                        <select aria-label="Change featured work" value={featuredRow.key}
+                          onChange={e=>setChoice({actor:actorId??undefined,key:e.target.value})}>
+                          {eligible.map(item=><option key={item.key} value={item.key}>{item.title}</option>)}
+                        </select>
+                      </label>}
                       {featuredRow.canComplete && onMarkDone ? (
                         <button
                           type="button"
@@ -466,6 +491,8 @@ export function ClassroomHomeView({
               <section className="classroom-home-region classroom-home-upnext" aria-labelledby="classroom-home-upnext-title">
                 <header className="classroom-home-region-head">
                   <h2 id="classroom-home-upnext-title">{featuredRow ? "Up next" : "Assigned to you"}</h2>
+                  {modern && model.access.schedule && <button type="button" className="s-schedule" onClick={()=>handleOpen('/schedule')}>Plan week</button>}
+                  {modern && model.assignedWorkRoute && <button type="button" className="s-schedule" onClick={()=>handleOpen(model.assignedWorkRoute!)}>View all work</button>}
                   {!model.workFailed && remainingNew > 0 ? (
                     <span className="classroom-home-badge">{remainingNew} new</span>
                   ) : null}
@@ -508,7 +535,7 @@ export function ClassroomHomeView({
                     ) : null}
                   </div>
                 )}
-                {model.assignedWorkRoute ? (
+                {!modern && model.assignedWorkRoute ? (
                   <footer className="classroom-home-region-foot">
                     <button type="button" className="classroom-home-more" onClick={() => onOpen(model.assignedWorkRoute!)}>
                       View all assigned work
@@ -528,6 +555,10 @@ export function ClassroomHomeView({
         </section>
       </div>
       {variant !== "agenda" && weekStrip}
+      {modern && model.access.messages && model.message && <button className="s-letter" type="button" onClick={()=>handleOpen(model.message!.route)}>
+        <span>{model.message.unread?'New message':'Message'} from Joshua</span>
+        <strong>{model.message.body}</strong><span>{model.message.timeLabel}</span><small>Open conversation</small>
+      </button>}
       {variant && (
         <StudentPreviewDock
           onOpen={handleOpen}

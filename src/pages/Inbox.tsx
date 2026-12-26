@@ -16,6 +16,8 @@ import { StudentEmptyState } from '@/components/inbox/StudentEmptyState';
 import { needsReply } from '@/components/inbox/inboxDisplay';
 import { readInboxQuestionContext } from '@/lib/inboxQuestionContext';
 
+import { tutorThread } from '@/components/student693/tutorThread';
+
 type AdminFilter = 'all' | 'unread' | 'needs_reply' | 'attachments';
 
 interface FilterTab {
@@ -159,7 +161,7 @@ export default function Inbox() {
   }, [conversations, activeId, is_admin, permsLoading, user]);
 
   const routeState = location.state as { composeTarget?: string | null; questionContext?: unknown } | null;
-  const questionContext = readInboxQuestionContext(routeState?.questionContext, user?.id);
+  const questionContext = tutorThread(active, user?.id) ? readInboxQuestionContext(routeState?.questionContext, user?.id) : null;
   const composeTarget = routeState?.composeTarget || null;
   const clearComposeTarget = useCallback(
     () => navigate(location.pathname, { replace: true, state: {} }),
@@ -239,6 +241,7 @@ export default function Inbox() {
           <Button size="sm" variant="outline" className="ml-2" onClick={() => navigate(questionContext.returnTo)}>Return to question</Button>
         </div>}
         <ConversationView
+          key={JSON.stringify([user?.id, active.id])}
           conversation={active}
           /* Students have nowhere to go back TO, so they get no back button. */
           onBack={is_admin ? clearThread : undefined}

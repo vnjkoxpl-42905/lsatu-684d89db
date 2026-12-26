@@ -309,3 +309,47 @@ it.each(["/testing/test/run-1", "/schedule", "/booking"])("closes the remembered
   expect(container.querySelector(".classroom-section-list")).not.toBeInTheDocument();
   expect(container.querySelector(".classroom-root-journal")).not.toBeInTheDocument();
 });
+
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+
+async function mountStudentApp(){
+  render(<QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false}}})}>
+    <MemoryRouter initialEntries={["/classroom"]}>
+      <Routes><Route element={<ClassroomLayout studentRedesign />}>
+        <Route path="*" element={<Where />} />
+      </Route></Routes>
+    </MemoryRouter>
+  </QueryClientProvider>)
+  await screen.findByTestId('where')
+}
+describe('Student navigation in the app',()=>{
+  it('keeps teacher navigation intact',async()=>{
+    permissions.is_admin=true
+    await mountStudentApp()
+    expect(rail()).toBeInTheDocument()
+    expect(screen.queryByRole('navigation',{name:'Student navigation'})).toBeNull()
+  })
+  it('keeps chat, notes, reading and Analytics out when unavailable',async()=>{
+    permissions.has_chat_access=false
+    await mountStudentApp()
+    for(const name of ['Messages','Quick note and shortcuts','Reading Center','Analytics']) {
+      expect(screen.queryByRole('button',{name})).toBeNull()
+    }
+  })
+  it('shows the assigned Reading Center without opening classroom notes',async()=>{
+    readingCenter.allowed=true
+    await mountStudentApp()
+    expect(screen.getByRole('button',{name:'Reading Center'})).toBeInTheDocument()
+    expect(screen.queryByRole('button',{name:'Quick note and shortcuts'})).toBeNull()
+  })
+  it('preserves entitled tools and the Schedule link',async()=>{
+    permissions.has_analytics_access=true
+    permissions.has_classroom_access=true
+    await mountStudentApp()
+    for(const name of ['Quick note and shortcuts','Analytics','Search LSAT U','Messages']){
+      expect(screen.getByRole('button',{name})).toBeInTheDocument()
+    }
+    fireEvent.click(within(screen.getByRole('navigation',{name:'Student navigation'})).getByRole('button',{name:'Schedule'}))
+    await waitFor(()=>expect(screen.getByTestId('where')).toHaveTextContent('/schedule'))
+  })
+})

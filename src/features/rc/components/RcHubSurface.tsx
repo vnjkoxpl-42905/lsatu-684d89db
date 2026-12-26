@@ -98,6 +98,7 @@ const DEFAULT_FILTERS: RcSelectionFilters = {
 };
 
 export interface RcHubSurfaceProps {
+  student?: boolean;
   /**
    * Mounted inside the drill hub's observatory surface rather than standing on
    * its own at /rc. Drops the page title and the search chip — the hub's hero
@@ -155,11 +156,12 @@ function safeReturnTo(value: string | null | undefined): string | undefined {
  * the drill hub's RC section — so the two can never drift into two products
  * the way RcSearch and the LR picker did.
  */
-export function RcHubSurface({ embedded = false, showHistory = true, onCancel, openPickerOnEntry = false }: RcHubSurfaceProps) {
+import { CustomDrill } from "@/components/student693/CustomDrill";
+export function RcHubSurface({ student=false, embedded = false, showHistory = true, onCancel, openPickerOnEntry = false }: RcHubSurfaceProps) {
   const { user } = useAuth();
-  return <ActorRcHubSurface key={user?.id ?? 'signed-out'} {...{ embedded, showHistory, onCancel, openPickerOnEntry }} actorId={user?.id ?? null} />;
+  return <ActorRcHubSurface key={user?.id ?? 'signed-out'} {...{ student, embedded, showHistory, onCancel, openPickerOnEntry }} actorId={user?.id ?? null} />;
 }
-function ActorRcHubSurface({ embedded = false, showHistory = true, onCancel, openPickerOnEntry = false, actorId }: RcHubSurfaceProps & { actorId: string | null }) {
+function ActorRcHubSurface({ student, embedded = false, showHistory = true, onCancel, openPickerOnEntry = false, actorId }: RcHubSurfaceProps & { actorId: string | null }) {
   const navigate = useNavigate();
   const { settings, profileTimingMode, profileTimingStatus } = useUserSettings();
   const profilePace = profilePassageSeconds(settings.defaultTimingMode) ?? RC_STANDARD_SECONDS_PER_PASSAGE;
@@ -962,6 +964,7 @@ function ActorRcHubSurface({ embedded = false, showHistory = true, onCancel, ope
   const filterSummary = [filters.topics.length ? filters.topics.join(', ') : 'All topics', filters.difficulties.length ? `Difficulty ${filters.difficulties.join(', ')}` : exactMode ? 'Any difficulty' : 'Adaptive difficulty', STATUS_OPTIONS.find(option => option.id === filters.status)?.label, ...filters.formats, ...filters.frameworks, ...filters.families, `PT ${filters.preptestMin}–${filters.preptestMax}`].filter(Boolean).join(' · ');
   const requestedCount = exactMode ? exactIds.length : count;
   const reviewStage = reviewing && activeSet !== null;
+  const customBuilder = student && !reviewStage && !exactMode && !assignmentLinked && !ptRun && indexStatus==='ready' && historyStatus==='ready';
   const startUnavailable = starting || inspecting || recoveryPending !== null || uncertainStart.current !== null || !builderReady || needsShortfallAck;
   const wasReviewStage = React.useRef(false);
   React.useEffect(() => {
@@ -1059,6 +1062,22 @@ function ActorRcHubSurface({ embedded = false, showHistory = true, onCancel, ope
         <button type="button" className="rc-chip" disabled={starting} onClick={() => void start()}>Retry original launch</button>
       </div>}
 
+      {customBuilder && (
+        <CustomDrill area="RC" total={preview.poolSize} count={count} changeCount={setCount}
+          description={filterSummary}
+          levels={filters.difficulties}
+          changeLevels={difficulties=>setFilterDrafts(previous=>({...previous,automatic:{...previous.automatic,difficulties}}))}
+          onFilters={event=>openDrawer('filters',event.currentTarget)}
+          onPick={event=>openDrawer('pick',event.currentTarget)}
+          onPreview={()=>void showReview()}
+          onSmart={!starting && !inspecting && !pendingLoad.error && recoveryPending===null && !uncertainStart.current && !params.has('start') && !params.has('saved')
+            ? ()=>navigate('/practice/drills?section=rc&count=1&start=1&returnTo=%2Fpractice%2Fdrills%3Fsection%3Drc')
+            : undefined}
+          disabled={starting || inspecting || recoveryPending !== null || uncertainStart.current !== null || !builderReady}
+          hint={preview.shortfallMessage}
+          extras={drillSettings}
+        />
+      )}
       {!reviewStage && <section data-motion-group className="rc-card rc-builder rc-final-panel rc-split-setup" aria-labelledby="rc-final-heading">
         <header className="rc-setup-heading">
           <div data-motion-item data-motion-id="rc-setup-heading"><p className="rc-setup-eyebrow">RC drill</p>{embedded ? <h2 id="rc-final-heading" tabIndex={-1}>Choose your next {requestedCount > 1 ? 'passages' : 'passage'}</h2> : <h1 id="rc-final-heading" tabIndex={-1}>Choose your next {requestedCount > 1 ? 'passages' : 'passage'}</h1>}</div>
@@ -1070,22 +1089,22 @@ function ActorRcHubSurface({ embedded = false, showHistory = true, onCancel, ope
           </section>
         </header>
         <div data-motion-item data-motion-id="rc-setup-conditions" className="rc-setup-workspace">
-        <div className="rc-config-groups">
+        {!customBuilder && <div className="rc-config-groups">
           <fieldset className="rc-config-group" aria-label="Passage settings"><legend>{exactMode ? 'Your passages' : 'Passages'}</legend><div className={`rc-passage-controls${exactMode ? ' rc-manual-passage-controls' : ''}`}>
           <div className="rc-field"><div className="rc-field-label" id="rc-passage-count-label">{exactMode ? 'Selected passages' : 'Passages'}</div>{exactMode ? <div className="rc-final-picked-count"><span role="status">{exactIds.length} selected</span>{!lookupActive && <button ref={pickButton} type="button" className="rc-chip" onClick={event => openDrawer('pick', event.currentTarget)}>{exactIds.length > 0 ? 'Edit selection' : 'Choose passages'}</button>}</div> : <div className="rc-stepper" role="group" aria-label="Passages"><button type="button" aria-label={`Fewer passages, ${count} selected`} disabled={count <= 1} onClick={() => setCount(value => Math.max(1, value - 1))}>−</button><span className="rc-stepper-value" aria-live="polite">{count}</span><button type="button" aria-label={`More passages, ${count} selected`} disabled={count >= 8} onClick={() => setCount(value => Math.min(8, value + 1))}>+</button></div>}</div>
           </div>
 {exactMode && exactIds.length > 0 && <ol className="rc-selected-summary" aria-label="Selected drill passages">{exactIds.map(id => { const passage = passages.find(value => value.passageId === id); return <li key={id}><strong>{passage?.title || `Passage ${id}`}</strong><span>{passage ? `PT ${passage.preptest} · S${passage.section} · P${passage.setNumber}` : 'Passage details unavailable'}</span>{manualStrictBlocked.includes(id) && <em className="rc-field-error">Does not meet No recorded exposure: recorded exposure or saved answers.</em>}</li>; })}</ol>}
           </fieldset>
           <fieldset className="rc-config-group rc-conditions-group"><legend>Practice conditions</legend>{drillSettings}</fieldset>
-        </div>
+        </div>}
         {hiddenResults && <p className="rc-field-hint" role="status">Some saved results are still hidden and are excluded from practice-history filters until released.</p>}
-        <div className="rc-final-filter-strip">{filters.status === 'strict_no_exposure' && <p className="rc-field-hint">Launch requirement: No recorded exposure</p>}<button type="button" className="rc-chip" onClick={event => openDrawer('filters', event.currentTarget)}>Customize drill</button>{presentationTrainingAllowed && (training.anticipation || training.lineByLine) && <p className="rc-training-applied">{[training.anticipation && 'Anticipation', training.lineByLine && 'Line-by-line'].filter(Boolean).join(' · ')}</p>}</div>
+        <div className="rc-final-filter-strip">{filters.status === 'strict_no_exposure' && <p className="rc-field-hint">Launch requirement: No recorded exposure</p>}{!customBuilder && <button type="button" className="rc-chip" onClick={event => openDrawer('filters', event.currentTarget)}>Customize drill</button>}{presentationTrainingAllowed && (training.anticipation || training.lineByLine) && <p className="rc-training-applied">{[training.anticipation && 'Anticipation', training.lineByLine && 'Line-by-line'].filter(Boolean).join(' · ')}</p>}</div>
         {rangeInvalid && <p className="rc-field-error" role="alert">Fix the PrepTest range in Customize drill before reviewing.</p>}
         {filters.status === 'strict_no_exposure' && filters.includeUnknownExposure !== true && <p className="rc-field-hint">Review unknown earlier exposure in Customize drill before reviewing.</p>}
         {staleSet && (!exactMode || exactIds.length > 0) && <p className="rc-field-hint" role="status">Your settings changed. Review the selection again before starting.</p>}
 
-        {!activeSet && !exactMode && indexStatus === 'ready' && passages.length > 0 && historyStatus === 'ready' && preview.shortfallMessage && <p className="rc-field-hint">{preview.shortfallMessage}</p>}
-        <div className="rc-final-launch" role="region" aria-label="Launch summary"><p className="rc-field-hint">{exactMode && !exactIds.length ? 'Choose at least one passage to continue.' : 'Review first. Start when you’re ready.'}</p><button type="button" className="rc-button rc-button-primary" disabled={starting || inspecting || recoveryPending !== null || uncertainStart.current !== null || !builderReady || (exactMode && exactIds.length === 0)} onClick={() => void showReview()}>{inspecting ? 'Preparing review…' : 'Review passages'}</button></div>
+        {!customBuilder && !activeSet && !exactMode && indexStatus === 'ready' && passages.length > 0 && historyStatus === 'ready' && preview.shortfallMessage && <p className="rc-field-hint">{preview.shortfallMessage}</p>}
+        {!customBuilder && <div className="rc-final-launch" role="region" aria-label="Launch summary"><p className="rc-field-hint">{exactMode && !exactIds.length ? 'Choose at least one passage to continue.' : 'Review first. Start when you’re ready.'}</p><button type="button" className="rc-button rc-button-primary" disabled={starting || inspecting || recoveryPending !== null || uncertainStart.current !== null || !builderReady || (exactMode && exactIds.length === 0)} onClick={() => void showReview()}>{inspecting ? 'Preparing review…' : 'Review passages'}</button></div>}
 
         </div>
       </section>}
