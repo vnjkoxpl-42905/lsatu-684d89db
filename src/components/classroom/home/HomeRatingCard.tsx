@@ -1,5 +1,6 @@
+import { useSmartScore } from "@/components/drill/SmartDrillProgress";
 import type { ReactNode } from "react";
-import { usePracticeRating } from "@/hooks/usePracticeRating";
+import type { usePracticeRating } from "@/hooks/usePracticeRating";
 import { MIN_RATED_ANSWERS } from "@/lib/practiceRating";
 import { launchDrill } from "@/lib/drillLaunch";
 
@@ -7,8 +8,12 @@ export type RatingResult = Pick<ReturnType<typeof usePracticeRating>, "profile" 
 
 type OrbitProps = { overall?: boolean; onOpen: (route: string) => void; children?: ReactNode };
 
-export function HomeRatingCard(props: OrbitProps) {
-  return <HomeOrbitRating {...props} result={usePracticeRating()} />;
+export function HomeRatingCard({ onOpen, children, overall }: OrbitProps) {
+  const score = useSmartScore();
+  return <>
+    <div className="student-orbit-rating"><span>Smart score</span><strong>{score}/100</strong></div>
+    <OrbitLaunch overall={overall} onOpen={onOpen}>{children}</OrbitLaunch>
+  </>;
 }
 
 export function HomeOrbitRating({ result, onOpen, children, overall }: OrbitProps & { result: RatingResult }) {
@@ -24,6 +29,14 @@ export function HomeOrbitRating({ result, onOpen, children, overall }: OrbitProp
           : remaining > 0 ? <span>{remaining} more {remaining === 1 ? "question" : "questions"}</span>
           : <strong>{Math.round(track.rating)}</strong>}
       </div>
+      <OrbitLaunch overall={overall} onOpen={onOpen}>{children}</OrbitLaunch>
+    </>
+  );
+}
+
+function OrbitLaunch({ overall, onOpen, children }: OrbitProps) {
+  return (
+    <>
       <div className="student-orbit-stage">
         {children}
         <button

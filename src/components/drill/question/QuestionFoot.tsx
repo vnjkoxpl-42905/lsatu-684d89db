@@ -76,19 +76,20 @@ interface Props {
   end?: FootAction;
   /** Smart Drill picks each question as it goes, so it has no numbers to show. */
   numbers?: NumbersProps;
+  progress?: React.ReactNode;
   /** A section's opt-in reveal while working. */
   reveal?: { on: boolean; onChange: (next: boolean) => void };
   actions: FootAction[];
 }
 
-export default function QuestionFoot({ end, numbers, reveal, actions }: Props) {
+export default function QuestionFoot({ end, numbers, progress, reveal, actions }: Props) {
   const button = ({ label, ariaLabel, onClick, disabled, title, main }: FootAction, className = "") => (
     <button key={label} type="button" className={`q-pill ${className}`} data-main={main} onClick={onClick} disabled={disabled} aria-label={ariaLabel} title={title}>{label}</button>
   );
   return (
     <footer className="q-foot">
       {end && button(end, "q-quiet")}
-      {numbers ? <QuestionNumbers {...numbers} /> : <span className="q-gap" />}
+      {numbers ? <QuestionNumbers {...numbers} /> : progress ? <div className="q-progress">{progress}</div> : <span className="q-gap" />}
       {reveal && (
         <label className="q-reveal" title="Shows the answer and explanation as you work. Off by default, and how a real section behaves.">
           <Switch checked={reveal.on} onCheckedChange={reveal.onChange} aria-label="Reveal answers and explanations while working" />

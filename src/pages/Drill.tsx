@@ -17,6 +17,7 @@ import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Label } from '@/components/ui/label';
+import { SmartDrillProgress, scoreSmartAnswer } from '@/components/drill/SmartDrillProgress';
 import type {
   DrawerTab,
   DrillDetailsMeta,
@@ -2627,6 +2628,13 @@ function DrillContent() {
     return newAttempts;
   };
 
+  function scoreAdaptiveAnswer(qid: string, correct: boolean) {
+    if (user && session?.mode === 'adaptive' && !session.attempts.has(qid)) {
+      // Retries and double clicks on this presentation share a single score change.
+      scoreSmartAnswer(user.id, 'lr:' + qid + ':' + (performance.timeOrigin + questionStartTime), correct);
+    }
+  }
+
   const handleSubmit = async (options?: { advanceAfterSubmit?: boolean }) => {
     if (!currentQuestion || !selectedAnswer || !session) return;
 
@@ -2657,6 +2665,7 @@ function DrillContent() {
       await flushReplay(currentQuestion.qid, session.mode);
       if (currentViewId.current) QuestionPoolService.markViewAnswered(currentViewId.current);
 
+      scoreAdaptiveAnswer(currentQuestion.qid, false);
       // Update session
       const newAttempts = new Map(session.attempts);
       newAttempts.set(currentQuestion.qid, {
@@ -2731,6 +2740,7 @@ function DrillContent() {
         }
         if (session.mode === 'adaptive') return;
       }
+      if (saved.ok) scoreAdaptiveAnswer(currentQuestion.qid, correct);
       await flushReplay(currentQuestion.qid, session.mode);
       if (currentViewId.current) QuestionPoolService.markViewAnswered(currentViewId.current);
 
@@ -2911,6 +2921,7 @@ function DrillContent() {
 
       const newAttempts = new Map(session.attempts);
       newAttempts.set(qid, committedAttempt);
+      scoreAdaptiveAnswer(qid, correct);
 
       adaptiveEngine.recordAttempt({
         qid,
@@ -5538,8 +5549,8 @@ function DrillContent() {
           />
           }
           foot={isAdaptiveMode ? (
-            // Smart Drill picks each question as it goes, so there are no numbers to show.
             <QuestionFoot
+              progress={<SmartDrillProgress />}
               end={{ label: 'End', onClick: () => handleNavigation('/classroom'), disabled: !!timer?.isPaused }}
               actions={currentAttempted || currentUnscored ? [
                 { label: 'Next', main: true, onClick: () => { void handleNext(); }, disabled: !!timer?.isPaused },
@@ -6038,6 +6049,8 @@ function DrillContent() {
                   open={teachingNotesOpen}
                   onOpenChange={setTeachingNotesOpen}
                 />
+
+                {session.mode === 'adaptive' && <SmartDrillProgress />}
 
                 {/* Show Answer button for practice-set mode */}
                 {isPracticeSetMode && selectedAnswer && !showSolution && (

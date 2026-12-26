@@ -387,10 +387,10 @@ export function ClassroomHomeView({
           ) : null}
         </header>
         <div className="student-home-scene">
-          {modern && permissionsResolved && model.access.drill && <button type="button" className="s-rc-action" onClick={()=>handleOpen("/practice/drills?section=rc&count=1&start=1&returnTo=%2Fclassroom")}>RC Smart Drill</button>}
+          {modern && permissionsResolved && model.access.drill && <button type="button" className="s-rc-action" onClick={()=>handleOpen("/practice/drills?section=rc&count=1&start=1&smart=1&reveal=per_question&returnTo=%2Fclassroom")}>RC Smart Drill</button>}
           {permissionsResolved && model.access.drill ? (
-            previewRating
-              ? <HomeOrbitRating overall={modern} result={previewRating} onOpen={handleOpen}>{scene}</HomeOrbitRating>
+            !modern && previewRating
+              ? <HomeOrbitRating result={previewRating} onOpen={handleOpen}>{scene}</HomeOrbitRating>
               : <HomeRatingCard overall={modern} onOpen={handleOpen}>{scene}</HomeRatingCard>
           ) : scene}
         </div>

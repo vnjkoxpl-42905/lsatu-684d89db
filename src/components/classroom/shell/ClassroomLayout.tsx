@@ -1,3 +1,4 @@
+import ClassroomTeacherDock from "../home/teacher/ClassroomTeacherDock";
 import { teacherRooms } from "@/lib/teacherRooms";
 import { roleReady } from "@/components/student693/rollout";
 import { StudentDesign, TeacherDesign, useStudentDesign } from "@/components/student693/StudentDesign";
@@ -1050,6 +1051,7 @@ function StageFallback() {
   </div>;
 }
 
+
 export default function ClassroomLayout({studentRedesign = false}: {studentRedesign?: boolean} = {}) {
   const { user, authReady } = useAuth();
   const permissions = useUserPermissions();
@@ -1349,6 +1351,9 @@ export default function ClassroomLayout({studentRedesign = false}: {studentRedes
           </main>
         )}
 
+        {teacherModern && !homeStage && (
+          <ClassroomTeacherDock key={user.id + location.pathname} actorId={user.id} />
+        )}
         {overlaySection && sectionOverlayMotion.present ? (
           <div className="classroom-section-overlay" ref={sectionOverlayMotion.ref} style={{ overflow: "hidden" }}>
             <button

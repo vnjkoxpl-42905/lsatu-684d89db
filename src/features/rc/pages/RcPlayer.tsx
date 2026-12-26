@@ -4,6 +4,7 @@ import OfficialDrillFrame from '@/components/drill/official/OfficialDrillFrame';
 import OfficialSessionStrip from '@/components/drill/official/OfficialSessionStrip';
 import OfficialDrillToolbar from '@/components/drill/official/OfficialDrillToolbar';
 import OfficialSmartDrillBar from '@/components/drill/official/OfficialSmartDrillBar';
+import { SmartDrillProgress, isSmartPassage, scoreSmartAnswer } from '@/components/drill/SmartDrillProgress';
 import { AlertDialog, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { timedSectionResumeHref } from '@/lib/timedSectionAdoption';
@@ -737,6 +738,9 @@ function RcPlayerRunner() {
         });
         if (answerWriteGenerationRef.current !== answerWriteGeneration) return false;
         dispatch({ type: 'markRecorded', questionIds: [questionId] });
+        if (selected && sessionOwnerId && isSmartPassage(config)) {
+          scoreSmartAnswer(sessionOwnerId, 'rc:' + sessionId + ':' + questionId, selected === target.question.correctAnswer);
+        }
         flagPersistence.acknowledgeRecordedFlag(questionId, state.flagged.has(questionId));
         if (sessionOwnerId) clearRcAnswerBackup(sessionOwnerId, sessionId, questionId, attemptId);
         if (attemptIdsRef.current.get(questionId) === attemptId) attemptIdsRef.current.delete(questionId);
@@ -1568,6 +1572,11 @@ function RcPlayerRunner() {
           </div>
         )}
 
+        {!reviewOnly && isSmartPassage(config) && (
+          <div className="bg-white">
+            <SmartDrillProgress key={sessionId} />
+          </div>
+        )}
         <OfficialSmartDrillBar
           primaryAction="submit"
           primaryVisible={!!primary}

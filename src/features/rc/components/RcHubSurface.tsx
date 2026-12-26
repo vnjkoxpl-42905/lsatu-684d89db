@@ -570,6 +570,8 @@ function ActorRcHubSurface({ student, embedded = false, showHistory = true, onCa
         ? { mode: 'unlimited' }
         : { mode: 'per_passage_budget', secondsPerPassage },
     source: exactMode ? 'manual' : 'adaptive',
+    ...(presentationTrainingAllowed && !exactMode && params.get('smart') === '1' && params.get('start') === '1'
+      && reveal === 'per_question' && count === 1 ? { smartDrill: true } : {}),
     ...(assignmentLinked ? { assignmentOrigin: true } : {}),
     practiceTestRunId: practiceTestLegIndex !== undefined ? ptRun ?? undefined : undefined,
     practiceTestLegIndex,
@@ -961,7 +963,14 @@ function ActorRcHubSurface({ student, embedded = false, showHistory = true, onCa
     const ids = [...previous.ids]; [ids[index], ids[index + direction]] = [ids[index + direction], ids[index]];
     return { ...previous, ids };
   });
-  const filterSummary = [filters.topics.length ? filters.topics.join(', ') : 'All topics', filters.difficulties.length ? `Difficulty ${filters.difficulties.join(', ')}` : exactMode ? 'Any difficulty' : 'Adaptive difficulty', STATUS_OPTIONS.find(option => option.id === filters.status)?.label, ...filters.formats, ...filters.frameworks, ...filters.families, `PT ${filters.preptestMin}–${filters.preptestMax}`].filter(Boolean).join(' · ');
+  const filterSummary = [
+    filters.topics.length ? filters.topics.join(', ') : 'All topics',
+    STATUS_OPTIONS.find(option => option.id === filters.status)?.label,
+    ...filters.formats, ...filters.frameworks, ...filters.families,
+    filters.preptestMin !== DEFAULT_FILTERS.preptestMin || filters.preptestMax !== DEFAULT_FILTERS.preptestMax
+      ? `PT ${filters.preptestMin}–${filters.preptestMax}` : '',
+  ].filter(Boolean).join(' · ');
+  const selectionSummary = [filters.topics.length ? filters.topics.join(', ') : 'All topics', filters.difficulties.length ? `Difficulty ${filters.difficulties.join(', ')}` : exactMode ? 'Any difficulty' : 'Adaptive difficulty', STATUS_OPTIONS.find(option => option.id === filters.status)?.label, ...filters.formats, ...filters.frameworks, ...filters.families, `PT ${filters.preptestMin}–${filters.preptestMax}`].filter(Boolean).join(' · ');
   const requestedCount = exactMode ? exactIds.length : count;
   const reviewStage = reviewing && activeSet !== null;
   const customBuilder = student && !reviewStage && !exactMode && !assignmentLinked && !ptRun && indexStatus==='ready' && historyStatus==='ready';
@@ -1063,7 +1072,7 @@ function ActorRcHubSurface({ student, embedded = false, showHistory = true, onCa
       </div>}
 
       {customBuilder && (
-        <CustomDrill area="RC" total={preview.poolSize} count={count} changeCount={setCount}
+        <CustomDrill area="RC" count={count} changeCount={setCount}
           description={filterSummary}
           levels={filters.difficulties}
           changeLevels={difficulties=>setFilterDrafts(previous=>({...previous,automatic:{...previous.automatic,difficulties}}))}
@@ -1071,10 +1080,13 @@ function ActorRcHubSurface({ student, embedded = false, showHistory = true, onCa
           onPick={event=>openDrawer('pick',event.currentTarget)}
           onPreview={()=>void showReview()}
           onSmart={!starting && !inspecting && !pendingLoad.error && recoveryPending===null && !uncertainStart.current && !params.has('start') && !params.has('saved')
-            ? ()=>navigate('/practice/drills?section=rc&count=1&start=1&returnTo=%2Fpractice%2Fdrills%3Fsection%3Drc')
+            ? ()=>navigate('/practice/drills?section=rc&count=1&start=1&smart=1&reveal=per_question&returnTo=%2Fpractice%2Fdrills%3Fsection%3Drc')
             : undefined}
           disabled={starting || inspecting || recoveryPending !== null || uncertainStart.current !== null || !builderReady}
-          hint={preview.shortfallMessage}
+          conditions={profileTimingPending ? 'Checking timing' : customInvalid ? 'Check timing' :
+            (timing === 'untimed' ? 'Untimed' : mmss(secondsPerPassage) + ' per passage') +
+            ' · Answers ' + REVEAL_OPTIONS.find(option => option.id === reveal)?.label.toLowerCase()}
+          hint={customPaceError || (timingDefaultNotice !== TIMING_DEFAULT_LOADED_NOTICE && timingDefaultNotice) || preview.shortfallMessage}
           extras={drillSettings}
         />
       )}
@@ -1154,7 +1166,7 @@ function ActorRcHubSurface({ student, embedded = false, showHistory = true, onCa
               recipe={builderReady && count <= 8 && !exactMode && !assignmentLinked && !ptRun ? { kind: 'rc-builder', version: 1, mode: 'recipe', config: { reveal, timing: config.timing, ...(config.training ? { training: config.training } : {}) }, filters, count, passageIds: [], questionIds: [] } : null}
               fixed={builderReady && !assignmentLinked && !ptRun ? { kind: 'rc-builder', version: 1, mode: 'fixed', config: { reveal, timing: config.timing, ...(config.training ? { training: config.training } : {}) }, filters: fixedSelectionFilters(filters), count: activeSet.ids.length, passageIds: activeSet.ids, questionIds: activeSet.passages.flatMap(p => p.questions.map(q => q.questionId)) } : null}
             /></details>
-            {!exactMode && <details className="rc-folio-selection"><summary>How these were selected<svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 8 5 5 5-5" /></svg></summary><p>Selection: {filterSummary}</p></details>}
+            {!exactMode && <details className="rc-folio-selection"><summary>How these were selected<svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 8 5 5 5-5" /></svg></summary><p>Selection: {selectionSummary}</p></details>}
           </aside>
         </div>
       </section>}

@@ -579,6 +579,22 @@ describe('RC account save safety', () => {
     expect(api.saveSessionClock).not.toHaveBeenCalled();
   });
 
+  it('deducts points for each confirmed miss in Smart Drill and ignores pending picks', async () => {
+    api.getSession.mockResolvedValue(session({ source: 'adaptive', smartDrill: true, reveal: 'per_question' }));
+    mount();
+    await screen.findByText('Question 1: blank');
+    fireEvent.click(screen.getByRole('button', { name: 'Choose B' }));
+    expect(screen.getByText('50/100')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+    expect(await screen.findByText('40/100')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Next question' }));
+    await screen.findByText('Question 2: blank');
+    fireEvent.click(screen.getByRole('button', { name: 'Choose B' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+    expect(await screen.findByText('30/100')).toBeInTheDocument();
+    expect(api.recordAttempt).toHaveBeenCalledTimes(2);
+  });
+
   it('keeps pager correctness hidden until the configured per-question confirmation', async () => {
     api.getSession.mockResolvedValue(session({ reveal: 'per_question' }));
     mount();

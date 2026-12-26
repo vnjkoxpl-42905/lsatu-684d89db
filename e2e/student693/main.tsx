@@ -1,4 +1,7 @@
 import {StudentReportBoundary} from '@/components/student693/StudentReportBoundary'
+import RcResults from '@/features/rc/pages/RcResults'
+import RcPlayer from '@/features/rc/pages/RcPlayer'
+import SmartDrillFixture from './SmartDrillFixture'
 import {ResultsFixture} from './ResultsFixture'
 import React from 'react'
 import {createRoot} from 'react-dom/client'
@@ -40,6 +43,7 @@ function Home(){
 }
 function Handoff(){
  const loc=useLocation()
+ if(loc.pathname==='/drill' && new URLSearchParams(loc.search).get('drill')==='smart-drill') return <SmartDrillFixture/>
  return <div data-handoff={loc.pathname}>Local preview · {loc.pathname} · {loc.state?.config?.selectedQids?.length??0} selected</div>
 }
 const qc=new QueryClient({defaultOptions:{queries:{retry:false}}})
@@ -58,6 +62,8 @@ createRoot(document.getElementById('root')!).render(
     <Route path="/schedule" element={<Schedule/>}/>
     <Route path="/classroom/account" element={<Account/>}/>
     </Route>
+    <Route path="/rc/drill" element={<RcPlayer/>}/>
+    <Route path="/rc/results/:sessionId" element={<StudentReportBoundary key={user.id} enabled={enabled}><RcResults/></StudentReportBoundary>}/>
     {['results','section','blind'].map(kind=><Route key={kind} path={'/sample/'+kind} element={<StudentReportBoundary key={user.id} enabled={enabled}><ResultsFixture kind={kind}/></StudentReportBoundary>}/>)}
     <Route path="/" element={<Navigate to="/classroom" replace/>}/>
     <Route path="*" element={<Handoff/>}/>
