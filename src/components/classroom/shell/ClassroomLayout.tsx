@@ -1,4 +1,6 @@
-import { StudentDesign, useStudentDesign } from "@/components/student693/StudentDesign";
+import { teacherRooms } from "@/lib/teacherRooms";
+import { roleReady } from "@/components/student693/rollout";
+import { StudentDesign, TeacherDesign, useStudentDesign } from "@/components/student693/StudentDesign";
 import { StudentHeader, type Entry } from "@/components/student693/StudentHeader";
 import "@/components/student693/student.css";
 import "@/components/student693/surfaces.css";
@@ -117,11 +119,13 @@ function PanelWash() {
 }
 
 function ClassroomSidebar({
+  teacherModern,
   displayName,
   activeSection,
   onHome,
   onNavigate,
 }: {
+  teacherModern: boolean;
   displayName: string;
   activeSection: ClassroomSection | null;
   onHome: () => void;
@@ -323,12 +327,33 @@ function ClassroomSidebar({
   };
 
   const useTopBar = useStudentDesign();
-  if (useTopBar) {
+  if (useTopBar || teacherModern) {
     const routes: Entry[] = railGroups.flatMap(group=>group.items.map(item=>{
       const action=railBehavior(item)
       return {id:item.id,label:item.id==="testing"?"Full sections and tests":item.label,...action,
         ...(item.id==="testing"?{active:testingActive,onClick:()=>go(practiceExamLandingPath(permissions))}:{})}
     }))
+    if (teacherModern) {
+      const path = location.pathname;
+      const whiteboard = path.startsWith("/teacher/whiteboard");
+      const teaching: Entry[] = [
+        { id: "workspace", label: "Teacher Workspace", active: path.startsWith("/teacher/") && !whiteboard, onClick: () => go("/teacher/today") },
+        { id: "students", label: "Students", count: unreadStudentSignups, active: path.startsWith("/student-analytics"), onClick: openStudents },
+        { id: "whiteboard", label: "Whiteboard", active: whiteboard, onClick: () => go("/teacher/whiteboard") },
+      ];
+      const items = [...teaching, ...routes];
+      if (routes.some(item => item.id === "testing")) {
+        items.push(
+          { id: "attempts", label: "Attempts", onClick: () => go("/practice/exams/attempts") },
+          { id: "exams", label: "All Exams", onClick: () => go("/practice/exams/all") },
+        );
+      }
+      return <StudentHeader key={user?.id} teacher actorId={user?.id} notesAllowed={false}
+        name={displayName.trim().split(/\s+/)[0] || "Teacher"} items={items} reading chat drill
+        unread={unreadMessages} dark={theme === "dark"} onTheme={() => setTheme(theme === "dark" ? "light" : "dark")}
+        onSignOut={handleSignOut} bell={<NotificationBell mouseX={bellMouseX} quiet />} go={go}
+        index={teacherRooms.map(({ label, to }) => ({ id: to, label: "Workspace · " + label, onClick: () => go(to) }))} />;
+    }
     const assignments=(workFeed.failed || workFeed.loading?[]:workFeed.rows).filter(row=>
       row.sourceTable==="reading_center"?readingCenterAssigned:permissions.has_classroom_access)
     // A direct guided assignment can be opened with drill or bootcamp access
@@ -1233,12 +1258,14 @@ export default function ClassroomLayout({studentRedesign = false}: {studentRedes
                 ? "classroom-root classroom-root-schedule"
                 : "classroom-root";
 
+  const teacherModern = studentRedesign && permissions.is_admin && roleReady(permissions, user.id);
   const modern = studentRedesign && !!user && !permissions.loading && !permissions.is_admin
     && permissions.resolved !== false && (permissions.resolvedFor == null || permissions.resolvedFor === user.id);
   return (
+    <TeacherDesign.Provider value={teacherModern}>
     <StudentDesign.Provider value={modern}>
     <ClassroomLayoutContext.Provider value={contextValue}>
-      <div ref={transitionRoot} data-note-transition-mode={location.pathname.startsWith('/classroom/item/') ? 'reader' : location.pathname === '/my-work/notes' ? 'archive' : undefined} data-student693={modern ? "" : undefined} className={`${rootClass}${mobileMenuOpen ? " classroom-root-nav-open" : ""}${reviewFromQueue ? " classroom-root-review-return" : ""}`}>
+      <div ref={transitionRoot} data-note-transition-mode={location.pathname.startsWith('/classroom/item/') ? 'reader' : location.pathname === '/my-work/notes' ? 'archive' : undefined} data-teacher693={teacherModern ? "" : undefined} data-student693={modern ? "" : undefined} className={`${rootClass}${mobileMenuOpen ? " classroom-root-nav-open" : ""}${reviewFromQueue ? " classroom-root-review-return" : ""}`}>
         <div className="classroom-mobile-bar">
           <button
             type="button"
@@ -1278,9 +1305,10 @@ export default function ClassroomLayout({studentRedesign = false}: {studentRedes
           )}
         </div>
 
-        {modern && activeSection && activeId && <button type="button" className="s-open-list" aria-haspopup="dialog" aria-expanded={sectionOverlayOpen} onClick={()=>setSectionOverlayOpen(true)}>All {mobileBarLabel}</button>}
+        {(modern || teacherModern) && activeSection && activeId && <button type="button" className="s-open-list" aria-haspopup="dialog" aria-expanded={sectionOverlayOpen} onClick={()=>setSectionOverlayOpen(true)}>All {mobileBarLabel}</button>}
         <aside id="classroom-navigation-rail" className="classroom-sidebar">
           <ClassroomSidebar
+            teacherModern={teacherModern}
             displayName={sidebarName}
             activeSection={activeSection}
             onHome={goHome}
@@ -1341,6 +1369,7 @@ export default function ClassroomLayout({studentRedesign = false}: {studentRedes
       </div>
     </ClassroomLayoutContext.Provider>
     </StudentDesign.Provider>
+    </TeacherDesign.Provider>
   );
 }
 

@@ -1,0 +1,239 @@
+/* Only the shell and Practice are shared. Staff keep their own desk, inbox and reports. */
+[data-teacher693].classroom-root {
+  align-items: stretch;
+  overflow: hidden;
+  --classroom-page: var(--paper693);
+}
+[data-teacher693].classroom-root > main {
+  align-self: stretch;
+  background: var(--paper693) !important;
+  overscroll-behavior: contain;
+}
+[data-teacher693].classroom-root > :is(.classroom-messages-stage,.classroom-workspace-stage) {
+  overflow: hidden;
+}
+[data-teacher693] .classroom-messages-stage .msgs-scope {
+  --msg-page: var(--paper693);
+  --msg-panel: var(--panel693);
+  --msg-ink: var(--ink693);
+  --msg-meta: var(--muted693);
+  --msg-line: var(--line693);
+  font-family: var(--ui693);
+}
+[data-teacher693] .s-mast .s-more { display:flex }
+[data-teacher693] .s-mast nav { overflow-y: hidden; scrollbar-width: none }
+.teacher-monogram { font:450 27px/1 var(--serif693); padding-top:6px }
+[data-teacher693] .s-mast .s-search { white-space: nowrap }
+[data-teacher693] .s-mast nav button[aria-current]::after { bottom:0 }
+
+[data-teacher693].classroom-root .classroom-home-teacher.home-obs {
+  --home-ink: var(--ink693);
+  --home-muted: var(--muted693);
+  --home-line: var(--line693);
+  --home-plane: var(--panel693);
+  --home-paper: var(--paper693);
+  padding: 4px 0 108px;
+  font-family: var(--ui693);
+  color: var(--ink693);
+  .obs-greet {
+    gap: 10px 24px;
+    margin-bottom: 12px;
+  }
+  .obs-greet h1 {
+    grid-area: 2 / 1;
+    font: 450 clamp(32px,3.95vw,59px)/1.05 var(--serif693);
+    letter-spacing: -.022em;
+    color: var(--ink693);
+    overflow-wrap: anywhere;
+    text-wrap: balance;
+  }
+  .obs-greet .obs-date {
+    grid-area: 1 / 1;
+    font: 450 14px/1.4 var(--ui693);
+    letter-spacing: 0;
+    color: var(--muted693);
+  }
+  .obs-greet .obs-acts { grid-area: 1 / 2 / 3 / 3 }
+  .teacher-home-question-finder .qf-trigger {
+    background: var(--panel693);
+    color: var(--muted693);
+    border: 1px solid var(--line693);
+    border-radius: 13px;
+    box-shadow: 0 2px 6px #12161607;
+    font: 500 14px/1.4 var(--ui693);
+  }
+  .teacher-home-question-finder .qf-trigger-label { color: var(--ink693) }
+  :is(.obs-top,.classroom-home-region-head,.obs-card) h2 {
+    font-family: var(--serif693);
+    letter-spacing: -.018em;
+    font-weight: 480;
+  }
+  .obs-top > :is(.obs-card,.obs-hero) {
+    box-shadow: 0 12px 28px -15px #0c101333,0 2px 6px #0c10130a;
+  }
+}
+
+/* Keep room content in its existing colour scheme. Only the workspace frame changes. */
+[data-teacher693] .teacher-workspace {
+  background: #f3f4f5;
+  > [aria-hidden] { display:none }
+  > div > header, nav[aria-label="Teacher workspace"] {
+    color: var(--ink693);
+    background: var(--panel693);
+    border-color: var(--line693);
+  }
+  > div > header { padding-inline: clamp(14px,3vw,48px) }
+  > div > header h1 {
+    font: 465 clamp(25px,2.25vw,35px)/1.15 var(--serif693);
+    padding-top: 4px;
+    letter-spacing: -.022em;
+    white-space: normal;
+  }
+  > div > header button {
+    font: 530 13px/1.2 var(--ui693);
+    min-height: 38px;
+    color: var(--ink693);
+    border: 1px solid var(--line693);
+    border-radius: 10px;
+    background: var(--panel693);
+  }
+  > div > header button:is(:hover,[aria-pressed=true]) {
+    background: var(--ink693);
+    color: var(--panel693);
+  }
+  nav[aria-label="Teacher workspace"] {
+    gap: 6px;
+    scrollbar-width: thin;
+  }
+  nav[aria-label="Teacher workspace"] a {
+    color: var(--muted693);
+    min-height: 44px;
+    padding-inline: clamp(8px,1vw,16px);
+    border: none;
+  }
+  nav[aria-label="Teacher workspace"] a:is(:hover,[aria-current]) {
+    color: var(--ink693);
+    background: var(--paper693);
+    border-radius: 10px 10px 0 0;
+  }
+  nav[aria-label="Teacher workspace"] a[aria-current] {
+    box-shadow: inset 0 -2px currentColor;
+    font-weight: 620;
+  }
+}
+@media(max-width:700px) {
+  [data-teacher693].classroom-root .classroom-home-teacher.home-obs .obs-greet .obs-acts {
+    grid-area: 3 / 1 / 4 / -1;
+    margin-top: 4px;
+  }
+  [data-teacher693] .teacher-workspace > div > header > div { flex-wrap: wrap; gap: 6px }
+  [data-teacher693] .teacher-workspace > div > header button { min-height: 44px }
+}
+@media(max-width:600px) {
+  [data-teacher693] .s-mast nav [data-id=whiteboard] { display:none }
+}
+@media(max-width:500px) {
+  [data-teacher693] .s-mast nav [data-id=practice] { display:none }
+  [data-teacher693] .s-mast nav { gap: 8px }
+}
+@media(max-width:370px) {
+  [data-teacher693] .s-mast nav [data-id=students] { display:none }
+}
+
+[data-teacher693] .teacher-analytics {
+  > aside {
+    position: static;
+    width: 100%;
+    max-height: none;
+    background: transparent;
+    border: 0;
+    > div {
+      padding: 0 0 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 14px;
+      border-color: var(--line693);
+    }
+    h1 { font: 460 clamp(34px,3.4vw,52px)/1.15 var(--serif693); letter-spacing: -.02em; color: var(--ink693) }
+    label { margin: 0; width: min(100%,340px) }
+    input { min-height: 44px; background: var(--panel693); border: 1px solid var(--line693); color: var(--ink693) }
+    nav {
+      padding: 12px 0;
+      display: grid;
+      gap: 0 24px;
+      grid-template-columns: repeat(auto-fill,minmax(min(100%,280px),1fr));
+      overflow: visible;
+    }
+    nav a {
+      margin: 0;
+      padding: 16px 10px;
+      border-radius: 0;
+      border-bottom: 1px solid var(--line693);
+      color: var(--ink693);
+    }
+    nav a:hover, nav a:focus-visible { background: var(--panel693); box-shadow: inset 3px 0 var(--ink693) }
+    nav a span:first-child { font-size: 16px; font-weight: 560 }
+    nav a span + span, nav p { color: var(--muted693); font-size: 13px; margin-top: 4px }
+  }
+  .roster-prompt { display: none }
+}
+[data-teacher693] .teacher-today {
+  width: 100%;
+  max-width: 1430px;
+  margin-inline: auto;
+  > section:first-child h2 { font: 460 34px/1.2 var(--serif693); letter-spacing: -.02em }
+  > section:first-child a, > section[aria-label="Assign student work"] a {
+    display:inline-flex;
+    align-items:center;
+    min-height:42px;
+    background: white;
+    border: 1px solid #151a1e26;
+    border-radius: 10px;
+    font-weight: 530;
+  }
+  > section:first-child a:hover, > section[aria-label="Assign student work"] a:hover {
+    background: #191c1e;
+    color: white;
+  }
+  > section:nth-child(2) > div.border, > section[aria-label="Assign student work"] {
+    background: white;
+    border: 1px solid #151a1e20;
+    border-radius: 14px;
+  }
+  > section:nth-child(2) > div.border > div:first-child, > section[aria-label="Assign student work"] h2 {
+    font: 520 20px/1.25 var(--serif693);
+    letter-spacing: -.012em;
+    text-transform: none;
+    color: #191c1e;
+  }
+}
+
+[data-teacher693].classroom-root .classroom-stage > .classroom-column { margin-block: 0 }
+[data-teacher693] .teacher-analytics:not(:has(> aside)) {
+  background: #fafafa;
+  color: #191c1e;
+  border-radius: 16px;
+  padding-block: 12px;
+}
+[data-teacher693] .teacher-today > section:nth-child(2) > div:not(.border) > :first-child {
+  border: 1px solid #151a1e20;
+  border-radius: 14px;
+  min-height: 100%;
+  background: white;
+}
+[data-teacher693] .teacher-inbox-list {
+  h1 { font: 455 clamp(34px,3.4vw,52px)/1.15 var(--serif693); letter-spacing: -.02em; margin-bottom: 18px }
+  input { background: var(--panel693); border-color: var(--line693); border-radius: 12px; min-height: 44px }
+  h1 + div button { border-radius: 12px; min-height: 44px; background: var(--ink693); color: var(--panel693) }
+  [role=tablist] { background: none; gap: 4px; max-width: 100%; overflow-x: auto; padding: 0; border-radius: 0 }
+  [role=tab] { min-height: 44px; border-radius: 0; color: var(--muted693) }
+  [aria-selected=true] { box-shadow: inset 0 -2px currentColor; background: none; color: var(--ink693); font-weight: 620 }
+}
+@media(max-width:380px) {
+  [data-teacher693] .teacher-inbox-list [role=tab] { padding-inline: 6px; font-size: 12px }
+}
+@media(min-width:901px) and (max-width:970px) {
+  [data-teacher693] .s-mast nav [data-id=whiteboard] { display:none }
+}

@@ -27,8 +27,15 @@ import '@/index.css'
 import '@/components/classroom/home/home.css'
 import '@/components/classroom/home/student-home-prototype.css'
 
+import Inbox from '@/pages/Inbox'
+import StudentAnalyticsPage from '@/pages/teacher/StudentAnalyticsIndex'
+import DeskTodaySurface from '@/pages/teacher/shell/DeskTodaySurface'
+import TeacherHomePreview from '@/dev/TeacherHomePreview'
+import TeacherWorkspaceShell from '@/pages/teacher/shell/TeacherWorkspaceShell'
+const staff=new URLSearchParams(location.search).get('fixture')==='staff'
 function Home(){
  const navigate=useNavigate()
+ if(staff) return <TeacherHomePreview onOpen={navigate}/>
  return <ClassroomHomeView model={{...model,displayName:user.user_metadata.display_name}} loading={false} actorId={user.id} onOpen={navigate} previewChat={<SampleDockChat/>}/>
 }
 function Handoff(){
@@ -39,12 +46,14 @@ const qc=new QueryClient({defaultOptions:{queries:{retry:false}}})
 createRoot(document.getElementById('root')!).render(
  <QueryClientProvider client={qc}><BrowserRouter><ThemeProvider><UserSettingsProvider><ReviewViewMemoryProvider><TooltipProvider><QuestionBankProvider>
   <Routes><Route element={<ClassroomLayout key={user.id} studentRedesign={enabled}/>}>
+    {staff&&<Route path="/teacher" element={<TeacherWorkspaceShell/>}><Route path="today" element={<DeskTodaySurface/>}/><Route path="*" element={<Handoff/>}/></Route>}
     <Route path="/classroom" element={<Home/>}/>
     <Route path="/practice" element={<StudentDestination destination="practice"/>}><Route path="drills" element={<Hub/>}/></Route>
     <Route path="/my-work" element={<StudentDestination destination="my-work"/>}>
       <Route path="to-do" element={<Work completed={false}/>}/><Route path="completed" element={<Work completed/>}/><Route path="notes" element={<Notes/>}/>
     </Route>
-    <Route path="/inbox" element={<ConversationView conversation={thread} layout="stage"/>}/>
+    {staff&&<Route path="/student-analytics/:studentId?" element={<StudentAnalyticsPage/>}/>}
+    <Route path="/inbox/*" element={staff?<Inbox/>:<ConversationView conversation={thread} layout="stage"/>}/>
     <Route path="/review" element={<StudentDestination destination="review"/>}><Route path="analytics" element={<Analytics/>}/></Route>
     <Route path="/schedule" element={<Schedule/>}/>
     <Route path="/classroom/account" element={<Account/>}/>

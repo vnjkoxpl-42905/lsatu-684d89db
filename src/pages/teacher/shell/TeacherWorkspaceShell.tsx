@@ -2,48 +2,10 @@ import { useRef } from 'react';
 import { classroomMotionKey, useClassroomMotion } from '@/hooks/useClassroomMotion';
 
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import {
-  BarChart3,
-  CreditCard,
-  Users,
-  LayoutGrid,
-  Library,
-  MessageSquare,
-  PencilRuler,
-  Sparkles,
-  BookOpenText,
-  type LucideIcon,
-} from 'lucide-react';
+import { PencilRuler, Sparkles } from 'lucide-react';
+import { teacherRooms as ROOMS } from '@/lib/teacherRooms';
 import { cn } from '@/lib/utils';
 import { OperatorChatProvider } from '@/components/teacher/ai-ta/OperatorChatProvider';
-
-type Room = {
-  to: string;
-  label: string;
-  Icon: LucideIcon;
-  /** NavLink `end`: only Today, so exactly one item is ever active. */
-  end?: boolean;
-};
-
-/**
- * The rooms in the teacher workspace. This list is the only top navigation in
- * the teacher workspace: no `?ws=` switching, no second rail,
- * no per-surface tab bars pretending to be nav.
- *
- * `end` is set on Today alone. Every other room owns a path prefix, so its
- * child routes (library tabs, a student dossier, a thread) keep the parent
- * highlighted, and no two items can be active at once.
- */
-const ROOMS: Room[] = [
-  { to: '/teacher/today', label: 'Today', Icon: LayoutGrid, end: true },
-  { to: '/teacher/inbox', label: 'Inbox', Icon: MessageSquare },
-  { to: '/teacher/payments', label: 'Payments', Icon: CreditCard },
-  { to: '/teacher/students', label: 'Students', Icon: Users },
-  { to: '/teacher/library', label: 'Library', Icon: Library },
-  { to: '/teacher/tools', label: 'Reading Center', Icon: BookOpenText },
-  { to: '/teacher/assistant', label: 'Teaching Assistant', Icon: Sparkles },
-  { to: '/teacher/insights', label: 'Insights', Icon: BarChart3 },
-];
 
 /**
  * The perspective floor from the Desk. Kept so the workspace ground reads as
@@ -90,7 +52,7 @@ function WorkspaceLayout() {
   return (
     // Fills the classroom stage it is mounted into rather than claiming the
     // viewport: the classroom rail sits beside it and owns the page height.
-    <div className="relative flex h-full min-h-0 flex-col overflow-hidden bg-[#c3cace] text-[#11181c]">
+    <div className="teacher-workspace relative flex h-full min-h-0 flex-col overflow-hidden bg-[#c3cace] text-[#11181c]">
       <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-[56%] overflow-hidden">
         <div className="absolute left-1/2 top-0 h-[220%] w-[320%] -translate-x-1/2" style={FLOOR_GRID_STYLE} />
       </div>
@@ -105,6 +67,7 @@ function WorkspaceLayout() {
             <div className="flex items-center gap-2">
             <button
               type="button"
+              aria-pressed={location.pathname.startsWith('/teacher/whiteboard')}
               onClick={() => navigate('/teacher/whiteboard')}
               className={cn(
                 'inline-flex h-8 items-center gap-1.5 border px-2.5 text-[12px] font-medium transition',
@@ -119,6 +82,7 @@ function WorkspaceLayout() {
 
             <button
               type="button"
+              aria-pressed={location.pathname.startsWith('/teacher/assistant')}
               onClick={() => navigate('/teacher/assistant')}
               className={cn(
                 'inline-flex h-8 items-center gap-1.5 border px-2.5 text-[12px] font-medium transition',

@@ -1,7 +1,7 @@
 import { createContext, useContext } from 'react'
 
-// Only enable the new navigation and its companion screens together in the student shell.
-// Teacher tools and standalone embeds keep their existing layout and shortcuts.
+// Teacher accounts share the Practice builder without enabling student-only tools or reports.
+export const TeacherDesign = createContext(false)
 export const StudentDesign = createContext(false)
 export function useStudentDesign() {
   return useContext(StudentDesign)

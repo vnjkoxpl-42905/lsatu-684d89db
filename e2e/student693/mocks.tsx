@@ -1,7 +1,7 @@
 // Isolated sample data for the local design walk. No production client is imported.
 const params = new URLSearchParams(location.search)
 const fixture = params.get('fixture')
-const name = fixture === 'morgan' ? 'Morgan' : fixture === 'alex' ? 'Alex' : 'Josh'
+const name = fixture === 'staff' ? 'Joshua' : fixture === 'morgan' ? 'Morgan' : fixture === 'alex' ? 'Alex' : 'Josh'
 const id = '00000000-0000-4000-9000-00000000693'+(name==='Alex'?'1':name==='Morgan'?'2':'0')
 export const mode = params.get('mode') ?? 'all'
 export const user={id,email:'student@example.invalid',user_metadata:{display_name:name},app_metadata:{student_design:name==='Alex'}}
@@ -59,9 +59,14 @@ export const usePracticeRating=()=>({profile:{bySkill:new Map(),eligibleCount:48
 export const useRailPrefs=()=>({prefs:{order:['home','my-work','practice','testing','review','library','schedule'],hidden:[],groups:{}}})
 export const useOrbitalActive=()=>({active:false,setActive:noop})
 function noop(){}
-const person={id:'j',user_id:'tutor',is_admin:true,display_name:'Joshua'}
+export const useSelectedHubStudent=()=>({student:null,loading:false})
+export const useStudentEmail=()=>({data:null,isLoading:false})
+export const useHubStudents=()=>({loading:false,rows:['Hana Ito','Celia Moreno','Marcus Lee','Lydia Park','Zoë Adams','Ivory Chen'].map((display_name,i)=>({
+  display_name,class_id:'sample-'+i,email:'student'+i+'@example.test',role:'student',last_seen_at:new Date(Date.now()-i*3600000).toISOString()
+}))})
+const person=fixture==='staff'?{id:'j',user_id:'tutor',is_admin:false,display_name:'Celia Moreno'}:{id:'j',user_id:'tutor',is_admin:true,display_name:'Joshua'}
 const today=new Date().toISOString()
-export const thread={id:'thread',subject:null,created_at:today,participants:[person,{id:'a',user_id:user.id,is_admin:false,display_name:name}],unread:true}
+export const thread={id:'thread',subject:null,created_at:today,last_message_at:today,last_message:{body:'Can we move Friday to 5?',created_at:today,sender_id:'tutor'},participants:[person,{id:'a',user_id:user.id,is_admin:fixture==='staff',display_name:name}],unread:true}
 const messages=['Try asking which statement the other sentences support.','I narrowed it down to two close answers.','I picked six questions where the conclusion comes first. Which one was hardest to spot?'].map((body,i)=>({id:'sample-'+i,conversation_id:'thread',body,sender_id:i===1?user.id:'tutor',attachments:[],created_at:today}))
 export const useConversationMessages=()=>({messages,refresh:noop,deleteMessage:noop,loading:false})
 export const useInbox=()=>({conversations:[thread],refresh:noop,loading:false,unreadCount:1})

@@ -95,7 +95,7 @@ const sampleAccounts = [
 const saveSampleAccess: DeskActions["saveHomeAccess"] = async (person, tier, draft) =>
   ({ ...person, ...tierFlags(tier), ...draft, access_tier: tier });
 
-export default function TeacherHomePreview() {
+export default function TeacherHomePreview({ onOpen }: { onOpen?: (path: string) => void } = {}) {
   const [accounts, setAccounts] = useState(sampleAccounts);
   const transcript = new URLSearchParams(window.location.search).get("state") === "transcript";
   const additionalTasks = useTeacherTranscriptFixture(transcript);
@@ -135,6 +135,7 @@ export default function TeacherHomePreview() {
       },
     },
   };
+  if (onOpen) return <TeacherHomeView model={model} additionalTasks={additionalTasks} onOpen={onOpen} />;
   return (
     <div className="classroom-root classroom-root-home">
       <main className="classroom-stage">
