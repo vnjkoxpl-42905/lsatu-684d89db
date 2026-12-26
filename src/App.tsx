@@ -104,7 +104,6 @@ const CausationStation = safeLazy(() => import("./pages/CausationStation"));
 // a single mount with no nested children.
 const AbstractBootcamp = safeLazy(() => import("./topics/abstract"));
 
-import Schedule from "./pages/Schedule";
 import Booking from "./pages/Booking";
 import Bootcamps from "./pages/Bootcamps";
 const IntroToLrBootcamp = safeLazy(() => import("./pages/IntroToLrBootcamp"));
@@ -785,7 +784,7 @@ const App = () => {
                     } />
                     <Route path={REVIEW_HISTORY_ALIAS} element={<RedirectLegacyHistory />} />
                     <Route path="/schedule" element={
-                      <ProtectedRoute flag="has_schedule_access" allowSignedIn><Schedule /></ProtectedRoute>
+                      <ProtectedRoute flag="has_schedule_access" allowSignedIn><Booking tab="schedule" /></ProtectedRoute>
                     } />
                     <Route path="/booking" element={
                       <ProtectedRoute allowSignedIn><Booking /></ProtectedRoute>

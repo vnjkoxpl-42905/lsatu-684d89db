@@ -1,0 +1,27 @@
+/* The student redesign's paper and ink, given to components that read the
+   shared shadcn tokens. Those tokens resolve to the older cream elsewhere.
+   A class of its own so the booking dialog, which is portaled to <body>, can
+   carry it too. Values match --ink693 and its siblings in student.css. */
+.s-clean{
+ --background:0 0% 98%;--card:0 0% 100%;--popover:0 0% 100%;
+ --foreground:204 9% 11%;--card-foreground:204 9% 11%;--popover-foreground:204 9% 11%;
+ --primary:204 9% 11%;--primary-foreground:0 0% 98%;
+ --secondary:200 7% 91%;--secondary-foreground:204 9% 11%;
+ --muted:200 7% 95%;--muted-foreground:210 4% 36%;
+ --accent:200 7% 95%;--accent-foreground:204 9% 11%;
+ --border:204 7% 88%;--input:204 7% 80%;--ring:204 9% 11%;
+ color:hsl(var(--foreground));font-family:Inter693,Arial,sans-serif;letter-spacing:-.012em
+}
+.dark .s-clean{
+ --background:204 12% 9%;--card:206 11% 13%;--popover:206 11% 13%;
+ --foreground:120 4% 95%;--card-foreground:120 4% 95%;--popover-foreground:120 4% 95%;
+ --primary:120 4% 95%;--primary-foreground:204 12% 9%;
+ --secondary:204 10% 24%;--secondary-foreground:120 4% 95%;
+ --muted:204 10% 18%;--muted-foreground:210 5% 75%;
+ --accent:204 10% 20%;--accent-foreground:120 4% 95%;
+ --border:204 8% 25%;--input:204 8% 34%;--ring:120 4% 95%
+}
+.s-schedule-page .s-schedule-title{font:450 clamp(34px,3.2vw,48px)/1.1 News693,Georgia,serif;letter-spacing:-.026em}
+.s-schedule-page .s-schedule-heading{font:470 26px/1.15 News693,Georgia,serif;letter-spacing:-.02em}
+.s-schedule-page .uppercase{text-transform:none;letter-spacing:0;font-size:13px}
+.s-schedule-page .booking-shadow,.s-schedule-page .shadow-sm{box-shadow:none}
