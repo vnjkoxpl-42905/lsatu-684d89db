@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createElement } from 'react';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -12,6 +12,8 @@ const state = vi.hoisted(() => ({
   sectionHistoryError: null as Error | null,
   reviewRecordsError: null as Error | null,
   sectionHistoryCalls: 0,
+  testRuns: [] as Array<Record<string, unknown>>,
+  testRunsError: null as Error | null,
 }));
 
 function makeBuilder(table: string) {
@@ -54,6 +56,11 @@ function makeBuilder(table: string) {
             if (f.op === 'in') rows = rows.filter((r) => (f.val as unknown[]).includes(r[f.col]));
           }
           resolve({ data: rows, error: null });
+          return;
+        }
+        if (table === 'practice_test_runs') {
+          const rows = state.testRuns.filter((row) => filters.every((f) => f.op !== 'eq' || row[f.col] === f.val));
+          resolve(state.testRunsError ? { data: null, error: state.testRunsError } : { data: rows, error: null });
           return;
         }
         if (table === 'section_review_records') {
@@ -137,6 +144,43 @@ it('applies visible status after reading every journal page', async () => {
   }));
   const rows = await getWAJEntries('class-1', { last_status: 'right' });
   expect(rows.map((row) => row.id)).toEqual(['row-500']);
+});
+
+describe('getWAJEntries during an unfinished practice test', () => {
+  const miss = (at: string) => ({ attempt_at_iso: at, result: 0, chosen_answer: 'A', correct_answer: 'C', time_ms: 1, confidence_1_5: null });
+  const entry = (id: string, history: unknown[], section = 2) => ({ id, class_id: 'class-1', qid: id, pt: 101, section, last_status: 'wrong', first_wrong_at_iso: '2026-08-01T00:00:00Z', history_json: history });
+  beforeEach(() => {
+    state.sectionHistoryRows = []; state.reviewRecords = []; state.sectionHistoryError = null; state.reviewRecordsError = null; state.testRunsError = null;
+    state.testRuns = [{ pt: 101, user_id: 'class-1', status: 'in-progress', legs: [
+      { kind: 'lr', section: '2', startedAt: '2026-09-30T06:53:00Z', completedAt: '2026-09-30T06:56:30Z' },
+      { kind: 'lr', section: '3', startedAt: null, completedAt: null },
+    ] }];
+  });
+  afterEach(() => { state.testRuns = []; state.testRunsError = null; });
+
+  it('hides a miss made in that test and keeps misses from other days', async () => {
+    state.wajRows = [
+      entry('in-test', [miss('2026-09-30T06:56:30Z')]),
+      entry('later-drill', [miss('2026-10-03T04:12:07Z')]),
+      entry('both', [miss('2026-08-01T00:00:00Z'), miss('2026-09-30T06:56:30Z')]),
+      entry('other-section', [miss('2026-09-30T06:56:30Z')], 3),
+    ];
+    const rows = await getWAJEntries('class-1');
+    expect(rows.map((row) => row.id)).toEqual(['later-drill', 'both', 'other-section']);
+    expect(rows[1].history_json).toHaveLength(1);
+  });
+
+  it('shows the miss once the test is complete', async () => {
+    state.testRuns[0].status = 'complete';
+    state.wajRows = [entry('in-test', [miss('2026-09-30T06:56:30Z')])];
+    expect(await getWAJEntries('class-1')).toHaveLength(1);
+  });
+
+  it('shows nothing when the test status cannot be read', async () => {
+    state.testRunsError = new Error('offline');
+    state.wajRows = [entry('in-test', [miss('2026-09-30T06:56:30Z')])];
+    await expect(getWAJEntries('class-1')).rejects.toThrow('offline');
+  });
 });
 
 describe('getWAJEntries sealed assigned-section enforcement', () => {

@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { excludeUncountedAttempts } from "@/lib/attemptsFilter";
+import { loadReleasedLrAnswers } from "@/lib/releasedLrAnswers";
 import { useClassId } from "@/hooks/useClassId";
 import { questionBank } from "@/lib/questionLoader";
 import { localDayISO } from "@/lib/localDate";
@@ -28,8 +28,8 @@ export interface StudentAnalyticsResult {
 
 /**
  * Single query surface for the signed-in student's real analytics. Reads only
- * this student's `attempts` (filtered by `class_id`, which equals `user.id`
- * per the auth invariant) plus their streak/daily-goal profile. All numbers
+ * this student's released answers (`class_id` equals `user.id` per the auth
+ * invariant; sealed sections and unfinished practice tests stay out) plus their streak/daily-goal profile. All numbers
  * are derived from real rows — never mocked — so empty states are truthful.
  */
 export function useStudentAnalytics(): StudentAnalyticsResult {
@@ -39,14 +39,8 @@ export function useStudentAnalytics(): StudentAnalyticsResult {
     queryKey: ["student-analytics", classId],
     enabled: !!classId,
     queryFn: async () => {
-      const [attemptsRes, profileRes, todayRes] = await Promise.all([
-        excludeUncountedAttempts(
-          supabase
-            .from("attempts")
-            .select("qid, qtype, level, correct, mode, time_ms, timestamp_iso"),
-        )
-          .eq("class_id", classId)
-          .order("timestamp_iso", { ascending: true }),
+      const [answers, profileRes, todayRes] = await Promise.all([
+        loadReleasedLrAnswers(classId!),
         supabase
           .from("profiles")
           .select("streak_current, longest_streak, daily_goal_questions")
@@ -60,9 +54,7 @@ export function useStudentAnalytics(): StudentAnalyticsResult {
           .maybeSingle(),
       ]);
 
-      if (attemptsRes.error) throw attemptsRes.error;
-
-      const rows = (attemptsRes.data ?? []) as AttemptRow[];
+      const rows = answers as AttemptRow[];
       const analytics = computeStudentAnalytics(rows, (qid) => {
         const q = questionBank.getQuestion(qid);
         if (!q) return undefined;

@@ -135,7 +135,7 @@ export class TimedChildController {
         visitCount: (telemetry.visits && typeof telemetry.visits === 'object' && !Array.isArray(telemetry.visits) ? Number(telemetry.visits[question.qid] ?? 0) : 0),
         everVisited: Boolean(telemetry.visits && typeof telemetry.visits === 'object' && !Array.isArray(telemetry.visits) && telemetry.visits[question.qid]),
         answerTrail: telemetry.trail && typeof telemetry.trail === 'object' && !Array.isArray(telemetry.trail) ? telemetry.trail[question.qid] as { answer: string; atMs: number }[] ?? [] : [],
-        answeredInOvertime: state.view && 'questions' in state.view && state.view.session.regulation_answered_qids ? !state.view.session.regulation_answered_qids.includes(question.qid) : undefined }; });
+        answeredInOvertime: state.view && 'questions' in state.view && state.view.session.regulation_answered_qids ? answer?.selected != null && !state.view.session.regulation_answered_qids.includes(question.qid) : undefined }; });
       const analysis = JSON.parse(JSON.stringify(analyseSection({ questions: stats, paceMsPerQuestion: state.snapshot.parent.section_seconds === null ? null : state.snapshot.parent.section_seconds * 1000 / questions.length, blindReviewDone: false, kind: 'lr' }))) as TimedObject;
       await this.lr.prepareClose(state.view, questions.map(question => ({ qid: question.qid, correctAnswer: question.correctAnswer })), { ...analysis, timedTelemetry: telemetry });
     } else if (this.rc && 'state' in state.view) await this.rc.prepareClose(state.view, { timedTelemetry: telemetry }, this.deviceId);
