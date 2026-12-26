@@ -1,139 +1,64 @@
-import { useState } from 'react';
-import { format } from 'date-fns';
-import { Loader2 } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { ChevronDown, Loader2 } from 'lucide-react';
 import ClassroomMarkdown from '@/components/classroom/ClassroomMarkdown';
-import { TEACHER_MARKDOWN_CLASS } from '@/components/teacher/teacherMarkdown';
-import {
-  useStudentClassroomItems,
-  type ClassroomItem,
-} from '@/hooks/useClassroomItems';
+import { useStudentClassroomItems, type ClassroomItem } from '@/hooks/useClassroomItems';
+import { filterTeachingNotes, groupNotesByMonth, notePreviewText, orderedTeachingNotes, teachingNoteText } from '@/components/my-work/teachingNotesArchiveData';
+import { teachingNoteDate } from '@/components/my-work/teachingNoteDates';
 
-/**
- * What has already been posted to a student's Notes and recaps, read the way
- * the student reads it.
- *
- * The dossier could post a recap and could not show one. The only screen that
- * listed them, `TeacherRecaps`, had no route and was deleted 2026-09-09, so
- * once a recap went out the only way to check it was to be the student. That
- * matters more
- * than it sounds: the body is markdown, the classroom renders it as markdown,
- * and until now neither side of the app showed it rendered.
- */
-
-/** The types that land under Notes and recaps on the student's side. */
-const POSTED_TYPES = new Set<ClassroomItem['type']>([
-  'session_recap',
-  'smartboard_recap',
-  'note',
-  'announcement',
-]);
-
-const TYPE_LABELS: Record<string, string> = {
-  session_recap: 'Session recap',
-  smartboard_recap: 'Board',
-  note: 'Note',
-  announcement: 'Announcement',
+const labels: Record<string, string> = {
+  session_recap: 'Session recap', smartboard_recap: 'Whiteboard recap',
+  note: 'Note', announcement: 'Announcement',
 };
 
-/**
- * The words an authored HTML note renders, for a plain-text preview.
- *
- * Tags come off through a detached element rather than a regex because a note
- * may carry its own <style>, and any style or script subtree is dropped first so
- * CSS text never leaks into the preview. Same reasoning as noteExcerpt on the
- * student side; kept separate because that one lives inside the classroom.
- */
-function htmlExcerpt(html: string | null, description: string | null) {
-  const source = description || html || '';
-  if (!source) return '';
-  let text = source;
-  if (/[<>]/.test(source)) {
-    const holder = document.createElement('div');
-    holder.innerHTML = source;
-    holder.querySelectorAll('style, script').forEach((node) => node.remove());
-    text = holder.textContent ?? '';
-  }
-  const words = text.replace(/\s+/g, ' ').trim().split(' ').filter(Boolean);
-  if (words.length === 0) return '';
-  return words.length <= 60 ? words.join(' ') : `${words.slice(0, 60).join(' ')}\u2026`;
-}
-
-export function PostedRecapRow({ recap }: { recap: ClassroomItem }) {
+// A teacher preview never runs a student's interactive exercise or acknowledges it.
+export function PostedRecapRow({ recap, text }: { recap: ClassroomItem; text?: string }) {
   const [open, setOpen] = useState(false);
-  const body = recap.content_markdown ?? '';
-  // Most of what is already posted is authored HTML, not markdown, so without
-  // this a row was a title and a date and nothing else — exactly the "which one
-  // is this" problem the section exists to solve. Verified against a real
-  // student on 2026-09-09: four posted notes, every one of them content_html.
-  const excerpt = body ? '' : htmlExcerpt(recap.content_html, recap.description);
-  const kind = TYPE_LABELS[recap.type] ?? recap.type.replace(/_/g, ' ');
-
+  const fullText = text ?? teachingNoteText(recap);
+  const description = notePreviewText(recap.description);
+  const hasBody = Boolean(fullText || recap.content_markdown || description);
   return (
-    <li className="rounded-lg border border-zinc-800 bg-zinc-900/40 px-4 py-3">
-      <div className="text-sm font-medium text-zinc-100">{recap.title}</div>
-      <div className="mt-0.5 text-[11px] text-zinc-500">
-        {kind} · {format(new Date(recap.created_at), 'MMM d, yyyy')}
-        {recap.visible_to_student ? '' : ' · hidden from the student'}
-      </div>
-      {body && (
-        <div className={open ? 'mt-2' : 'mt-2 line-clamp-4'}>
-          <ClassroomMarkdown className={TEACHER_MARKDOWN_CLASS}>
-            {body}
-          </ClassroomMarkdown>
-        </div>
-      )}
-      {!body && excerpt && (
-        <p className={`mt-2 text-sm text-zinc-400 ${open ? '' : 'line-clamp-3'}`}>
-          {excerpt}
-        </p>
-      )}
-      {(body || excerpt) && (
-        <button
-          type="button"
-          onClick={() => setOpen((v) => !v)}
-          className="mt-2 text-[11px] text-zinc-400 underline underline-offset-2 hover:text-zinc-100"
-          aria-expanded={open}
-        >
-          {open ? 'Show less' : 'Read the whole thing'}
-        </button>
-      )}
+    <li className="border-b border-zinc-200 py-3 last:border-0 dark:border-zinc-700 [overflow-wrap:anywhere]">
+      <button type="button" className="flex min-h-11 w-full items-center justify-between gap-4 text-left"
+        disabled={!hasBody} aria-expanded={hasBody ? open : undefined} onClick={() => setOpen(v => !v)}>
+        <span>
+          <span className="block text-xs text-zinc-600 dark:text-zinc-300">
+            {labels[recap.type]} · {teachingNoteDate(recap.created_at).label}
+            {!recap.visible_to_student && <strong> · Hidden from student</strong>}
+          </span>
+          <strong className="mt-1 block text-base font-medium">{recap.title}</strong>
+        </span>
+        {hasBody && <ChevronDown aria-hidden size={18} className={open ? 'rotate-180 shrink-0' : 'shrink-0'} />}
+      </button>
+      {open ? <div className="mt-3 max-w-prose space-y-3 text-sm leading-6">
+        {description && description !== fullText && <p>{description}</p>}
+        {recap.content_markdown && <ClassroomMarkdown className="[&_ul]:list-disc [&_ol]:list-decimal [&_ul]:pl-5 [&_ol]:pl-5 [&_p]:mb-2 [&_a]:underline">{recap.content_markdown}</ClassroomMarkdown>}
+        {fullText && (!recap.content_markdown || fullText !== notePreviewText(recap.content_markdown)) && <p>{fullText}</p>}
+      </div> : <p className="mt-1 line-clamp-2 text-sm text-zinc-600 dark:text-zinc-300">{description || fullText}</p>}
     </li>
   );
 }
 
 export default function PostedRecapsList({ studentId }: { studentId: string | null }) {
-  const { data: items = [], isLoading, error } = useStudentClassroomItems(studentId);
-  const posted = items.filter((i) => POSTED_TYPES.has(i.type));
-
+  const { data, isLoading, error } = useStudentClassroomItems(studentId);
+  const notes = useMemo(() => orderedTeachingNotes((data ?? []).filter(item => item.student_id === studentId)), [data, studentId]);
+  const text = useMemo(() => new Map(notes.map(note => [note.id, teachingNoteText(note)])), [notes]);
   if (!studentId) return null;
-  if (isLoading) {
-    return (
-      <div className="flex items-center gap-2 text-[12px] text-zinc-500">
-        <Loader2 className="h-3.5 w-3.5 animate-spin" /> Loading…
-      </div>
-    );
-  }
-  if (error) {
-    return (
-      <div className="text-[12px] text-zinc-500">
-        Could not load what has been posted.
-      </div>
-    );
-  }
-  if (posted.length === 0) {
-    return (
-      <div className="text-[12px] text-zinc-500">
-        Nothing posted yet. "Post a session recap" above puts one in their
-        Classroom.
-      </div>
-    );
-  }
+  if (isLoading) return <p role="status" className="flex items-center gap-2"><Loader2 className="h-4 w-4 animate-spin" /> Loading notes…</p>;
+  if (error) return <p role="alert">Could not load what has been posted.</p>;
+  if (!notes.length) return <p>No notes posted yet.</p>;
+  return <PostedArchive key={studentId} notes={notes} text={text} />;
+}
 
-  return (
-    <ul className="space-y-1.5">
-      {posted.map((recap) => (
-        <PostedRecapRow key={recap.id} recap={recap} />
-      ))}
-    </ul>
-  );
+function PostedArchive({ notes, text }: { notes: ClassroomItem[]; text: Map<string, string> }) {
+  const [query, setQuery] = useState('');
+  const matches = filterTeachingNotes(notes, text, query, false);
+  return <div className="rounded-2xl border border-zinc-200 bg-white p-4 text-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100">
+    <input type="search" aria-label="Search posted notes" value={query} onChange={event => setQuery(event.target.value)}
+      placeholder="Search by topic or month…" className="min-h-11 w-full rounded-lg border border-zinc-400 bg-transparent px-3 text-sm" />
+    {!matches.length && <p role="status" className="mt-4">No matching notes.</p>}
+    {groupNotesByMonth(matches).map(group => <section key={group.key}>
+      <h3 className="mb-1 mt-5 text-sm font-semibold">{group.label} · {group.notes.length}</h3>
+      <ul>{group.notes.map(note => <PostedRecapRow key={note.id} recap={note} text={text.get(note.id)} />)}</ul>
+    </section>)}
+  </div>;
 }

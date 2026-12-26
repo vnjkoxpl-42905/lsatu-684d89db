@@ -7,6 +7,7 @@ import { assignmentDetail } from "@/components/student693/searchGroups";
 import "@/components/student693/student.css";
 import "@/components/student693/surfaces.css";
 import { reviewRailLanding } from '@/lib/railCatalog';
+import { orderedTeachingNotes } from "@/components/my-work/teachingNotesArchiveData";
 import { notesArchiveOrigin, notesDetailRoute, validateNotesReturnTo } from "@/lib/myWorkNotesNavigation";
 import * as React from "react";
 import { useMotionValue } from "framer-motion";
@@ -697,21 +698,8 @@ function StandardSectionList({
     itemsQuery.data ?? [],
     !itemsQuery.error,
   );
-  const retainedHomework = useRetainedValue(
-    homeworkQuery.assignments,
-    !homeworkQuery.error,
-  );
-  const retainedTa = useRetainedValue(
-    taQuery.assignments,
-    !taQuery.error,
-  );
-
-  // Unread first, then read, each newest first. Same ordering as the Notes and
-  // recaps page, so the panel and the page never disagree about what is next.
-  const noteRows = React.useMemo(() => {
-    const { unread, read } = groupNotes(retainedItems);
-    return [...unread, ...read];
-  }, [retainedItems]);
+  // Keep the reader in the archive's chronological order as items are read.
+  const noteRows = React.useMemo(() => orderedTeachingNotes(retainedItems), [retainedItems]);
   const unreadNotes = React.useMemo(
     () => noteRows.filter(isNoteUnread).length,
     [noteRows],
@@ -779,7 +767,7 @@ function StandardSectionList({
 
   return (
     <div className="classroom-section-card">
-      <PanelWash />
+      {section !== "notes" && <PanelWash />}
       <div className="classroom-panel-inner">
         <div className="classroom-section-heading">
           <h2>
@@ -1034,7 +1022,6 @@ function SectionList({
 // The canonical Review tabs need their own list in the stage. The legacy
 // index pages expected the old secondary rail, which disappears on the new
 // routes and at narrower widths.
-// eslint-disable-next-line react-refresh/only-export-components
 export function ReviewIndexList({ section }: { section: "journal" | "flagged" }) {
   return <div className="student-destination-review-list"><SectionList section={section} activeId={undefined} /></div>;
 }

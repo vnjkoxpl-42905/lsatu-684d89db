@@ -62,7 +62,7 @@ function TaskRow({ item, todo, onOpen }: { item: TodoItem; todo: TodoController;
       </button>
       <DropdownMenu>
         <DropdownMenuTrigger asChild><button type="button" aria-label={`Move ${item.title}`} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-muted-foreground opacity-70 transition-opacity hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><CalendarClock className="h-4 w-4" /></button></DropdownMenuTrigger>
-        <DropdownMenuContent align="end">{moveOptions.map((option) => <DropdownMenuItem key={option.label} onClick={() => void todo.moveToDay(item.id, option.day)}>{option.label}</DropdownMenuItem>)}</DropdownMenuContent>
+        <DropdownMenuContent className="s-clean" align="end">{moveOptions.map((option) => <DropdownMenuItem key={option.label} onClick={() => void todo.moveToDay(item.id, option.day)}>{option.label}</DropdownMenuItem>)}</DropdownMenuContent>
       </DropdownMenu>
       {item.source === 'self' ? <button type="button" aria-label={`Delete ${item.title}`} onClick={() => void todo.deleteTask(item.id)} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-muted-foreground opacity-70 hover:text-destructive hover:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><Trash2 className="h-4 w-4" /></button> : null}
     </div>
@@ -98,7 +98,7 @@ function AddTask({ onAdd }: { onAdd: (title: string) => void }) {
   );
 }
 
-export default function TodayAgenda({ entries, todo, loading = false, onOpenEntry }: { entries: ScheduleEntry[]; todo: TodoController; loading?: boolean; onOpenEntry: (entry: ScheduleEntry) => void }) {
+export default function TodayAgenda({ entries, todo, loading = false, partialError = false, onOpenEntry }: { entries: ScheduleEntry[]; todo: TodoController; loading?: boolean; partialError?: boolean; onOpenEntry: (entry: ScheduleEntry) => void }) {
   const today = startOfDay(new Date());
   const overdue = todo.items.filter((item) => isOverdue(item, today));
   const overdueIds = new Set(overdue.map((item) => item.id));
@@ -115,7 +115,7 @@ export default function TodayAgenda({ entries, todo, loading = false, onOpenEntr
       {overdue.length ? <section><h3 className="mb-2 text-sm font-semibold text-destructive">Overdue · {overdue.length}</h3>{overdue.map((item) => <TaskRow key={item.id} item={item} todo={todo} onOpen={onOpenEntry} />)}</section> : null}
       {dated.length ? <section><h3 className="mb-2 text-sm font-semibold">Scheduled · {dated.length}</h3>{dated.map((entry) => <DatedEntryRow key={entry.key} entry={entry} onOpen={onOpenEntry} />)}</section> : null}
       {tasks.length ? <section><h3 className="mb-2 text-sm font-semibold">Tasks · {tasks.length}</h3>{tasks.map((entry) => <TaskRow key={entry.key} item={entry.source} todo={todo} onOpen={onOpenEntry} />)}</section> : null}
-      {empty ? <p className="border-t border-border pt-4 text-sm text-muted-foreground">{loading ? 'Loading today…' : 'Nothing is scheduled today.'}</p> : null}
+      {empty ? <p className="border-t border-border pt-4 text-sm text-muted-foreground">{loading ? 'Loading today…' : partialError ? 'Some items are unavailable.' : 'Nothing is scheduled today.'}</p> : null}
     </div>
   );
 }

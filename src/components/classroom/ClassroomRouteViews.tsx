@@ -1,3 +1,4 @@
+import { neutralNotePalette } from "@/components/my-work/notePalette";
 import * as React from "react";
 import { useLoadedStudentWorkAcknowledgment } from '@/hooks/useStudentWorkState';
 import { withWorkIdentity } from '@/lib/studentWorkIdentity';
@@ -7,7 +8,7 @@ import { Navigate, useNavigate, useParams, useLocation } from "react-router-dom"
 import { notesArchiveOrigin, validateNotesReturnTo } from "@/lib/myWorkNotesNavigation";
 import { htmlToArchiveText } from "@/components/my-work/teachingNotesArchiveData";
 import { toast } from "sonner";
-import { useClassroomItems, type ClassroomItem } from "@/hooks/useClassroomItems";
+import { useClassroomItems } from "@/hooks/useClassroomItems";
 import {
   markTAAssignmentCompleted,
   markTAAssignmentViewed,
@@ -20,11 +21,8 @@ import { useStudentExternalUploads } from "@/hooks/useExternalWorkUploads";
 import { useHomeworkSet } from "@/hooks/useHomeworkSets";
 import { singleSectionOf } from "@/lib/drillRunSpec";
 import { assignedRcSectionRoute, sectionDirectionsRoute } from "@/lib/sectionDirections";
-import { useQueryClient } from "@tanstack/react-query";
 import { isSelfContainedItem, resolveItemRoute } from "@/lib/classroomItems";
 import { launchDrill } from "@/lib/drillLaunch";
-import { useAuth } from "@/contexts/AuthContext";
-import { markNoteRead } from "@/lib/markNoteRead";
 import { rcAssignmentHtml } from "@/lib/rcAssignmentLinks";
 import {
   groupNotes,
@@ -208,8 +206,6 @@ export function ClassroomItemView() {
     [itemId, query.data],
   );
 
-  const queryClient = useQueryClient();
-  const { user } = useAuth();
   const interactive=!!item?.content_html?.includes('<meta name="lsatu-interactive-lesson"');
   const [interactiveLoaded,setInteractiveLoaded]=React.useState<string|null>(null);
   useLoadedStudentWorkAcknowledgment({sourceTable:'classroom_items',sourceId:item?.id,studentId:item?.student_id,ready:!!item && !query.isLoading && !query.error && (NOTE_TYPES.has(item.type)||isSelfContainedItem(item)) && (!interactive || interactiveLoaded===item.id)});
@@ -247,10 +243,11 @@ export function ClassroomItemView() {
   }, [item, navigate, location.search]);
 
   const assignmentContext = !!item && ["homework", "drill", "activity", "practice_test", "bootcamp_module", "weekly_plan_task"].includes(item.type);
+  const noteType = item?.type && NOTE_TYPES.has(item.type);
   const safeHtml = React.useMemo(() => {
     const html = item?.content_html ?? "";
-    return sanitizeClassroomHtml(assignmentContext ? rcAssignmentHtml(html, window.location.origin) : html);
-  }, [item?.content_html, assignmentContext]);
+    return sanitizeClassroomHtml(assignmentContext ? rcAssignmentHtml(html, window.location.origin) : noteType ? neutralNotePalette(html) : html);
+  }, [item?.content_html, noteType, assignmentContext]);
 
   if (query.isLoading && !query.data) return <DetailLoading />;
   if (query.error) {
@@ -298,7 +295,7 @@ export function ClassroomItemView() {
           onLoad={()=>setInteractiveLoaded(item.id)}
           data-note-reader-block
           title={`${item.title} interactive lesson`}
-          srcDoc={item.content_html}
+          srcDoc={neutralNotePalette(item.content_html)}
           sandbox="allow-scripts allow-forms"
           className="block w-full min-h-[calc(100dvh-7rem)] border-0"
         />

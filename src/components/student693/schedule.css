@@ -25,3 +25,55 @@
 .s-schedule-page .s-schedule-heading{font:470 26px/1.15 News693,Georgia,serif;letter-spacing:-.02em}
 .s-schedule-page .uppercase{text-transform:none;letter-spacing:0;font-size:13px}
 .s-schedule-page .booking-shadow,.s-schedule-page .shadow-sm{box-shadow:none}
+
+.s-schedule-page .schedule-month,.s-schedule-page .schedule-agenda {
+  background:hsl(var(--card)); border:1px solid hsl(var(--border)); border-radius:18px;
+  box-shadow:0 2px 4px #161c2004,0 9px 24px -16px #161c2021;
+}
+.schedule-toolbar button[aria-pressed=true] { background:hsl(var(--primary)); color:hsl(var(--primary-foreground)); }
+.schedule-month > div:first-child { background:hsl(var(--muted)); }
+.schedule-month .schedule-day { min-width:0; transition:background-color .14s ease; }
+.schedule-month .schedule-day:not([aria-pressed=true]):hover { background:hsl(var(--muted)); }
+.schedule-month .schedule-day[aria-pressed=true] {
+  background:hsl(var(--secondary)/.55); box-shadow:inset 0 0 0 2px hsl(var(--primary)); border-radius:10px;
+}
+.schedule-month .schedule-day:focus-visible { outline:2px dashed currentColor; outline-offset:-5px; }
+.schedule-month .schedule-day[aria-current=date] > span:first-child { border-radius:9px; }
+.schedule-week button[aria-current=date] > span:nth-child(2) { text-decoration:underline; text-underline-offset:4px; }
+.schedule-key,.schedule-key span { display:flex; align-items:center; gap:7px; }
+.schedule-key { flex-wrap:wrap; gap:6px 18px; color:hsl(var(--muted-foreground)); margin:15px 2px; font-size:13px; }
+.schedule-key span:before { content:''; width:9px; height:9px; border-radius:50%; background:hsl(var(--primary)); }
+.schedule-key span:nth-child(2):before { background:hsl(var(--muted-foreground)/.6); }
+.schedule-key span:last-child:before { background:transparent; border:1.5px solid currentColor; }
+.schedule-agenda { overflow:hidden; align-self:start; scroll-margin:70px 0 94px; }
+.schedule-agenda > header {
+  display:flex; align-items:center; gap:18px; padding:24px 20px; color:white;
+  background:radial-gradient(ellipse at right bottom,#4b555c 0%,transparent 67%),linear-gradient(115deg,#303538,#121416);
+}
+.schedule-agenda > header > span { font:400 64px/.9 News693,Georgia,serif; letter-spacing:-.055em; margin-top:7px; }
+.schedule-agenda > header p { color:#e3e8eb; }
+.schedule-row { display:flex; gap:13px; margin:0 19px; padding:18px 0; overflow-wrap:anywhere; }
+.schedule-row + .schedule-row { border-top:1px solid hsl(var(--border)); }
+.schedule-kind { display:grid; place-items:center; flex:0 0 35px; height:35px; background:hsl(var(--muted)); border-radius:12px; }
+.schedule-row button,.schedule-row a { border-radius:20px; min-height:40px; padding-inline:15px; }
+.schedule-next { padding:18px 20px 9px; border-top:1px solid hsl(var(--border)); }
+.schedule-next h3 { font:480 21px/1.3 News693,Georgia,serif; }
+.schedule-next button { display:flex; gap:10px; width:100%; min-height:44px; align-items:center; text-align:left; font-size:13px; }
+.schedule-next time { min-width:46px; color:hsl(var(--muted-foreground)); font-variant-numeric:tabular-nums; }
+.schedule-next button span { flex:1; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+.schedule-next button:hover span { text-decoration:underline; }
+@container schedule (max-width: 519px) {
+  .schedule-month .schedule-day { min-height:48px; align-items:center; padding:3px 0; }
+  .schedule-month .schedule-day > span:nth-child(2) { gap:2px; margin-top:1px; }
+  .schedule-key { font-size:12px; gap:6px 13px; margin:10px 0 0; }
+  .schedule-toolbar { gap:6px; }
+  .schedule-toolbar > div:first-child { width:100%; flex-wrap:wrap; }
+  .schedule-toolbar .s-schedule-heading { margin-right:auto; font-size:22px; }
+  .schedule-toolbar [role=group] { width:100%; }
+  .schedule-toolbar [aria-pressed] { flex:1; min-height:40px; }
+  .schedule-agenda > header { padding:14px 18px; }
+  .schedule-agenda > header > span { font-size:48px; }
+  .schedule-week { gap:3px; }
+  .schedule-week button { min-width:0; }
+}
+@media (prefers-reduced-motion:reduce) { .s-schedule-page button { transition:none; } }
