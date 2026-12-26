@@ -1,3 +1,7 @@
+import { StudentDesign, useStudentDesign } from "@/components/student693/StudentDesign";
+import { StudentHeader, type Entry } from "@/components/student693/StudentHeader";
+import "@/components/student693/student.css";
+import "@/components/student693/surfaces.css";
 import { reviewRailLanding } from '@/lib/railCatalog';
 import { notesArchiveOrigin, notesDetailRoute, validateNotesReturnTo } from "@/lib/myWorkNotesNavigation";
 import * as React from "react";
@@ -35,7 +39,7 @@ import { useRailPrefs } from "@/hooks/useRailPrefs";
 import { useClassroomRailMotion } from "@/hooks/useClassroomRailMotion";
 import { useClassroomOverlayMotion } from "@/hooks/useClassroomOverlayMotion";
 import { resolveRailGroups, type RailItem } from "@/lib/railCatalog";
-import { destinationLandingPath, railItemLocked } from "@/lib/destinationAccess";
+import { destinationLandingPath, practiceExamLandingPath, railItemLocked } from "@/lib/destinationAccess";
 import { preloadDrillHub, preloadTestingCentre } from "@/lib/routePreload";
 import { flagLabel } from "@/lib/flaggedService";
 import { reviewReturnTo } from "@/components/review/ReviewReturnLink";
@@ -317,6 +321,35 @@ function ClassroomSidebar({
         };
     }
   };
+
+  const useTopBar = useStudentDesign();
+  if (useTopBar) {
+    const routes: Entry[] = railGroups.flatMap(group=>group.items.map(item=>{
+      const action=railBehavior(item)
+      return {id:item.id,label:item.id==="testing"?"Full sections and tests":item.label,...action,
+        ...(item.id==="testing"?{active:testingActive,onClick:()=>go(practiceExamLandingPath(permissions))}:{})}
+    }))
+    const assignments=(workFeed.failed || workFeed.loading?[]:workFeed.rows).filter(row=>
+      row.sourceTable==="reading_center"?readingCenterAssigned:permissions.has_classroom_access)
+    // A direct guided assignment can be opened with drill or bootcamp access
+    // even when the full classroom work list is unavailable.
+    const directGuided = !permissions.has_classroom_access && (permissions.has_drill_access || permissions.has_bootcamp_access)
+      && !workFeed.loading && !workFeed.failed
+      ? workFeed.rows.filter(row=>row.sourceTable==="guided_drill_assignments" && row.route.startsWith("/guided/"))
+      : []
+    const work=routes.find(x=>x.id==="my-work")
+    if(work) work.count=assignments.filter(r=>r.status!=="completed").length
+    const notes=groupNotes(permissions.has_classroom_access&&!sidebarNotes.isError?sidebarNotes.data??[]:[])
+    if(showPersonalAnalytics)routes.push({id:"analytics",label:"Analytics",active:personalAnalyticsActive,onClick:()=>go(personalAnalyticsPath)})
+    return <StudentHeader key={user?.id} actorId={user?.id} notesAllowed={permissions.has_classroom_access} name={displayName} items={routes} reading={readingCenterAssigned}
+      chat={permissions.has_chat_access} unread={unreadMessages} drill={permissions.has_drill_access}
+      dark={theme==="dark"} onTheme={()=>setTheme(theme==="dark"?"light":"dark")} onSignOut={handleSignOut}
+      bell={<NotificationBell mouseX={bellMouseX} quiet/>} go={go}
+      index={[
+        ...[...assignments,...directGuided].map(row=>({id:"work:"+row.key,label:row.title,onClick:()=>go(routeWithReturnTo(row.route,location.pathname))})),
+        ...[...notes.unread,...notes.read].map(n=>({id:"note:"+n.id,label:n.title,onClick:()=>go(notesDetailRoute(n.id, "/my-work/notes"))})),
+      ]}/>
+  }
 
   return (
     <div className="classroom-sidebar-card">
@@ -991,7 +1024,7 @@ function StageFallback() {
   </div>;
 }
 
-export default function ClassroomLayout() {
+export default function ClassroomLayout({studentRedesign = false}: {studentRedesign?: boolean} = {}) {
   const { user, authReady } = useAuth();
   const permissions = useUserPermissions();
   const { theme } = useTheme();
@@ -1200,9 +1233,12 @@ export default function ClassroomLayout() {
                 ? "classroom-root classroom-root-schedule"
                 : "classroom-root";
 
+  const modern = studentRedesign && !!user && !permissions.loading && !permissions.is_admin
+    && permissions.resolved !== false && (permissions.resolvedFor == null || permissions.resolvedFor === user.id);
   return (
+    <StudentDesign.Provider value={modern}>
     <ClassroomLayoutContext.Provider value={contextValue}>
-      <div ref={transitionRoot} data-note-transition-mode={location.pathname.startsWith('/classroom/item/') ? 'reader' : location.pathname === '/my-work/notes' ? 'archive' : undefined} className={`${rootClass}${mobileMenuOpen ? " classroom-root-nav-open" : ""}${reviewFromQueue ? " classroom-root-review-return" : ""}`}>
+      <div ref={transitionRoot} data-note-transition-mode={location.pathname.startsWith('/classroom/item/') ? 'reader' : location.pathname === '/my-work/notes' ? 'archive' : undefined} data-student693={modern ? "" : undefined} className={`${rootClass}${mobileMenuOpen ? " classroom-root-nav-open" : ""}${reviewFromQueue ? " classroom-root-review-return" : ""}`}>
         <div className="classroom-mobile-bar">
           <button
             type="button"
@@ -1242,6 +1278,7 @@ export default function ClassroomLayout() {
           )}
         </div>
 
+        {modern && activeSection && activeId && <button type="button" className="s-open-list" aria-haspopup="dialog" aria-expanded={sectionOverlayOpen} onClick={()=>setSectionOverlayOpen(true)}>All {mobileBarLabel}</button>}
         <aside id="classroom-navigation-rail" className="classroom-sidebar">
           <ClassroomSidebar
             displayName={sidebarName}
@@ -1303,6 +1340,7 @@ export default function ClassroomLayout() {
         ) : null}
       </div>
     </ClassroomLayoutContext.Provider>
+    </StudentDesign.Provider>
   );
 }
 

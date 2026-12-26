@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { format, isToday } from 'date-fns';
-import { CheckCheck, Reply, Trash2 } from 'lucide-react';
+import { Bookmark, CheckCheck, Reply, Trash2 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { motion, useReducedMotion } from 'framer-motion';
 import { cn } from '@/lib/utils';
@@ -29,6 +29,8 @@ import {
 } from '@/components/ui/alert-dialog';
 
 interface Props {
+  studentStage?: boolean;
+  bookmarks?: {saved: string[];toggle: (id:string)=>void};
   cluster: MessageCluster;
   onPreviewAttachment?: (attachment: MessageAttachment) => void;
   canDeleteMessage?: (message: Message) => boolean;
@@ -82,14 +84,14 @@ const LINK_PATTERN =
 
 const JOSHUA_ROBOT_AVATAR_SRC = '/mainhub/joshua-robot-avatar.png';
 
-function renderBody(text: string, isInstructor: boolean) {
+function renderBody(text: string, alignRight: boolean) {
   const nodes: React.ReactNode[] = [];
   let lastIndex = 0;
   let match: RegExpExecArray | null;
   let key = 0;
   const linkClass = cn(
     'underline underline-offset-2 break-all transition-colors',
-    isInstructor
+    alignRight
       ? 'text-[#ffd9ad] hover:text-white'
       : 'text-[var(--msg-accent)] hover:opacity-80',
   );
@@ -127,11 +129,11 @@ function renderBody(text: string, isInstructor: boolean) {
 /** iMessage-style cluster shaping: bubbles inside a run tighten the corners
  *  that face their neighbours on the sender's side, so a burst reads as one
  *  connected shape with a tail on the final bubble. */
-function bubbleCorners(isInstructor: boolean, index: number, count: number) {
+function bubbleCorners(alignRight: boolean, index: number, count: number) {
   const first = index === 0;
   const last = index === count - 1;
-  if (count === 1) return isInstructor ? 'rounded-[18px] rounded-br-[5px]' : 'rounded-[18px] rounded-bl-[5px]';
-  if (isInstructor) {
+  if (count === 1) return alignRight ? 'rounded-[18px] rounded-br-[5px]' : 'rounded-[18px] rounded-bl-[5px]';
+  if (alignRight) {
     if (first) return 'rounded-[18px] rounded-br-[5px]';
     if (last) return 'rounded-[18px] rounded-tr-[5px] rounded-br-[5px]';
     return 'rounded-[18px] rounded-tr-[5px] rounded-br-[5px]';
@@ -142,6 +144,8 @@ function bubbleCorners(isInstructor: boolean, index: number, count: number) {
 }
 
 export function MessageBubble({
+  studentStage = false,
+  bookmarks,
   cluster,
   onPreviewAttachment,
   canDeleteMessage,
@@ -155,7 +159,8 @@ export function MessageBubble({
   const navigate = useNavigate();
   const reducedMotion = useReducedMotion();
   const headerTime = shortTime(new Date(cluster.createdAt));
-  const isInstructor = cluster.isInstructor;
+  // The dark, right-aligned bubble belongs to the sender in the student view.
+  const alignRight = studentStage ? cluster.isOwn : cluster.isInstructor;
   const [pendingDelete, setPendingDelete] = useState<string | null>(null);
   // Tap-to-reveal timestamp for touch devices; hover covers pointer-fine.
   const [revealedTimeId, setRevealedTimeId] = useState<string | null>(null);
@@ -164,26 +169,26 @@ export function MessageBubble({
     <div
       className={cn(
         'flex w-full',
-        isInstructor ? 'justify-end' : 'justify-start',
+        alignRight ? 'justify-end' : 'justify-start',
       )}
     >
       <div
         className={cn(
           'flex max-w-full gap-3',
-          isInstructor ? 'flex-row-reverse' : 'flex-row',
+          alignRight ? 'flex-row-reverse' : 'flex-row',
         )}
       >
-        {cluster.showAvatar ? (
+        {cluster.showAvatar && !studentStage ? (
           <div className="pt-[22px] shrink-0">
             <div
               className={cn(
                 'flex h-8 w-8 items-center justify-center overflow-hidden rounded-full shadow-[var(--msg-shadow)]',
-                isInstructor
+                alignRight
                   ? 'bg-[#070b11] ring-1 ring-black/10'
                   : 'bg-[var(--msg-accent-soft)] text-[12px] font-bold text-[var(--msg-ink)] ring-1 ring-[var(--msg-line)]',
               )}
             >
-              {isInstructor ? (
+              {alignRight ? (
                 <img
                   src={JOSHUA_ROBOT_AVATAR_SRC}
                   alt=""
@@ -204,22 +209,22 @@ export function MessageBubble({
         <div
           className={cn(
             'flex min-w-0 flex-col',
-            isInstructor ? 'items-end' : 'items-start',
+            alignRight ? 'items-end' : 'items-start',
           )}
         >
           <div
             className={cn(
               'mb-[6px] flex items-center gap-1.5',
-              isInstructor ? 'justify-end' : 'justify-start',
+              alignRight ? 'justify-end' : 'justify-start',
             )}
           >
             <span
               className={cn(
                 'text-[12px] font-[650] leading-none',
-                isInstructor ? 'text-[var(--msg-ink)]' : 'text-[var(--msg-accent)] brightness-90',
+                alignRight ? 'text-[var(--msg-ink)]' : 'text-[var(--msg-accent)] brightness-90',
               )}
             >
-              {cluster.speakerName}
+              {studentStage ? (cluster.isInstructor ? 'Joshua' : cluster.speakerName.split(' ')[0]) : cluster.speakerName}
             </span>
             <span
               className={cn(
@@ -229,11 +234,11 @@ export function MessageBubble({
               aria-hidden="true"
             />
             <span className="text-[11px] font-medium leading-none text-[var(--msg-meta)]">
-              {cluster.speakerRoleLabel} · {headerTime}
+              {!studentStage && <>{cluster.speakerRoleLabel} · </>}{headerTime}
             </span>
           </div>
 
-          <div className={cn('flex flex-col gap-[3px]', isInstructor ? 'items-end' : 'items-start')}>
+          <div className={cn('flex flex-col gap-[3px]', alignRight ? 'items-end' : 'items-start')}>
             {cluster.messages.map((message, messageIndex) => {
               // Help-flow screenshot messages carry a matched image + hidden
               // context.json pair. Render them as a single polished card and
@@ -267,7 +272,7 @@ export function MessageBubble({
                   transition={{ duration: 0.22, ease: 'easeOut' }}
                   className={cn(
                     'group/msg flex min-w-0 flex-col gap-3',
-                    isInstructor ? 'items-end' : 'items-start',
+                    alignRight ? 'items-end' : 'items-start',
                   )}
                 >
                   <SwipeToReply
@@ -275,14 +280,14 @@ export function MessageBubble({
                     onReply={() => onReply?.(message)}
                     className={cn(
                       'flex min-w-0 flex-col gap-3',
-                      isInstructor ? 'items-end' : 'items-start',
+                      alignRight ? 'items-end' : 'items-start',
                     )}
                   >
                   {hasBody ? (
                     <div
                       className={cn(
                         'flex items-center gap-1.5',
-                        isInstructor ? 'flex-row' : 'flex-row-reverse',
+                        alignRight ? 'flex-row' : 'flex-row-reverse',
                       )}
                     >
                       <span
@@ -294,6 +299,11 @@ export function MessageBubble({
                       >
                         {format(new Date(message.created_at), 'h:mm a')}
                       </span>
+                      {bookmarks && !isHelpScreenshot && <button type="button" className="s-mark-message"
+                        aria-label="Save message" aria-pressed={bookmarks.saved.includes(message.id)}
+                        onClick={()=>bookmarks.toggle(message.id)}>
+                        <Bookmark size={16} fill={bookmarks.saved.includes(message.id)?'currentColor':'none'}/>
+                      </button>}
                       {canReply ? (
                         <ReplyButton
                           onClick={() => onReply?.(message)}
@@ -314,8 +324,8 @@ export function MessageBubble({
                         onClick={() => setRevealedTimeId(timeRevealed ? null : message.id)}
                         className={cn(
                           'relative break-words whitespace-pre-wrap px-[18px] py-[13px] text-[15px] leading-[1.6] transition-shadow',
-                          bubbleCorners(isInstructor, messageIndex, cluster.messages.length),
-                          isInstructor
+                          bubbleCorners(alignRight, messageIndex, cluster.messages.length),
+                          alignRight
                             ? 'max-w-[520px] bg-[var(--msg-bubble-ink)] text-[var(--msg-bubble-ink-text)] shadow-[var(--msg-shadow)]'
                             : 'max-w-[620px] border border-[var(--msg-line)] bg-[var(--msg-bubble-paper)] text-[var(--msg-bubble-paper-text)] shadow-[var(--msg-shadow)]',
                         )}
@@ -323,11 +333,11 @@ export function MessageBubble({
                         {quote ? (
                           <ReplyQuote
                             quote={quote}
-                            tone={isInstructor ? 'ink' : 'paper'}
+                            tone={alignRight ? 'ink' : 'paper'}
                             onJump={onJumpToMessage}
                           />
                         ) : null}
-                        {renderBody(routeAction?.displayBody || displayBodyText, isInstructor)}
+                        {renderBody(routeAction?.displayBody || displayBodyText, alignRight)}
                         {routeAction?.route ? (
                           <button
                             type="button"
@@ -337,7 +347,7 @@ export function MessageBubble({
                             }}
                             className={cn(
                               'mt-3 inline-flex items-center rounded-full px-3.5 py-1.5 text-[12px] font-bold transition',
-                              isInstructor
+                              alignRight
                                 ? 'bg-[var(--msg-accent)] text-white hover:brightness-110'
                                 : 'bg-[var(--msg-accent)] text-white hover:brightness-110',
                             )}
@@ -353,7 +363,7 @@ export function MessageBubble({
                     <div
                       className={cn(
                         'flex w-full max-w-full flex-col gap-3',
-                        isInstructor ? 'items-end' : 'items-start',
+                        alignRight ? 'items-end' : 'items-start',
                       )}
                     >
                       <ScreenshotContextCard
@@ -365,7 +375,7 @@ export function MessageBubble({
                     <div
                       className={cn(
                         'flex w-full max-w-full flex-col gap-3',
-                        isInstructor ? 'items-end' : 'items-start',
+                        alignRight ? 'items-end' : 'items-start',
                       )}
                     >
                       {!hasBody && quote ? (

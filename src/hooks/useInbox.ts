@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback, useRef } from 'react';
+import { useEffect, useState, useCallback, useRef, useMemo } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { clearConversationNotifications } from '@/hooks/useNotifications';
@@ -448,7 +448,7 @@ export function useConversationMessages(conversationId: string | null, readEnabl
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [foreground, setForeground] = useState(() => document.visibilityState === 'visible' && document.hasFocus());
-  const messages = snapshot?.identity === identity ? snapshot.messages : [];
+  const messages = useMemo(() => snapshot?.identity === identity ? snapshot.messages : [], [identity, snapshot]);
 
   useEffect(() => {
     const update = () => setForeground(document.visibilityState === 'visible' && document.hasFocus());
@@ -482,10 +482,15 @@ export function useConversationMessages(conversationId: string | null, readEnabl
     }
     const ids = (msgs ?? []).map((m) => m.id);
     const attMap = new Map<string, MessageAttachment[]>();
-    if (ids.length) {
-      const { data: atts, error: attsError } = await supabase.from('message_attachments').select('*').in('message_id', ids);
+    // Keep each request below the URL limit even on long-running threads.
+    for (let offset = 0; offset < ids.length; offset += 80) {
+      const { data: atts, error: attsError } = await supabase.from('message_attachments').select('*').in('message_id', ids.slice(offset, offset + 80));
       if (!current()) return;
-      if (attsError) console.warn('[inbox] thread attachments read failed:', attsError.message);
+      if (attsError) {
+        setError('Files could not be loaded. Try again');
+        setLoading(false);
+        return;
+      }
       for (const a of atts ?? []) {
         const arr = attMap.get(a.message_id) ?? []; arr.push(a as MessageAttachment); attMap.set(a.message_id, arr);
       }

@@ -18,13 +18,16 @@ describe("journal page account scope", () => {
   });
 
   it("limits listing to the current user even when an admin can select other users' rows", async () => {
-    const query = { select: vi.fn(), eq: vi.fn(), order: vi.fn() };
+    const query = { select: vi.fn(), eq: vi.fn(), order: vi.fn(), range: vi.fn() };
     query.select.mockReturnValue(query);
     query.eq.mockReturnValue(query);
-    query.order.mockResolvedValue({ data: [], error: null });
+    query.order.mockReturnValue(query);
+    query.range.mockResolvedValue({ data: [], error: null });
     mocks.from.mockReturnValue(query);
 
     expect(await listPages()).toEqual([]);
+    expect(query.order).toHaveBeenCalledWith("id", { ascending: true });
+    expect(query.range).toHaveBeenCalledWith(0, 499);
     expect(mocks.from).toHaveBeenCalledWith("journal_pages");
     expect(query.eq).toHaveBeenCalledWith("user_id", "student-1");
     expect(query.eq).toHaveBeenCalledWith("is_archived", false);

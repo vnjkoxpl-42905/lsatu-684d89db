@@ -77,7 +77,8 @@ import ResetPassword from "./pages/ResetPassword";
 import ClassroomAccountView from "./components/classroom/AccountView";
 import Classroom from "./pages/Classroom";
 import AdmissionsPage from "./pages/classroom/AdmissionsPage";
-import ClassroomLayout, { ReviewIndexList } from "./components/classroom/shell/ClassroomLayout";
+import { StudentClassroomRoute, StudentReportRoute } from './components/student693/StudentRoutes';
+import { ReviewIndexList } from "./components/classroom/shell/ClassroomLayout";
 import { DestinationIndex, DestinationLinks, StudentDestination } from "./pages/StudentDestination";
 import StudentLibraryLessons from "./pages/StudentLibraryLessons";
 import MyWorkPage from "./pages/MyWorkPage";
@@ -486,7 +487,7 @@ const App = () => {
               <ProtectedRoute flag={["has_drill_access", "has_classroom_access", "has_bootcamp_access"]}>
                 <React.Suspense fallback={<div className="min-h-screen bg-background" />}>
                   <QuestionBankProvider>
-                    <GuidedDrillStart />
+                    <StudentReportRoute><GuidedDrillStart /></StudentReportRoute>
                   </QuestionBankProvider>
                 </React.Suspense>
               </ProtectedRoute>
@@ -495,7 +496,7 @@ const App = () => {
               <ProtectedRoute flag={["has_drill_access", "has_classroom_access", "has_bootcamp_access"]}>
                 <React.Suspense fallback={<div className="min-h-screen bg-background" />}>
                   <QuestionBankProvider>
-                    <GuidedDrillStart />
+                    <StudentReportRoute><GuidedDrillStart /></StudentReportRoute>
                   </QuestionBankProvider>
                 </React.Suspense>
               </ProtectedRoute>
@@ -520,7 +521,7 @@ const App = () => {
                   {/* Full-screen takeovers: actual LSAT question-doing + activity
                       runner stay OUTSIDE the persistent student shell. */}
                   <Route path="/drill" element={
-                    <DrillAssignmentGate><DrillLaunchGate><Drill /></DrillLaunchGate></DrillAssignmentGate>
+                    <DrillAssignmentGate><DrillLaunchGate><StudentReportRoute><Drill /></StudentReportRoute></DrillLaunchGate></DrillAssignmentGate>
                   } />
                   <Route path="/testing/test/:runId/lr/:legIndex" element={
                     <PracticeTestRunGate><TimedOfficialChildRunner kind="lr" /></PracticeTestRunGate>
@@ -556,7 +557,7 @@ const App = () => {
                     <DrillAssignmentGate><RcPlayer /></DrillAssignmentGate>
                   } />
                   <Route path="/rc/results/:sessionId" element={
-                    <ProtectedRoute allowSignedIn><RcResults /></ProtectedRoute>
+                    <ProtectedRoute allowSignedIn><StudentReportRoute><RcResults /></StudentReportRoute></ProtectedRoute>
                   } />
                   <Route path="/rc/blind-review/:sessionId" element={
                     <ProtectedRoute allowSignedIn><RcAssignedBlindReview /></ProtectedRoute>
@@ -630,7 +631,7 @@ const App = () => {
                       Each branch keeps its own guard, so /flagged still needs
                       has_flagged_access and nothing about who can reach what
                       has changed. */}
-                  <Route element={<ClassroomLayout />}>
+                  <Route element={<StudentClassroomRoute />}>
                     <Route path="/classroom" element={
                       <ProtectedRoute flag="has_classroom_access" allowSignedIn><Outlet /></ProtectedRoute>
                     }>

@@ -1,3 +1,4 @@
+import inscription from "@/components/student693/assets/inscription.svg";
 import { useState, type ReactNode } from "react";
 import * as Popover from "@radix-ui/react-popover";
 import { MessageCircle, X } from "lucide-react";
@@ -14,7 +15,7 @@ function TeacherConversation({ actorId }: { actorId: string }) {
   );
 
   if (thread) {
-    return <ConversationView conversation={thread} compact hideHeader studentFacing onMessageSent={refresh} />;
+    return <ConversationView key={JSON.stringify([actorId, thread.id])} conversation={thread} compact hideHeader studentFacing onMessageSent={refresh} />;
   }
   if (error) {
     return <div className="home-chat-status" role="alert">
@@ -52,7 +53,7 @@ export function HomeDockChat({ actorId, unread, onOpen, preview }: {
       <Popover.Content align="end" side="top" sideOffset={12} collisionPadding={12}
         className="home-dock-chat" aria-label="Chat with Joshua">
         <header className="home-chat-header">
-          <span className="home-chat-avatar" aria-hidden="true">J</span>
+          <span className="home-chat-avatar" aria-hidden="true"><img width="25" height="25" src={inscription} alt="" /></span>
           <h2>Joshua</h2>
           <Popover.Close asChild>
             <button type="button" className="home-chat-inbox" onClick={() => onOpen("/inbox")}>Open inbox</button>

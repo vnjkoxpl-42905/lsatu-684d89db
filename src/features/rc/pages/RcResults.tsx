@@ -1,3 +1,4 @@
+import { useStudentDesign } from '@/components/student693/StudentDesign';
 import * as React from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { canRevealRcResults } from '../lib/rcResultsReveal';
@@ -41,6 +42,7 @@ function canonical(value: unknown): string {
 }
 
 export default function RcResults() {
+  const student=useStudentDesign();
   const { sessionId } = useParams();
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -308,7 +310,7 @@ export default function RcResults() {
   }, 0);
 
   return (
-    <div className="review-page review-ground review-report pb-16">
+    <div data-student-report={student||undefined} className="review-page review-ground review-report pb-16">
       <div className="mx-auto max-w-7xl space-y-8 px-4 pt-4 sm:px-6 sm:pt-6">
         {!revealed && <>
           <button type="button" onClick={() => navigate('/rc')}
