@@ -72,4 +72,9 @@ describe('Schedule', () => {
     fireEvent.click(within(views).getByRole('button', { name: 'today' }));
     expect(screen.getByText('Nothing is scheduled today.')).toBeInTheDocument();
   });
+
+  it('opts out of the blur-in entrance, so a tab switch is readable at once', () => {
+    const { container } = render(tree());
+    expect(container.querySelector('.s-schedule-page')).toHaveAttribute('data-motion', 'off');
+  });
 });

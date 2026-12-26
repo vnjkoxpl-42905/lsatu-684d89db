@@ -272,7 +272,7 @@ export default function Schedule({ initialTab = 'schedule' }: { initialTab?: Sta
   };
 
   return (
-    <div className="s-clean s-schedule-page @container/schedule pb-20">
+    <div data-motion="off" className="s-clean s-schedule-page @container/schedule pb-20">
       <header className="mb-3">
         <h1 className="s-schedule-title">Schedule</h1>
       </header>
