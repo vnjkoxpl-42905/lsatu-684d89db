@@ -23,8 +23,8 @@ test.describe("LSAT U smoke", () => {
     });
 
     await page.goto("/");
-    await expect(page).toHaveTitle(/LSATU/i);
-    await expect(page.getByRole("heading", { name: /Master the LSAT/i })).toBeVisible();
+    await expect(page).toHaveTitle(/LSAT U/i);
+    await expect(page.getByRole("heading", { name: /LSAT prep with a real teacher/i })).toBeVisible();
 
     await page.goto("/foyer");
     await expect(page.locator("body")).toBeVisible();
