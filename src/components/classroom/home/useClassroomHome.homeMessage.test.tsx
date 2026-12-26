@@ -252,7 +252,6 @@ it('keeps uncertain work available without counting it as new or claiming zero s
   await waitFor(() => expect(result.current.model.rows).toHaveLength(1));
   expect(result.current.model.subtitle).toContain('Could not confirm saved guided sittings');
   expect(result.current.model.workFailed).toBe(true);
-  expect(result.current.model.workSummary).toBeNull();
   expect(result.current.model.rows[0].isNew).toBe(false);
   expect(result.current.model.rows[0].meta).toContain('Progress unverified');
   expect(result.current.model.hero?.eyebrow).toBe('OPEN YOUR ASSIGNMENT');

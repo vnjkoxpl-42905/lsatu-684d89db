@@ -1,6 +1,8 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/contexts/AuthContext";
+import { prefetchBooking, readBooking } from "@/hooks/useStudentBooking";
 import { edgeErrorText } from "@/lib/edgeFunctionError";
 import CalendlyBookingCard, { type BookingApi } from "@/components/booking/CalendlyBookingCard";
 import BookingOfferHub, { type BookingCommerceItem, type BookingOffer, type ExternalBookingItem } from "@/components/booking/BookingOfferHub";
@@ -32,12 +34,21 @@ const invoke = async (action: string, extra: Record<string, unknown> = {}) => {
 
 export default function BookingView() {
   const queryClient = useQueryClient();
+  const { user } = useAuth();
+  const userId = user?.id ?? "";
+  // The first read may reuse what the calendar just loaded. Every later one
+  // follows a booking, a failure or a retry, and must come from the server.
+  const read = useRef({ info: false, slots: false });
+  // Both at once: open times used to wait for the balance to arrive first.
+  useEffect(() => { if (userId) prefetchBooking(queryClient, userId); }, [queryClient, userId]);
   const [commerce, setCommerce] = useState<{ offers: BookingOffer[]; commerce: BookingCommerceItem[]; external_bookings: ExternalBookingItem[]; bookings: { source: "redemption" | "single_session"; id: string; start_at: string; status: string }[] } | null>(null);
   const [hasCredits, setHasCredits] = useState(false);
 
   const api: BookingApi = useMemo(() => ({
     loadInfo: async () => {
-      const d = (await invoke("info")) as {
+      const force = read.current.info;
+      read.current.info = true;
+      const d = (await readBooking(queryClient, "info", userId, force)) as unknown as {
         pass: { credits_remaining: number; session_length_minutes: number; total_credits: number; status: string } | null;
         bookings?: { source: "redemption" | "single_session"; id: string; start_at: string; status: string; meet_url?: string | null }[];
         offers?: BookingOffer[];
@@ -53,10 +64,9 @@ export default function BookingView() {
       };
     },
     loadSlots: async () => {
-      const d = (await invoke("slots")) as {
-        pass: { credits_remaining: number; session_length_minutes: number } | null;
-        slots: { start_at: string; end_at: string }[];
-      };
+      const force = read.current.slots;
+      read.current.slots = true;
+      const d = await readBooking(queryClient, "slots", userId, force);
       return { pass: d.pass ?? null, slots: d.slots ?? [] };
     },
     book: async (startAtIso, idempotencyKey, studentNote) => {
@@ -90,7 +100,7 @@ export default function BookingView() {
       if (error) throw new Error(error.message);
       if ((data as { error?: string })?.error) throw new Error((data as { error: string }).error);
     },
-  }), [queryClient]);
+  }), [queryClient, userId]);
 
   const offerHub = commerce ? (
     <BookingOfferHub

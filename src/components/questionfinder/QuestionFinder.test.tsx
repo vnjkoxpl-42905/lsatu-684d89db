@@ -1,7 +1,8 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import * as React from "react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it, vi, beforeEach } from "vitest";
-import QuestionFinder from "./QuestionFinder";
+import QuestionFinder, { type QuestionFinderHandle } from "./QuestionFinder";
 
 const navigate = vi.fn();
 vi.mock('@/lib/questionLoader', async importOriginal => ({ ...(await importOriginal<typeof import('@/lib/questionLoader')>()), questionBank: { getQuestion: (qid: string) => ({ qid, pt:90, section:1, qnum:12, stimulus:'The ecologist considers drought.', questionStem:'Which is a flaw?', answerChoices:{A:'One',B:'Two',C:'Three',D:'Four',E:'Five'}, correctAnswer:'B' }) } }));
@@ -301,6 +302,22 @@ describe("QuestionFinder", () => {
     type(dialog, "stretcher frame");
     expect(within(dialog).queryByText(/reading comprehension/i)).toBeNull();
     fireEvent.click(within(dialog).getByRole("button", { name: "RC" }));
+    expect(within(dialog).getByRole("button", { name: "RC" })).toHaveAttribute("aria-pressed", "true");
+    type(dialog, "Sam Gilliam");
     expect(await within(dialog).findByText(/reading comprehension/i)).toBeInTheDocument();
+  });
+
+  it("lists nothing until someone types", () => {
+    const dialog = openFinder();
+    expect(dialog.querySelectorAll(".qf-row")).toHaveLength(0);
+  });
+
+  it("opens on the words handed over by the header search", () => {
+    const ref = React.createRef<QuestionFinderHandle>();
+    render(<MemoryRouter><QuestionFinder ref={ref} returnTo="/classroom" hideTrigger /></MemoryRouter>);
+    act(() => ref.current!.open({ query: "drought" }));
+    const dialog = screen.getByRole("dialog", { name: /find a question/i });
+    expect(within(dialog).getByRole("textbox")).toHaveValue("drought");
+    expect(within(dialog).getByRole("button", { name: /PT 90 · S1 · Q12/ })).toBeInTheDocument();
   });
 });

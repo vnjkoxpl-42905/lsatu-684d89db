@@ -11,28 +11,33 @@
    so nothing here can reflow while it moves. */
 
 .qf {
-  --qf-ink: #332f2c;
-  --qf-ink-mid: #5c5751;
-  --qf-body: #6b6660;
-  --qf-soft: #8a857f;
-  --qf-muted: #a7a29f;
+  /* The redesign's palette, by value: the panel is portaled to <body>, outside
+     .classroom-root, so it cannot read --ink693 and its siblings. Keep these
+     equal to student693/student.css. */
+  --qf-ink: #191c1e;
+  --qf-ink-mid: #3c4145;
+  --qf-body: #565b60;
+  --qf-soft: #565b60;
+  --qf-muted: #63686d;
 
   --qf-surface: #ffffff;
-  --qf-surface-warm: #fffdf9;
-  --qf-row-hover: #fdf7ef;
-  --qf-sunk: #f8f4ee;
+  --qf-surface-warm: #ffffff;
+  --qf-row-hover: #f3f4f4;
+  --qf-sunk: #fafafa;
 
-  --qf-accent: #ff8906;
-  --qf-accent-text: #e5730a;
-  --qf-gold: #c5820a;
+  --qf-accent: #191c1e;
+  --qf-accent-text: #191c1e;
+  --qf-chip: #eef0f0;
+  --qf-mark: #dfe9e4;
 
-  --qf-hair-06: rgba(68, 64, 61, 0.06);
-  --qf-hair-08: rgba(68, 64, 61, 0.08);
-  --qf-hair-12: rgba(68, 64, 61, 0.12);
+  --qf-hair-06: #171b1f14;
+  --qf-hair-08: #171b1f23;
+  --qf-hair-12: #171b1f33;
 
-  --qf-ui: "Outfit", ui-sans-serif, system-ui, sans-serif;
-  --qf-mono: "JetBrains Mono", ui-monospace, monospace;
-  --qf-ease: cubic-bezier(0.4, 0, 0.2, 1);
+  --qf-ui: Inter693, Arial, sans-serif;
+  --qf-mono: Inter693, Arial, sans-serif;
+  --qf-serif: News693, Georgia, serif;
+  --qf-ease: cubic-bezier(0.25, 1, 0.5, 1);
 }
 
 /* The Drill landing workspace is a near-black surface. Its trigger takes the
@@ -40,20 +45,25 @@
    not flash a warm-paper card over a black page. */
 .qf[data-tone="dark"],
 html.dark .qf {
-  --qf-ink: #f5f1ec;
-  --qf-ink-mid: #cfc8c0;
-  --qf-body: #b3aca4;
-  --qf-soft: #9b948d;
-  --qf-muted: #8b837b;
+  --qf-ink: #f1f2f1;
+  --qf-ink-mid: #dcdedd;
+  --qf-body: #bdc0c3;
+  --qf-soft: #bdc0c3;
+  --qf-muted: #a9adb1;
 
-  --qf-surface: #17161c;
-  --qf-surface-warm: #1a1820;
-  --qf-row-hover: #221f28;
-  --qf-sunk: #121116;
+  --qf-surface: #1d2124;
+  --qf-surface-warm: #1d2124;
+  --qf-row-hover: #282d31;
+  --qf-sunk: #141719;
 
-  --qf-hair-06: rgba(255, 255, 255, 0.06);
-  --qf-hair-08: rgba(255, 255, 255, 0.09);
-  --qf-hair-12: rgba(255, 255, 255, 0.14);
+  --qf-accent: #f1f2f1;
+  --qf-accent-text: #f1f2f1;
+  --qf-chip: #2c3236;
+  --qf-mark: #35564a;
+
+  --qf-hair-06: #ffffff1a;
+  --qf-hair-08: #ffffff29;
+  --qf-hair-12: #ffffff3d;
 }
 
 /* ── trigger ──────────────────────────────────────────────────────────
@@ -142,7 +152,7 @@ html.dark .qf {
   display: flex;
   justify-content: center;
   left: 0;
-  padding: 12vh 20px 20px;
+  padding: min(12vh, 96px) 20px 20px;
   position: fixed;
   right: 0;
   top: 0;
@@ -150,25 +160,24 @@ html.dark .qf {
 }
 
 .qf-scrim {
-  animation: qfFade 180ms var(--qf-ease) both;
-  backdrop-filter: blur(3px) saturate(1.08);
-  background: rgba(28, 25, 23, 0.34);
+  /* A flat dim, never a blur. On Home the planet keeps turning underneath, and
+     blurring a moving picture costs a full repaint on every frame. */
+  animation: qfFade 120ms var(--qf-ease) both;
+  background: #0e101366;
   inset: 0;
   position: absolute;
 }
 
 html.dark .qf-scrim {
-  background: rgba(6, 6, 8, 0.6);
+  background: #00000099;
 }
 
 .qf-panel {
-  animation: qfRise 240ms var(--qf-ease) both;
+  animation: qfRise 140ms var(--qf-ease) both;
   background: var(--qf-surface-warm);
   border-radius: 20px;
-  box-shadow:
-    0 0 0 1px var(--qf-hair-12),
-    0 40px 80px -40px rgba(28, 25, 23, 0.6),
-    inset 0 1px 0 rgba(255, 255, 255, 0.7);
+  box-shadow: 0 0 0 1px var(--qf-hair-08), 0 12px 60px #05090b26;
+  color: var(--qf-ink);
   display: flex;
   flex-direction: column;
   font-family: var(--qf-ui);
@@ -179,33 +188,6 @@ html.dark .qf-scrim {
   width: 100%;
 }
 
-html.dark .qf-panel,
-.qf[data-tone="dark"] .qf-panel {
-  box-shadow:
-    0 0 0 1px var(--qf-hair-12),
-    0 40px 80px -40px rgba(0, 0, 0, 0.8),
-    inset 0 1px 0 rgba(255, 255, 255, 0.04);
-}
-
-/* One gold thread along the top edge. The Classroom's hero carries a gold ring;
-   this is the same signature at the weight a utility deserves. */
-.qf-panel::before {
-  background: linear-gradient(
-    90deg,
-    transparent,
-    rgba(197, 130, 10, 0.45) 30%,
-    rgba(255, 137, 6, 0.5) 50%,
-    rgba(197, 130, 10, 0.45) 70%,
-    transparent
-  );
-  content: "";
-  height: 1px;
-  left: 0;
-  position: absolute;
-  right: 0;
-  top: 0;
-}
-
 /* ── head ─────────────────────────────────────────────────────────────
    The dialog says its own name. LSAT Lab's finder does the same, and a titled
    panel is the difference between "a search box appeared" and a place the
@@ -213,20 +195,17 @@ html.dark .qf-panel,
 
 .qf-head {
   align-items: center;
-  box-shadow: 0 1px 0 var(--qf-hair-08);
   display: flex;
   flex: none;
   gap: 12px;
-  padding: 16px 16px 16px 20px;
+  padding: 20px 16px 14px 24px;
 }
 
 .qf-title {
   color: var(--qf-ink);
   flex: 1;
-  font-family: var(--qf-ui);
-  font-size: 15px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
+  font: 470 30px/1.1 var(--qf-serif);
+  letter-spacing: -0.02em;
   margin: 0;
   min-width: 0;
 }
@@ -236,12 +215,13 @@ html.dark .qf-panel,
   background: transparent;
   border: 0;
   border-radius: 9px;
-  color: var(--qf-muted);
+  color: var(--qf-soft);
   cursor: pointer;
   display: flex;
   flex: none;
+  height: 44px;
   justify-content: center;
-  padding: 6px;
+  width: 44px;
   transition: background 140ms var(--qf-ease), color 140ms var(--qf-ease);
 }
 
@@ -261,7 +241,6 @@ html.dark .qf-panel,
    results and nothing else. */
 
 .qf-controls {
-  background: var(--qf-sunk);
   box-shadow: 0 1px 0 var(--qf-hair-08);
   display: flex;
   flex: none;
@@ -274,26 +253,32 @@ html.dark .qf-panel,
    means something here is the one between Logical Reasoning and Reading
    Comprehension, so that is what sits in it. */
 .qf-banks {
-  align-self: flex-end;
-  background: var(--qf-surface);
-  border-radius: 999px;
-  box-shadow: 0 0 0 1px var(--qf-hair-08);
+  background: var(--qf-chip);
+  border-radius: 10px;
   display: flex;
+  flex: none;
   gap: 2px;
-  margin: 14px 20px 0;
   padding: 3px;
+}
+
+/* The words come first and the bank switch sits beside them, because which bank
+   to search is a property of the search. */
+.qf-searchline {
+  align-items: stretch;
+  display: flex;
+  gap: 10px;
+  padding: 0 24px;
 }
 
 .qf-bank {
   background: transparent;
   border: 0;
-  border-radius: 999px;
+  border-radius: 8px;
   color: var(--qf-soft);
   cursor: pointer;
   font-family: var(--qf-ui);
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.02em;
+  font-size: 13px;
+  font-weight: 550;
   min-width: 46px;
   padding: 6px 12px;
   transition: background 160ms var(--qf-ease), color 160ms var(--qf-ease);
@@ -304,8 +289,13 @@ html.dark .qf-panel,
 }
 
 .qf-bank[data-on="true"] {
-  background: var(--qf-ink);
-  color: var(--qf-surface);
+  background: var(--qf-surface);
+  box-shadow: 0 1px 3px #0000001f;
+  color: var(--qf-ink);
+}
+
+html.dark .qf-bank[data-on="true"] {
+  background: #454c51;
 }
 
 .qf-bank:focus-visible {
@@ -320,14 +310,21 @@ html.dark .qf-panel,
   /* A flex row whose children all refuse to shrink is how a panel grows wider
      than the phone it is on. */
   min-width: 0;
-  background: var(--qf-surface);
+  background: var(--qf-sunk);
   border-radius: 12px;
-  box-shadow: 0 0 0 1px var(--qf-hair-08);
+  box-shadow: inset 0 0 0 1px var(--qf-hair-08);
   display: flex;
-  flex: none;
-  gap: 12px;
-  margin: 0 20px 16px;
-  padding: 12px 14px;
+  flex: 1;
+  gap: 10px;
+  min-height: 48px;
+  padding: 0 8px 0 14px;
+  transition: box-shadow 140ms var(--qf-ease);
+}
+
+/* The field is the whole row, so the row shows the focus. The input inside
+   draws none of its own, or the student sees a box inside a box. */
+.qf-inputrow:focus-within {
+  box-shadow: inset 0 0 0 2px var(--qf-ink);
 }
 
 .qf-inputrow-icon {
@@ -341,12 +338,18 @@ html.dark .qf-panel,
   color: var(--qf-ink);
   flex: 1;
   font-family: var(--qf-ui);
-  font-size: 17px;
+  font-size: 16px;
   /* Never smaller than a few characters: the field the student is typing into
      must not be squeezed to nothing by the chip that confirms what they typed. */
   min-width: 7ch;
   outline: 0;
   padding: 0;
+}
+
+.qf .qf-input:focus,
+.qf .qf-input:focus-visible {
+  box-shadow: none;
+  outline: 0;
 }
 
 .qf-input::placeholder {
@@ -358,15 +361,14 @@ html.dark .qf-panel,
    without a help page. */
 .qf-address {
   animation: qfPop 200ms var(--qf-ease) both;
-  background: rgba(255, 137, 6, 0.1);
-  border-radius: 999px;
-  box-shadow: 0 0 0 1px rgba(255, 137, 6, 0.24);
-  color: var(--qf-accent-text);
+  background: var(--qf-chip);
+  border-radius: 7px;
+  color: var(--qf-ink);
   flex: none;
-  font-family: var(--qf-mono);
-  font-size: 10px;
+  font-family: var(--qf-ui);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
   font-weight: 600;
-  letter-spacing: 0.08em;
   min-width: 0;
   overflow: hidden;
   padding: 5px 10px;
@@ -382,10 +384,10 @@ html.dark .qf-panel,
   cursor: pointer;
   display: grid;
   flex: none;
-  height: 26px;
+  height: 32px;
   place-items: center;
   transition: background 160ms var(--qf-ease), color 160ms var(--qf-ease);
-  width: 26px;
+  width: 32px;
 }
 
 .qf-clear:hover {
@@ -414,15 +416,13 @@ html.dark .qf-panel,
 
 .qf-grouphead {
   align-items: center;
-  color: var(--qf-muted);
+  color: var(--qf-soft);
   display: flex;
-  font-family: var(--qf-mono);
-  font-size: 9.5px;
+  font-family: var(--qf-ui);
+  font-size: 13px;
   font-weight: 600;
   gap: 10px;
-  letter-spacing: 0.16em;
-  padding: 6px 20px 8px;
-  text-transform: uppercase;
+  padding: 6px 24px 8px;
 }
 
 .qf-grouphead i {
@@ -437,10 +437,8 @@ html.dark .qf-panel,
   color: var(--qf-soft);
   flex: none;
   font-family: var(--qf-ui);
-  font-size: 10.5px;
-  font-weight: 500;
-  letter-spacing: 0;
-  text-transform: none;
+  font-size: 13px;
+  font-weight: 450;
 }
 
 .qf-row {
@@ -452,7 +450,8 @@ html.dark .qf-panel,
   display: flex;
   font-family: var(--qf-ui);
   gap: 12px;
-  padding: 10px 20px;
+  min-height: 48px;
+  padding: 10px 24px;
   text-align: left;
   transition: background 140ms var(--qf-ease);
   width: 100%;
@@ -468,16 +467,13 @@ html.dark .qf-panel,
 }
 
 .qf-addr {
-  background: var(--qf-sunk);
-  border-radius: 5px;
-  box-shadow: 0 0 0 1px var(--qf-hair-06);
-  color: var(--qf-ink-mid);
+  color: var(--qf-ink);
   flex: none;
-  font-family: var(--qf-mono);
-  font-size: 10px;
+  font-family: var(--qf-ui);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
   font-weight: 600;
-  letter-spacing: 0.04em;
-  padding: 5px 8px;
+  min-width: 108px;
   white-space: nowrap;
 }
 
@@ -491,7 +487,7 @@ html.dark .qf-panel,
 
 .qf-row-title {
   color: var(--qf-ink);
-  font-size: 13.5px;
+  font-size: 14px;
   font-weight: 500;
   line-height: 1.35;
   overflow: hidden;
@@ -501,7 +497,7 @@ html.dark .qf-panel,
 
 .qf-snippet {
   color: var(--qf-soft);
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.45;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -509,7 +505,7 @@ html.dark .qf-panel,
 }
 
 .qf-snippet mark {
-  background: rgba(255, 137, 6, 0.18);
+  background: var(--qf-mark);
   border-radius: 3px;
   color: var(--qf-ink);
   font-weight: 600;
@@ -525,23 +521,18 @@ html.dark .qf-panel,
 
 .qf-tag {
   color: var(--qf-soft);
-  font-family: var(--qf-mono);
-  font-size: 9.5px;
-  font-weight: 600;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  font-family: var(--qf-ui);
+  font-size: 12.5px;
+  font-weight: 500;
   white-space: nowrap;
 }
 
 .qf-count {
-  background: rgba(255, 137, 6, 0.1);
-  border-radius: 999px;
-  color: var(--qf-accent-text);
-  font-family: var(--qf-mono);
-  font-size: 9.5px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  padding: 4px 8px;
+  color: var(--qf-soft);
+  font-family: var(--qf-ui);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
   white-space: nowrap;
 }
 
@@ -557,37 +548,37 @@ html.dark .qf-panel,
 
 .qf-state {
   color: var(--qf-soft);
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.55;
-  padding: 22px 20px;
+  padding: 22px 24px;
   text-align: center;
 }
 
 .qf-hint {
   align-items: center;
-  color: var(--qf-muted);
+  color: var(--qf-soft);
   display: flex;
   flex-wrap: wrap;
-  font-size: 12.5px;
+  font-size: 14px;
   gap: 8px;
   justify-content: center;
   padding: 20px;
 }
 
 .qf-hint code {
-  background: var(--qf-sunk);
-  border-radius: 5px;
-  box-shadow: 0 0 0 1px var(--qf-hair-06);
-  color: var(--qf-ink-mid);
-  font-family: var(--qf-mono);
-  font-size: 11px;
-  padding: 3px 7px;
+  background: var(--qf-chip);
+  border-radius: 6px;
+  color: var(--qf-ink);
+  font-family: var(--qf-ui);
+  font-size: 13px;
+  font-weight: 550;
+  padding: 3px 8px;
 }
 
 .qf-warn {
   color: var(--qf-soft);
-  font-size: 11.5px;
-  padding: 4px 20px 10px;
+  font-size: 13px;
+  padding: 4px 24px 10px;
   text-align: center;
 }
 
@@ -600,37 +591,37 @@ html.dark .qf-panel,
   display: grid;
   gap: 10px;
   grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
-  padding: 12px 20px 14px;
+  padding: 16px 24px 20px;
 }
 
 .qf-go {
   align-items: center;
   background: var(--qf-ink);
   border: 0;
-  border-radius: 9px;
+  border-radius: 10px;
   color: var(--qf-surface);
   cursor: pointer;
   display: flex;
   flex: none;
-  height: 40px;
+  font-family: var(--qf-ui);
+  font-size: 14px;
+  font-weight: 550;
+  height: 44px;
   justify-content: center;
-  grid-column: 1 / -1;
   min-width: 0;
+  padding: 0 18px;
   white-space: nowrap;
-  transition: background 160ms var(--qf-ease), opacity 160ms var(--qf-ease),
-    transform 160ms var(--qf-ease);
-  width: 100%;
+  transition: background 160ms var(--qf-ease), opacity 160ms var(--qf-ease);
 }
 
 .qf-go:hover:not(:disabled) {
-  background: var(--qf-accent-text);
-  transform: translateY(-1px);
+  background: var(--qf-ink-mid);
 }
 
 /* Disabled rather than hidden: the arrow is where the jump lives, and a control
    that vanishes teaches nothing about why it is not available yet. */
 .qf-go:disabled {
-  background: var(--qf-hair-12);
+  background: var(--qf-chip);
   color: var(--qf-muted);
   cursor: not-allowed;
 }
@@ -660,30 +651,30 @@ html.dark .qf-panel,
 
 .qf-field-label {
   color: var(--qf-muted);
-  font-family: var(--qf-mono);
-  font-size: 9px;
-  font-weight: 600;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
+  font-family: var(--qf-ui);
+  font-size: 13px;
+  font-weight: 500;
 }
 
 .qf-select {
   appearance: none;
   background: var(--qf-surface);
-  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%),
-    linear-gradient(135deg, currentColor 50%, transparent 50%);
-  background-position: right 13px center, right 8px center;
+  /* The same chevron the Question menu draws, so three fields read as one row. */
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%237d8286' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
+  background-position: right 11px center;
   background-repeat: no-repeat;
-  background-size: 5px 5px, 5px 5px;
+  background-size: 16px 16px;
   border: 0;
-  border-radius: 9px;
-  box-shadow: 0 0 0 1px var(--qf-hair-08);
+  border-radius: 10px;
+  box-shadow: inset 0 0 0 1px var(--qf-hair-08);
   color: var(--qf-ink);
   cursor: pointer;
   font-family: var(--qf-ui);
-  font-size: 13px;
+  font-size: 14px;
+  min-height: 44px;
   min-width: 0;
-  padding: 9px 28px 9px 11px;
+  padding: 0 32px 0 12px;
+  text-overflow: ellipsis;
   transition: box-shadow 160ms cubic-bezier(0.25, 1, 0.5, 1);
   width: 100%;
 }
@@ -693,11 +684,12 @@ html.dark .qf-panel,
    The ring is mixed from --qf-ink rather than a fixed hairline so it lands
    right in both the light row and the dark tone, where the ink flips. */
 .qf-select:hover:not(:disabled) {
-  box-shadow: 0 0 0 1px color-mix(in oklab, var(--qf-ink) 26%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--qf-ink) 38%, transparent);
 }
 
 .qf-select:disabled {
   color: var(--qf-muted);
+  opacity: 1;
   cursor: not-allowed;
 }
 
@@ -711,12 +703,24 @@ html.dark .qf-panel,
   min-width: 0;
   width: 100%;
   border: 0;
-  border-radius: 9px;
+  border-radius: 10px;
   background: var(--qf-surface);
-  box-shadow: 0 0 0 1px var(--qf-hair-08);
+  box-shadow: inset 0 0 0 1px var(--qf-hair-08);
   color: var(--qf-ink);
   font-family: var(--qf-ui);
-  font-size: 13px;
+  font-size: 14px;
+  padding: 0 11px 0 12px;
+}
+
+/* Every empty field looks equally empty, whichever kind of menu it is. */
+.qf-select-radix.qf-select-radix:disabled {
+  color: var(--qf-muted);
+  opacity: 1;
+}
+
+.qf-select-radix svg {
+  color: #7d8286;
+  opacity: 1;
 }
 
 .qf-select-radix:focus-visible {
@@ -742,18 +746,17 @@ html.dark .qf-panel,
   white-space: normal;
   color: var(--qf-ink-mid);
   background: var(--qf-sunk);
-  font-family: var(--qf-mono);
-  font-size: 10px;
+  font-family: var(--qf-ui);
+  font-size: 12.5px;
+  font-weight: 600;
   line-height: 1.35;
-  letter-spacing: 0.02em;
 }
 
 .qf-passage-title {
   color: var(--qf-soft);
   font-family: var(--qf-ui);
-  font-size: 11px;
-  font-weight: 500;
-  letter-spacing: 0;
+  font-size: 12.5px;
+  font-weight: 450;
   overflow-wrap: anywhere;
 }
 
@@ -774,40 +777,8 @@ html.dark .qf-panel,
   color: var(--qf-ink);
 }
 
-/* ── keyboard legend ──────────────────────────────────────────────────── */
-
-.qf-legend {
-  align-items: center;
-  box-shadow: 0 -1px 0 var(--qf-hair-08);
-  color: var(--qf-muted);
-  display: flex;
-  flex: none;
-  font-size: 11px;
-  gap: 16px;
-  padding: 10px 20px;
-}
-
-.qf-legend span {
-  align-items: center;
-  display: flex;
-  gap: 6px;
-}
-
-.qf-legend kbd {
-  background: var(--qf-sunk);
-  border-radius: 4px;
-  box-shadow: 0 0 0 1px var(--qf-hair-06);
-  color: var(--qf-soft);
-  font-family: var(--qf-mono);
-  font-size: 9.5px;
-  padding: 3px 5px;
-}
-
-/* Touch has no keyboard to legend, and no hover to reveal the chevron. */
+/* Touch has no hover to reveal the chevron. */
 @media (hover: none) {
-  .qf-legend {
-    display: none;
-  }
   .qf-row-go {
     opacity: 1;
     transform: translateX(0);
@@ -840,8 +811,19 @@ html.dark .qf-panel,
 }
 
 @container (max-width: 520px) {
+  .qf-searchline {
+    flex-direction: column;
+    padding: 0 18px;
+  }
+
+  .qf-bank {
+    flex: 1;
+    min-height: 40px;
+  }
+
   .qf-browse {
     grid-template-columns: minmax(0, 1fr);
+    padding-inline: 18px;
   }
 
   .qf-go {
@@ -867,7 +849,7 @@ html.dark .qf-panel,
 @keyframes qfRise {
   from {
     opacity: 0;
-    transform: translateY(-10px) scale(0.985);
+    transform: translateY(-6px);
   }
   to {
     opacity: 1;
@@ -921,7 +903,6 @@ html.dark .qf-panel,
 /* RC lookup names passage and optional question without crowding the address row. */
 .qf-browse[data-rc="true"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .qf-browse[data-rc="true"] .qf-go { grid-column: 1/-1; width: 100%; min-height: 44px; }
-.qf-browse[data-rc="true"] .qf-field-label { font-family: var(--qf-ui); font-size: 12px; letter-spacing: 0; text-transform: none; }
 .qf-more-results { padding: 12px 0; color: var(--qf-muted); font-family: var(--qf-ui); font-size: 13px; line-height: 1.5; }
 .qf-more-results button { border: 1px solid var(--qf-hair-12); border-radius: 8px; background: var(--qf-surface); color: var(--qf-ink); min-height: 44px; padding: 10px 14px; margin-top: 8px; }
 .qf-more-results button:focus-visible { outline: 2px solid var(--qf-accent); outline-offset: 3px; }
@@ -935,14 +916,14 @@ html.dark .qf-panel,
  .qf-row-rc .qf-snippet, .qf-row-rc .qf-row-go { display: none; }
 }
 
-/* Match the warm Practice surface while keeping long questions readable. */
-.qf-lr-preview.qf-lr-preview { background: #faf8f3; color: #302e2a; padding: 28px; }
+/* The read-only sheet uses the finder's own palette. */
+.qf-lr-preview.qf-lr-preview { background: #fff; color: #191c1e; font-family: Inter693, Arial, sans-serif; padding: 28px; }
 .qf-lr-preview ol { padding: 0; list-style: none; }
-.qf-lr-preview.qf-lr-preview li { border-color: #dcd7cd; background: #fffdf8; }
-.qf-lr-preview [aria-label="Answer explanations"] { border-top: 1px solid #dcd7cd; padding-top: 18px; }
-.qf-lr-preview button:focus-visible { outline: 2px solid #5a6650; outline-offset: 3px; }
+.qf-lr-preview.qf-lr-preview li { border-color: #171b1f23; background: #fafafa; }
+.qf-lr-preview [aria-label="Answer explanations"] { border-top: 1px solid #171b1f23; padding-top: 18px; }
+.qf-lr-preview button:focus-visible { outline: 2px solid #191c1e; outline-offset: 3px; }
 @media (max-width: 480px) { .qf-lr-preview { padding: 24px 20px; } }
 
-.qf-lr-preview.qf-lr-preview h2 { color: #302e2a; }
-.qf-lr-preview.qf-lr-preview .qf-lr-preview-description { color: #625e56; }
-.qf-lr-preview.qf-lr-preview button { color: #302e2a; border-color: #c9c2b5; }
+.qf-lr-preview.qf-lr-preview h2 { color: #191c1e; font: 470 26px/1.15 News693, Georgia, serif; }
+.qf-lr-preview.qf-lr-preview .qf-lr-preview-description { color: #565b60; }
+.qf-lr-preview.qf-lr-preview button { color: #191c1e; border-color: #171b1f33; }

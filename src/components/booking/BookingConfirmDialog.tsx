@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { ArrowRight, Calendar, Check, ChevronLeft, Clock, Loader2, Paperclip, Video, X } from "lucide-react";
 import { bookingErrorMessage } from "@/lib/edgeFunctionError";
 import "@/pages/booking/booking-theme.css";
+import "@/components/student693/schedule.css";
 
 // Shared, phased booking-confirm dialog used by BOTH the authed schedule panel
 // and the Calendly-clone booking card. Three phases:
@@ -216,7 +217,7 @@ export default function BookingConfirmDialog({ open, onOpenChange, slotIso, dura
         aria-describedby={undefined}
         onEscapeKeyDown={(event) => { if (booking) event.preventDefault(); }}
         onPointerDownOutside={(event) => { if (booking) event.preventDefault(); }}
-        className={`booking-dialog ${bookingFor ? "booking-dialog-teacher " : ""}${theme === "booking" ? "booking-holo " : ""}booking-shadow gap-0 overflow-hidden rounded-2xl border-border p-0 sm:max-w-md`}
+        className={`booking-dialog ${bookingFor ? "booking-dialog-teacher " : ""}${theme === "booking" ? "booking-holo " : "s-clean "}booking-shadow gap-0 overflow-hidden rounded-2xl border-border p-0 sm:max-w-md`}
       >
         {/* Accessible label for screen readers; visible headings are styled per phase below. */}
         <DialogTitle className="sr-only">
