@@ -180,7 +180,7 @@ export default function CalendlyBookingCard({
 
   if (infoLoading) {
     return (
-      <div role="status" aria-live="polite" className={`${holo}flex items-center justify-center rounded-2xl border border-border bg-card p-12 text-sm text-muted-foreground`}>
+      <div role="status" aria-live="polite" className={`${holo}flex items-center justify-center rounded-2xl border border-border bg-card p-12 text-sm text-muted-foreground ${theme === "app" && dayPicker === "calendar" ? "min-h-[30rem]" : ""}`}>
         <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Loading…
       </div>
     );

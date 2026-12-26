@@ -546,12 +546,6 @@ export function ClassroomHomeView({
               </section>
             </>
           )}
-          {!model.workFailed && model.workSummary?.open > 0 && (
-            <p className="classroom-home-work-summary">
-              {model.workSummary.open} open {model.workSummary.open === 1 ? "assignment" : "assignments"}
-              {" · "}{model.workSummary.inProgress} with saved work
-            </p>
-          )}
         </section>
       </div>
       {variant !== "agenda" && weekStrip}

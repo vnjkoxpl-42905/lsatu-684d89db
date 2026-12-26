@@ -3,6 +3,7 @@ import { teacherRooms } from "@/lib/teacherRooms";
 import { roleReady } from "@/components/student693/rollout";
 import { StudentDesign, TeacherDesign, useStudentDesign } from "@/components/student693/StudentDesign";
 import { StudentHeader, type Entry } from "@/components/student693/StudentHeader";
+import { assignmentDetail } from "@/components/student693/searchGroups";
 import "@/components/student693/student.css";
 import "@/components/student693/surfaces.css";
 import { reviewRailLanding } from '@/lib/railCatalog';
@@ -372,7 +373,7 @@ function ClassroomSidebar({
       dark={theme==="dark"} onTheme={()=>setTheme(theme==="dark"?"light":"dark")} onSignOut={handleSignOut}
       bell={<NotificationBell mouseX={bellMouseX} quiet/>} go={go}
       index={[
-        ...[...assignments,...directGuided].map(row=>({id:"work:"+row.key,label:row.title,onClick:()=>go(routeWithReturnTo(row.route,location.pathname))})),
+        ...[...assignments,...directGuided].map(row=>({id:"work:"+row.key,label:row.title,detail:assignmentDetail(row),onClick:()=>go(routeWithReturnTo(row.route,location.pathname))})),
         ...[...notes.unread,...notes.read].map(n=>({id:"note:"+n.id,label:n.title,onClick:()=>go(notesDetailRoute(n.id, "/my-work/notes"))})),
       ]}/>
   }

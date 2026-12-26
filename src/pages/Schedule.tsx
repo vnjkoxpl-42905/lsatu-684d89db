@@ -1,34 +1,41 @@
 import * as React from 'react';
-import { format, isSameDay, isSameMonth, isToday, startOfDay, startOfWeek, endOfWeek, eachDayOfInterval, addWeeks, subWeeks, addMonths, subMonths, startOfMonth, endOfMonth } from 'date-fns';
-import { CalendarDays, ChevronLeft, ChevronRight, CircleAlert, Clock3, ExternalLink, Loader2, Video } from 'lucide-react';
+import { format, isSameDay, isSameMonth, isToday, startOfDay, startOfWeek, endOfWeek, eachDayOfInterval, addWeeks, subWeeks, addMonths, subMonths, startOfMonth, endOfMonth, parseISO } from 'date-fns';
+import { ChevronLeft, ChevronRight, CircleAlert, ExternalLink } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import TodayAgenda from '@/components/schedule/TodayAgenda';
 import BookingView from '@/components/booking/BookingView';
+import { useAuth } from '@/contexts/AuthContext';
+import { prefetchBooking } from '@/hooks/useStudentBooking';
 import { useBookingScheduleItems } from '@/hooks/useBookingScheduleItems';
 import { useClassroomItems } from '@/hooks/useClassroomItems';
 import { useStudentTodo } from '@/hooks/useStudentTodo';
 import { buildScheduleEntries, groupScheduleEntries, type ScheduleEntry } from '@/lib/scheduleEntries';
 import { cn } from '@/lib/utils';
+import '@/components/student693/schedule.css';
 
-type CalendarView = 'month' | 'week';
-type MainView = 'today' | 'calendar';
+type ScheduleView = 'today' | 'week' | 'month';
 
 const dayKey = (date: Date) => format(date, 'yyyy-MM-dd');
 
 function entryTone(entry: ScheduleEntry): string {
-  if (entry.kind === 'session') return 'border-primary/25 bg-primary/8 text-primary';
-  if (entry.kind === 'task') return 'border-border bg-muted/65 text-foreground';
-  return 'border-border bg-background text-foreground';
+  if (entry.kind === 'session') return 'bg-primary text-primary-foreground';
+  if (entry.kind === 'task') return 'border border-border text-foreground';
+  return 'bg-secondary text-foreground';
 }
 
-function EntrySummary({ entry, compact = false }: { entry: ScheduleEntry; compact?: boolean }) {
+/** Filled for a session, half-tone for due work, hollow for a personal task. */
+function entryDot(entry: ScheduleEntry): string {
+  if (entry.kind === 'session') return 'bg-primary';
+  if (entry.kind === 'task') return 'border border-muted-foreground';
+  return 'bg-muted-foreground/60';
+}
+
+function EntrySummary({ entry }: { entry: ScheduleEntry }) {
   return (
-    <span className="flex min-w-0 items-center gap-1.5">
-      <span className={cn('h-2 w-2 shrink-0 rounded-full', entry.kind === 'session' ? 'bg-primary' : entry.kind === 'task' ? 'bg-muted-foreground' : 'bg-amber-500')} />
-      <span className="truncate text-[13px] font-medium leading-5">
-        {!entry.allDay && !compact ? `${format(new Date(entry.startsAt), 'h:mm')} ` : ''}{entry.title}
-      </span>
+    <span className="block truncate text-[13px] font-medium leading-5">
+      {!entry.allDay ? `${format(new Date(entry.startsAt), 'h:mm')} ` : ''}{entry.title}
     </span>
   );
 }
@@ -37,11 +44,13 @@ function MonthGrid({
   anchor,
   entriesByDay,
   focusedDate,
+  loading,
   onSelect,
 }: {
   anchor: Date;
   entriesByDay: Map<string, ScheduleEntry[]>;
   focusedDate: Date;
+  loading: boolean;
   onSelect: (date: Date) => void;
 }) {
   const days = eachDayOfInterval({
@@ -50,17 +59,17 @@ function MonthGrid({
   });
 
   return (
-    <div className="overflow-hidden rounded-xl border border-border bg-card" role="group" aria-label={format(anchor, 'MMMM yyyy')}>
+    <div className="overflow-hidden rounded-2xl border border-border bg-card" role="group" aria-busy={loading} aria-label={format(anchor, 'MMMM yyyy')}>
       <div className="grid grid-cols-7 border-b border-border" aria-hidden="true">
         {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((label) => (
-          <div key={label} className="border-r border-border bg-muted/35 px-1 py-2.5 text-center text-xs font-semibold text-muted-foreground last:border-r-0">
+          <div key={label} className="px-1 py-2.5 text-center text-[13px] font-medium text-muted-foreground">
             <span className="@[520px]/schedule:hidden">{label.slice(0, 1)}</span>
             <span className="hidden @[520px]/schedule:inline">{label}</span>
           </div>
         ))}
       </div>
       <div className="grid grid-cols-7">
-        {days.map((date) => {
+        {days.map((date, index) => {
           const entries = entriesByDay.get(dayKey(date)) ?? [];
           const focused = isSameDay(date, focusedDate);
           return (
@@ -68,24 +77,26 @@ function MonthGrid({
               key={date.toISOString()}
               type="button"
               aria-pressed={focused}
-              aria-label={`${format(date, 'EEEE, MMMM d, yyyy')}${entries.length ? `, ${entries.length} scheduled` : ', nothing scheduled'}`}
+              aria-label={`${format(date, 'EEEE, MMMM d, yyyy')}${entries.length ? `, ${entries.length} scheduled` : loading ? '' : ', nothing scheduled'}`}
               onClick={() => onSelect(date)}
               className={cn(
-                'relative min-h-[68px] border-b border-r border-border p-1.5 text-left transition-colors focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring @[520px]/schedule:min-h-[104px] @[520px]/schedule:p-2 @[860px]/schedule:min-h-[124px]',
-                !isSameMonth(date, anchor) ? 'bg-muted/20 text-muted-foreground/55' : 'bg-card hover:bg-accent/40',
-                focused && 'z-10 bg-accent/70 ring-2 ring-inset ring-primary',
+                'relative flex min-h-[60px] flex-col items-start border-border p-1.5 text-left transition-colors focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring @[520px]/schedule:min-h-[92px] @[520px]/schedule:p-2 @[860px]/schedule:min-h-[88px]',
+                index % 7 !== 6 && 'border-r',
+                index < days.length - 7 && 'border-b',
+                !isSameMonth(date, anchor) && 'text-muted-foreground',
+                focused ? 'ring-[1.5px] ring-inset ring-primary' : 'hover:bg-accent/40',
               )}
             >
-              <span className={cn('flex h-7 w-7 items-center justify-center rounded-full text-sm font-semibold tabular-nums', isToday(date) && 'bg-foreground text-background')}>
+              <span className={cn('flex h-7 w-7 items-center justify-center rounded-full text-sm tabular-nums', isSameMonth(date, anchor) && 'font-medium', isToday(date) && 'bg-primary font-semibold text-primary-foreground')}>
                 {format(date, 'd')}
               </span>
               <span className="mt-1 flex gap-1 @[520px]/schedule:hidden" aria-hidden>
-                {entries.slice(0, 3).map((entry) => <span key={entry.key} className={cn('h-1.5 w-1.5 rounded-full', entry.kind === 'session' ? 'bg-primary' : entry.kind === 'task' ? 'bg-muted-foreground' : 'bg-amber-500')} />)}
+                {entries.slice(0, 3).map((entry) => <span key={entry.key} className={cn('h-1.5 w-1.5 rounded-full', entryDot(entry))} />)}
                 {entries.length > 3 ? <span className="text-xs leading-none text-muted-foreground">+</span> : null}
               </span>
-              <span className="mt-1 hidden space-y-1 @[520px]/schedule:block">
+              <span className="mt-1 hidden w-full min-w-0 space-y-1 @[520px]/schedule:block">
                 {entries.slice(0, 2).map((entry) => (
-                  <span key={entry.key} className={cn('block rounded-md border px-1.5 py-0.5', entryTone(entry))}>
+                  <span key={entry.key} className={cn('block rounded-md px-1.5 py-0.5', entryTone(entry))}>
                     <EntrySummary entry={entry} />
                   </span>
                 ))}
@@ -103,11 +114,13 @@ function WeekView({
   anchor,
   entriesByDay,
   focusedDate,
+  loading,
   onSelect,
 }: {
   anchor: Date;
   entriesByDay: Map<string, ScheduleEntry[]>;
   focusedDate: Date;
+  loading: boolean;
   onSelect: (date: Date) => void;
 }) {
   const days = eachDayOfInterval({
@@ -116,8 +129,8 @@ function WeekView({
   });
 
   return (
-    <div>
-      <div className="grid grid-cols-7 gap-1.5" aria-label="Choose a day this week">
+    <div aria-busy={loading}>
+      <div className="grid grid-cols-7 gap-1.5 @[860px]/schedule:gap-2" role="group" aria-label="Choose a day this week">
         {days.map((date) => {
           const selected = isSameDay(date, focusedDate);
           const count = entriesByDay.get(dayKey(date))?.length ?? 0;
@@ -127,25 +140,21 @@ function WeekView({
               type="button"
               aria-pressed={selected}
               onClick={() => onSelect(date)}
-              className={cn('min-h-14 rounded-lg border px-1 py-2 text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring @[520px]/schedule:min-h-16', selected ? 'border-foreground bg-foreground text-background' : 'border-border bg-card hover:bg-accent')}
+              className={cn('min-h-14 rounded-xl border px-1 py-2 text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring @[520px]/schedule:min-h-16', selected ? 'border-foreground bg-foreground text-background' : 'border-border bg-card hover:bg-accent')}
             >
-              <span className="block text-xs font-medium opacity-70">{format(date, 'EEE')}</span>
+              <span className="block text-[13px] font-medium">{format(date, 'EEE')}</span>
               <span className="block text-base font-semibold tabular-nums">{format(date, 'd')}</span>
-              {count ? <span className="mx-auto mt-1 block h-1.5 w-1.5 rounded-full bg-current" aria-label={`${count} scheduled`} /> : null}
+              {count ? <span className="mx-auto mt-1 block h-1.5 w-1.5 rounded-full bg-current @[860px]/schedule:hidden" role="img" aria-label={`${count} scheduled`} /> : null}
             </button>
           );
         })}
       </div>
-      <div className="mt-4 hidden grid-cols-7 gap-2 @[860px]/schedule:grid">
+      <div className="mt-2 hidden grid-cols-7 gap-2 @[860px]/schedule:grid">
         {days.map((date) => {
           const entries = entriesByDay.get(dayKey(date)) ?? [];
           return (
-            <div key={date.toISOString()} className="min-h-80 border-r border-border pr-2 last:border-r-0 last:pr-0">
-              <p className="mb-3 text-sm font-semibold">{format(date, 'EEEE')}</p>
-              <div className="space-y-2">
-                {entries.map((entry) => <button key={entry.key} type="button" onClick={() => onSelect(date)} className={cn('w-full rounded-lg border px-2 py-2 text-left transition-colors hover:bg-accent', entryTone(entry))}><EntrySummary entry={entry} compact /></button>)}
-                {!entries.length ? <p className="text-xs text-muted-foreground">Open</p> : null}
-              </div>
+            <div key={date.toISOString()} className="min-h-64 min-w-0 space-y-2">
+              {entries.map((entry) => <button key={entry.key} type="button" onClick={() => onSelect(date)} title={entry.title} className={cn('block w-full min-w-0 rounded-lg px-2 py-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2', entryTone(entry))}><EntrySummary entry={entry} /></button>)}
             </div>
           );
         })}
@@ -154,27 +163,28 @@ function WeekView({
   );
 }
 
+/** The day is already the heading above, so this says what kind of thing it is. */
+function whenLabel(entry: ScheduleEntry): string {
+  if (!entry.allDay) return format(new Date(entry.startsAt), 'h:mm a');
+  if (entry.kind === 'task') return 'Personal task';
+  const day = parseISO(entry.dateKey);
+  return isToday(day) ? 'Due today' : `Due ${format(day, 'MMM d')}`;
+}
+
 function AgendaEntry({ entry, onOpen }: { entry: ScheduleEntry; onOpen: (entry: ScheduleEntry) => void }) {
   const isSession = entry.kind === 'session';
   const syncFailed = isSession && entry.calendarStatus === 'failed';
   const syncPending = isSession && entry.calendarStatus !== 'synced' && !syncFailed;
   return (
-    <article className={cn('rounded-xl border p-4', isSession ? 'border-primary/25 bg-primary/5' : 'border-border bg-card')}>
-      <div className="flex items-start gap-3">
-        <span className={cn('mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg', isSession ? 'bg-primary/10 text-primary' : 'bg-muted text-muted-foreground')}>
-          {isSession ? <Video className="h-4 w-4" /> : <Clock3 className="h-4 w-4" />}
-        </span>
-        <div className="min-w-0 flex-1">
-          <h3 className="text-sm font-semibold leading-5">{entry.title}</h3>
-          <p className="mt-1 text-xs text-muted-foreground">
-            {entry.allDay ? 'Due today' : format(new Date(entry.startsAt), "h:mm a")}{isSession ? ' · With Joshua' : ''}
-          </p>
-          {isSession ? <p className="mt-1 text-xs text-muted-foreground">{Intl.DateTimeFormat().resolvedOptions().timeZone}</p> : null}
-          {syncPending ? <p className="mt-2 text-xs text-muted-foreground">Google Calendar invite syncing</p> : null}
-          {syncFailed ? <p role="alert" className="mt-2 flex items-center gap-1.5 text-xs text-destructive"><CircleAlert className="h-3.5 w-3.5" />Calendar invite needs attention</p> : null}
-        </div>
-      </div>
-      <div className="mt-4 flex flex-wrap gap-2">
+    <article className="border-t border-border py-4">
+      <h3 className="text-[15px] font-semibold leading-6">{entry.title}</h3>
+      <p className="text-sm text-muted-foreground">
+        {whenLabel(entry)}{isSession ? ' with Joshua' : ''}
+      </p>
+      {isSession ? <p className="text-sm text-muted-foreground">{Intl.DateTimeFormat().resolvedOptions().timeZone.replace(/_/g, ' ')}</p> : null}
+      {syncPending ? <p className="mt-1 text-sm text-muted-foreground">Google Calendar invite syncing</p> : null}
+      {syncFailed ? <p role="alert" className="mt-1 flex items-center gap-1.5 text-sm text-destructive"><CircleAlert className="h-4 w-4" />Calendar invite needs attention</p> : null}
+      <div className="mt-3 flex flex-wrap gap-2 empty:hidden">
         {isSession && entry.meetUrl ? (
           <Button size="sm" asChild><a href={entry.meetUrl} target="_blank" rel="noreferrer">Join Meet<ExternalLink className="ml-1.5 h-3.5 w-3.5" /></a></Button>
         ) : null}
@@ -184,19 +194,22 @@ function AgendaEntry({ entry, onOpen }: { entry: ScheduleEntry; onOpen: (entry: 
   );
 }
 
-function SelectedDayAgenda({ date, entries, onOpen }: { date: Date; entries: ScheduleEntry[]; onOpen: (entry: ScheduleEntry) => void }) {
+function SelectedDayAgenda({ date, entries, loading, onOpen, onBook }: { date: Date; entries: ScheduleEntry[]; loading: boolean; onOpen: (entry: ScheduleEntry) => void; onBook: () => void }) {
   return (
-    <aside className="min-w-0 rounded-xl border border-border bg-muted/20 p-4 @[1080px]/schedule:p-5" aria-label={`Schedule for ${format(date, 'MMMM d')}`}>
-      <div className="mb-4">
-        <h2 className="text-lg font-semibold tracking-tight">{isToday(date) ? 'Today' : format(date, 'EEEE')}</h2>
-        <p className="text-sm text-muted-foreground">{format(date, 'MMMM d, yyyy')}</p>
-      </div>
-      {entries.length ? <div className="space-y-3">{entries.map((entry) => <AgendaEntry key={entry.key} entry={entry} onOpen={onOpen} />)}</div> : (
-        <div className="rounded-lg border border-dashed border-border bg-background/60 px-4 py-8 text-center">
-          <p className="text-sm font-medium">Nothing scheduled.</p>
-          <p className="mt-1 text-xs text-muted-foreground">Choose another date or add a personal task in Today.</p>
+    <aside className="min-w-0" aria-label={`Schedule for ${format(date, 'MMMM d')}`}>
+      <h2 className="s-schedule-heading">{isToday(date) ? 'Today' : format(date, 'EEEE')}</h2>
+      <p className="mb-4 mt-1 text-sm text-muted-foreground">{format(date, 'MMMM d, yyyy')}</p>
+      {entries.map((entry) => <AgendaEntry key={entry.key} entry={entry} onOpen={onOpen} />)}
+      {!entries.length ? (
+        <div className="border-t border-border py-4">
+          {loading ? <p className="text-sm text-muted-foreground">Loading your schedule…</p> : (
+            <>
+              <p className="text-sm text-muted-foreground">Nothing scheduled.</p>
+              <Button size="sm" variant="outline" className="mt-3 min-h-10" onClick={onBook}>Book a session</Button>
+            </>
+          )}
         </div>
-      )}
+      ) : null}
     </aside>
   );
 }
@@ -215,12 +228,13 @@ const TAB_PATH: Record<StageTab, string> = { schedule: '/schedule', book: '/book
 
 export default function Schedule({ initialTab = 'schedule' }: { initialTab?: StageTab }) {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const { user } = useAuth();
   const classroom = useClassroomItems();
   const bookings = useBookingScheduleItems();
   const todo = useStudentTodo();
   const [tab, setTab] = React.useState<StageTab>(initialTab);
-  const [mainView, setMainView] = React.useState<MainView>('calendar');
-  const [calendarView, setCalendarView] = React.useState<CalendarView>('month');
+  const [view, setView] = React.useState<ScheduleView>('month');
   const [focusedDate, setFocusedDate] = React.useState(() => startOfDay(new Date()));
 
   // Keep the tab and the URL in step so the surface stays linkable and the
@@ -240,13 +254,16 @@ export default function Schedule({ initialTab = 'schedule' }: { initialTab?: Sta
   const loading = classroom.isLoading || bookings.isLoading || todo.loading;
   const partialError = classroom.isError || bookings.isError || Boolean(todo.error);
 
-  const navLabel = calendarView === 'month'
+  const navLabel = view === 'month'
     ? format(focusedDate, 'MMMM yyyy')
-    : `${format(startOfWeek(focusedDate), 'MMM d')} – ${format(endOfWeek(focusedDate), 'MMM d, yyyy')}`;
+    : `${format(startOfWeek(focusedDate), 'MMM d')} to ${format(endOfWeek(focusedDate), 'MMM d, yyyy')}`;
 
-  const shift = (direction: -1 | 1) => setFocusedDate((current) => calendarView === 'month'
+  const shift = (direction: -1 | 1) => setFocusedDate((current) => view === 'month'
     ? (direction < 0 ? subMonths(current, 1) : addMonths(current, 1))
     : (direction < 0 ? subWeeks(current, 1) : addWeeks(current, 1)));
+
+  // Pointing at the tab is enough notice to have the open times ready.
+  const warmBooking = () => { if (user?.id) prefetchBooking(queryClient, user.id); };
 
   // A session entry belongs to the Book tab, not a separate destination.
   const openEntry = (entry: ScheduleEntry) => {
@@ -255,16 +272,15 @@ export default function Schedule({ initialTab = 'schedule' }: { initialTab?: Sta
   };
 
   return (
-    <div className="@container/schedule pb-20">
-      <header className="mb-4">
-        <h1 className="text-3xl font-semibold tracking-tight">Schedule</h1>
-        <p className="mt-1.5 max-w-2xl text-sm text-muted-foreground">Your due work, personal tasks, and booked sessions in one place.</p>
+    <div className="s-clean s-schedule-page @container/schedule pb-20">
+      <header className="mb-3">
+        <h1 className="s-schedule-title">Schedule</h1>
       </header>
 
       {/* Stage tabs. Sticky to the stage header so they stay put while the
           calendar scrolls under them. */}
-      <div className="sticky top-0 z-20 -mx-1 mb-6 bg-background/90 px-1 pb-2 pt-1 backdrop-blur supports-[backdrop-filter]:bg-background/70">
-        <div role="tablist" aria-label="Schedule sections" className="flex gap-1 border-b border-border">
+      <div className="sticky top-0 z-20 mb-6 bg-background">
+        <div role="tablist" aria-label="Schedule sections" className="flex gap-6 border-b border-border">
           {([['schedule', 'Schedule'], ['book', 'Book a session']] as [StageTab, string][]).map(([id, label]) => (
             <button
               key={id}
@@ -272,13 +288,15 @@ export default function Schedule({ initialTab = 'schedule' }: { initialTab?: Sta
               role="tab"
               aria-selected={tab === id}
               onClick={() => selectTab(id)}
+              onPointerEnter={id === 'book' ? warmBooking : undefined}
+              onFocus={id === 'book' ? warmBooking : undefined}
               className={cn(
-                'relative min-h-11 px-4 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
+                'relative min-h-11 text-[15px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
                 tab === id ? 'text-foreground' : 'text-muted-foreground hover:text-foreground',
               )}
             >
               {label}
-              {tab === id ? <span aria-hidden className="absolute inset-x-2 -bottom-px h-0.5 rounded-full bg-primary" /> : null}
+              {tab === id ? <span aria-hidden className="absolute inset-x-0 -bottom-px h-0.5 rounded-full bg-primary" /> : null}
             </button>
           ))}
         </div>
@@ -286,52 +304,34 @@ export default function Schedule({ initialTab = 'schedule' }: { initialTab?: Sta
 
       {tab === 'book' ? <BookingView /> : (
       <>
-      <div className="mb-5 flex justify-end">
-        <div className="inline-flex rounded-lg border border-border bg-muted/45 p-1" aria-label="Schedule view">
-          {(['today', 'calendar'] as MainView[]).map((view) => <button key={view} type="button" aria-pressed={mainView === view} onClick={() => setMainView(view)} className={cn('min-h-9 rounded-md px-4 text-sm font-medium capitalize transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring', mainView === view ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground')}>{view}</button>)}
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex min-h-11 items-center gap-1">
+          {view === 'today' ? <h2 className="s-schedule-heading">{format(new Date(), 'EEEE, MMMM d')}</h2> : (
+            <>
+              <h2 className="s-schedule-heading mr-2" aria-live="polite">{navLabel}</h2>
+              <Button variant="ghost" size="icon" className="h-11 w-11" onClick={() => shift(-1)} aria-label={`Previous ${view}`}><ChevronLeft className="h-5 w-5" /></Button>
+              <Button variant="ghost" size="icon" className="h-11 w-11" onClick={() => shift(1)} aria-label={`Next ${view}`}><ChevronRight className="h-5 w-5" /></Button>
+              {!isToday(focusedDate) ? <Button variant="ghost" className="h-11 px-3 text-sm" onClick={() => setFocusedDate(startOfDay(new Date()))}>Back to today</Button> : null}
+            </>
+          )}
+        </div>
+        <div className="inline-flex rounded-xl bg-muted p-1" role="group" aria-label="Schedule view">
+          {(['today', 'week', 'month'] as ScheduleView[]).map((option) => <button key={option} type="button" aria-pressed={view === option} onClick={() => setView(option)} className={cn('min-h-9 rounded-lg px-4 text-sm font-medium capitalize transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring', view === option ? 'bg-card text-foreground shadow-[0_1px_3px_#0000001f]' : 'text-muted-foreground hover:text-foreground')}>{option}</button>)}
         </div>
       </div>
 
       {partialError ? <div role="alert" className="mb-5 flex items-start gap-2 rounded-xl border border-amber-300/50 bg-amber-50 px-4 py-3 text-sm text-amber-950 dark:bg-amber-950/25 dark:text-amber-100"><CircleAlert className="mt-0.5 h-4 w-4 shrink-0" /><span>Some schedule information could not be refreshed. The items that loaded successfully are still shown.</span></div> : null}
+      <p role="status" className="sr-only">{loading ? 'Loading your schedule' : ''}</p>
 
-      {mainView === 'today' ? (
-        loading
-          ? <div role="status" aria-live="polite" className="flex min-h-80 items-center justify-center text-sm text-muted-foreground"><Loader2 className="mr-2 h-4 w-4 animate-spin motion-reduce:animate-none" />Loading today…</div>
-          : <TodayAgenda entries={entriesByDay.get(dayKey(new Date())) ?? []} todo={todo} onOpenEntry={openEntry} />
-      ) : (
-        <section className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-4 @[640px]/schedule:px-6">
-            <div className="flex items-center gap-2">
-              <Button variant="outline" size="icon" className="h-11 w-11" onClick={() => shift(-1)} aria-label={`Previous ${calendarView}`}><ChevronLeft className="h-4 w-4" /></Button>
-              <Button variant="outline" size="icon" className="h-11 w-11" onClick={() => shift(1)} aria-label={`Next ${calendarView}`}><ChevronRight className="h-4 w-4" /></Button>
-              <h2 className="ml-1 text-base font-semibold tracking-tight @[520px]/schedule:text-lg">{navLabel}</h2>
-            </div>
-            <div className="flex items-center gap-2">
-              <Button variant="outline" className="h-10 px-3 text-sm" onClick={() => setFocusedDate(startOfDay(new Date()))}>Go to today</Button>
-              <div className="inline-flex rounded-lg bg-muted p-1" aria-label="Calendar layout">
-                {(['month', 'week'] as CalendarView[]).map((view) => <button key={view} type="button" aria-pressed={calendarView === view} onClick={() => setCalendarView(view)} className={cn('min-h-8 rounded-md px-3 text-sm font-medium capitalize transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring', calendarView === view ? 'bg-background shadow-sm' : 'text-muted-foreground')}>{view}</button>)}
-              </div>
-            </div>
+      {/* The calendar never waits for its entries. Three sources answer at three
+          speeds, and the slowest used to hide the whole page behind a spinner. */}
+      {view === 'today' ? <TodayAgenda entries={entriesByDay.get(dayKey(new Date())) ?? []} todo={todo} loading={loading} onOpenEntry={openEntry} /> : (
+        <div className="grid gap-8 @[1080px]/schedule:grid-cols-[minmax(0,1fr)_300px]">
+          <div className="min-w-0">
+            {view === 'month' ? <MonthGrid anchor={focusedDate} entriesByDay={entriesByDay} focusedDate={focusedDate} loading={loading} onSelect={setFocusedDate} /> : <WeekView anchor={focusedDate} entriesByDay={entriesByDay} focusedDate={focusedDate} loading={loading} onSelect={setFocusedDate} />}
           </div>
-
-          {loading ? <div role="status" aria-live="polite" className="flex min-h-80 items-center justify-center text-sm text-muted-foreground"><Loader2 className="mr-2 h-4 w-4 animate-spin motion-reduce:animate-none" />Loading schedule…</div> : (
-            <div className="grid gap-5 p-3 @[640px]/schedule:p-5 @[1080px]/schedule:grid-cols-[minmax(0,1fr)_320px] @[1080px]/schedule:gap-6">
-              <div className="min-w-0">
-                {calendarView === 'month' ? <MonthGrid anchor={focusedDate} entriesByDay={entriesByDay} focusedDate={focusedDate} onSelect={setFocusedDate} /> : <WeekView anchor={focusedDate} entriesByDay={entriesByDay} focusedDate={focusedDate} onSelect={setFocusedDate} />}
-              </div>
-              <SelectedDayAgenda date={focusedDate} entries={focusedEntries} onOpen={openEntry} />
-            </div>
-          )}
-          {/* An empty calendar is the moment a student most needs the way to
-              fill it. It used to be a dead end with no booking control on the
-              page at all. */}
-          {!loading && entries.length === 0 ? (
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-5 py-4">
-              <p className="text-sm text-muted-foreground"><CalendarDays className="mr-2 inline h-4 w-4" />Nothing has been intentionally scheduled yet.</p>
-              <Button size="sm" onClick={() => selectTab('book')}>Book a session</Button>
-            </div>
-          ) : null}
-        </section>
+          <SelectedDayAgenda date={focusedDate} entries={focusedEntries} loading={loading} onOpen={openEntry} onBook={() => selectTab('book')} />
+        </div>
       )}
       </>
       )}

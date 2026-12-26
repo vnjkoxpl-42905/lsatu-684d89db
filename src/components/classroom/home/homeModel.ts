@@ -185,8 +185,6 @@ export interface ClassroomHomeModel {
   /** Calendar days until the student's test date; absent for null or past dates. */
   daysToTest: number | null;
   dueTodayCount: number;
-  /** Omitted while assignment sources are loading or incomplete. */
-  workSummary?: { open: number; inProgress: number } | null;
   workFailed?: boolean;
   hero: HomeHero | null;
   rows: HomeRow[];

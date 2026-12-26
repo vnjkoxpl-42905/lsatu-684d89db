@@ -121,13 +121,12 @@ const FULL: ClassroomHomeModel = {
 const HERO_ONLY: ClassroomHomeModel = { ...FULL, continueRow: null };
 
 describe("ClassroomHomeView", () => {
-  it("shows the saved-work summary and explains the next assignment", () => {
+  it("explains the next assignment without a work count under it", () => {
     render(<ClassroomHomeView model={{
       ...FULL,
-      workSummary: { open: 3, inProgress: 1 },
       continueRow: { ...FULL.rows[0], workStatus: 'in_progress' },
     }} loading={false} onOpen={vi.fn()} />);
-    expect(screen.getByText('3 open assignments · 1 with saved work')).toBeInTheDocument();
+    expect(screen.queryByText(/open assignments?|with saved work/)).toBeNull();
     expect(screen.getByText('Due today')).toBeInTheDocument();
     expect(screen.getByText('Continue')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Continue assigned work' })).toBeInTheDocument();
@@ -366,8 +365,7 @@ describe("ClassroomHomeView", () => {
   // dispatcher mounts the teaching desk instead and never these rows.
   it("draws the work in whatever model it is given, flag or no flag", () => {
     const onOpen = vi.fn();
-    render(<ClassroomHomeView model={{ ...FULL, isAdmin: true, workSummary: { open: 1, inProgress: 0 } }} loading={false} onOpen={onOpen} />);
-    expect(screen.getByText('1 open assignment · 0 with saved work')).toBeInTheDocument();
+    render(<ClassroomHomeView model={{ ...FULL, isAdmin: true }} loading={false} onOpen={onOpen} />);
     fireEvent.click(screen.getByRole("button", { name: "Start assigned work" }));
     expect(onOpen).toHaveBeenCalledWith('/activities/a');
   });
@@ -862,15 +860,14 @@ describe("unread notes on Home", () => {
 });
 
 
-it('shows a named partial-work warning and retry while suppressing unverified summary counts', () => {
+it('shows a named partial-work warning and retry in place of the empty message', () => {
   const retry = vi.fn();
-  render(<ClassroomHomeView model={{ ...EMPTY, workFailed: true, workSummary: null,
+  render(<ClassroomHomeView model={{ ...EMPTY, workFailed: true,
     subtitle: 'Could not confirm saved guided sittings. Available saved work is still shown.',
   }} loading={false} onOpen={vi.fn()} onRetryWork={retry} />);
   expect(screen.getByRole('alert').textContent).toContain('saved guided sittings');
   fireEvent.click(screen.getByRole('button', { name: 'Retry assigned work' }));
   expect(retry).toHaveBeenCalledOnce();
-  expect(screen.queryByText(/0 with saved work/)).toBeNull();
   expect(screen.queryByText('Nothing assigned right now.')).toBeNull();
 });
 
@@ -882,7 +879,7 @@ describe("featured work and Up next", () => {
   it("shows the featured assignment once and lists only the others, by exact key", () => {
     render(
       <ClassroomHomeView
-        model={{ ...FULL, rows: [FULL.rows[0], second, repeat], continueRow: FULL.rows[0], workSummary: { open: 3, inProgress: 0 } }}
+        model={{ ...FULL, rows: [FULL.rows[0], second, repeat], continueRow: FULL.rows[0] }}
         loading={false}
         onOpen={vi.fn()}
       />,
@@ -892,8 +889,6 @@ describe("featured work and Up next", () => {
     // The featured key "a" is gone from the list; its repeat "a-2" stays.
     expect(listed).toEqual(["Flaw drill", "Negation Station"]);
     expect(screen.getByRole("region", { name: "Next assignment" })).toHaveTextContent("Negation Station");
-    // The total is stated in full, not reduced by the featured row.
-    expect(screen.getByText("3 open assignments · 0 with saved work")).toBeInTheDocument();
   });
 
   it("keeps the featured hero's progress on the one featured block", () => {
@@ -924,7 +919,7 @@ describe("featured work and Up next", () => {
   it("puts the featured assignment straight after the greeting, before tools and context, in DOM order", () => {
     const { container } = render(
       <ClassroomHomeView
-        model={{ ...FULL, continueRow: FULL.rows[0], workSummary: { open: 1, inProgress: 0 }, daysToTest: 12 }}
+        model={{ ...FULL, continueRow: FULL.rows[0], daysToTest: 12 }}
         loading={false}
         onOpen={vi.fn()}
       />,
@@ -969,27 +964,24 @@ describe("featured work and Up next", () => {
     expect(screen.queryByRole("button", { name: "View all assigned work" })).toBeNull();
   });
 
-  it("reconciles the featured key, remaining new badge and totals after refresh", () => {
+  it("reconciles the featured key and remaining new badge after refresh", () => {
     const first = FULL.rows[0];
     const second = { ...first, key: "second", title: "Flaw drill", route: "/guided/second", isNew: true, workStatus: "in_progress" as const };
-    const { rerender } = render(<ClassroomHomeView model={{ ...FULL, continueRow: first, rows: [first, second], newCount: 2, workSummary: { open: 2, inProgress: 1 } }} loading={false} onOpen={vi.fn()} />);
+    const { rerender } = render(<ClassroomHomeView model={{ ...FULL, continueRow: first, rows: [first, second], newCount: 2 }} loading={false} onOpen={vi.fn()} />);
     expect(screen.getByRole("region", { name: "Up next" })).toHaveTextContent("Flaw drill");
     expect(screen.getByRole("region", { name: "Up next" })).toHaveTextContent("1 new");
-    expect(screen.getByText("2 open assignments · 1 with saved work")).toBeInTheDocument();
-    rerender(<ClassroomHomeView model={{ ...FULL, hero: null, continueRow: second, rows: [second], newCount: 1, workSummary: { open: 1, inProgress: 1 } }} loading={false} onOpen={vi.fn()} />);
+    rerender(<ClassroomHomeView model={{ ...FULL, hero: null, continueRow: second, rows: [second], newCount: 1 }} loading={false} onOpen={vi.fn()} />);
     expect(screen.getByRole("region", { name: "Next assignment" })).toHaveTextContent("Flaw drill");
     expect(screen.getByRole("region", { name: "Up next" })).not.toHaveTextContent("Flaw drill");
     expect(screen.queryByText("1 new")).toBeNull();
-    expect(screen.getByText("1 open assignment · 1 with saved work")).toBeInTheDocument();
   });
 
   it("includes new assignments beyond the five visible rows in the queue count", () => {
     const rows = Array.from({ length: 5 }, (_, i) => ({ ...FULL.rows[0], key: i ? `work-${i}` : "a", title: `Assignment ${i + 1}` }));
-    render(<ClassroomHomeView model={{ ...FULL, rows, newCount: 8, workSummary: { open: 8, inProgress: 0 } }} loading={false} onOpen={vi.fn()} />);
+    render(<ClassroomHomeView model={{ ...FULL, rows, newCount: 8 }} loading={false} onOpen={vi.fn()} />);
     const queue = screen.getByRole("region", { name: "Up next" });
     expect(queue).toHaveTextContent("7 new");
     expect(queue.querySelectorAll(".classroom-home-row")).toHaveLength(4);
-    expect(screen.getByText("8 open assignments · 0 with saved work")).toBeInTheDocument();
   });
 });
 

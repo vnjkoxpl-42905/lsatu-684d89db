@@ -12,10 +12,3 @@ export function nextActionFor(row: HomeRow): { label: 'Start' | 'Continue'; reas
   if (row.workStatus === 'in_progress') return { label: 'Continue', reason: 'You have saved work to pick up.' };
   return { label: 'Start', reason: 'This is your next assigned task.' };
 }
-
-export function workSummary(rows: Array<{ workStatus?: HomeRow['workStatus'] }>) {
-  return {
-    open: rows.length,
-    inProgress: rows.filter((row) => row.workStatus === 'in_progress').length,
-  };
-}

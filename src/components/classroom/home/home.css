@@ -1989,14 +1989,6 @@ html.dark .classroom-root .classroom-home-bar[data-band="strength"] .classroom-h
   padding-top: 14px;
 }
 
-.classroom-root .classroom-home-work-summary {
-  color: var(--home-muted);
-  font-size: 13px;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: 0.01em;
-  padding: 0 4px;
-}
-
 @media (prefers-reduced-motion: reduce) {
   .classroom-root .classroom-home-upnext .classroom-home-row-wrap,
   .classroom-root .classroom-home-upnext .classroom-home-pill,
