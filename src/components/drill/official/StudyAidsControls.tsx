@@ -25,6 +25,8 @@ interface Props {
   deviceSaved: boolean;
   /** Plain explanation when saving is degraded (unreadable, newer-version, or failed store). */
   notice?: string | null;
+  /** Extra classes for the menu, for a screen with its own light and dark skin. */
+  menuClassName?: string;
 }
 
 /**
@@ -43,6 +45,7 @@ export default function StudyAidsControls({
   hasMarks,
   deviceSaved,
   notice = null,
+  menuClassName,
 }: Props) {
   const [open, setOpen] = React.useState(false);
   return (
@@ -81,7 +84,7 @@ export default function StudyAidsControls({
         <PopoverContent
           align="end"
           sideOffset={6}
-          className="w-72 p-3 bg-white text-slate-900 border border-slate-200 shadow-lg rounded-md max-h-[70vh] overflow-y-auto"
+          className={cn("w-72 p-3 bg-white text-slate-900 border border-slate-200 shadow-lg rounded-md max-h-[70vh] overflow-y-auto", menuClassName)}
         >
           <h2 className="text-[13px] font-semibold uppercase tracking-wide text-slate-600">Bookmarks</h2>
           {bookmarks.length === 0 ? (

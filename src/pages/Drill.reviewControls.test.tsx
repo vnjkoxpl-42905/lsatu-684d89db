@@ -377,11 +377,8 @@ async function waitForQuestion(qnum: number) {
 }
 
 const choiceButton = (letter: string) => screen.getByRole('button', { name: letter });
-const choiceBlock = (letter: string, qnum: number) => {
-  const el = screen.getByText(`Choice ${letter} of ${qnum}`).closest("[id^='choice-']");
-  if (!(el instanceof HTMLElement)) throw new Error('no choice block');
-  return el;
-};
+/** How the choice is shown: idle, picked, out, right or wrong. */
+const choiceState = (letter: string) => choiceButton(letter).closest('li')?.getAttribute('data-state');
 
 beforeEach(() => {
   seedBank();
@@ -433,17 +430,17 @@ describe('Drill review controls — guided drill (fixed + list)', () => {
     // Answer with no pick: reveals at once, no dialog.
     fireEvent.click(screen.getByRole('button', { name: 'Answer' }));
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
-    expect(choiceBlock('B', 18)).toHaveClass('text-green-900');
-    expect(screen.getByRole('button', { name: 'Hide Answer' })).toBeInTheDocument();
+    expect(choiceState('B')).toBe('right');
+    expect(screen.getByRole('button', { name: 'Answer' })).toHaveAttribute('aria-pressed', 'true');
 
     // Choices stay live: a pick after the reveal is recorded, and coloured red.
     fireEvent.click(choiceButton('A'));
-    expect(choiceBlock('A', 18)).toHaveClass('text-red-900');
+    expect(choiceState('A')).toBe('wrong');
 
     // Answer off: colour gone, pick stays.
-    fireEvent.click(screen.getByRole('button', { name: 'Hide Answer' }));
-    expect(choiceBlock('B', 18)).not.toHaveClass('text-green-900');
-    expect(choiceButton('A')).toHaveClass('bg-[#1f3a5f]');
+    fireEvent.click(screen.getByRole('button', { name: 'Answer' }));
+    expect(choiceState('B')).not.toBe('right');
+    expect(choiceState('A')).toBe('picked');
 
     // Explanation: expanders only, drawer stays closed, no dialog.
     fireEvent.click(screen.getByRole('button', { name: 'Explanation' }));
@@ -464,13 +461,13 @@ describe('Drill review controls — guided drill (fixed + list)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Show explanation for B' }));
     expect(screen.getByText('B adds plausibility.')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Hide Explanation' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Explanation' }));
     expect(screen.queryByText('TV explains the rise.')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /explanation for/ })).not.toBeInTheDocument();
 
     // Reset Response clears the pick and leaves the pills alone.
     fireEvent.click(screen.getByRole('button', { name: 'Reset Response' }));
-    expect(choiceButton('A')).not.toHaveClass('bg-[#1f3a5f]');
+    expect(choiceState('A')).toBe('idle');
     expect(screen.getByRole('button', { name: 'Reset Response' })).toBeDisabled();
 
     // Nothing was persisted per question: a list drill saves at the end.
@@ -550,7 +547,7 @@ describe('Drill review controls — filter drill (fixed + commit)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Next' }));
     await waitFor(() => expect(console.error).toHaveBeenCalledWith('[drill:run] account save failed', expect.any(Error)));
     expect(screen.getByText(/Stimulus 1[89]:/).textContent).toBe(before);
-    expect(choiceButton('C')).toHaveClass('bg-[#1f3a5f]');
+    expect(choiceState('C')).toBe('picked');
     expect(ledgerSave.created).toBe(0);
   });
 
@@ -602,7 +599,7 @@ describe('Drill review controls — filter drill (fixed + commit)', () => {
       await new Promise((r) => setTimeout(r, 50));
     });
     expect(screen.getByText(/Stimulus 1[89]:/).textContent).toBe(before);
-    expect(choiceButton('C')).toHaveClass('bg-[#1f3a5f]');
+    expect(choiceState('C')).toBe('picked');
     expect(insertCalls.attempts).toHaveLength(0);
     const failures = (console.error as unknown as { mock: { calls: unknown[][] } }).mock.calls.filter(
       (c) => c[0] === '[drill:commit-failed]',
@@ -671,8 +668,8 @@ describe('Drill review controls — Smart Drill (adaptive)', () => {
     expect(screen.getByRole('button', { name: 'Next' })).toBeInTheDocument();
 
     fireEvent.click(choiceButton('C'));
-    expect(choiceButton('C')).toHaveClass('bg-red-500');
-    expect(choiceButton('A')).not.toHaveClass('bg-red-500');
+    expect(choiceState('C')).toBe('wrong');
+    expect(choiceState('A')).not.toBe('wrong');
     expect(insertCalls.attempts).toHaveLength(1);
   });
 });
@@ -946,7 +943,7 @@ describe('Drill review controls — full section keeps the legacy behaviour', ()
     // No Reset Response and no expanders on the legacy surface.
     expect(screen.queryByRole('button', { name: 'Reset Response' })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Answer' }));
-    expect(choiceBlock('B', 18)).toHaveClass('text-green-900');
+    expect(choiceState('B')).toBe('right');
     // The legacy reveal locks the choices.
     expect(choiceButton('A')).toBeDisabled();
   });

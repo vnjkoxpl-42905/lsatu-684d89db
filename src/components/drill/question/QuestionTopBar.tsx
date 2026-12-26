@@ -1,0 +1,190 @@
+import * as React from "react";
+import { ChevronLeft, CircleHelp, Eraser, FileText, Highlighter, Pause, Play, Search, Underline, X } from "lucide-react";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { FONT_SCALES, LR_DIRECTIONS } from "@/components/drill/official/OfficialDrillToolbar";
+import type { HighlightMode } from "@/lib/highlightUtils";
+import { cn } from "@/lib/utils";
+import { useQuestionSurface } from "./QuestionScreen";
+
+const MARKS: { mode: HighlightMode; label: string; color?: string }[] = [
+  { mode: "underline", label: "Underline" },
+  { mode: "yellow", label: "Yellow highlighter", color: "#fadb5f" },
+  { mode: "pink", label: "Pink highlighter", color: "#f39ac7" },
+  { mode: "orange", label: "Orange highlighter", color: "#fbad6e" },
+  { mode: "erase", label: "Eraser" },
+];
+
+/** Timed runners save these three sizes with the sitting, so they offer only these. */
+export const TIMED_FONT_SCALES = FONT_SCALES.filter((option) => option.value >= 1);
+
+/** "The Official LSAT" only shows where there is room for it; the PrepTest number always does. */
+const crumbText = (label: string) => {
+  const official = /^The Official LSAT (?=PrepTest)/.exec(label)?.[0];
+  return <span>{official && <i className="q-official">{official}</i>}{label.slice(official?.length ?? 0)}</span>;
+};
+
+/** The question's number is printed large beside it, so the title drops it first when space runs out. */
+const titleText = (label: string) => {
+  const number = / · Question \d+$/.exec(label)?.[0];
+  return number ? <>{label.slice(0, -number.length)}<span className="q-title-number">{number}</span></> : label;
+};
+
+interface Toggle {
+  on: boolean;
+  onToggle: () => void;
+  disabled?: boolean;
+}
+
+interface Props {
+  /** Where the student is. The last one is the page title; the others lead back. */
+  crumbs: { label: string; onClick?: () => void; disabled?: boolean }[];
+  mode: HighlightMode;
+  setMode: (mode: HighlightMode) => void;
+  search: string;
+  setSearch: (value: string) => void;
+  fontScale: number;
+  setFontScale: (value: number) => void;
+  fontScaleOptions?: readonly { key: string; label: string; value: number }[];
+  /** Turns the page to the section's directions. Omit and they open in a dialog. */
+  onOpenDirections?: () => void;
+  /** Bookmarks, a notepad: whatever this surface adds to the reading tools. */
+  extraTools?: React.ReactNode;
+  notes?: Toggle;
+  onOpenHelp?: () => void;
+  /** Answer and Explanation. Leave out while answers are sealed. */
+  answer?: Toggle;
+  explanation?: Toggle;
+  clock?: {
+    kind: "remaining" | "elapsed";
+    value: string;
+    over?: boolean;
+    /** Share of the time left, 0 to 1. Only a countdown draws the line under the bar. */
+    left?: number;
+  };
+  pause?: { paused?: boolean; label: string; onToggle: () => void; disabled?: boolean };
+  finish?: { label: string; onClick: () => void; disabled?: boolean };
+  /** Reading tools off: the question is behind the pause or directions screen. */
+  toolsDisabled?: boolean;
+}
+
+/** One bar: where you are, the reading tools, the review actions, the clock. */
+export default function QuestionTopBar({
+  crumbs, mode, setMode, search, setSearch, fontScale, setFontScale, fontScaleOptions = FONT_SCALES, onOpenDirections,
+  extraTools, notes, onOpenHelp, answer, explanation, clock, pause, finish, toolsDisabled,
+}: Props) {
+  const [directionsOpen, setDirectionsOpen] = React.useState(false);
+  const [textOpen, setTextOpen] = React.useState(false);
+  const [marksOpen, setMarksOpen] = React.useState(false);
+  const surface = useQuestionSurface();
+  const title = crumbs[crumbs.length - 1];
+  const activeMark = MARKS.find((mark) => mark.mode === mode);
+  const markIcon = (mark: (typeof MARKS)[number]) => mark.color
+    ? <span className="q-swatch" style={{ background: mark.color }} aria-hidden />
+    : mark.mode === "erase" ? <Eraser size={18} strokeWidth={1.8} aria-hidden /> : <Underline size={18} strokeWidth={2} aria-hidden />;
+  const toggleMark = (next: HighlightMode) => setMode(mode === next ? "none" : next);
+
+  return (
+    <>
+      <header className="q-top" data-review={!!(answer || explanation)}>
+        <nav aria-label="Breadcrumb" className="q-crumbs">
+          {crumbs.slice(0, -1).map((crumb, index) => crumb.onClick ? (
+            <button key={`${crumb.label}-${index}`} type="button" className="q-back" aria-label={crumb.label} title={crumb.label} onClick={crumb.onClick} disabled={crumb.disabled}>
+              {index === 0 && <ChevronLeft size={16} aria-hidden />}{crumbText(crumb.label)}
+            </button>
+          ) : <span key={`${crumb.label}-${index}`} className="q-back">{crumbText(crumb.label)}</span>)}
+          <h1 className="q-title" aria-current="page" title={title.label}>{titleText(title.label)}</h1>
+        </nav>
+        <button type="button" className="q-btn q-directions" onClick={onOpenDirections ?? (() => setDirectionsOpen(true))} disabled={toolsDisabled}>Directions</button>
+        <div className="q-tools q-tools-row" role="group" aria-label="Reading tools">
+          <div className="q-marks">
+            {MARKS.map((mark) => (
+              <button key={mark.mode} type="button" className="q-btn" aria-label={mark.label} title={mark.label} aria-pressed={mode === mark.mode} onClick={() => toggleMark(mark.mode)} disabled={toolsDisabled}>
+                {markIcon(mark)}
+              </button>
+            ))}
+          </div>
+          {/* Phones: the five markers sit behind one button, so every tool fits on the row. */}
+          <Popover open={marksOpen} onOpenChange={setMarksOpen}>
+            <PopoverTrigger asChild>
+              <button type="button" className="q-btn q-marks-menu" aria-label={activeMark ? `Highlight and underline, ${activeMark.label} on` : "Highlight and underline"} data-on={!!activeMark} disabled={toolsDisabled}>
+                {activeMark ? markIcon(activeMark) : <Highlighter size={18} strokeWidth={1.8} aria-hidden />}
+              </button>
+            </PopoverTrigger>
+            <PopoverContent align="start" className={cn(surface, "q-menu w-60")} aria-label="Highlight and underline">
+              {MARKS.map((mark) => (
+                <button key={mark.mode} type="button" aria-pressed={mode === mark.mode} onClick={() => { toggleMark(mark.mode); setMarksOpen(false); }}>
+                  {mark.label}{markIcon(mark)}
+                </button>
+              ))}
+            </PopoverContent>
+          </Popover>
+          <span className="q-rule" aria-hidden />
+          <label className="q-find">
+            <Search size={15} aria-hidden />
+            <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Find text" aria-label="Find text in passage" disabled={toolsDisabled} />
+            {search && <button type="button" onClick={() => setSearch("")} aria-label="Clear search"><X size={14} aria-hidden /></button>}
+          </label>
+          <Popover open={textOpen} onOpenChange={setTextOpen}>
+            <PopoverTrigger asChild>
+              <button type="button" className="q-btn q-aa" aria-label="Text size" title="Text size" disabled={toolsDisabled}>Aa</button>
+            </PopoverTrigger>
+            <PopoverContent align="end" className={cn(surface, "q-menu w-52")} aria-label="Text size options">
+              {fontScaleOptions.map((option) => (
+                <button key={option.key} type="button" aria-pressed={Math.abs(fontScale - option.value) < 0.001} onClick={() => { setFontScale(option.value); setTextOpen(false); }}>
+                  {option.label}<span aria-hidden style={{ fontSize: 15 * option.value }}>Aa</span>
+                </button>
+              ))}
+            </PopoverContent>
+          </Popover>
+          {extraTools}
+          {notes && (
+            <button type="button" className="q-btn" aria-pressed={notes.on} onClick={notes.onToggle} aria-label={notes.on ? "Close notes" : "Open notes"} title={notes.on ? "Close notes" : "Open notes"} disabled={toolsDisabled || notes.disabled}>
+              <FileText size={18} strokeWidth={1.8} aria-hidden />
+            </button>
+          )}
+          {onOpenHelp && (
+            <button type="button" className="q-btn" onClick={onOpenHelp} aria-label="Get help from Joshua" title="Get help from Joshua">
+              <CircleHelp size={18} strokeWidth={1.8} aria-hidden />
+            </button>
+          )}
+        </div>
+        {(answer || explanation) && (
+          <div className="q-tools q-review" role="group" aria-label="Review">
+            {answer && <button type="button" className="q-btn q-word" aria-pressed={answer.on} onClick={answer.onToggle} disabled={answer.disabled} title={answer.on ? "Hide correct answer" : "Show correct answer"}>Answer</button>}
+            {explanation && <button type="button" className="q-btn q-word" aria-pressed={explanation.on} onClick={explanation.onToggle} disabled={explanation.disabled} title={explanation.on ? "Hide explanations" : "Show explanations"}>Explanation</button>}
+          </div>
+        )}
+        {(clock || pause) && (
+          <div className="q-clock">
+            {clock && (
+              <span role="group" aria-label={clock.kind === "remaining" ? "Section time remaining" : "Time elapsed"} title={clock.kind === "remaining" ? "Section time remaining" : "Time elapsed"}>
+                <span role="timer" data-over={!!clock.over}>{clock.value}</span>
+              </span>
+            )}
+            {pause && (
+              <button type="button" className="q-btn" onClick={pause.onToggle} aria-label={pause.label} title={pause.label} disabled={pause.disabled}>
+                {pause.paused ? <Play size={17} strokeWidth={2} aria-hidden /> : <Pause size={17} strokeWidth={2} aria-hidden />}
+              </button>
+            )}
+          </div>
+        )}
+        {finish && <button type="button" className="q-btn q-word q-finish" onClick={finish.onClick} disabled={finish.disabled}>{finish.label}</button>}
+      </header>
+      {clock?.left != null && (
+        <div className="q-timebar" data-low={clock.over || clock.left <= 0.1} aria-hidden><span style={{ transform: `scaleX(${clock.left})` }} /></div>
+      )}
+      {!onOpenDirections && (
+        <Dialog open={directionsOpen} onOpenChange={setDirectionsOpen}>
+          <DialogContent className={cn(surface, "q-dialog max-w-2xl")}>
+            <DialogHeader>
+              <DialogTitle>{LR_DIRECTIONS.title}</DialogTitle>
+              <DialogDescription className="sr-only">{LR_DIRECTIONS.srDescription}</DialogDescription>
+            </DialogHeader>
+            {LR_DIRECTIONS.body}
+          </DialogContent>
+        </Dialog>
+      )}
+    </>
+  );
+}
