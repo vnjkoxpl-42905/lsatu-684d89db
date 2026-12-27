@@ -50,7 +50,7 @@
 :is([data-student693],[data-teacher693]) .student-destination-tab-locked{opacity:.8}
 [data-student693] .student-destination:has(nav[aria-label^="My Work"]) .student-destination-heading{background:linear-gradient(110deg,#373839,#101214);color:#fffaf0;border-radius:18px;padding:26px 32px}
 [data-student693] .student-destination:has(nav[aria-label^="My Work"]) .student-destination-heading :is(h1,p){color:#fffaf0}
-.s-mast,.s-mast nav,.s-actions,.s-mast button,.s-results button,.s-tools footer,.s-tools header,.s-panel header{display:flex;align-items:center}
+.s-mast,.s-mast nav,.s-actions,.s-mast button,.s-results button,.s-tools header,.s-panel header{display:flex;align-items:center}
 .s-mast {min-height:60px;padding:0 var(--margin693);gap:clamp(18px,2.45vw,36px);font-size:14px;color:var(--ink693)}
 .s-mast .s-logo{font:450 26px/1 var(--serif693);letter-spacing:-.055em;white-space:nowrap;margin-top:5px}
 .s-mast nav{gap:clamp(15px,2vw,29px);align-self:stretch}
@@ -70,7 +70,7 @@
 .s-panel{width:min(520px,94vw);margin:auto}
 .s-panel::backdrop{background:#0e101366}
 .s-panel section,.s-tools>section{padding:20px}
-.s-panel header,.s-tools header,.s-tools footer{justify-content:space-between;gap:8px}
+.s-panel header,.s-tools header{justify-content:space-between;gap:8px}
 .s-panel h2{font:470 30px/1.1 var(--serif693);overflow-wrap:anywhere}
 .s-panel button,.s-tools button{min-height:44px;padding:8px 10px;font-weight:520;border-radius:8px}
 .s-panel button:hover,.s-tools button:not(.s-pencil):hover,.s-results button:focus-visible{background:var(--paper693);color:var(--ink693)}
@@ -93,7 +93,20 @@
 .s-tools textarea{height:136px}
 .s-tools .s-save{background:var(--ink693);color:var(--panel693);padding-inline:18px;border-radius:30px}
 .s-save:disabled{opacity:.5}
-.s-tools footer{border-top:1px solid var(--line693);margin-top:12px;font-size:13px}
+.s-tools .s-quick-note{font:400 14px/1.45 var(--ui693);overflow-wrap:anywhere}
+.s-tools .s-quick-note header button{display:grid;place-items:center;width:44px;margin:-6px}
+.s-tools .s-note-destination{display:flex;align-items:center;gap:6px;color:var(--muted693)}
+.s-tools .s-note-destination button{min-height:34px;color:var(--ink693);padding:0;text-decoration:underline;text-underline-offset:3px}
+.s-tools .s-quick-note textarea{height:clamp(96px,18dvh,152px);resize:vertical;margin:8px 0 14px;line-height:1.5;color:var(--ink693)}
+.s-tools .s-quick-note textarea::placeholder{color:var(--muted693)}
+.s-tools .s-note-actions{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+.s-tools .s-note-actions span{font-size:13px;color:var(--muted693);flex:1 1 7em}
+.s-tools .s-note-actions button{white-space:nowrap}
+.s-tools .s-note-actions button.s-save:hover:not(:disabled){color:var(--panel693);background:var(--ink693);opacity:.88}
+.s-tools .s-note-confirm{margin:12px 0 4px;color:var(--muted693)}
+.s-tools .s-note-title{font-weight:600;margin-bottom:18px;white-space:pre-wrap}
+.s-tools .s-quick-note [role=alert]{margin-bottom:12px}
+.s-tools .s-quick-note :is(button,textarea):focus-visible{outline:2px solid var(--ink693);outline-offset:2px}
 .s-notes article{white-space:pre-wrap;overflow-wrap:anywhere;padding:12px 0;border-bottom:1px solid var(--line693)}
 .s-notes button{display:block;text-decoration:underline}
 @media(max-width:1150px){.s-actions .s-search{justify-content:center;min-width:42px;padding:0;border:none;border-radius:50%}.s-search span{display:none}.s-mast{padding:0 20px;gap:18px}.s-mast nav{gap:15px}.s-actions{gap:4px}}

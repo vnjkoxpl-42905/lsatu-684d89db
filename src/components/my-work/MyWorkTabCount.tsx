@@ -21,5 +21,6 @@ export function MyWorkTabCount({ path, readingCenterAssigned }: { path: string; 
     label = done ? 'completed' : 'to do';
   }
   if (count === null) return null;
-  return <span className="student-destination-tab-count"><span aria-hidden="true">{count}</span><span className="sr-only"> {count} {label}</span></span>;
+  if (path === '/my-work/notes' && count === 0) return <span className="sr-only">0 unread teaching notes</span>;
+  return <span title={path === '/my-work/notes' ? 'Unread teaching notes' : undefined} className="student-destination-tab-count"><span aria-hidden="true">{count}</span><span className="sr-only"> {count} {label}</span></span>;
 }

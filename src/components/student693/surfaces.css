@@ -97,7 +97,8 @@
  }
  &:has(.s-tools[data-dock=float])>main{padding-bottom:calc(80px + env(safe-area-inset-bottom))!important;scroll-padding-bottom:80px}
  @media(min-width:941px) and (pointer:fine){
-   &.classroom-root-home:has(.student-home-scene):has(.s-tools[data-dock=float]){
+   &.classroom-root-home:has(.student-home-scene):has(.s-tools[data-dock=float]),
+   &:has(.my-work-student-notes):has(.s-tools[data-dock=float]){
      height:100dvh!important;
      grid-template-rows:auto minmax(0,1fr)!important;
      >main{height:calc(100% - 76px)!important;padding-bottom:0!important;overflow-y:auto!important}

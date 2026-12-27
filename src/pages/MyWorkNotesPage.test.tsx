@@ -16,6 +16,31 @@ function renderPage(url = "/my-work/notes") {
   return render(<QueryClientProvider client={client}><MemoryRouter initialEntries={[url]}><MyWorkNotesPage /></MemoryRouter></QueryClientProvider>);
 }
 describe("My Work notebook", () => {
+  it("finds old and new quick notes by source and body, with safe links and no archived or foreign results", async () => {
+    mocks.listPages.mockResolvedValue([
+      note({title:"Author", properties:{origin:"my_work_note",source:"/practice/drills?section=rc&start=1"}, body:{type:"doc",content:[{type:"paragraph",content:[{type:"text",text:"Conditional clue"}]}]}}),
+      note({id:"two",title:"General"}),
+      note({id:"other",user_id:"someone",title:"Hidden",properties:{origin:"my_work_note",source:"/inbox"}}),
+      note({id:"archived",is_archived:true,title:"Old"}),
+      note({id:"three",title:"Unsafe link",properties:{origin:"my_work_note",source:"https://example.com"}}),
+    ]);
+    renderPage("/my-work/notes?view=mine");
+    await screen.findByText("General");
+    expect(screen.queryByText("Hidden")).toBeNull();
+    expect(screen.queryByText("Old")).toBeNull();
+    fireEvent.click(screen.getByRole("button",{name:"Quick notes"}));
+    expect(screen.queryByText("General")).toBeNull();
+    fireEvent.click(screen.getByText("Unsafe link"));
+    expect(screen.queryByRole("link")).toBeNull();
+    const search = screen.getByRole("searchbox");
+    fireEvent.change(search,{target:{value:"clue reading"}});
+    expect(screen.queryByText("Unsafe link")).toBeNull();
+    fireEvent.click(screen.getByText("Author"));
+    expect(screen.getByRole("link",{name:"Reading Comprehension"})).toHaveAttribute("href","/practice/drills?section=rc");
+    fireEvent.change(search,{target:{value:"imaginary"}});
+    fireEvent.click(screen.getByText("Clear filters"));
+    expect(screen.getByText("General")).toBeInTheDocument();
+  });
   it("only retires the confirmed draft when a save finishes after leaving", async () => {
     for (const keepNewer of [false,true]) {
       let complete!: () => void;

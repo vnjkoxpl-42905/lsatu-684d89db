@@ -4,13 +4,14 @@ import { ArrowUpRight, Menu, MessagesSquare, Moon, Search, Sun, UserRound, X } f
 import QuestionFinder, { type QuestionFinderHandle } from '@/components/questionfinder/QuestionFinder'
 import { READING_CENTER_PATH } from '@/lib/readingCenterAccess'
 import { useQuery } from '@tanstack/react-query'
+import { noteContext, noteSearchText, personalNotePath } from '@/components/my-work/personalNotes'
 import { listPages } from '@/lib/journalService'
 import { StudentTools } from './StudentTools'
 import { groupSearch } from './searchGroups'
 
 export type Entry = { id:string; label:string; active?:boolean; onClick:()=>void; onPrefetch?:()=>void; count?:number
   /** What tells two results with the same name apart, such as a due date. */
-  detail?:string }
+  detail?:string; searchText?:string }
 type Props = {
   teacher?:boolean
   items: Entry[]; index:Entry[]; actorId?:string; notesAllowed:boolean; name:string; reading:boolean; chat:boolean; drill:boolean
@@ -53,11 +54,12 @@ export function StudentHeader({teacher=false, items, index, actorId, notesAllowe
     enabled: panel === 'search' && !!actorId && notesAllowed,
     staleTime: 60_000,
   })
-  const personal: Entry[] = actorId && notesAllowed ? (searchNotes.data ?? [])
+  const personal: Entry[] = panel === 'search' && actorId && notesAllowed ? (searchNotes.data ?? [])
     .filter(page => page.user_id === actorId && page.type === 'doc' && !page.is_archived)
     .map(page => ({
       id:'personal:'+page.id, label:page.title || 'Untitled note',
-      onClick:()=>go('/my-work/notes?view=mine&note='+encodeURIComponent(page.id)),
+      detail:noteContext(page).detail, searchText:query.trim() ? noteSearchText(page) : undefined,
+      onClick:()=>go(personalNotePath(page.id)),
     })) : []
   const routes=[...items]
   if(reading) routes.splice(2,0,{id:'reading',label:'Reading Center',onClick:()=>go(READING_CENTER_PATH)})
