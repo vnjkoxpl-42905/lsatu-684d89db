@@ -36,6 +36,20 @@ const show=(ui:ReactElement)=>render(<StudentDesign.Provider value={true}>{ui}</
 const trigger=()=>screen.getByRole('button',{name:'Change featured work'})
 const open=()=>{ trigger().focus(); fireEvent.keyDown(trigger(),{key:'Enter'}); return screen.getByRole('menu') }
 
+describe('Student Home',()=>{
+  it('leaves quick actions to the toolbar instead of adding a second bar',()=>{
+    show(<ClassroomHomeView model={model} loading={false} onOpen={vi.fn()}/>)
+    expect(screen.getByRole('button',{name:'Change featured work'})).toBeInTheDocument()
+    expect(screen.queryByRole('navigation',{name:'Home dock'})).toBeNull()
+    expect(screen.queryByRole('button',{name:'Practice'})).toBeNull()
+  })
+  it('labels the two planet buttons LR and RC and still says what they start',()=>{
+    show(<ClassroomHomeView model={model} loading={false} onOpen={vi.fn()}/>)
+    expect(screen.getByRole('button',{name:'Start LR Smart Drill'})).toHaveTextContent(/^LR$/)
+    expect(screen.getByRole('button',{name:'Start RC Smart Drill'})).toHaveTextContent(/^RC$/)
+  })
+})
+
 describe('Change featured work',()=>{
   it('lists every choice with its details and marks the one on the card',()=>{
     const {container}=show(<ClassroomHomeView model={model} loading={false} onOpen={vi.fn()}/>)
@@ -55,6 +69,15 @@ describe('Change featured work',()=>{
     expect(onOpen).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole('button',{name:/assigned work$/}))
     expect(onOpen).toHaveBeenCalledWith('/activities/b')
+  })
+  it('leads a drill with its name: kind above it, no question count',()=>{
+    const drill={...row('g','Recall the main point','Guided drill · 6 questions · due today'),kind:'guided' as const,dueToday:true}
+    show(<ClassroomHomeView model={{...model,continueRow:drill,rows:[drill]}} loading={false} onOpen={vi.fn()}/>)
+    const card=screen.getByRole('region',{name:'Next assignment'})
+    expect(within(card).getByRole('heading',{name:'Recall the main point'})).toBeInTheDocument()
+    expect(card).toHaveTextContent('Guided drill')
+    expect(card).toHaveTextContent('Due today')
+    expect(card).not.toHaveTextContent(/6 questions/)
   })
   it('leaves the card alone on Escape',async()=>{
     show(<ClassroomHomeView model={model} loading={false} onOpen={vi.fn()}/>)

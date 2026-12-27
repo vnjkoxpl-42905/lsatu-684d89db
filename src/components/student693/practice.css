@@ -39,8 +39,6 @@
 .s-build .s-setup p{color:#fff0cf;margin:8px 0}
 .s-sky{position:relative;display:flex;justify-content:center;align-items:flex-start;min-height:340px;padding:28px 40px;text-align:center}
 .s-sky .s-orbit{inset:10% -3% 5%;mask-image:linear-gradient(transparent,black 19%,black 80%,transparent)}
-.s-sky strong{position:relative;font:600 12px var(--ui693);text-transform:uppercase;letter-spacing:.06em;pointer-events:none}
-.s-sky strong span{display:inline-block;margin-left:9px;font:480 23px var(--serif693);text-transform:none}
 .s-sky .s-smart{position:absolute;bottom:10%;padding:0 19px;color:white;background:#171a1ce8;box-shadow:0 0 0 6px #ffe4b32b;border:1px solid #ffffff64;border-radius:30px}
 .s-sky .s-smart{gap:12px;font-weight:600}
 @media(max-width:850px){.s-build{grid-template-columns:minmax(0,1fr);gap:0}.s-build .s-setup{padding:24px 22px 8px}.s-sky{min-height:260px;padding-top:15px}.s-sky .s-orbit{inset:0}.s-sky .s-smart{bottom:12px}}

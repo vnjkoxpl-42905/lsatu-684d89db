@@ -1,8 +1,8 @@
 import { useState, type ReactNode, type MouseEventHandler, type Ref } from 'react'
 import { ArrowRight, ChevronDown, ChevronRight, Clock3 } from 'lucide-react'
-import { useSmartScore } from '@/components/drill/SmartDrillProgress'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Meridian } from './Meridian'
+import { SmartScoreGauge } from './SmartScoreGauge'
 
 type Props = {
   area:'LR'|'RC'; count:number; changeCount:(n:number)=>void; levels:number[]; changeLevels:(levels:number[])=>void
@@ -19,7 +19,6 @@ export function CustomDrill({area,previewRef,filtersOpen,count,changeCount,level
   const max = lr ? 100 : 8
   const number = Number(draft)
   const valid = Number.isInteger(number) && number >= 1 && number <= max
-  const score = useSmartScore()
   const difficulty = levels.length ? [...levels].sort().join(', ') : lr ? 'Any' : 'Adaptive'
   function choose(n:number) {
     changeCount(n)
@@ -90,7 +89,7 @@ export function CustomDrill({area,previewRef,filtersOpen,count,changeCount,level
     </div>
     <div className="s-sky">
       <Meridian/>
-      <strong>Smart score <span>{score}/100</span></strong>
+      <SmartScoreGauge/>
       {onSmart&&<button type="button" className="s-smart" onClick={onSmart}>Smart Drill <ArrowRight size={16} aria-hidden="true"/></button>}
     </div>
   </section>

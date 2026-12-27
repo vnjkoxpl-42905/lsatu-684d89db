@@ -428,6 +428,13 @@
       "when": 1796670000000,
       "tag": "0060_self_chosen_rc_review",
       "breakpoints": true
+    },
+    {
+      "idx": 61,
+      "version": "7",
+      "when": 1798357804285,
+      "tag": "0061_message_reactions",
+      "breakpoints": true
     }
   ]
 }

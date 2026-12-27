@@ -14,6 +14,7 @@ import {
 } from '@/lib/inboxAttachments';
 import type { Message, MessageAttachment } from '@/hooks/useInbox';
 import type { MessageCluster } from './messageClusters';
+import { MessageReaction, type ShownReaction } from './MessageReaction';
 import { SwipeToReply } from './SwipeToReply';
 import { ReplyQuote } from './ReplyQuote';
 import type { ReplyQuoteData } from './replyUtils';
@@ -46,6 +47,9 @@ interface Props {
   resolveQuote?: (message: Message) => ReplyQuoteData | null;
   /** Scroll the thread to the quoted original. */
   onJumpToMessage?: (messageId: string) => void;
+  /** Everyone's reaction to a message. Absent when reactions are not available, and then none are offered. */
+  reactions?: (message: Message) => ShownReaction[];
+  onReact?: (message: Message, emoji: string | null) => void;
 }
 
 function ReplyButton({ onClick, label }: { onClick: () => void; label: string }) {
@@ -155,6 +159,8 @@ export function MessageBubble({
   onReply,
   resolveQuote,
   onJumpToMessage,
+  reactions,
+  onReact,
 }: Props) {
   const navigate = useNavigate();
   const reducedMotion = useReducedMotion();
@@ -262,6 +268,20 @@ export function MessageBubble({
               // Help-flow screenshot cards are system-generated, so they are not
               // something a person replies to.
               const canReply = !!onReply && !isHelpScreenshot && (hasBody || hasAttachments);
+              const files = visibleAttachments.map((attachment) => (
+                <AttachmentCard key={attachment.id} attachment={attachment} onPreview={onPreviewAttachment} />
+              ));
+              const reactable = (content: React.ReactNode, copyText?: string) => reactions && onReact && !isHelpScreenshot ? (
+                <MessageReaction
+                  side={alignRight ? 'right' : 'left'}
+                  reactions={reactions(message)}
+                  onReact={(emoji) => onReact(message, emoji)}
+                  onReply={canReply ? () => onReply?.(message) : undefined}
+                  copyText={copyText}
+                >
+                  {content}
+                </MessageReaction>
+              ) : content;
 
               return (
                 <motion.div
@@ -320,7 +340,7 @@ export function MessageBubble({
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
                       ) : null}
-                      <div
+                      {reactable(<div
                         onClick={() => setRevealedTimeId(timeRevealed ? null : message.id)}
                         className={cn(
                           'relative break-words whitespace-pre-wrap px-[18px] py-[13px] text-[15px] leading-[1.6] transition-shadow',
@@ -355,7 +375,7 @@ export function MessageBubble({
                             Open assignment
                           </button>
                         ) : null}
-                      </div>
+                      </div>, displayBodyText)}
                     </div>
                   ) : null}
 
@@ -393,13 +413,11 @@ export function MessageBubble({
                           label="Reply to this message"
                         />
                       ) : null}
-                      {visibleAttachments.map((attachment) => (
-                        <AttachmentCard
-                          key={attachment.id}
-                          attachment={attachment}
-                          onPreview={onPreviewAttachment}
-                        />
-                      ))}
+                      {hasBody ? files : (
+                        <div className={cn('flex max-w-full items-center gap-1.5', alignRight ? 'flex-row' : 'flex-row-reverse')}>
+                          {reactable(<div className="flex min-w-0 flex-col gap-3">{files}</div>)}
+                        </div>
+                      )}
                     </div>
                   ) : null}
                   </SwipeToReply>

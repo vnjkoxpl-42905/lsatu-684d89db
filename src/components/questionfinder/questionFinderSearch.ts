@@ -408,6 +408,31 @@ export function runFinderSearch({
   return { lr: lrHits, rc, address, exact, rcTotal: rcCandidates.length };
 }
 
+/**
+ * For a half-remembered sentence. Finds LR questions with at least half of the
+ * typed words and puts the ones with the rarest words first. It is only a last
+ * resort, after `runFinderSearch` finds nothing.
+ */
+export function closestLrHits(query: string, lr: FinderLrSource[], limit = 6): FinderLrHit[] {
+  const terms = [...new Set(normalizeFinderText(query).toLocaleLowerCase().split(/[^\p{L}\p{N}]+/u).filter((term) => term.length >= 4))]
+    .map((term) => term.length > 5 ? term.replace(/(?:ing|ed|es|s)$/, "") : term);
+  if (terms.length < 2) return [];
+  const matches = lr
+    .map((question) => {
+      const text = `${question.stimulus ?? ""} ${question.questionStem}`;
+      const folded = text.toLocaleLowerCase();
+      return { question, text, found: terms.filter((term) => folded.includes(term)) };
+    })
+    .filter(({ found }) => found.length >= Math.ceil(terms.length / 2));
+  const seen = (term: string) => matches.filter(({ found }) => found.includes(term)).length;
+  const weight = new Map(terms.map((term) => [term, 1 / Math.max(1, seen(term))]));
+  const score = (found: string[]) => found.length + found.reduce((sum, term) => sum + weight.get(term)!, 0);
+  return matches
+    .sort((a, b) => score(b.found) - score(a.found))
+    .slice(0, limit)
+    .map(({ question, text, found }) => toLrHit(question, buildFinderSnippet(text, [...found].sort((a, b) => weight.get(b)! - weight.get(a)!)[0])));
+}
+
 /* -------------------------------------------------------------- landings */
 
 /**

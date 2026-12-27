@@ -1,30 +1,42 @@
-import { useRef, useState, type CSSProperties } from 'react'
-import { PencilLine, X, Bookmark, CalendarDays, GripHorizontal, MessagesSquare, Minus, PanelRightOpen } from 'lucide-react'
+import './tools.css'
+import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { ArrowUpRight, CalendarDays, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, GripHorizontal, MessagesSquare, NotebookPen, X } from 'lucide-react'
 import { useLocation } from 'react-router-dom'
-import { useQueryClient } from '@tanstack/react-query'
-import { personalNotePath, personalNotesPath, quickNoteSource } from '@/components/my-work/personalNotes'
-import { createPage, type JournalPage } from '@/lib/journalService'
-import { textToNoteBody } from '@/components/my-work/studentNoteText'
+import { ErrorBoundary } from '@/components/common/ErrorBoundary'
+import { personalNotesPath } from '@/components/my-work/personalNotes'
+import { NotesPanel } from './NotesPanel'
+import { openToolEvent, type StudentTool } from './openTool'
+import { ToolbarPlacement } from './ToolbarPlacement'
+import { useDefaultSpot, type ToolbarPosition } from './toolbarPosition'
+import { useQuickNote } from './useQuickNote'
 
-type Draft={text:string;path:string}
-export function StudentTools({actorId,go,chat,schedule}:{actorId:string;schedule:boolean;go:(path:string)=>void;chat:boolean}){
-  const key='lsatu.quicknote.'+actorId
-  const loc=useLocation()
-  type Dock = 'float' | 'left' | 'right'
-  type Position = { dock: Dock; x: number; y: number }
+const TeacherConversation = lazy(() => import('@/components/inbox/TeacherConversation').then(m => ({ default: m.TeacherConversation })))
+const SchedulePanel = lazy(() => import('./SchedulePanel').then(m => ({ default: m.SchedulePanel })))
+
+const pages: Record<StudentTool, { title: string; link: string; path: string }> = {
+  notes: { title: 'Notes', link: 'All notes', path: personalNotesPath },
+  messages: { title: 'Messages', link: 'Full inbox', path: '/inbox' },
+  schedule: { title: 'Schedule', link: 'Full schedule', path: '/schedule' },
+}
+
+/** Quick actions that stay with the student on every page. Each one opens here and links to its own page. */
+export function StudentTools({actorId,go,chat,schedule,unread=0}:{actorId:string;schedule:boolean;go:(path:string)=>void;chat:boolean;unread?:number}){
+  const onInbox=useLocation().pathname.startsWith('/inbox')
   const positionKey = 'lsatu.toolbar.position.' + actorId
-  const [position,setPosition] = useState<Position>(()=>{
+  const usual = useDefaultSpot()
+  const [placed,setPosition] = useState<ToolbarPosition|null>(()=>{
     try {
       const p = JSON.parse(localStorage.getItem(positionKey) ?? 'null')
       if (p && ['float','left','right'].includes(p.dock) && Number.isFinite(p.x) && Number.isFinite(p.y)) return p
     } catch { /* Use the default position. */ }
-    return {dock:'float',x:.5,y:1}
+    return null
   })
+  const position = placed ?? usual
   const [placing,setPlacing] = useState(false)
   const grip = useRef<HTMLButtonElement>(null)
   const drag = useRef<{x:number;y:number;dx:number;dy:number}|null>(null)
   const moved = useRef(false)
-  function place(next:Position,save=true){
+  function place(next:ToolbarPosition,save=true){
     setPosition(next)
     if(save){
       try { localStorage.setItem(positionKey,JSON.stringify(next)) } catch { /* Keep it here for this visit. */ }
@@ -40,60 +52,66 @@ export function StudentTools({actorId,go,chat,schedule}:{actorId:string;schedule
     const snap=x<36||x>window.innerWidth-36
     move(snap?x:Math.max(46,Math.min(window.innerWidth-46,x+d.dx)),y+d.dy,save)
   }
-  const client=useQueryClient()
-  const trigger=useRef<HTMLButtonElement>(null)
-  const saving=useRef(false)
+
+  const note=useQuickNote(actorId)
   const [collapsed,setCollapsed] = useState(false)
-  const [open,setOpen]=useState(false)
-  const [saved,setSaved]=useState<JournalPage | null>(null)
-  const [draft,setDraft]=useState<Draft>(()=>{
-    try{
-      const stored=JSON.parse(sessionStorage.getItem(key)||'null')
-      if(typeof stored?.text==='string'&&typeof stored.path==='string')return stored
-    }catch{/* A fresh draft is still available. */}
-    return {text:'',path:''}
+  const [tool,setTool] = useState<StudentTool|null>(null)
+  // The inbox page already shows this conversation. Two copies would share one typing channel.
+  const shown = tool==='messages'&&onInbox ? null : tool
+  const root = useRef<HTMLDivElement>(null)
+  const panel = useRef<HTMLElement>(null)
+  const opener = useRef<HTMLElement|null>(null)
+
+  function open(next:StudentTool){
+    opener.current = document.activeElement as HTMLElement|null
+    setPlacing(false)
+    setCollapsed(false)
+    note.forgetSaved()
+    setTool(next)
+  }
+  function close(){
+    const button = root.current?.querySelector<HTMLElement>('[data-tool-button="'+tool+'"]')
+    const from = opener.current
+    setTool(null)
+    ;(from?.isConnected && from!==document.body && !panel.current?.contains(from) ? from : button)?.focus()
+  }
+  function leave(path:string){ setTool(null); go(path) }
+
+  useEffect(()=>{ if(onInbox) setTool(now=>now==='messages'?null:now) },[onInbox])
+  // Notes put the cursor in the box. The others start at the top of the panel, so nothing pops a phone keyboard.
+  useEffect(()=>{ if(shown&&shown!=='notes') panel.current?.focus() },[shown])
+  useEffect(()=>{
+    const answer=(e:Event)=>{
+      const wanted=(e as CustomEvent<StudentTool>).detail
+      if((wanted==='messages'&&(!chat||onInbox))||(wanted==='schedule'&&!schedule)||!root.current||getComputedStyle(root.current).display==='none')return
+      e.preventDefault()
+      open(wanted)
+    }
+    window.addEventListener(openToolEvent,answer)
+    return ()=>window.removeEventListener(openToolEvent,answer)
   })
-  const source = quickNoteSource(draft.text.trim() ? draft.path : loc.pathname + loc.search)
-  const [error,setError]=useState('')
-  const [pending,setPending]=useState(false)
-  function update(text:string){
-    const next={text,path:text.trim() ? source?.href ?? '' : ''}
-    setDraft(next)
-    setSaved(null)
-    try{sessionStorage.setItem(key,JSON.stringify(next));setError('')}
-    catch{setError('Copy your draft before leaving this page.')}
-  }
-  function close(){setOpen(false);setSaved(null);trigger.current?.focus()}
-  async function save(){
-    if(!draft.text.trim()||saving.current)return
-    saving.current=true
-    setPending(true)
-    try{
-      const page=await createPage({expectedOwnerId:actorId,title:Array.from(draft.text.trim().split('\n')[0]).slice(0,64).join(''),
-        body:textToNoteBody(draft.text),properties:{origin:'my_work_note',quickNote:true,source:source?.href ?? ''}})
-      if (page.user_id !== actorId) throw new Error('Account changed')
-      // An older request can finish after the student has reopened the editor.
-      try {
-        if (sessionStorage.getItem(key) === JSON.stringify(draft)) sessionStorage.removeItem(key)
-      } catch { /* The saved copy is confirmed. Leave recovery data intact. */ }
-      setDraft({text:'',path:''})
-      setError('')
-      setSaved(page)
-      const queryKey = ['my-work','student-notes',actorId]
-      // Do not seed a never-loaded notebook with only one page.
-      client.setQueryData<JournalPage[]>(queryKey, old => old && [page, ...old.filter(item=>item.id!==page.id)])
-      void client.invalidateQueries({queryKey})
-    }catch{setError('Could not confirm the save. Check your notes before trying again.')}
-    finally{saving.current=false;setPending(false)}
-  }
-  return <div className="s-tools" data-draft={!!draft.text} data-collapsed={collapsed} role="group" aria-label="Quick actions"
-    data-dock={position.dock} data-upper={position.y<.5}
+
+  const button=(id:StudentTool,label:string,icon:ReactNode,mark?:boolean)=><button type="button" data-tool-button={id} data-mark={mark||undefined}
+    aria-label={label} aria-expanded={shown===id} aria-haspopup="dialog" onClick={()=>shown===id?close():open(id)}>
+    {icon}<span className="s-tip" aria-hidden="true">{pages[id].title}</span></button>
+
+  // Minimized, the toolbar is a tab on the edge it was tucked into. The arrows point the way it will move.
+  const [Tuck,Open] = position.dock==='right' ? [ChevronRight,ChevronLeft] : position.dock==='left' ? [ChevronLeft,ChevronRight] : [ChevronDown,ChevronUp]
+  const waiting = chat&&!onInbox ? unread : 0
+
+  return <div ref={root} className="s-tools" data-collapsed={collapsed} role="group" aria-label="Quick actions"
+    data-dock={position.dock} data-upper={position.y<.5} data-low={position.dock==='float'&&position.y>=.85}
     style={{"--dock-x":position.x*100+"vw","--dock-y":position.y*100+"dvh"} as CSSProperties}
     onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget))setPlacing(false)}}
-    onKeyDown={e=>{if(placing&&e.key==='Escape'){setPlacing(false);grip.current?.focus()}}}>
-    <button ref={grip} type="button" className="s-grip" aria-label="Move toolbar" title="Drag or choose a position"
+    onKeyDown={e=>{
+      // Escape inside a dialog opened from here closes that dialog, not the panel under it.
+      if(e.key!=='Escape'||e.defaultPrevented||(e.target as Element).closest('dialog'))return
+      if(placing){setPlacing(false);grip.current?.focus()}
+      else if(shown)close()
+    }}>
+    <button ref={grip} type="button" className="s-grip" aria-label="Move toolbar"
       aria-expanded={placing}
-      onClick={e=>{if(!e.detail||!moved.current){setOpen(false);setPlacing(!placing)}}}
+      onClick={e=>{if(!e.detail||!moved.current){setTool(null);setPlacing(!placing)}}}
       onPointerDown={e=>{
         if(!e.isPrimary||e.button!==0)return
         moved.current=false
@@ -105,7 +123,6 @@ export function StudentTools({actorId,go,chat,schedule}:{actorId:string;schedule
         const d=drag.current
         if(!d||!e.isPrimary||(!moved.current&&Math.hypot(e.clientX-d.x,e.clientY-d.y)<5))return
         moved.current=true
-        setOpen(false)
         setPlacing(false)
         moveGrip(e.clientX,e.clientY,false)
       }}
@@ -121,50 +138,32 @@ export function StudentTools({actorId,go,chat,schedule}:{actorId:string;schedule
           place({dock:position.dock==='float'||position.dock===side?side:'float',x:.5,y:y/window.innerHeight})
         }else move(x,y+(e.key==='ArrowUp'?-24:24),true)
       }}
-    ><GripHorizontal size={17}/></button>
-    {placing&&<div className="s-placement" role="group" aria-label="Toolbar position">
-      {(['left','float','right'] as const).map(dock=><button type="button" key={dock} aria-pressed={position.dock===dock}
-        onClick={()=>{place({dock,x:.5,y:dock==='float'?1:.6});setPlacing(false);grip.current?.focus()}}>
-        {dock==='float'?'Float':dock==='left'?'Dock left':'Dock right'}
-      </button>)}
-    </div>}
-    <button ref={trigger} type="button" className="s-pencil" aria-label="Quick note"
-      title="Quick note" aria-expanded={open}
-      onClick={()=>{setPlacing(false);if(open)close();else setOpen(true)}}><PencilLine size={18}/></button>
-    {chat&&<button className="s-desktop-action" aria-label="Open messages" title="Messages" onClick={()=>{close();go('/inbox')}}><MessagesSquare size={18}/></button>}
-    {schedule&&<button className="s-desktop-action" aria-label="Open schedule" title="Schedule" onClick={()=>{close();go('/schedule')}}><CalendarDays size={18}/></button>}
-    <button className="s-desktop-action" aria-label="Saved notes" title="Personal notes" onClick={()=>{close();go(personalNotesPath)}}><Bookmark size={18}/></button>
-    <button className="s-minimize" aria-expanded={!collapsed} title={collapsed?'Show quick actions':'Minimize quick actions'}
-      aria-label={collapsed?'Show quick actions':'Minimize quick actions'} onClick={()=>{setPlacing(false);setOpen(false);setCollapsed(!collapsed)}}>
-      {collapsed?<PanelRightOpen size={18}/>:<Minus size={18}/>}
+    ><GripHorizontal size={17}/>{!placing&&<span className="s-tip" aria-hidden="true">Move</span>}</button>
+    {placing&&<ToolbarPlacement position={position} onPlace={next=>{place(next);setPlacing(false);grip.current?.focus()}}/>}
+    {button('notes',note.text?'Notes, unsaved note':'Notes',<NotebookPen size={18}/>,!!note.text)}
+    {chat&&!onInbox&&button('messages',unread?'Messages, '+unread+' unread':'Messages',<MessagesSquare size={18}/>,unread>0)}
+    {schedule&&button('schedule','Schedule',<CalendarDays size={18}/>)}
+    <button type="button" className="s-minimize" aria-expanded={!collapsed}
+      aria-label={collapsed?'Show tools'+(waiting?', '+waiting+' unread':note.text?', unsaved note':''):'Minimize tools'} onClick={()=>{setPlacing(false);setTool(null);setCollapsed(!collapsed)}}>
+      {collapsed?<>
+        {waiting>0?<span className="s-tab-count">{waiting>9?'9+':waiting}</span>:note.text&&<span className="s-tab-mark"/>}
+        <span className="s-tab-word">Tools</span><Open size={17} strokeWidth={2.25} aria-hidden="true"/>
+      </>:<><Tuck size={18} aria-hidden="true"/><span className="s-tip" aria-hidden="true">Minimize</span></>}
     </button>
 
-    {open&&<section className="s-quick-note" aria-label="Quick note" onKeyDown={e=>{
-      if(e.key==='Escape')close()
-      if(e.key==='Enter' && (e.ctrlKey||e.metaKey) && !e.nativeEvent.isComposing){
-        e.preventDefault()
-        void save()
-      }
-    }}>
-      <header>Quick note<button type="button" aria-label="Close quick note" onClick={close}><X size={18}/></button></header>
-      {saved ? <>
-        <p role="status" className="s-note-confirm">Saved to Personal notes</p>
-        <p className="s-note-title">{saved.title}</p>
-        <div className="s-note-actions">
-          <button type="button" onClick={()=>setSaved(null)}>New note</button>
-          <button type="button" autoFocus className="s-save" onClick={()=>{close();go(personalNotePath(saved.id))}}>Open note</button>
-        </div>
-      </> : <>
-        <div className="s-note-destination" id="quick-note-destination">My Work <span aria-hidden="true">›</span> <button type="button" onClick={()=>{close();go(personalNotesPath)}}>Personal notes</button></div>
-        <textarea aria-label="Quick note" aria-describedby="quick-note-destination" autoFocus readOnly={pending}
-          placeholder="What do you want to remember or ask at your next lesson?"
-          value={draft.text} onChange={e=>update(e.target.value)}/>
-        {error&&<p role="alert">{error}</p>}
-        <div className="s-note-actions">
-          <span>{source ? 'From ' + source.label : ''}</span>
-          <button type="button" className="s-save" aria-keyshortcuts="Control+Enter Meta+Enter" title="Save note (Ctrl or ⌘ + Enter)" onClick={save} disabled={!draft.text.trim()||pending}>{pending?'Saving…':'Save note'}</button>
-        </div>
-      </>}
+    {shown&&<section ref={panel} className="s-tool-panel" data-tool={shown} role="dialog" aria-labelledby="s-tool-title" tabIndex={-1}>
+      <header>
+        <h2 id="s-tool-title">{pages[shown].title}</h2>
+        <button type="button" className="s-tool-page" onClick={()=>leave(pages[shown].path)}>{pages[shown].link}<ArrowUpRight size={15} aria-hidden="true"/></button>
+        <button type="button" className="s-tool-close" aria-label={'Close '+pages[shown].title.toLowerCase()} onClick={close}><X size={18}/></button>
+      </header>
+      <ErrorBoundary key={shown} fallback={<p className="s-tool-status" role="alert">This did not open. Use the {pages[shown].link.toLowerCase()} link above.</p>}>
+        <Suspense fallback={<p className="s-tool-status" role="status">Loading…</p>}>
+          {shown==='notes'?<NotesPanel actorId={actorId} note={note} go={leave}/>
+            :shown==='messages'?<div className="s-tool-chat"><TeacherConversation actorId={actorId}/></div>
+            :<SchedulePanel go={leave}/>}
+        </Suspense>
+      </ErrorBoundary>
     </section>}
   </div>
 }
