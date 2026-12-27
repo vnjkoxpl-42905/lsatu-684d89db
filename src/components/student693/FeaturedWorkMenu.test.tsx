@@ -43,6 +43,13 @@ describe('Student Home',()=>{
     expect(screen.queryByRole('navigation',{name:'Home dock'})).toBeNull()
     expect(screen.queryByRole('button',{name:'Practice'})).toBeNull()
   })
+  it('names a drill in Up next without counting its questions',()=>{
+    const drill={...row('drill','First Sentence Conclusions','Guided drill · 6 questions · 30 min · assigned May 22'),kind:'guided' as const}
+    const set={...row('set','PT150.S2 (LR)','Homework · 25 questions · assigned Nov 27'),kind:'homework' as const}
+    show(<ClassroomHomeView model={{...model,rows:[first,drill,set]}} loading={false} onOpen={vi.fn()}/>)
+    expect(screen.getByRole('button',{name:/First Sentence Conclusions/})).toHaveTextContent('Guided drillFirst Sentence Conclusions30 min · assigned May 22')
+    expect(screen.getByRole('button',{name:/PT150\.S2/})).toHaveTextContent('25 questions')
+  })
   it('labels the two planet buttons LR and RC and still says what they start',()=>{
     show(<ClassroomHomeView model={model} loading={false} onOpen={vi.fn()}/>)
     expect(screen.getByRole('button',{name:'Start LR Smart Drill'})).toHaveTextContent(/^LR$/)

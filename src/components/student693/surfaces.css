@@ -69,11 +69,18 @@
  --beside693:clamp(0px,72px - clamp(16px,3.1vw,47px) - max(0px,(100vw - 1430px)/2),56px);
  &:has(.s-tools[data-dock=left])>main{margin-left:var(--beside693)!important}
  &:has(.s-tools[data-dock=right])>main{margin-right:var(--beside693)!important}
+ /* Messages is a centred column, so it moves over only when its own margin is too thin for the toolbar. */
+ @media(min-width:941px) and (pointer:fine){
+   &:has(.classroom-messages-stage):has(.s-tools:is([data-dock=left],[data-dock=right]))>main{--aside:max(72px,(100% - 1200px)/2);width:min(94%,100% - 88px)!important}
+   &:has(.classroom-messages-stage):has(.s-tools[data-dock=left])>main{margin-left:var(--aside)!important}
+   &:has(.classroom-messages-stage):has(.s-tools[data-dock=right])>main{margin-right:var(--aside)!important}
+ }
  @media(max-width:940px),(pointer:coarse){
    /* The note editor keeps its Save row above the toolbar instead. */
    &:has(.my-work-student-notes):has(.s-tools[data-dock=float])>main{margin-bottom:calc(76px + env(safe-area-inset-bottom))!important;padding-bottom:0!important}
    &:has(.classroom-messages-stage) .s-tools{display:none}
-   &:has(.classroom-messages-stage)>main{margin-bottom:0!important;padding-bottom:0!important;margin-inline:0!important}
+   &:has(.classroom-messages-stage)>main{margin-bottom:0!important;padding-bottom:0!important}
+   &:has(.classroom-messages-stage):has(.s-tools[data-dock])>main{margin-inline:auto!important}
  }
  /* What scrolls past the toolbar fades out beside it. This sits over the page and under the header, which holds the toolbar. */
  &:has(.s-tools[data-low=true]):not(:has(.my-work-student-notes,.classroom-messages-stage))::after{
