@@ -330,7 +330,7 @@ describe('Student navigation in the app',()=>{
     expect(teacher.closest('[data-teacher693]')).toBeTruthy()
     expect(teacher.closest('[data-student693]')).toBeNull()
     expect(screen.queryByRole('navigation',{name:'Student navigation'})).toBeNull()
-    expect(screen.queryByRole('button',{name:'Quick note and shortcuts'})).toBeNull()
+    expect(screen.queryByRole('button',{name:'Quick note'})).toBeNull()
     for (const [name,path] of [['Teacher Workspace','/teacher/today'],['Whiteboard','/teacher/whiteboard'],['Students','/student-analytics']]) {
       fireEvent.click(within(teacher).getByRole('button',{name}))
       await waitFor(()=>expect(screen.getByTestId('where')).toHaveTextContent(path))
@@ -351,7 +351,7 @@ describe('Student navigation in the app',()=>{
     permissions.has_chat_access=false
     await mountStudentApp()
     expect(screen.queryByRole('navigation',{name:'Teacher dock'})).toBeNull()
-    for(const name of ['Messages','Quick note and shortcuts','Reading Center','Analytics']) {
+    for(const name of ['Messages','Quick note','Reading Center','Analytics']) {
       expect(screen.queryByRole('button',{name})).toBeNull()
     }
   })
@@ -359,13 +359,13 @@ describe('Student navigation in the app',()=>{
     readingCenter.allowed=true
     await mountStudentApp()
     expect(screen.getByRole('button',{name:'Reading Center'})).toBeInTheDocument()
-    expect(screen.queryByRole('button',{name:'Quick note and shortcuts'})).toBeNull()
+    expect(screen.queryByRole('button',{name:'Quick note'})).toBeNull()
   })
   it('preserves entitled tools and the Schedule link',async()=>{
     permissions.has_analytics_access=true
     permissions.has_classroom_access=true
     await mountStudentApp()
-    for(const name of ['Quick note and shortcuts','Analytics','Search LSAT U','Messages']){
+    for(const name of ['Quick note','Analytics','Search LSAT U','Messages']){
       expect(screen.getByRole('button',{name})).toBeInTheDocument()
     }
     fireEvent.click(within(screen.getByRole('navigation',{name:'Student navigation'})).getByRole('button',{name:'Schedule'}))

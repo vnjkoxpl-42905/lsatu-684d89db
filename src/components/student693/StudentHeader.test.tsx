@@ -10,14 +10,17 @@ vi.mock('@/components/questionfinder/QuestionFinder',()=>({
   default:forwardRef((_:object,ref)=>{useImperativeHandle(ref,()=>({open:finder}));return null}),
 }))
 vi.mock('./StudentTools',()=>({StudentTools:()=>null}))
-vi.mock('@/lib/journalService',()=>({listPages:async()=>[]}))
+vi.mock('@/lib/journalService',()=>({listPages:async()=>['student','other'].map(user_id=>({
+  id:user_id,user_id,title:'Memo '+user_id,type:'doc',properties:{origin:'my_work_note',source:'/schedule'},
+  body:{type:'doc',content:[{type:'paragraph',content:[{type:'text',text:'Conditional clue'}]}]}
+}))}))
 
 const go=vi.fn(), first=vi.fn(), second=vi.fn()
 const entry=(id:string,label:string,onClick=vi.fn(),detail?:string):Entry=>({id,label,onClick,detail})
-function show(drill=true){
+function show(drill=true,notesAllowed=false){
   render(<QueryClientProvider client={new QueryClient()}><MemoryRouter>
     <StudentHeader items={[entry('schedule','Schedule')]} index={[entry('work:a','Flaw types review',first,'Assigned Dec 10'),entry('work:b','Flaw types review',second,'Due Jan 4')]}
-      actorId="student" notesAllowed={false} name="Student" reading chat={false} unread={0} bell={null} drill={drill} dark={false} go={go} onTheme={vi.fn()} onSignOut={vi.fn()} />
+      actorId="student" notesAllowed={notesAllowed} name="Student" reading chat={false} unread={0} bell={null} drill={drill} dark={false} go={go} onTheme={vi.fn()} onSignOut={vi.fn()} />
   </MemoryRouter></QueryClientProvider>)
   fireEvent.click(screen.getByRole('button',{name:'Search LSAT U'}))
   return screen.getByRole('searchbox')
@@ -27,6 +30,14 @@ describe('header search',()=>{
   beforeEach(()=>{vi.clearAllMocks()
     HTMLDialogElement.prototype.showModal=function(){this.open=true}
     HTMLDialogElement.prototype.close=function(){this.open=false;this.dispatchEvent(new Event('close'))}
+  })
+  it('finds personal notes by body and source only for the current student',async()=>{
+    const field=show(true,true)
+    fireEvent.change(field,{target:{value:'schedule clue'}})
+    const hit=await screen.findByRole('button',{name:/Memo student/})
+    expect(screen.queryByText('Memo other')).toBeNull()
+    fireEvent.click(hit)
+    expect(go).toHaveBeenCalledWith('/my-work/notes?view=mine&note=student')
   })
   it('groups matches by kind and tells two assignments with one name apart',()=>{
     fireEvent.change(show(),{target:{value:'flaw'}})

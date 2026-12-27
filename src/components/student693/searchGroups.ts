@@ -17,13 +17,13 @@ function kindOf(entry:Entry){
 /**
  * One list per kind of thing, so a page never sits unlabelled between two
  * assignments. Before anyone types, the long kinds show only their first few;
- * a typed search shows every match. Every word must match the name or detail.
+ * a typed search shows every match. Every word must match the name, detail or searchable note text.
  */
 export function groupSearch(entries:Entry[], query:string):SearchGroup[]{
   const words=query.trim().toLowerCase().split(/\s+/).filter(Boolean)
   const seen=new Set<string>()
   const matches=entries.filter(entry=>{
-    const text=(entry.label+' '+(entry.detail??'')).toLowerCase()
+    const text=entry.searchText ?? (entry.label+' '+(entry.detail??'')).toLowerCase()
     if(seen.has(entry.id)||!words.every(word=>text.includes(word)))return false
     seen.add(entry.id)
     return true
