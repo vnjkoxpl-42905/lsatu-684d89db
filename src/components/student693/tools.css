@@ -1,5 +1,5 @@
 /* The floating toolbar and the panels it opens. Layout rules that make room for it are in surfaces.css. */
-[data-student693].classroom-root .s-tools{
+:is([data-student693],[data-teacher693]).classroom-root .s-tools{
   /* It is placed by its centre, so it can change shape without moving. --off-x and --off-y carry it while it is dragged or springing home. */
   --thick:58px;--half:122px;
   /* The page without its scrollbar. useMagnet keeps it current, because 100vw counts the scrollbar in. */
@@ -104,13 +104,13 @@
   .s-tool-close{width:44px}
   :is(.s-tool-page,.s-tool-close):hover{color:var(--ink693);background:var(--paper693)}
   .s-tool-status{margin:0;padding:22px 18px;color:var(--muted693)}
-  :is(.s-placement,.s-notes-panel,.s-schedule-panel) :is(button,a,textarea):focus-visible,.s-tool-panel>header button:focus-visible{outline:2px solid var(--ink693);outline-offset:1px}
+  :is(.s-placement,.s-notes-panel,.s-schedule-panel,.s-teacher-panel) :is(button,a,input,textarea):focus-visible,.s-tool-panel>header button:focus-visible{outline:2px solid var(--ink693);outline-offset:1px}
 
-  .s-notes-panel,.s-schedule-panel{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:16px 18px 10px}
-  :is(.s-notes-panel,.s-schedule-panel) h3{margin:18px 0 2px;padding-top:14px;border-top:1px solid var(--line693);font:560 13px/1.4 var(--ui693);color:var(--muted693)}
-  :is(.s-notes-panel,.s-schedule-panel) p{margin:0;padding:8px 0;color:var(--muted693)}
-  :is(.s-notes-panel,.s-schedule-panel) ul{margin:0;padding:0;list-style:none}
-  :is(.s-notes-panel,.s-schedule-panel) li+li{border-top:1px solid var(--line693)}
+  .s-notes-panel,.s-schedule-panel,.s-teacher-panel{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:16px 18px 10px}
+  :is(.s-notes-panel,.s-schedule-panel,.s-teacher-panel) h3{margin:18px 0 2px;padding-top:14px;border-top:1px solid var(--line693);font:560 13px/1.4 var(--ui693);color:var(--muted693)}
+  :is(.s-notes-panel,.s-schedule-panel,.s-teacher-panel) p{margin:0;padding:8px 0;color:var(--muted693)}
+  :is(.s-notes-panel,.s-schedule-panel,.s-teacher-panel) ul{margin:0;padding:0;list-style:none}
+  :is(.s-notes-panel,.s-schedule-panel,.s-teacher-panel) li+li{border-top:1px solid var(--line693)}
   .s-save{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:0 18px;border-radius:30px;font:570 14px var(--ui693);white-space:nowrap;color:var(--panel693);background:var(--ink693)}
   .s-save:hover:not(:disabled){opacity:.88}
   .s-text{min-height:44px;padding:0;font:550 14px var(--ui693);color:var(--ink693);text-decoration:underline;text-underline-offset:3px}
@@ -144,7 +144,16 @@
   .s-schedule-panel li strong{font-weight:520}
   .s-schedule-panel li>button:hover strong{text-decoration:underline;text-underline-offset:3px}
 
-  >.s-tool-panel[data-tool=messages]{height:min(560px,var(--room))}
+  .s-teacher-panel input{width:100%;min-height:44px;margin-bottom:6px;padding:0 14px;border:1px solid var(--line693);border-radius:12px;background:var(--paper693);color:var(--ink693);font:400 16px/1.4 var(--ui693)}
+  .s-teacher-panel input::placeholder{color:var(--muted693);opacity:1}
+  .s-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:2px 12px;width:100%;min-height:46px;padding:12px 0;text-align:left;color:inherit}
+  .s-row strong{font-weight:540}
+  .s-row small{font-size:13px;color:var(--muted693)}
+  .s-row span{grid-column:1/-1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted693)}
+  :is(a,button).s-row:hover strong{text-decoration:underline;text-underline-offset:3px}
+  .s-teacher-panel a.s-text{display:inline-flex;align-items:center;gap:5px}
+
+  >.s-tool-panel[data-tool=messages]:has(.s-tool-chat){height:min(560px,var(--room))}
   .s-tool-chat{flex:1;min-height:0;overflow:hidden}
   .s-tool-chat .msgs-scope{
     --msg-page:var(--panel693);--msg-panel:var(--panel693);--msg-line:var(--line693);--msg-ink:var(--ink693);--msg-meta:var(--muted693);
@@ -155,13 +164,13 @@
   .home-chat-status{flex:1;margin:0;padding:22px 18px;color:var(--muted693)}
   .home-chat-status button{min-height:44px;text-decoration:underline;color:var(--ink693)}
 }
-.dark [data-student693].classroom-root .s-tools .s-tool-chat .msgs-scope{--msg-bubble-ink:#e8e9e8;--msg-bubble-ink-text:#171a1c;--msg-bubble-paper:#ffffff14;--msg-accent-soft:#ffffff1f}
-.dark [data-student693].classroom-root .s-tools>:is(.s-tool-panel,.s-placement){box-shadow:0 20px 50px -8px #000b}
+.dark :is([data-student693],[data-teacher693]).classroom-root .s-tools .s-tool-chat .msgs-scope{--msg-bubble-ink:#e8e9e8;--msg-bubble-ink-text:#171a1c;--msg-bubble-paper:#ffffff14;--msg-accent-soft:#ffffff1f}
+.dark :is([data-student693],[data-teacher693]).classroom-root .s-tools>:is(.s-tool-panel,.s-placement){box-shadow:0 20px 50px -8px #000b}
 @keyframes s-tool-in{from{opacity:0;translate:0 6px}}
 @media(prefers-reduced-motion:reduce){
-  [data-student693].classroom-root .s-tools{
+  :is([data-student693],[data-teacher693]).classroom-root .s-tools{
     >.s-tool-panel,>.s-placement{animation:none!important}
     &,&:before,:is(button,img,svg,i,section,div){transition:none!important}
   }
 }
-@media(max-height:280px){[data-student693].classroom-root .s-tools:not([data-dock=bottom])>button{height:34px}}
+@media(max-height:280px){:is([data-student693],[data-teacher693]).classroom-root .s-tools:not([data-dock=bottom])>button{height:34px}}

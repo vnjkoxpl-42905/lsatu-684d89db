@@ -1,11 +1,11 @@
 import { useSearchParams } from "react-router-dom";
 import ProfileSection from "@/components/classroom/account/ProfileSection";
-import RailLayoutEditor from "@/components/classroom/account/RailLayoutEditor";
+import LayoutEditor from "@/components/classroom/account/LayoutEditor";
 
 type AccountSection = "profile" | "layout";
 
 // The Account stage: native classroom surfaces for identity/preferences and
-// sidebar layout. Both are built on classroom tokens — the old standalone
+// the top bar. Both are built on classroom tokens — the old standalone
 // /profile and /settings/layout pages are gone.
 export default function ClassroomAccountView() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -49,7 +49,7 @@ export default function ClassroomAccountView() {
       </div>
 
       <div className="classroom-account-body">
-        {section === "profile" ? <ProfileSection /> : <RailLayoutEditor />}
+        {section === "profile" ? <ProfileSection /> : <LayoutEditor />}
       </div>
     </div>
   );

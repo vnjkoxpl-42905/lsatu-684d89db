@@ -22,7 +22,7 @@ import {
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { supabase } from '@/integrations/supabase/client';
 import { QuestionCitation } from '@/components/student693/QuestionCitation';
-import { roleReady } from '@/components/student693/rollout';
+import { roleReady } from '@/components/student693/role';
 import { useStudentDesign } from '@/components/student693/StudentDesign';
 import { useAuth } from '@/contexts/AuthContext';
 import { useUserPermissions } from '@/hooks/useUserPermissions';

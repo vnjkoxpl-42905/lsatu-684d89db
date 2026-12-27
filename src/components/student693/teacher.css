@@ -1,4 +1,4 @@
-/* Only the shell and Practice are shared. Staff keep their own desk, inbox and reports. */
+/* The shell, the toolbar, Account and Practice are shared. Staff keep their own desk, inbox and reports. */
 [data-teacher693].classroom-root {
   align-items: stretch;
   overflow: hidden;
@@ -22,7 +22,6 @@
 }
 [data-teacher693] .s-mast .s-more { display:flex }
 [data-teacher693] .s-mast nav { overflow-y: hidden; scrollbar-width: none }
-.teacher-monogram { font:450 27px/1 var(--serif693); padding-top:6px }
 [data-teacher693] .s-mast .s-search { white-space: nowrap }
 [data-teacher693] .s-mast nav button[aria-current]::after { bottom:0 }
 
@@ -32,7 +31,7 @@
   --home-line: var(--line693);
   --home-plane: var(--panel693);
   --home-paper: var(--paper693);
-  padding: 4px 0 108px;
+  padding: 4px 0 24px;
   font-family: var(--ui693);
   color: var(--ink693);
   .obs-greet {
@@ -54,6 +53,22 @@
     color: var(--muted693);
   }
   .obs-greet .obs-acts { grid-area: 1 / 2 / 3 / 3 }
+  .obs-tools-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 0 16px;
+    white-space: nowrap;
+    border: 1px solid var(--line693);
+    border-radius: 13px;
+    background: var(--panel693);
+    box-shadow: 0 2px 6px #12161607;
+    font: 560 14px/1.4 var(--ui693);
+    color: var(--ink693);
+    &:hover { border-color: var(--ink693) }
+    &:focus-visible { outline: 2px solid var(--ink693); outline-offset: 2px }
+  }
   .teacher-home-question-finder .qf-trigger {
     background: var(--panel693);
     color: var(--muted693);
@@ -73,9 +88,16 @@
   }
 }
 
+/* The workspace fills the window, so the room inside it makes way for the toolbar, not the whole stage. */
+[data-teacher693].classroom-root:has(.classroom-workspace-stage) {
+  &:has(.s-tools:is([data-rest=left],[data-rest=right])) > main { margin-inline: 0 !important }
+  &:has(.s-tools[data-rest=right]) .teacher-workspace > div > div { padding-right: 64px }
+  &:has(.s-tools[data-rest=left]) .teacher-workspace > div > div { padding-left: 64px }
+}
+
 /* Keep room content in its existing colour scheme. Only the workspace frame changes. */
 [data-teacher693] .teacher-workspace {
-  background: #f3f4f5;
+  background: #fafafa;
   > [aria-hidden] { display:none }
   > div > header, nav[aria-label="Teacher workspace"] {
     color: var(--ink693);
@@ -236,20 +258,4 @@
 }
 @media(min-width:901px) and (max-width:970px) {
   [data-teacher693] .s-mast nav [data-id=whiteboard] { display:none }
-}
-
-.classroom-root .classroom-teacher-dock.home-desk.home-obs{display:contents;--obs-serif:var(--serif693)}
-[data-teacher693] .classroom-teacher-dock .teacher-quick-dock{position:fixed;left:50%;transform:translateX(-50%);z-index:39}
-[data-teacher693] .classroom-teacher-dock .teacher-dock-panel{z-index:40}
-[data-teacher693].classroom-root:not(.classroom-root-home) .classroom-stage>.classroom-column{padding-bottom:105px!important}
-@media(max-width:850px){
- [data-teacher693].classroom-root-drill .classroom-teacher-dock .teacher-quick-dock[data-expanded=false]{left:auto;right:12px;transform:none}
-}
-[data-teacher693].classroom-root-messages .classroom-teacher-dock .teacher-quick-dock[data-expanded=false],
-[data-teacher693].classroom-root-workspace .classroom-teacher-dock .teacher-quick-dock[data-expanded=false]{
-  left:auto;right:12px;transform:none;bottom:96px
-}
-@media(max-width:767px){
- [data-teacher693].classroom-root-workspace .classroom-teacher-dock .teacher-quick-dock{bottom:calc(78px + env(safe-area-inset-bottom))}
- [data-teacher693].classroom-root-workspace .classroom-teacher-dock .teacher-dock-panel{bottom:calc(145px + env(safe-area-inset-bottom))}
 }

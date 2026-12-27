@@ -7,6 +7,7 @@ import { useQuery } from '@tanstack/react-query'
 import { noteContext, noteSearchText, personalNotePath } from '@/components/my-work/personalNotes'
 import { listPages } from '@/lib/journalService'
 import { StudentTools } from './StudentTools'
+import { TeacherTools } from './TeacherTools'
 import { groupSearch } from './searchGroups'
 import { PagesMenu, ProfileMenu } from './HeaderMenus'
 import { NavPeek } from './NavPeek'
@@ -131,7 +132,7 @@ export function StudentHeader({teacher=false, items, index, actorId, notesAllowe
         {bell}
         <ProfileMenu name={name} email={email} dark={dark} onTheme={onTheme} onAccount={openAccount} onLayout={openLayout} onSignOut={onSignOut}
           open={menu==='profile'} onOpenChange={toggle('profile')}>
-          <button type="button" className="s-account" aria-label="Account menu">{teacher?<span aria-hidden="true" className="teacher-monogram">U</span>:<UserRound size={19}/>}</button>
+          <button type="button" className="s-account" aria-label="Account menu"><UserRound size={19}/></button>
         </ProfileMenu>
       </div>
     </header>
@@ -153,6 +154,7 @@ export function StudentHeader({teacher=false, items, index, actorId, notesAllowe
       </section>
     </dialog>
     {drill&&<QuestionFinder key={'finder:'+actorId} ref={finder} hideTrigger enabled actorId={actorId} returnTo={location.pathname+location.search}/>}
-    {notesAllowed&&actorId&&<StudentTools key={'tools:'+actorId} actorId={actorId} go={go} chat={chat} unread={unread} schedule={items.some(x=>x.id==='schedule')}/>}
+    {teacher&&actorId&&<TeacherTools key={'tools:'+actorId} actorId={actorId} go={go} unread={unread}/>}
+    {!teacher&&notesAllowed&&actorId&&<StudentTools key={'tools:'+actorId} actorId={actorId} go={go} chat={chat} unread={unread} schedule={items.some(x=>x.id==='schedule')}/>}
   </TipGroup>
 }

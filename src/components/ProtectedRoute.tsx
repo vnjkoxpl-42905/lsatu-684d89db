@@ -4,6 +4,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useUserPermissions, type PermissionFlag } from "@/hooks/useUserPermissions";
 import { authUrlWithReturnTo } from "@/lib/authRedirect";
 import LockedModule from "@/components/LockedModule";
+import AppLoading from "@/components/common/AppLoading";
 
 interface ProtectedRouteProps {
   /**
@@ -59,11 +60,7 @@ export default function ProtectedRoute({ flag, requireAdmin, allowSignedIn, chil
   // "signed out" and bounced every cold deep link to /auth. Holding here until
   // auth is definitively resolved is what makes an assignment link survive.
   if (!authReady) {
-    return (
-      <div className="min-h-screen bg-background flex items-center justify-center">
-        <div className="w-6 h-6 border-2 border-muted border-t-foreground rounded-full animate-spin" />
-      </div>
-    );
+    return <AppLoading />;
   }
 
   // Authentication is intrinsic to this component: every shape of it requires a
@@ -84,11 +81,7 @@ export default function ProtectedRoute({ flag, requireAdmin, allowSignedIn, chil
   // Only a true cold read blocks; cached reads and background refetches keep
   // this false, so gated navigations do not flash.
   if (permissions.loading) {
-    return (
-      <div className="min-h-screen bg-background flex items-center justify-center">
-        <div className="w-6 h-6 border-2 border-muted border-t-foreground rounded-full animate-spin" />
-      </div>
-    );
+    return <AppLoading />;
   }
 
   if (requireAdmin) {

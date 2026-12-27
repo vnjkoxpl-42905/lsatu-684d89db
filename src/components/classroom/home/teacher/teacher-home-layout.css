@@ -110,11 +110,6 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   margin-block-start: 12px;
 }
-.obs-access-edge-tab {
-  width: 44px;
-  justify-content: center;
-  padding: 0;
-}
 
 @container classroom-home (min-width: 820px) {
   .classroom-root .home-desk.home-obs .eclipse-grid {

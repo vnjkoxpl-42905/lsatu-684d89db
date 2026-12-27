@@ -1,9 +1,10 @@
 import * as React from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
+import AppLoading from '@/components/common/AppLoading';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
-import { Mail, Lock, Eye, EyeOff, ArrowRight, X, Loader2 } from 'lucide-react';
+import { Mail, Lock, Eye, EyeOff, ArrowRight, X } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { lovable } from '@/integrations/lovable/index';
 import { clearStashedReturnTo, readReturnToFromUrl, redirectAfterAuth, stashReturnTo } from '@/lib/authRedirect';
@@ -501,37 +502,16 @@ export default function Auth() {
   const openSignUp = React.useCallback(() => { setIsSignUp(true); setModalOpen(true); }, []);
 
   // Calm loading panel used by both early-return branches.
-  const LoadingPanel = ({ label }: { label: string }) => (
-    <div
-      role="status"
-      aria-live="polite"
-      style={{
-        minHeight: '100vh',
-        background: ACA.bg,
-        color: ACA.marble,
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        fontFamily: ACA.sans,
-      }}
-    >
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12, fontSize: 14 }}>
-        <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" style={{ color: ACA.bronze }} />
-        {label}
-      </div>
-    </div>
-  );
-
   // Order matters: while the OAuth return is mid-flight (URL or flag says
   // so AND we don't yet have a user), show "Finishing sign in…". As soon as
   // the user is established (and we may still be on /auth for a frame or
   // two), show "Redirecting…". Either path prevents the landing page from
   // flashing during the resolved-but-not-yet-navigated window.
   if (oauthReturning && !user) {
-    return <LoadingPanel label="Finishing sign in…" />;
+    return <AppLoading label="Finishing sign in…" />;
   }
   if (authReady && user) {
-    return <LoadingPanel label="Redirecting…" />;
+    return <AppLoading label="Opening your classroom" />;
   }
 
   return (

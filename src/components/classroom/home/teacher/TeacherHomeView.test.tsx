@@ -212,15 +212,11 @@ describe("TeacherHomeView", () => {
     expect(container.querySelector(".home-desk-masthead")).not.toHaveTextContent("sessions were waiting");
     expect(screen.getByRole("heading", { name: /^Tasks$/ })).toBeInTheDocument();
   });
-  it("keeps Assign work in the header without a student assignment promotion", () => {
-    const onOpen = vi.fn();
-    render(<TeacherHomeView model={READY} onOpen={onOpen} />);
+  it("greets the teacher without a student assignment promotion", () => {
+    render(<TeacherHomeView model={READY} onOpen={vi.fn()} />);
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
       "Good afternoon, Joshua.",
     );
-    fireEvent.click(screen.getByRole("button", { name: "Open quick actions" }));
-    fireEvent.click(screen.getByRole("button", { name: "Assign work" }));
-    expect(onOpen).toHaveBeenCalledWith("/teacher/library/assignments");
     expectNoStudentContent();
   });
   it("shows one Messages section and opens the exact conversation", () => {

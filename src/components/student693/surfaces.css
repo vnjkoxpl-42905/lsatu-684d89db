@@ -24,7 +24,6 @@
    @media(hover:hover){.classroom-home-row:hover .classroom-home-row-glyph img{transform:translateY(-3px)}}
    .pen{transform:translateZ(26px) rotate(1deg);left:80%}
  }
- .classroom-account-avatar{display:none!important}
  .student-destination .student-destination-heading h1{font:450 clamp(34px,3.2vw,48px)/1.1 var(--serif693)!important;letter-spacing:-.026em!important}
  .student-destination:has([aria-label="Student analytics"]) .student-destination-heading{display:none}
  .student-destination [aria-label="Student analytics"]{background:#fafafa;color:#181a1d;border-radius:16px;padding-inline:clamp(12px,2.3vw,34px);color-scheme:light}
@@ -34,7 +33,6 @@
  .s-build .s-setup header{gap:6px}
  .s-build .s-setup button{min-height:44px}
  .s-build .s-setup .s-preview{min-height:48px}
- .s-tools:has(section){z-index:80}
  .msgs-scope{--msg-accent:var(--ink693);--msg-meta-soft:var(--muted693)}
 }
 
@@ -54,7 +52,8 @@
  }
 }
 
-[data-student693].classroom-root {
+:is([data-student693],[data-teacher693]).classroom-root {
+ .s-tools:has(section){z-index:80}
  /* Pages run the full height of the window and scroll under the toolbar. The last row can always be scrolled clear of it. */
  &:has(.s-tools[data-rest=bottom])>main{padding-bottom:calc(88px + env(safe-area-inset-bottom))!important;scroll-padding-bottom:88px}
  @media(min-width:941px) and (pointer:fine){

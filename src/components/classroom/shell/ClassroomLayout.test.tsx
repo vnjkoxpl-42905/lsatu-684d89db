@@ -3,11 +3,12 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import React from "react";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from "react-router-dom";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const { permissions, readingCenter, railPrefs, unreadFeed } = vi.hoisted(() => ({
-  unreadFeed: { rows: [] as any[], loading: false, failed: false },
-  permissions: {} as Record<string, boolean>, readingCenter: { allowed: false, isPending: false },
+  unreadFeed: { rows: [] as Array<Record<string, unknown>>, loading: false, failed: false },
+  permissions: {} as Record<string, unknown>, readingCenter: { allowed: false, isPending: false },
   railPrefs: { order: { classroom: [] as string[] }, hidden: [] as string[] },
 }));
 
@@ -24,7 +25,6 @@ vi.mock("@/hooks/useNotifications", () => ({ useNotifications: () => ({ notifica
 vi.mock("@/hooks/useClassroomItems", () => ({ useClassroomItems: () => ({ items: [], loading: false }) }));
 vi.mock("@/hooks/useFlagged", () => ({ useFlagged: () => ({ flagged: [], loading: false }) }));
 vi.mock("@/hooks/useJournalEntries", () => ({ useJournalEntries: () => ({ entries: [], loading: false }) }));
-vi.mock("@/hooks/useStudentAssignments", () => ({ useStudentAssignments: () => ({ data: [] }), useStudentTAAssignments: () => ({ data: [] }) }));
 vi.mock("@/hooks/useAssignedTodoFeed", () => ({ useAssignedTodoFeed: () => unreadFeed, routeWithReturnTo: (route: string) => route }));
 vi.mock("@/lib/routePreload", () => ({ preloadDrillHub: vi.fn(), preloadTestingCentre: vi.fn() }));
 
@@ -45,23 +45,34 @@ function Where() {
   return <output data-testid="where">{pathname}{search}</output>;
 }
 
-async function renderShell(path: string) {
-  render(
-    <MemoryRouter initialEntries={[path]}>
-      <Routes>
-        <Route element={<ClassroomLayout />}>
-          <Route path="*" element={<Where />} />
-        </Route>
-      </Routes>
-    </MemoryRouter>,
+const client = () => new QueryClient({ defaultOptions: { queries: { retry: false } } });
+
+function shell(path: string, page: React.ReactElement = <Where />) {
+  return (
+    <QueryClientProvider client={client()}>
+      <MemoryRouter initialEntries={[path]}>
+        <Routes>
+          <Route element={<ClassroomLayout />}>
+            <Route path="*" element={page} />
+          </Route>
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>
   );
-  await screen.findByTestId("where");
 }
 
-const rail = () => screen.getAllByRole("navigation", { name: "Classroom navigation" })[0];
-const railButton = (name: RegExp) => Array.from(rail().querySelectorAll("button")).find((b) => name.test(b.textContent ?? ""))!;
+async function renderShell(path: string) {
+  const view = render(shell(path));
+  await screen.findByTestId("where");
+  return view;
+}
+
+const bar = () => screen.getByRole("navigation", { name: /^(Student|Teacher) navigation$/ });
+const link = (name: RegExp | string) => within(bar()).queryByRole("button", { name });
+const where = () => screen.getByTestId("where");
 
 beforeEach(() => {
+  for (const key of Object.keys(permissions)) delete permissions[key];
   Object.assign(permissions, NONE, { has_chat_access: true, has_schedule_access: true });
   readingCenter.allowed = false; readingCenter.isPending = false;
   railPrefs.order.classroom = []; railPrefs.hidden = [];
@@ -84,210 +95,166 @@ it("shares the shell context with the real orientation hook across layout remoun
     return orientation.loaded ? <Where /> : null;
   }
   for (let mount = 0; mount < 2; mount += 1) {
-    render(<MemoryRouter initialEntries={["/classroom"]}>
-      <Routes><Route element={<ClassroomLayout />}>
-        <Route path="/classroom" element={<OrientationProbe />} />
-      </Route></Routes>
-    </MemoryRouter>);
+    render(shell("/classroom", <OrientationProbe />));
     await screen.findByTestId("where");
     expect(snapshots.at(-1)).toEqual({ name: "Sam", shared: true });
     cleanup();
   }
 });
 
-describe("classroom rail access", () => {
-  it('places an assigned Reading Center directly after My Work with no broad Classroom flag', async () => {
-    readingCenter.allowed = true;
-    await renderShell('/classroom');
-    const myWork = railButton(/^My Work/);
-    expect(myWork).not.toHaveTextContent('(locked)');
-    expect(myWork.nextElementSibling).toHaveTextContent('Reading Center');
-    fireEvent.click(myWork);
-    expect(screen.getByTestId('where')).toHaveTextContent('/my-work/to-do');
-    fireEvent.click(railButton(/^Reading Center$/));
-    expect(screen.getByTestId('where')).toHaveTextContent('/reading-center');
-  });
-  it('restores only hidden My Work for an assigned tool while retaining other custom navigation', async () => {
-    railPrefs.order.classroom = ['progress', 'home', 'practice', 'my-work'];
-    railPrefs.hidden = ['my-work', 'review']; readingCenter.allowed = true;
-    await renderShell('/classroom');
-    const group = railButton(/^My Work/).parentElement!;
-    const labels = Array.from(group.querySelectorAll('button')).map((button) => button.textContent);
-    expect(labels[0]).toMatch(/^Review/);
-    expect(railButton(/^Progress/)).toBeUndefined();
-    expect(railButton(/^My Work/).nextElementSibling).toHaveTextContent('Reading Center');
-    expect(railPrefs.hidden).toEqual(['my-work', 'review']);
-  });
-  it('preserves hidden My Work when the tool is unassigned or revoked', async () => {
-    railPrefs.hidden = ['my-work']; await renderShell('/classroom');
-    expect(railButton(/^My Work/)).toBeUndefined();
-    expect(railButton(/^Reading Center$/)).toBeUndefined();
-  });
-  it('keeps student access assignment-based and gives teachers a direct Reading Center launcher', async () => {
-    permissions.has_classroom_access = true; await renderShell('/classroom');
-    expect(railButton(/^Reading Center$/)).toBeUndefined();
-    cleanup(); permissions.is_admin = true;
-    await renderShell('/teacher/students');
-    expect(railButton(/^Reading Center$/)).toBeInTheDocument();
-    expect(railButton(/^Teacher Workspace/)).toBeInTheDocument();
-    fireEvent.click(railButton(/^Reading Center$/));
-    expect(screen.getByTestId('where')).toHaveTextContent('/reading-center');
-  });
-  it('holds the Reading Center link while assignment access is unknown', async () => {
-    readingCenter.isPending = true; await renderShell('/classroom');
-    expect(railButton(/^Reading Center$/)).toBeUndefined();
-    expect(railButton(/^My Work/)).not.toHaveTextContent('(locked)');
-  });
-  it("keeps a fully locked destination reachable so its page can explain the lock", async () => {
-    await renderShell("/classroom");
-    const library = railButton(/^Library/);
-    expect(library).not.toBeDisabled();
-    expect(library).toHaveTextContent("(locked)");
-    expect(library).toHaveAttribute("title", "Library is locked for your account");
-    fireEvent.click(library);
-    expect(screen.getByTestId("where")).toHaveTextContent("/library/lessons");
+describe("before the account is known", () => {
+  // The old side rail used to be drawn here, and then swapped for the page.
+  it.each([
+    ["while permissions load", { loading: true }],
+    ["while permissions belong to the last account", { is_admin: true, resolvedFor: "previous-account" }],
+    ["before permissions resolve", { resolved: false }],
+  ])("shows only the loading screen %s", async (_when, state) => {
+    Object.assign(permissions, state);
+    const { container } = render(shell("/classroom"));
+    await act(async () => {});
+    expect(container.querySelector("[data-app-loading]")).toBeInTheDocument();
+    expect(container.querySelector(".classroom-root")).toBeNull();
+    expect(screen.queryByRole("navigation")).toBeNull();
+    expect(screen.queryByTestId("where")).toBeNull();
   });
 
-  it("opens a partly locked destination on a tab the account can use", async () => {
+  it("offers another try when the account could not be read", async () => {
+    const retry = vi.fn();
+    Object.assign(permissions, { resolved: false, isError: true, retry });
+    render(shell("/classroom"));
+    await act(async () => {});
+    expect(screen.getByRole("alert")).toHaveTextContent("Your classroom did not load");
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(retry).toHaveBeenCalledOnce();
+  });
+
+  it.each([["student", false], ["teacher", true]])("never draws the old side rail for a %s", async (_who, is_admin) => {
+    permissions.is_admin = is_admin;
+    await renderShell("/classroom");
+    expect(screen.queryByRole("navigation", { name: "Classroom navigation" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Open classroom menu" })).toBeNull();
+    expect(bar()).toBeInTheDocument();
+  });
+});
+
+describe("student bar", () => {
+  it("places an assigned Reading Center directly after My Work with no broad Classroom flag", async () => {
+    readingCenter.allowed = true;
+    await renderShell("/classroom");
+    expect(link(/^My Work/)!.nextElementSibling).toHaveTextContent("Reading Center");
+    fireEvent.click(link(/^My Work/)!);
+    await waitFor(() => expect(where()).toHaveTextContent("/my-work/to-do"));
+    fireEvent.click(link("Reading Center")!);
+    await waitFor(() => expect(where()).toHaveTextContent("/reading-center"));
+    expect(screen.queryByRole("button", { name: "Notes" })).toBeNull();
+  });
+  it("brings back a hidden My Work for an assigned tool without saving over the choice", async () => {
+    railPrefs.hidden = ["my-work", "library"]; readingCenter.allowed = true;
+    await renderShell("/classroom");
+    expect(link(/^My Work/)!.nextElementSibling).toHaveTextContent("Reading Center");
+    expect(link("Library")).toBeNull();
+    expect(railPrefs.hidden).toEqual(["my-work", "library"]);
+  });
+  it("keeps My Work hidden when no tool is assigned, and holds the tool until access is known", async () => {
+    railPrefs.hidden = ["my-work"]; readingCenter.isPending = true;
+    await renderShell("/classroom");
+    expect(link(/^My Work/)).toBeNull();
+    expect(link("Reading Center")).toBeNull();
+  });
+  it("keeps a locked page reachable so it can explain the lock", async () => {
+    await renderShell("/classroom");
+    fireEvent.click(link("Library")!);
+    await waitFor(() => expect(where()).toHaveTextContent("/library/lessons"));
+  });
+  it("opens a partly locked page on a tab the account can use", async () => {
     permissions.has_classroom_access = true;
     await renderShell("/classroom");
-    const library = railButton(/^Library/);
-    expect(library).not.toHaveTextContent("(locked)");
-    fireEvent.click(library);
-    expect(screen.getByTestId("where")).toHaveTextContent("/library/activities");
+    fireEvent.click(link("Library")!);
+    await waitFor(() => expect(where()).toHaveTextContent("/library/activities"));
   });
-
-  it("opens Drills from Practice for drill accounts and exams for practice-only accounts", async () => {
-    permissions.has_drill_access = true;
+  it.each([["has_drill_access", "/practice/drills"], ["has_practice_access", "/practice/exams"]])("opens Practice for %s on %s", async (flag, path) => {
+    permissions[flag] = true;
     await renderShell("/classroom");
-    fireEvent.click(railButton(/^Practice/));
-    expect(screen.getByTestId("where")).toHaveTextContent("/practice/drills");
-    cleanup(); Object.assign(permissions, NONE, { has_practice_access: true });
-    await renderShell("/classroom");
-    fireEvent.click(railButton(/^Practice/));
-    expect(screen.getByTestId("where")).toHaveTextContent("/practice/exams");
-    expect(screen.getByTestId("where")).not.toHaveTextContent("/practice/drills");
+    fireEvent.click(link("Practice")!);
+    await waitFor(() => expect(where()).toHaveTextContent(path));
   });
-
-  it("draws no padlock while permissions are still loading", async () => {
-    Object.assign(permissions, { loading: true });
-    await renderShell("/classroom");
-    expect(rail()).not.toHaveTextContent("(locked)");
-  });
-
-  it("marks the current destination for assistive tech", async () => {
-    permissions.has_analytics_access = true;
-    await renderShell("/progress/history");
-    expect(railButton(/^Review/)).toHaveAttribute("aria-current", "page");
-    expect(railButton(/^Progress/)).toBeUndefined();
-  });
-
-  it("keeps the student Schedule destination out of the teacher rail", async () => {
-    permissions.is_admin = true;
-    await renderShell("/teacher/students");
-    expect(railButton(/^Schedule/)).toBeUndefined();
-    expect(railButton(/^Students/)).toBeInTheDocument();
-  });
-
-  it("opens personal Analytics from the student rail and keeps the teacher roster separate", async () => {
+  it("opens personal Analytics, and marks where the student is", async () => {
     permissions.has_analytics_access = true;
     await renderShell("/classroom");
-    fireEvent.click(railButton(/^Analytics$/));
-    expect(screen.getByTestId("where")).toHaveTextContent("/review/analytics");
-    expect(railButton(/^Analytics$/)).toHaveAttribute("aria-current", "page");
-    expect(railButton(/^Review$/)).not.toHaveAttribute("aria-current");
-    expect(railButton(/^Students/)).toBeUndefined();
-
-    cleanup();
-    permissions.is_admin = true;
-    await renderShell("/classroom");
-    expect(railButton(/^Analytics$/)).toBeUndefined();
-    fireEvent.click(railButton(/^Students/));
-    expect(screen.getByTestId("where")).toHaveTextContent("/student-analytics");
+    expect(link("Home")).toHaveAttribute("aria-current", "page");
+    fireEvent.click(link("Analytics")!);
+    await waitFor(() => expect(where()).toHaveTextContent("/review/analytics"));
+    expect(link("Analytics")).toHaveAttribute("aria-current", "page");
+    expect(link("Home")).not.toHaveAttribute("aria-current");
+    expect(link("Students")).toBeNull();
   });
-
-  it("keeps Schedule in the student rail", async () => {
-    await renderShell("/classroom");
-    fireEvent.click(railButton(/^Schedule/));
-    expect(screen.getByTestId("where")).toHaveTextContent("/schedule");
+  it("counts open work, not finished work", async () => {
+    permissions.has_classroom_access = true;
+    unreadFeed.rows = [
+      { key: "a", title: "A", route: "/a", status: "assigned", sourceTable: "homework_assignments" },
+      { key: "b", title: "B", route: "/b", status: "in_progress", sourceTable: "guided_drill_assignments" },
+      { key: "c", title: "C", route: "/c", status: "completed", sourceTable: "activity_assignments" },
+    ];
+    try {
+      await renderShell("/my-work/to-do");
+      expect(link(/^My Work/)).toHaveTextContent("My Work2");
+    } finally { unreadFeed.rows = []; }
   });
-
-  it("keeps a locked shortcut focusable with its explanation, but inert", async () => {
+  it("keeps chat, notes, reading and Analytics out when unavailable", async () => {
     permissions.has_chat_access = false;
     await renderShell("/classroom");
-    const messages = railButton(/^Messages/);
-    expect(railButton(/^Find a question/)).toBeUndefined();
-    for (const shortcut of [messages]) {
-      expect(shortcut).not.toBeDisabled();
-      expect(shortcut).toHaveAttribute("aria-disabled", "true");
-      expect(shortcut).toHaveTextContent("locked for your account");
+    for (const name of ["Messages", "Notes", "Reading Center", "Analytics"]) {
+      expect(screen.queryByRole("button", { name })).toBeNull();
     }
-    expect(screen.getByText(/Locked shortcuts aren.t available/)).not.toHaveTextContent(/message Joshua/i);
-    messages.focus();
-    expect(messages).toHaveFocus();
-    fireEvent.click(messages);
-    expect(screen.getByTestId("where")).toHaveTextContent("/classroom");
   });
-
-  it("suggests messaging about a locked shortcut only when Messages is available", async () => {
+  it("shows the tools the account has, and Schedule", async () => {
+    permissions.has_analytics_access = true;
+    permissions.has_classroom_access = true;
     await renderShell("/classroom");
-    expect(screen.getByText(/Locked shortcuts aren.t available/)).toHaveTextContent("Message Joshua about access.");
-  });
-
-  it("keeps Messages available and removes question lookup from the entitled rail", async () => {
-    permissions.has_drill_access = true;
-    await renderShell("/classroom");
-    expect(railButton(/^Find a question/)).toBeUndefined();
-    fireEvent.click(railButton(/^Messages/));
-    expect(screen.getByTestId("where")).toHaveTextContent("/inbox");
-  });
-
-  it("removes question lookup from the teacher rail too", async () => {
-    permissions.is_admin = true;
-    await renderShell("/progress/history?view=completed");
-    expect(railButton(/^Find a question/)).toBeUndefined();
+    for (const name of ["Notes", "Analytics", "Search LSAT U"]) {
+      expect(screen.getByRole("button", { name })).toBeInTheDocument();
+    }
+    // The header icon and the toolbar both open the same conversation.
+    expect(screen.getAllByRole("button", { name: "Messages" })).toHaveLength(2);
+    fireEvent.click(link("Schedule")!);
+    await waitFor(() => expect(where()).toHaveTextContent("/schedule"));
   });
 });
 
-describe("mobile menu", () => {
-  it("dismisses on Escape and returns focus to the menu button", async () => {
-    await renderShell("/classroom");
-    const trigger = screen.getByRole("button", { name: "Open classroom menu" });
-    trigger.focus();
-    fireEvent.click(trigger);
-    expect(trigger).toHaveAttribute("aria-expanded", "true");
-    await act(async () => { fireEvent.keyDown(document, { key: "Escape" }); });
-    await waitFor(() => expect(screen.getByRole("button", { name: "Open classroom menu" })).toHaveAttribute("aria-expanded", "false"));
-    expect(trigger).toHaveFocus();
-  });
+describe("teacher bar", () => {
+  beforeEach(() => { permissions.is_admin = true; });
 
-  it("closes after a rail navigation", async () => {
-    await renderShell("/classroom");
-    fireEvent.click(screen.getByRole("button", { name: "Open classroom menu" }));
-    const review = within(rail()).getByRole("button", { name: /^Review/ });
-    fireEvent.click(review);
-    await waitFor(() => expect(screen.getByRole("button", { name: "Open classroom menu" })).toHaveAttribute("aria-expanded", "false"));
-    expect(screen.getByTestId("where")).toHaveTextContent("/review/to-review");
+  it("is the same bar and toolbar, with the teacher's own pages and tools", async () => {
+    const { container } = await renderShell("/classroom");
+    expect(container.querySelector("[data-teacher693]")).toBeInTheDocument();
+    expect(container.querySelector("[data-student693]")).toBeNull();
+    const tools = within(screen.getByRole("group", { name: "Quick actions" }));
+    for (const name of ["Assign work", "Students", "Messages", "Calendar"]) expect(tools.getByRole("button", { name })).toBeInTheDocument();
+    expect(tools.queryByRole("button", { name: "Notes" })).toBeNull();
+    for (const [name, path] of [["Teacher Workspace", "/teacher/today"], ["Whiteboard", "/teacher/whiteboard"], ["Students", "/student-analytics"]]) {
+      fireEvent.click(link(name)!);
+      await waitFor(() => expect(where()).toHaveTextContent(path));
+      expect(screen.getByRole("group", { name: "Quick actions" })).toBeInTheDocument();
+    }
+  });
+  it("leaves out the student-only pages", async () => {
+    await renderShell("/teacher/students");
+    for (const name of ["Schedule", "My Work", "Analytics"]) expect(link(name)).toBeNull();
   });
 });
 
-it('counts unread work without treating incomplete work as unread', async () => {
- Object.assign(permissions, NONE, {has_classroom_access:true});
- unreadFeed.rows=[{status:'assigned',isUnread:true,sourceTable:'homework_assignments'}, {status:'in_progress',isUnread:false,sourceTable:'guided_drill_assignments'}, {status:'completed',isUnread:true,sourceTable:'activity_assignments'}];
- try {await renderShell('/my-work/to-do');expect(within(rail()).getByRole('button',{name:/My Work.*1.*unread notes and assignments/})).toBeInTheDocument();}
- finally {unreadFeed.rows=[];}
-});
-
-// Moved here from StudentDestination on 2026-11-17: the exam sub-row lives in
-// the sidebar's Testing Centre menu now.
-it("opens the Testing Centre menu on an exam detail page and marks All Exams current", async () => {
-  await renderShell("/practice/exams/101");
-  const allExams = within(rail()).getByRole("button", { name: "All Exams" });
-  expect(allExams).toHaveAttribute("aria-current", "page");
-  const attempts = within(rail()).getByRole("button", { name: "Attempts" });
-  expect(attempts).not.toHaveAttribute("aria-current");
-  fireEvent.click(attempts);
-  await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent("/practice/exams/attempts"));
+it("keeps the bar when one page breaks, and lets it be tried again", async () => {
+  const quiet = vi.spyOn(console, "error").mockImplementation(() => {});
+  let broken = true;
+  const Page = () => { if (broken) throw new Error("bad row"); return <Where />; };
+  try {
+    render(shell("/classroom", <Page />));
+    expect(await screen.findByRole("heading", { name: "This page did not load" })).toBeInTheDocument();
+    expect(bar()).toBeInTheDocument();
+    broken = false;
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByTestId("where")).toBeInTheDocument();
+  } finally { quiet.mockRestore(); }
 });
 
 // The Wrong answers list used to stay open beside exam results, Schedule and
@@ -297,11 +264,7 @@ it.each(["/testing/test/run-1", "/schedule", "/booking"])("closes the remembered
     const navigate = useNavigate();
     return <button type="button" onClick={() => navigate(path)}>go</button>;
   }
-  const { container } = render(
-    <MemoryRouter initialEntries={["/journal"]}>
-      <Routes><Route element={<ClassroomLayout />}><Route path="*" element={<><Where /><Go /></>} /></Route></Routes>
-    </MemoryRouter>,
-  );
+  const { container } = render(shell("/journal", <><Where /><Go /></>));
   await screen.findByTestId("where");
   expect(container.querySelector(".classroom-section-list")).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "go" }));
@@ -309,68 +272,3 @@ it.each(["/testing/test/run-1", "/schedule", "/booking"])("closes the remembered
   expect(container.querySelector(".classroom-section-list")).not.toBeInTheDocument();
   expect(container.querySelector(".classroom-root-journal")).not.toBeInTheDocument();
 });
-
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-
-async function mountStudentApp(){
-  render(<QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false}}})}>
-    <MemoryRouter initialEntries={["/classroom"]}>
-      <Routes><Route element={<ClassroomLayout studentRedesign />}>
-        <Route path="*" element={<Where />} />
-      </Route></Routes>
-    </MemoryRouter>
-  </QueryClientProvider>)
-  await screen.findByTestId('where')
-}
-describe('Student navigation in the app',()=>{
-  it('keeps teacher navigation intact',async()=>{
-    permissions.is_admin=true
-    await mountStudentApp()
-    const teacher=screen.getByRole('navigation',{name:'Teacher navigation'})
-    expect(teacher.closest('[data-teacher693]')).toBeTruthy()
-    expect(teacher.closest('[data-student693]')).toBeNull()
-    expect(screen.queryByRole('navigation',{name:'Student navigation'})).toBeNull()
-    expect(screen.queryByRole('button',{name:'Notes'})).toBeNull()
-    for (const [name,path] of [['Teacher Workspace','/teacher/today'],['Whiteboard','/teacher/whiteboard'],['Students','/student-analytics']]) {
-      fireEvent.click(within(teacher).getByRole('button',{name}))
-      await waitFor(()=>expect(screen.getByTestId('where')).toHaveTextContent(path))
-      expect(await screen.findByRole('button',{name:'Open quick actions'})).toBeInTheDocument()
-    }
-  })
-  it('leaves the teacher design off until permissions resolve for this account',async()=>{
-    Object.assign(permissions,{is_admin:true,resolvedFor:'previous-account'})
-    try {
-      await mountStudentApp()
-      expect(screen.queryByRole('navigation',{name:'Teacher navigation'})).toBeNull()
-      expect(document.querySelector('[data-teacher693]')).toBeNull()
-    } finally {
-      delete permissions.resolvedFor
-    }
-  })
-  it('keeps chat, notes, reading and Analytics out when unavailable',async()=>{
-    permissions.has_chat_access=false
-    await mountStudentApp()
-    expect(screen.queryByRole('navigation',{name:'Teacher dock'})).toBeNull()
-    for(const name of ['Messages','Notes','Reading Center','Analytics']) {
-      expect(screen.queryByRole('button',{name})).toBeNull()
-    }
-  })
-  it('shows the assigned Reading Center without opening classroom notes',async()=>{
-    readingCenter.allowed=true
-    await mountStudentApp()
-    expect(screen.getByRole('button',{name:'Reading Center'})).toBeInTheDocument()
-    expect(screen.queryByRole('button',{name:'Notes'})).toBeNull()
-  })
-  it('preserves entitled tools and the Schedule link',async()=>{
-    permissions.has_analytics_access=true
-    permissions.has_classroom_access=true
-    await mountStudentApp()
-    for(const name of ['Notes','Analytics','Search LSAT U']){
-      expect(screen.getByRole('button',{name})).toBeInTheDocument()
-    }
-    // The header icon and the toolbar both open the same conversation.
-    expect(screen.getAllByRole('button',{name:'Messages'})).toHaveLength(2)
-    fireEvent.click(within(screen.getByRole('navigation',{name:'Student navigation'})).getByRole('button',{name:'Schedule'}))
-    await waitFor(()=>expect(screen.getByTestId('where')).toHaveTextContent('/schedule'))
-  })
-})

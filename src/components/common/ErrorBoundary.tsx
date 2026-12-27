@@ -5,8 +5,12 @@ import { AlertCircle } from 'lucide-react';
 
 interface ErrorBoundaryProps {
   children: React.ReactNode;
-  fallback?: React.ReactNode;
+  /** What to show instead. A function gets a retry to put on a button. */
+  fallback?: React.ReactNode | ((retry: () => void) => React.ReactNode);
   onReset?: () => void;
+  onError?: (error: Error) => void;
+  /** A new value clears the error, so moving to another page recovers without a click. */
+  resetKey?: string;
 }
 
 interface ErrorBoundaryState {
@@ -26,6 +30,11 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
 
   componentDidCatch(error: Error, errorInfo: React.ErrorInfo) {
     console.error('ErrorBoundary caught error:', error, errorInfo);
+    this.props.onError?.(error);
+  }
+
+  componentDidUpdate(previous: ErrorBoundaryProps) {
+    if (this.state.hasError && previous.resetKey !== this.props.resetKey) this.handleReset();
   }
 
   handleReset = () => {
@@ -35,9 +44,8 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
 
   render() {
     if (this.state.hasError) {
-      if (this.props.fallback) {
-        return this.props.fallback;
-      }
+      const { fallback } = this.props;
+      if (fallback) return typeof fallback === 'function' ? fallback(this.handleReset) : fallback;
 
       return (
         <Card className="p-6 m-4 border-destructive/50 bg-destructive/5">

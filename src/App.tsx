@@ -46,7 +46,6 @@ const ConditionalOpeningPreview = import.meta.env.DEV
 const Drill = safeLazy(() => import("./pages/Drill"));
 const DrillLaunchGate = safeLazy(() => import("./components/drill/DrillLaunchGate"));
 const ImportedWorkPage = safeLazy(() => import("./pages/ImportedWorkPage"));
-const Analytics = safeLazy(() => import("./pages/Analytics"));
 const DrillRuns = safeLazy(() => import("./pages/DrillRuns"));
 const ActivityReviewDetail = safeLazy(() => import("./pages/ActivityReviewDetail"));
 const SectionReviewDetail = safeLazy(() => import("./pages/SectionReviewDetail"));
@@ -79,7 +78,7 @@ import Classroom from "./pages/Classroom";
 import AdmissionsPage from "./pages/classroom/AdmissionsPage";
 import { StudentClassroomRoute, StudentReportRoute } from './components/student693/StudentRoutes';
 import { ReviewIndexList } from "./components/classroom/shell/ClassroomLayout";
-import { DestinationIndex, DestinationLinks, StudentDestination } from "./pages/StudentDestination";
+import { DestinationIndex, StudentDestination } from "./pages/StudentDestination";
 import StudentLibraryLessons from "./pages/StudentLibraryLessons";
 import MyWorkPage from "./pages/MyWorkPage";
 import MyWorkNotesPage from "./pages/MyWorkNotesPage";
@@ -136,6 +135,7 @@ const UnlessDrillPage = safeLazy(() => import("./features/quick-drills/unless-dr
 const ActivityRunner = safeLazy(() => import("./features/activity-centre/components/ActivityRunner"));
 
 import AdminErrorBoundary from "./components/AdminErrorBoundary";
+import AppLoading from "./components/common/AppLoading";
 const TeacherWorkspaceShell = safeLazy(() => import("./pages/teacher/shell/TeacherWorkspaceShell"));
 const TeacherReadingCenter = safeLazy(() => import("./pages/teacher/tools/TeacherReadingCenter"));
 const ReadingCenterApp = safeLazy(() => import("./features/reading-center"));
@@ -308,7 +308,7 @@ const App = () => {
               module scope (Drill, Auth, Mainhub, Practice, Analytics,
               CausationStation, IntroToLr). Nested per-route Suspense boundaries
               still apply for their own fallbacks. COMPREHENSIVEAUDIT Phase 3. */}
-          <React.Suspense fallback={<div className="min-h-screen bg-background" />}>
+          <React.Suspense fallback={<AppLoading />}>
           <StudentAccessNoticeGate>
           <Routes>
             {/* Auth route - NO question bank needed */}
@@ -442,7 +442,7 @@ const App = () => {
             <Route path="/admin/guided-drills" element={
               <ProtectedRoute requireAdmin>
                 <AdminErrorBoundary routeLabel="/admin/guided-drills">
-                  <React.Suspense fallback={<div className="min-h-screen bg-background" />}>
+                  <React.Suspense fallback={<AppLoading />}>
                     <QuestionBankProvider>
                       <AdminGuidedDrills />
                     </QuestionBankProvider>
@@ -453,7 +453,7 @@ const App = () => {
             <Route path="/admin/lsat-knowledge-import" element={
               <ProtectedRoute requireAdmin>
                 <AdminErrorBoundary routeLabel="/admin/lsat-knowledge-import">
-                  <React.Suspense fallback={<div className="min-h-screen bg-background" />}>
+                  <React.Suspense fallback={<AppLoading />}>
                     <LsatKnowledgeImport />
                   </React.Suspense>
                 </AdminErrorBoundary>
@@ -462,7 +462,7 @@ const App = () => {
             <Route path="/admin/bootcamp-reference-lab" element={
               <ProtectedRoute requireAdmin>
                 <AdminErrorBoundary routeLabel="/admin/bootcamp-reference-lab">
-                  <React.Suspense fallback={<div className="min-h-screen bg-background" />}>
+                  <React.Suspense fallback={<AppLoading />}>
                     <BootcampReferenceLab />
                   </React.Suspense>
                 </AdminErrorBoundary>
@@ -471,7 +471,7 @@ const App = () => {
             <Route path="/admin/intro-lr" element={
               <ProtectedRoute requireAdmin>
                 <AdminErrorBoundary routeLabel="/admin/intro-lr">
-                  <React.Suspense fallback={<div className="min-h-screen bg-background" />}>
+                  <React.Suspense fallback={<AppLoading />}>
                     <AdminIntroLr />
                   </React.Suspense>
                 </AdminErrorBoundary>
@@ -484,7 +484,7 @@ const App = () => {
                 A drill, classroom or bootcamp door is enough to run one. */}
             <Route path="/guided/:assignmentId" element={
               <ProtectedRoute flag={["has_drill_access", "has_classroom_access", "has_bootcamp_access"]}>
-                <React.Suspense fallback={<div className="min-h-screen bg-background" />}>
+                <React.Suspense fallback={<AppLoading />}>
                   <QuestionBankProvider>
                     <StudentReportRoute><GuidedDrillStart /></StudentReportRoute>
                   </QuestionBankProvider>
@@ -493,7 +493,7 @@ const App = () => {
             } />
             <Route path="/guided-drills/:slug" element={
               <ProtectedRoute flag={["has_drill_access", "has_classroom_access", "has_bootcamp_access"]}>
-                <React.Suspense fallback={<div className="min-h-screen bg-background" />}>
+                <React.Suspense fallback={<AppLoading />}>
                   <QuestionBankProvider>
                     <StudentReportRoute><GuidedDrillStart /></StudentReportRoute>
                   </QuestionBankProvider>
@@ -511,7 +511,7 @@ const App = () => {
 
                   <Route path="/reading-center/rrc/attempt/:assignmentId" element={
                     <ActivityAssignmentGate rrcOnly>
-                      <React.Suspense fallback={<div className="min-h-screen bg-background" />}>
+                      <React.Suspense fallback={<AppLoading />}>
                         <ActivityRunner />
                       </React.Suspense>
                     </ActivityAssignmentGate>
@@ -575,14 +575,14 @@ const App = () => {
                       in a production bundle. */}
                   {import.meta.env.DEV && (
                     <Route path="/activity-lab" element={
-                      <React.Suspense fallback={<div className="min-h-screen bg-background" />}>
+                      <React.Suspense fallback={<AppLoading />}>
                         <ActivityLab />
                       </React.Suspense>
                     } />
                   )}
                   {import.meta.env.DEV && (
                     <Route path="/conditional-lab" element={
-                      <React.Suspense fallback={<div className="min-h-screen bg-background" />}>
+                      <React.Suspense fallback={<AppLoading />}>
                         <ConditionalPracticeLab />
                       </React.Suspense>
                     } />
@@ -592,7 +592,7 @@ const App = () => {
                       the teacher's own "Assigned to you" list. Admin only. */}
                   <Route path="/activities/preview/:activityId" element={
                     <ProtectedRoute requireAdmin>
-                      <React.Suspense fallback={<div className="min-h-screen bg-background" />}>
+                      <React.Suspense fallback={<AppLoading />}>
                         <ActivityRunner preview />
                       </React.Suspense>
                     </ProtectedRoute>
@@ -607,14 +607,14 @@ const App = () => {
                   } />
                   <Route path="/activities/:assignmentId" element={
                     <ActivityAssignmentGate>
-                      <React.Suspense fallback={<div className="min-h-screen bg-background" />}>
+                      <React.Suspense fallback={<AppLoading />}>
                         <ActivityRunner />
                       </React.Suspense>
                     </ActivityAssignmentGate>
                   } />
                   <Route path="/activities/conditionals" element={
                     <ActivityLibraryGate activityId="7946f46b-e7f8-4c60-b405-4ece9c409deb">
-                      <React.Suspense fallback={<div className="min-h-screen bg-background" />}>
+                      <React.Suspense fallback={<AppLoading />}>
                         <ConditionalPractice />
                       </React.Suspense>
                     </ActivityLibraryGate>
@@ -1063,7 +1063,7 @@ const App = () => {
                       legacyRoutePaths={["/bootcamp/abstraction"]}
                       title="Abstract"
                     >
-                      <React.Suspense fallback={<div className="min-h-screen bg-background" />}>
+                      <React.Suspense fallback={<AppLoading />}>
                         <AbstractBootcamp />
                       </React.Suspense>
                     </BootcampGate>

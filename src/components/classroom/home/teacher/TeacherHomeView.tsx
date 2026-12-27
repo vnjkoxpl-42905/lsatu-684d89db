@@ -1,4 +1,3 @@
-import { createPortal } from "react-dom";
 import { PanelRightOpen } from "lucide-react";
 import * as React from "react";
 import { useHomeFeedback } from "../useHomeFeedback";
@@ -12,7 +11,6 @@ import "./eclipse.css";
 import "./observatory.css";
 import { MessageFaces, SevenDayStrip } from "./ObservatoryWidgets";
 import { StudentAccessTable } from "./StudentAccessTable";
-import { TeacherDock } from "./TeacherDock";
 import { TeacherStudentsFolder } from "./TeacherStudentsFolder";
 import "./teacher-home-layout.css";
 import "./teacherTaskBoard.css";
@@ -79,8 +77,6 @@ function TeacherDeskContent({
   };
   const [access, setAccess] = React.useState<ManagedUser | null>(null);
   const railEditTrigger = React.useRef<HTMLButtonElement>(null);
-  const railPullStart = React.useRef<number | null>(null);
-  const railPullHandled = React.useRef(false);
   const openAccessRail = (trigger: HTMLButtonElement, section: typeof railSection = "access") => {
     accountTrigger.current = trigger;
     setAccess(null);
@@ -272,6 +268,11 @@ function TeacherDeskContent({
           <div className="teacher-home-question-finder">
             <QuestionFinder actorId={desk.actorId} returnTo="/classroom" />
           </div>
+          <button type="button" className="obs-tools-button" aria-label="Open Teacher tools" aria-haspopup="dialog"
+            onClick={(event) => openAccessRail(event.currentTarget)}>
+            <PanelRightOpen size={17} aria-hidden="true" />
+            Teacher tools
+          </button>
         </div>
       </header>
       <div className="obs-top">
@@ -390,52 +391,6 @@ function TeacherDeskContent({
           </details>
         </section>
       </div>
-      {createPortal(
-        <button
-          type="button"
-          className="obs-access-edge-tab"
-          aria-label="Open Teacher tools"
-          aria-haspopup="dialog"
-          title="Teacher tools"
-          onClick={(event) => {
-            if (event.detail !== 0 && railPullHandled.current) {
-              railPullHandled.current = false;
-              return;
-            }
-            openAccessRail(event.currentTarget);
-          }}
-          onPointerDown={(event) => {
-            if (!event.isPrimary || event.button !== 0) return;
-            railPullHandled.current = false;
-            railPullStart.current = event.clientX;
-            event.currentTarget.setPointerCapture(event.pointerId);
-          }}
-          onPointerUp={(event) => {
-            if (!event.isPrimary) return;
-            const start = railPullStart.current;
-            railPullStart.current = null;
-            if (start !== null && start - event.clientX >= 32) {
-              railPullHandled.current = true;
-              openAccessRail(event.currentTarget);
-            } else if (start !== null && Math.abs(start - event.clientX) >= 32) {
-              railPullHandled.current = true;
-            }
-          }}
-          onPointerCancel={() => { railPullStart.current = null; }}
-        >
-          <PanelRightOpen size={17} aria-hidden="true" />
-        </button>,
-        document.body,
-      )}
-      <TeacherDock
-        actorId={desk.actorId}
-        students={students}
-        rosterReady={model.roster.state === "ready"}
-        unread={model.unread.rows}
-        unreadTotal={model.unread.state === "ready" ? model.unread.total : null}
-        events={desk.agenda.state === "ready" ? (desk.agenda.data?.events ?? []) : undefined}
-        onOpen={onOpen}
-      />
       {taskHistory && (
         <AllTasksSheet
           key={desk.actorId}

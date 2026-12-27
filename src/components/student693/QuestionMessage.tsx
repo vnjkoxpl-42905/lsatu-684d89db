@@ -5,7 +5,7 @@ import { useUserPermissions } from '@/hooks/useUserPermissions'
 import { MessageComposer } from '@/components/inbox/MessageComposer'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog'
-import { roleReady } from './rollout'
+import { roleReady } from './role'
 import { tutorThread } from './tutorThread'
 
 function Draft({actor, address, answer, done}: {actor:string; address:string; answer?:string; done:()=>void}) {
