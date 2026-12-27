@@ -1,7 +1,7 @@
 import './peek.css'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FocusEvent, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode, type RefObject } from 'react'
 import { useLocation } from 'react-router-dom'
-import { DeskIcon } from './DeskIcon'
+import { PeekArt } from './PeekArt'
 import type { Peek } from './navPeeks'
 
 type Work = { id: string; label: string; detail?: string; onClick: () => void }
@@ -87,10 +87,10 @@ export function NavPeek({ peeks, names, work, nav, go, children }: {
     <div ref={panel} className="s-peek" data-open={open} data-fresh={!shown?.way} role="group" aria-label={shown ? `Inside ${names[shown.id]}` : undefined} aria-hidden={!open}
       style={{ transform: `translateX(${shown?.x ?? 0}px)`, height }}>
       {peek && shown && <div ref={body} key={shown.id} className="s-peek-body" style={{ '--way': shown.way } as CSSProperties}>
-        <div className="s-peek-art"><DeskIcon name={peek.icon} size={104}/><p>{peek.about}</p></div>
+        <div className="s-peek-art"><PeekArt name={peek.art}/></div>
         <div className="s-peek-links">
           {peek.links.map(item => <button type="button" key={item.path} tabIndex={open ? undefined : -1} onClick={() => go(item.path)}>
-            {item.label}{!!item.count && <span className="s-count">{item.count}</span>}</button>)}
+            <span>{item.label}<em>{item.detail}</em></span>{!!item.count && <span className="s-count">{item.count}</span>}</button>)}
           {next.length > 0 && <div role="group" aria-label="Next up"><small aria-hidden="true">Next up</small>
             {next.map(item => <button type="button" key={item.id} tabIndex={open ? undefined : -1} onClick={item.onClick}><span>{item.label}{item.detail && <em>{item.detail}</em>}</span></button>)}</div>}
         </div>

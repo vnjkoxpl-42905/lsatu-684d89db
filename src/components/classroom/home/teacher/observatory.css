@@ -825,4 +825,3 @@ html.dark .classroom-root .home-obs .obs-btn-ink {
 .teacher-rail-messages .obs-mtext { display: grid; gap: 3px; min-width: 0; font-size: 13px; }
 .teacher-rail-messages .obs-mprev { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #565b60; }
 .teacher-rail-messages .obs-textbtn { margin-top: 10px; min-height: 40px; text-decoration: underline; text-underline-offset: 3px; font-size: 13px; }
-

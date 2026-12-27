@@ -119,10 +119,13 @@ export const ACADEMY_CSS = `
 
   /* ── Hero ── */
   .aca .aca-hero { position: relative; min-height: 100svh; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 130px 28px 150px; overflow: hidden; }
-  .aca .aca-hero-film { position: absolute; inset: 0; z-index: 0; }
+  .aca .aca-hero-film { position: absolute; inset: 0; z-index: 0; user-select: none; -webkit-user-select: none; }
   .aca .aca-hero-film video, .aca .aca-hero-film img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 30%; opacity: 0; transition: opacity 2400ms ${T.easeOut}; }
   .aca .aca-hero-film.is-ready video, .aca .aca-hero-film.is-ready img { opacity: 0.92; }
-  .aca .aca-hero-film::after { content: ''; position: absolute; inset: 0; background:
+  /* Bronze wash: sits on the film and under the dark fades, and fades in with it. */
+  .aca .aca-hero-film::before { content: ''; position: absolute; inset: 0; z-index: 1; background: ${T.bronze}; opacity: 0; transition: opacity 2400ms ${T.easeOut}; }
+  .aca .aca-hero-film.is-ready::before { opacity: 0.276; }
+  .aca .aca-hero-film::after { content: ''; position: absolute; inset: 0; z-index: 2; background:
     radial-gradient(58% 64% at 50% 47%, rgba(19,23,24,0.52), rgba(19,23,24,0.18) 55%, transparent 78%),
     linear-gradient(to bottom, rgba(19,23,24,0.55) 0%, rgba(19,23,24,0.12) 30%, rgba(19,23,24,0.28) 62%, ${T.bg} 96%),
     radial-gradient(120% 80% at 50% 40%, transparent 40%, rgba(19,23,24,0.68) 100%); }
@@ -142,7 +145,7 @@ export const ACADEMY_CSS = `
   @keyframes acaFade { to { opacity: 1; } }
 
   /* HUD brackets framing the hero — the machine reading the stone */
-  .aca .aca-hud { position: absolute; z-index: 1; font-family: ${T.mono}; font-size: 9.5px; letter-spacing: 0.24em; text-transform: uppercase; color: rgba(138,216,226,0.55); pointer-events: none; text-shadow: 0 1px 8px rgba(0,0,0,0.9); }
+  .aca .aca-hud { position: absolute; z-index: 1; font-family: ${T.mono}; font-size: 9.5px; letter-spacing: 0.24em; text-transform: uppercase; color: ${T.marble}; pointer-events: none; text-shadow: 0 1px 8px rgba(0,0,0,0.9); }
   .aca .aca-hud-corner { position: absolute; width: 26px; height: 26px; border-color: rgba(138,216,226,0.30); border-style: solid; }
   .aca .aca-hud-corner.tl { top: 92px; left: 34px; border-width: 1px 0 0 1px; }
   .aca .aca-hud-corner.tr { top: 92px; right: 34px; border-width: 1px 1px 0 0; }

@@ -18,6 +18,8 @@ import {ClassroomHomeView} from '@/components/classroom/home/ClassroomHomeView'
 import {StudentDestination} from '@/pages/StudentDestination'
 import {ConversationView} from '@/components/inbox/ConversationView'
 import {thread,user} from './mocks'
+import TestingCentre from '@/pages/TestingCentre'
+import {PracticeExamAttempts} from '@/pages/PracticeExamPages'
 import Hub from '@/pages/AcademyMainhub'
 import Work from '@/pages/MyWorkPage'
 import Notes from '@/pages/MyWorkNotesPage'
@@ -52,7 +54,7 @@ createRoot(document.getElementById('root')!).render(
   <Routes><Route element={<ClassroomLayout key={user.id}/>}>
     {staff&&<Route path="/teacher" element={<TeacherWorkspaceShell/>}><Route path="today" element={<DeskTodaySurface/>}/><Route path="*" element={<Handoff/>}/></Route>}
     <Route path="/classroom" element={<Home/>}/>
-    <Route path="/practice" element={<StudentDestination destination="practice"/>}><Route path="drills" element={<Hub/>}/></Route>
+    <Route path="/practice" element={<StudentDestination destination="practice"/>}><Route path="drills" element={<Hub/>}/><Route path="exams" element={<TestingCentre/>}/><Route path="exams/attempts" element={<PracticeExamAttempts/>}/></Route>
     <Route path="/my-work" element={<StudentDestination destination="my-work"/>}>
       <Route path="to-do" element={<Work completed={false}/>}/><Route path="completed" element={<Work completed/>}/><Route path="notes" element={<Notes/>}/>
     </Route>
