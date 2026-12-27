@@ -102,6 +102,9 @@ function KindGlyph({ kind }: { kind: HomeRow["kind"] }) {
   }
 }
 
+/** In the redesign a drill is known by its name, so its number of questions is left out. */
+const isDrill = (row: HomeRow) => row.kind === "guided" || row.kind === "activity";
+
 function WorkRow({
   row,
   index,
@@ -115,6 +118,7 @@ function WorkRow({
   onMarkDone?: (key: string) => void;
   completing?: boolean;
 }) {
+  const redesign = useStudentDesign();
   // The row is one button, so the "Mark done" control sits beside it rather
   // than inside it. Clearing work is a real write, so it never rides along
   // with a navigation click.
@@ -132,7 +136,8 @@ function WorkRow({
   // metadata, so the eye lands on the title first.
   const metaParts = row.meta.split(" · ");
   const kindLabel = metaParts.length > 1 ? metaParts[0] : null;
-  const metaRest = metaParts.length > 1 ? metaParts.slice(1) : metaParts;
+  const rest = (metaParts.length > 1 ? metaParts.slice(1) : metaParts).join(" · ");
+  const metaRest = redesign && isDrill(row) ? drillDetail(rest, row.kind) : rest;
   const statusTone = row.overdue || row.dueToday
     ? "urgent"
     : row.workStatus === "in_progress"
@@ -156,7 +161,7 @@ function WorkRow({
         <span className="classroom-home-row-text">
           {kindLabel ? <span className="classroom-home-row-kind">{kindLabel}</span> : null}
           <span className="classroom-home-row-title">{row.title}</span>
-          <span className="classroom-home-row-meta">{metaRest.join(" · ")}</span>
+          {metaRest ? <span className="classroom-home-row-meta">{metaRest}</span> : null}
         </span>
         {status ? (
           <span
@@ -346,7 +351,7 @@ export function ClassroomHomeView({
   const featuredHeroData = heroForContinue ?? featuredHero;
 
   // A drill is known by its name. Its label moves above the name and its length goes.
-  const drill = modern && !!featuredRow && ["guided", "activity"].includes(featuredRow.kind);
+  const drill = modern && !!featuredRow && isDrill(featuredRow);
   const detail = drill ? drillDetail(featuredHeroData?.meta ?? featuredRow.meta, featuredRow.kind) : "";
 
   const scene = modern ? <Meridian /> : <StudentEclipse />;

@@ -351,7 +351,8 @@ export function ConversationView({
     .filter((n) => n && n !== 'User');
 
   const adminView = is_admin && !studentFacing;
-  const newHeader = useStudentDesign() && !adminView && stageLayout && !hideHeader;
+  const redesign = useStudentDesign();
+  const newHeader = redesign && !adminView && stageLayout && !hideHeader;
   const bookmarks=useSavedMessages(newHeader?user?.id:undefined,conversation.id)
 
   const headerName = adminView
@@ -563,7 +564,7 @@ export function ConversationView({
                   </div>
                   {section.clusters.map((cluster) => (
                     <MessageBubble
-                      studentStage={newHeader}
+                      studentStage={newHeader || (redesign && !adminView && compact)}
                       bookmarks={newHeader?bookmarks:undefined}
                       key={`${section.key}-${cluster.senderId}-${cluster.createdAt}`}
                       cluster={cluster}
