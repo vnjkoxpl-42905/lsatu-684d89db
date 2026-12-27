@@ -1202,6 +1202,18 @@ export default function ClassroomLayout({studentRedesign = false}: {studentRedes
   }, []);
 
   if (!authReady || !user || !profileReady) return null;
+  // The profile may arrive first. Never mount the legacy shell while choosing a role.
+  // A failed background refresh still leaves this account's cached role usable.
+  const cachedRole = permissions.isError && permissions.resolved && permissions.resolvedFor === user.id;
+  if (studentRedesign && !cachedRole && !roleReady(permissions, user.id)) {
+    if (!permissions.isError) return <span role="status" className="sr-only">Loading classroom…</span>;
+    return (
+      <main className="grid min-h-screen place-content-center gap-3 text-center">
+        <p role="alert">Your classroom couldn’t load.</p>
+        <button type="button" className="underline" onClick={permissions.retry}>Try again</button>
+      </main>
+    );
+  }
 
   const activeId = params.itemId ?? params.assignmentId ?? params.qid;
   const contextValue = {
@@ -1261,9 +1273,8 @@ export default function ClassroomLayout({studentRedesign = false}: {studentRedes
                 ? "classroom-root classroom-root-schedule"
                 : "classroom-root";
 
-  const teacherModern = studentRedesign && permissions.is_admin && roleReady(permissions, user.id);
-  const modern = studentRedesign && !!user && !permissions.loading && !permissions.is_admin
-    && permissions.resolved !== false && (permissions.resolvedFor == null || permissions.resolvedFor === user.id);
+  const teacherModern = studentRedesign && permissions.is_admin;
+  const modern = studentRedesign && !permissions.is_admin;
   return (
     <TeacherDesign.Provider value={teacherModern}>
     <StudentDesign.Provider value={modern}>

@@ -312,14 +312,17 @@ it.each(["/testing/test/run-1", "/schedule", "/booking"])("closes the remembered
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 
-async function mountStudentApp(){
-  render(<QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false}}})}>
+function studentApp(){
+  return (<QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false}}})}>
     <MemoryRouter initialEntries={["/classroom"]}>
       <Routes><Route element={<ClassroomLayout studentRedesign />}>
         <Route path="*" element={<Where />} />
       </Route></Routes>
     </MemoryRouter>
   </QueryClientProvider>)
+}
+async function mountStudentApp(){
+  render(studentApp())
   await screen.findByTestId('where')
 }
 describe('Student navigation in the app',()=>{
@@ -337,14 +340,35 @@ describe('Student navigation in the app',()=>{
       expect(await screen.findByRole('button',{name:'Open quick actions'})).toBeInTheDocument()
     }
   })
-  it('leaves the teacher design off until permissions resolve for this account',async()=>{
-    Object.assign(permissions,{is_admin:true,resolvedFor:'previous-account'})
+  it.each([true,false])('waits for this account before mounting the shell (admin %s)',async(is_admin)=>{
+    Object.assign(permissions,{is_admin,loading:true})
     try {
-      await mountStudentApp()
-      expect(screen.queryByRole('navigation',{name:'Teacher navigation'})).toBeNull()
-      expect(document.querySelector('[data-teacher693]')).toBeNull()
+      const {container,rerender}=render(studentApp())
+      await screen.findByText('Loading classroom…')
+      expect(container.querySelector('.classroom-root')).toBeNull()
+      Object.assign(permissions,{loading:false,resolvedFor:'previous-account'})
+      rerender(studentApp())
+      expect(container.querySelector('.classroom-root')).toBeNull()
+      Object.assign(permissions,{resolvedFor:'student'})
+      rerender(studentApp())
+      expect((await screen.findByTestId('where')).closest(is_admin?'[data-teacher693]':'[data-student693]')).toBeTruthy()
     } finally {
       delete permissions.resolvedFor
+    }
+  })
+  it('offers retry on a cold failure and preserves the current account on refresh failure',async()=>{
+    const retry=vi.fn()
+    Object.assign(permissions,{isError:true,resolved:false,retry})
+    try {
+      const {rerender}=render(studentApp())
+      fireEvent.click(await screen.findByRole('button',{name:'Try again'}))
+      expect(retry).toHaveBeenCalledOnce()
+      expect(screen.queryByTestId('where')).toBeNull()
+      Object.assign(permissions,{resolved:true,resolvedFor:'student'})
+      rerender(studentApp())
+      expect((await screen.findByTestId('where')).closest('[data-student693]')).toBeTruthy()
+    } finally {
+      for (const key of ['isError','resolved','resolvedFor','retry']) delete permissions[key]
     }
   })
   it('keeps chat, notes, reading and Analytics out when unavailable',async()=>{
