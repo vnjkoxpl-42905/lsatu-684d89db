@@ -1,5 +1,5 @@
 import type { ReactElement } from 'react'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
 import { ClassroomHomeView } from '@/components/classroom/home/ClassroomHomeView'
@@ -33,13 +33,12 @@ const model:ClassroomHomeModel={
   homeBooking:{state:'none'},week:buildWeek(weekDates(day),[],day),weekLabel:'December 11 to 17',
 }
 const show=(ui:ReactElement)=>render(<StudentDesign.Provider value={true}>{ui}</StudentDesign.Provider>,{wrapper:MemoryRouter})
-const trigger=()=>screen.getByRole('button',{name:'Change featured work'})
-const open=()=>{ trigger().focus(); fireEvent.keyDown(trigger(),{key:'Enter'}); return screen.getByRole('menu') }
+const next=()=>screen.getByRole('button',{name:/^Next assignment/})
 
 describe('Student Home',()=>{
   it('leaves quick actions to the toolbar instead of adding a second bar',()=>{
     show(<ClassroomHomeView model={model} loading={false} onOpen={vi.fn()}/>)
-    expect(screen.getByRole('button',{name:'Change featured work'})).toBeInTheDocument()
+    expect(screen.getByRole('group',{name:'Assignments'})).toHaveTextContent('1 of 3')
     expect(screen.queryByRole('navigation',{name:'Home dock'})).toBeNull()
     expect(screen.queryByRole('button',{name:'Practice'})).toBeNull()
   })
@@ -47,8 +46,9 @@ describe('Student Home',()=>{
     const drill={...row('drill','First Sentence Conclusions','Guided drill · 6 questions · 30 min · assigned May 22'),kind:'guided' as const}
     const set={...row('set','PT150.S2 (LR)','Homework · 25 questions · assigned Nov 27'),kind:'homework' as const}
     show(<ClassroomHomeView model={{...model,rows:[first,drill,set]}} loading={false} onOpen={vi.fn()}/>)
-    expect(screen.getByRole('button',{name:/First Sentence Conclusions/})).toHaveTextContent('Guided drillFirst Sentence Conclusions30 min · assigned May 22')
-    expect(screen.getByRole('button',{name:/PT150\.S2/})).toHaveTextContent('25 questions')
+    const upNext=within(screen.getByRole('region',{name:'Up next'}))
+    expect(upNext.getByRole('button',{name:/First Sentence Conclusions/})).toHaveTextContent('Guided drillFirst Sentence Conclusions30 min · assigned May 22')
+    expect(upNext.getByRole('button',{name:/PT150\.S2/})).toHaveTextContent('25 questions')
   })
   it('labels the two planet buttons LR and RC and still says what they start',()=>{
     show(<ClassroomHomeView model={model} loading={false} onOpen={vi.fn()}/>)
@@ -57,25 +57,27 @@ describe('Student Home',()=>{
   })
 })
 
-describe('Change featured work',()=>{
-  it('lists every choice with its details and marks the one on the card',()=>{
-    const {container}=show(<ClassroomHomeView model={model} loading={false} onOpen={vi.fn()}/>)
-    expect(container.querySelector('.classroom-home-feature select')).toBeNull()
-    const options=within(open()).getAllByRole('menuitemradio')
-    expect(options.map(option=>option.textContent)).toEqual([
-      'Negation StationActivity · assigned Dec 11','Negation StationActivity · assigned Dec 4','Flaw drillActivity · assigned Dec 2'])
-    expect(options.map(option=>option.getAttribute('aria-checked'))).toEqual(['true','false','false'])
+describe('Turning the main card',()=>{
+  it('names the assignment each arrow brings up and says where the student is',()=>{
+    show(<ClassroomHomeView model={model} loading={false} onOpen={vi.fn()}/>)
+    expect(next()).toHaveAccessibleName('Next assignment: Negation Station, Activity · assigned Dec 4')
+    expect(screen.getByRole('button',{name:/^Previous assignment/})).toHaveAccessibleName('Previous assignment: Flaw drill')
+    fireEvent.click(next())
+    expect(next()).toHaveAccessibleName('Next assignment: Flaw drill')
+    expect(screen.getByRole('group',{name:'Assignments'})).toHaveTextContent('2 of 3')
   })
-  it('swaps the card by exact assignment, returns focus and opens nothing until asked',async()=>{
+  it('swaps the card by exact assignment, keeps focus, goes round and opens nothing until asked',()=>{
     const onOpen=vi.fn()
     show(<ClassroomHomeView model={model} loading={false} onOpen={onOpen}/>)
-    fireEvent.click(within(open()).getByRole('menuitemradio',{name:/Dec 4/}))
-    await waitFor(()=>expect(screen.queryByRole('menu')).toBeNull())
+    next().focus()
+    fireEvent.click(next())
     expect(screen.getByRole('region',{name:'Next assignment'})).toHaveTextContent('assigned Dec 4')
-    await waitFor(()=>expect(trigger()).toHaveFocus())
+    expect(next()).toHaveFocus()
     expect(onOpen).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole('button',{name:/assigned work$/}))
     expect(onOpen).toHaveBeenCalledWith('/activities/b')
+    fireEvent.click(next()); fireEvent.click(next())
+    expect(screen.getByRole('region',{name:'Next assignment'})).toHaveTextContent('assigned Dec 11')
   })
   it('leads a drill with its name: kind above it, no question count',()=>{
     const drill={...row('g','Recall the main point','Guided drill · 6 questions · due today'),kind:'guided' as const,dueToday:true}
@@ -86,22 +88,16 @@ describe('Change featured work',()=>{
     expect(card).toHaveTextContent('Due today')
     expect(card).not.toHaveTextContent(/6 questions/)
   })
-  it('leaves the card alone on Escape',async()=>{
-    show(<ClassroomHomeView model={model} loading={false} onOpen={vi.fn()}/>)
-    fireEvent.keyDown(open(),{key:'Escape'})
-    await waitFor(()=>expect(screen.queryByRole('menu')).toBeNull())
-    expect(screen.getByRole('region',{name:'Next assignment'})).toHaveTextContent('assigned Dec 11')
-  })
   it('drops one student\'s choice when another student signs in',()=>{
     const view=(id:string)=><StudentDesign.Provider value={true}><ClassroomHomeView model={model} actorId={id} loading={false} onOpen={vi.fn()}/></StudentDesign.Provider>
     const {rerender}=render(view('ada'),{wrapper:MemoryRouter})
-    fireEvent.click(within(open()).getByRole('menuitemradio',{name:/Flaw drill/}))
+    fireEvent.click(next()); fireEvent.click(next())
     expect(screen.getByRole('region',{name:'Next assignment'})).toHaveTextContent('Flaw drill')
     rerender(view('ben'))
     expect(screen.getByRole('region',{name:'Next assignment'})).toHaveTextContent('assigned Dec 11')
   })
   it('is hidden when there is nothing to change to',()=>{
     show(<ClassroomHomeView model={{...model,rows:[first]}} loading={false} onOpen={vi.fn()}/>)
-    expect(screen.queryByRole('button',{name:'Change featured work'})).toBeNull()
+    expect(screen.queryByRole('group',{name:'Assignments'})).toBeNull()
   })
 })

@@ -1,5 +1,6 @@
 import { SmartScoreGauge } from "@/components/student693/SmartScoreGauge";
 import type { ReactNode } from "react";
+import { Tip } from "@/components/student693/Tip";
 import type { usePracticeRating } from "@/hooks/usePracticeRating";
 import { MIN_RATED_ANSWERS } from "@/lib/practiceRating";
 import { launchDrill } from "@/lib/drillLaunch";
@@ -34,15 +35,11 @@ export function HomeOrbitRating({ result, onOpen, children, overall }: OrbitProp
 }
 
 function OrbitLaunch({ overall, onOpen, children }: OrbitProps) {
-  return (
-    <>
-      <div className="student-orbit-stage">
-        {children}
+  const start = (
         <button
           type="button"
           className="student-orbit-drill"
           aria-label="Start LR Smart Drill"
-          title={overall ? "LR Smart Drill" : undefined}
           onClick={() => onOpen(`/drill?${launchDrill({ kind: "smart-drill", options: { returnTo: "/classroom" } })}`)}
         >
           {overall && "LR"}
@@ -50,6 +47,12 @@ function OrbitLaunch({ overall, onOpen, children }: OrbitProps) {
             <path d="M13.5 3 5 13h6l-1 8 9-11h-6l.5-7Z" />
           </svg>
         </button>
+  );
+  return (
+    <>
+      <div className="student-orbit-stage">
+        {children}
+        {overall ? <Tip label="LR Smart Drill" detail="One question at a time, picked from your answers" side="top">{start}</Tip> : start}
       </div>
       <span className="student-orbit-title" aria-hidden="true">LR Smart Drill</span>
     </>

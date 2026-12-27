@@ -4,6 +4,7 @@ import { roleReady } from "@/components/student693/rollout";
 import { StudentDesign, TeacherDesign, useStudentDesign } from "@/components/student693/StudentDesign";
 import { StudentHeader, type Entry } from "@/components/student693/StudentHeader";
 import { assignmentDetail } from "@/components/student693/searchGroups";
+import { navPeeks } from "@/components/student693/navPeeks";
 import "@/components/student693/student.css";
 import "@/components/student693/surfaces.css";
 import { reviewRailLanding } from '@/lib/railCatalog';
@@ -365,15 +366,19 @@ function ClassroomSidebar({
       ? workFeed.rows.filter(row=>row.sourceTable==="guided_drill_assignments" && row.route.startsWith("/guided/"))
       : []
     const work=routes.find(x=>x.id==="my-work")
-    if(work) work.count=assignments.filter(r=>r.status!=="completed").length
+    const openWork=assignments.filter(r=>r.status!=="completed")
+    if(work) work.count=openWork.length
+    const workEntry=(row:typeof assignments[number]):Entry=>({id:"work:"+row.key,label:row.title,detail:assignmentDetail(row),onClick:()=>go(routeWithReturnTo(row.route,location.pathname))})
+    // Dated work first, soonest at the top.
+    const nextWork=[...openWork].sort((a,b)=>(a.dueAt??"9").localeCompare(b.dueAt??"9")).slice(0,3).map(workEntry)
     const notes=groupNotes(permissions.has_classroom_access&&!sidebarNotes.isError?sidebarNotes.data??[]:[])
     if(showPersonalAnalytics)routes.push({id:"analytics",label:"Analytics",active:personalAnalyticsActive,onClick:()=>go(personalAnalyticsPath)})
     return <StudentHeader key={user?.id} actorId={user?.id} notesAllowed={permissions.has_classroom_access} name={displayName} email={user?.email} items={routes} reading={readingCenterAssigned}
       chat={permissions.has_chat_access} unread={unreadMessages} drill={permissions.has_drill_access}
       dark={theme==="dark"} onTheme={()=>setTheme(theme==="dark"?"light":"dark")} onSignOut={handleSignOut}
-      bell={<NotificationBell mouseX={bellMouseX} quiet/>} go={go}
+      bell={<NotificationBell mouseX={bellMouseX} quiet/>} go={go} peeks={navPeeks(destinationPermissions,openWork.length)} nextWork={nextWork}
       index={[
-        ...[...assignments,...directGuided].map(row=>({id:"work:"+row.key,label:row.title,detail:assignmentDetail(row),onClick:()=>go(routeWithReturnTo(row.route,location.pathname))})),
+        ...[...assignments,...directGuided].map(workEntry),
         ...[...notes.unread,...notes.read].map(n=>({id:"note:"+n.id,label:n.title,onClick:()=>go(notesDetailRoute(n.id, "/my-work/notes"))})),
       ]}/>
   }

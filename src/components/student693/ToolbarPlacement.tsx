@@ -10,6 +10,6 @@ export function ToolbarPlacement({ position, onPlace }: { position: ToolbarPosit
       {toolbarSpots.map(spot => <button type="button" key={spot.id} data-spot={spot.id} aria-label={spot.label}
         aria-pressed={here === spot.id} autoFocus={here === spot.id} onClick={() => onPlace(spot.at)}><i/></button>)}
     </div>
-    <small>Or drag the handle to any spot.</small>
+    <small>Or drag the toolbar and let go. It snaps to the nearest edge.</small>
   </div>
 }

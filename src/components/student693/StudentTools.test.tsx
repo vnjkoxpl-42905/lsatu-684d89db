@@ -207,28 +207,64 @@ describe("Toolbar popups", () => {
 
   it("starts beside the page on a computer, and a saved spot wins over that", () => {
     const wide = vi.spyOn(window,"matchMedia").mockImplementation(query => ({matches:query.includes("941px"),media:query,addEventListener:()=>{},removeEventListener:()=>{}}) as unknown as MediaQueryList);
-    const dock = () => screen.getByRole("group",{name:"Quick actions"}).getAttribute("data-dock");
+    const dock = () => screen.getByRole("group",{name:"Quick actions"}).getAttribute("data-rest");
     try {
       const first = toolbar();
       expect(dock()).toBe("right");
       first.unmount();
-      localStorage.setItem("lsatu.toolbar.position.a",JSON.stringify({dock:"float",x:.5,y:1}));
+      localStorage.setItem("lsatu.toolbar.position.a",JSON.stringify({dock:"left",x:0,y:.4}));
       toolbar();
-      expect(dock()).toBe("float");
+      expect(dock()).toBe("left");
     } finally { wide.mockRestore(); }
   });
 
-  it("minimizes to a named tab that still says what is unread", () => {
+  it("minimizes to one named action and never calls itself Tools", () => {
+    toolbar();
+    const size = screen.getByRole("button",{name:"Minimize toolbar"});
+    size.focus();
+    fireEvent.click(size);
+    expect(size).toHaveAccessibleName("Show all quick actions");
+    expect(size).toHaveAttribute("aria-expanded","false");
+    expect(size).toHaveFocus();
+    const bar = screen.getByRole("group",{name:"Quick actions"});
+    expect(within(bar).getAllByRole("button")).toHaveLength(2);
+    expect(bar).toHaveTextContent(/^Write a note$/);
+    fireEvent.click(size);
+    expect(within(bar).getByRole("button",{name:"Schedule"})).toBeInTheDocument();
+  });
+
+  it("puts a new message first when minimized, opens it, and goes back to minimized after", async () => {
     toolbar({unread:12});
-    const tab = screen.getByRole("button",{name:"Minimize tools"});
-    tab.focus();
-    fireEvent.click(tab);
-    expect(tab).toHaveAccessibleName("Show tools, 12 unread");
-    expect(tab).toHaveTextContent(/^9\+Tools$/);
-    expect(tab).toHaveAttribute("aria-expanded","false");
-    expect(tab).toHaveFocus();
-    fireEvent.click(tab);
-    expect(tab).toHaveAccessibleName("Minimize tools");
+    fireEvent.click(screen.getByRole("button",{name:"Minimize toolbar"}));
+    const waiting = screen.getByRole("button",{name:"9+ new messages"});
+    fireEvent.click(waiting);
+    expect(await screen.findByText("Thread for a")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button",{name:"Close messages"}));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByRole("button",{name:"9+ new messages"})).toHaveFocus();
+  });
+
+  it("says one message, not one messages, and mentions a note left unsaved", () => {
+    const view = toolbar({unread:1});
+    fireEvent.click(screen.getByRole("button",{name:"Minimize toolbar"}));
+    expect(screen.getByRole("button",{name:"1 new message"})).toBeInTheDocument();
+    view.unmount();
+    sessionStorage.setItem("lsatu.quicknote.a",JSON.stringify({text:"half a thought",path:""}));
+    toolbar();
+    fireEvent.click(screen.getByRole("button",{name:"Minimize toolbar"}));
+    expect(screen.getByRole("button",{name:"Unsaved note"})).toBeInTheDocument();
+  });
+
+  it("steps through the spots with the arrow keys", () => {
+    toolbar();
+    const bar = screen.getByRole("group",{name:"Quick actions"}), grip = screen.getByRole("button",{name:"Move toolbar"});
+    expect(bar).toHaveAttribute("data-rest","bottom");
+    fireEvent.keyDown(grip,{key:"ArrowLeft"});
+    expect(bar).toHaveAttribute("data-rest","bottom");
+    fireEvent.keyDown(grip,{key:"ArrowLeft"});
+    expect(bar).toHaveAttribute("data-rest","left");
+    fireEvent.keyDown(grip,{key:"ArrowRight"});
+    expect(bar).toHaveAttribute("data-rest","bottom");
   });
 
   it("moves to the spot picked on the drawing and remembers it for this account", () => {
@@ -241,10 +277,10 @@ describe("Toolbar popups", () => {
     fireEvent.click(picker.getByRole("button",{name:"Right side"}));
     expect(screen.queryByRole("group",{name:"Toolbar position"})).toBeNull();
     expect(grip).toHaveFocus();
-    expect(screen.getByRole("group",{name:"Quick actions"})).toHaveAttribute("data-dock","right");
+    expect(screen.getByRole("group",{name:"Quick actions"})).toHaveAttribute("data-rest","right");
     view.unmount();
     toolbar();
-    expect(screen.getByRole("group",{name:"Quick actions"})).toHaveAttribute("data-dock","right");
+    expect(screen.getByRole("group",{name:"Quick actions"})).toHaveAttribute("data-rest","right");
     fireEvent.click(screen.getByRole("button",{name:"Move toolbar"}));
     expect(screen.getByRole("button",{pressed:true})).toHaveAccessibleName("Right side");
   });

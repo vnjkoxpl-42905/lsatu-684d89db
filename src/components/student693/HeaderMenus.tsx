@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import * as Menu from '@radix-ui/react-dropdown-menu'
 import { ArrowUpRight, Menu as MenuIcon, Moon, Settings, Sun, UserRound } from 'lucide-react'
 import type { Entry } from './StudentHeader'
+import { Tip } from './Tip'
 
 type OpenState = { open:boolean; onOpenChange:(open:boolean)=>void }
 
@@ -41,7 +42,7 @@ export function ProfileMenu({name,email,dark,onTheme,onAccount,onLayout,onSignOu
   name:string; email?:string; dark:boolean; onTheme:()=>void; onAccount:()=>void; onLayout:()=>void; onSignOut:()=>void; children:ReactNode
 }) {
   return <Menu.Root open={open} onOpenChange={onOpenChange}>
-    <Menu.Trigger asChild>{children}</Menu.Trigger>
+    <Tip label="Your account" detail="Layout, light or dark, log out" align="end" off={open}><Menu.Trigger asChild>{children}</Menu.Trigger></Tip>
     <Surface>
       <div className="s-menu-you"><strong>{name}</strong>{email&&<small title={email}>{email}</small>}</div>
       <Menu.Separator className="s-menu-rule"/>
