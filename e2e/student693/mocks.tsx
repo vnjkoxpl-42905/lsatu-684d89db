@@ -12,6 +12,15 @@ const pages=()=>JSON.parse(localStorage.getItem(dbKey)??'[]')
 // Sample RC sessions and answers live only in this preview tab.
 const sampleReadingRows:Record<string,any[]> = {rc_drill_sessions:[], rc_attempts:[]}
 const reactions:any[]=[{message_id:'sample-1',user_id:'tutor',emoji:'👍'}]
+// Past exams and sections. ?attempts= none, fail, slow, or one of the two kinds alone.
+const attempts=params.get('attempts')
+const ago=(days:number)=>new Date(Date.now()-days*864e5).toISOString()
+const run=(n:string,pt:number,days:number,current_leg:number,right:number[]=[])=>({id:'run-'+n,user_id:id,revision:1,pt,pace:'standard',section_seconds:2100,current_leg,break_after_leg:2,break_taken:false,status:right.length?'complete':'in_progress',created_at:ago(days),updated_at:ago(days),
+  legs:[25,27,26].map((questionCount,i)=>({kind:i===1?'rc':'lr',section:i+1,questionCount,...(right.length?{correct:right[i]}:{})}))})
+const sampleRuns=[run('a',156,9,1),run('b',148,33,3,[21,20,22]),run('c',141,74,3,[18,17,20]),run('d',132,410,0)]
+const sat=(n:number,kind:'lr'|'rc',preptest:number,section:number,days:number,answered:number,correct:number|null,done=true,training=false)=>({id:'sat-'+n,kind:kind+'-section',status:done?'completed':'in-progress',preptest,section,startedAt:ago(days),updatedAt:ago(days),answered,total:kind==='lr'?25:27,correct,href:(done?'/review/section/sat-':'/drill?resume=sat-')+n,...(training?{training}:{})})
+const sampleSections=[sat(1,'lr',159,1,2,11,null,false),sat(2,'lr',158,2,4,25,22),sat(3,'rc',158,3,6,27,null),sat(4,'lr',152,2,12,25,19,true,true),sat(5,'rc',150,4,30,27,21),sat(6,'lr',149,1,31,25,20),sat(7,'lr',149,3,31,24,17),sat(8,'rc',147,2,48,6,null,false),sat(9,'lr',146,2,52,25,18),sat(10,'lr',145,4,61,25,16),sat(11,'rc',144,1,75,27,19),sat(12,'lr',143,2,390,25,14)]
+export const listPracticeSectionAttempts=async()=>{ if(attempts==='slow')await new Promise(r=>setTimeout(r,1500)); if(attempts==='fail')throw new Error('Sample load failed'); return attempts==='none'?[]:attempts==='unfinished'?sampleSections.filter(x=>x.status!=='completed'):sampleSections }
 const table=(tableName:string)=>{
   let row:any,op='',start=0,end=Infinity
   const filters:Record<string,unknown>={}
@@ -38,6 +47,7 @@ const table=(tableName:string)=>{
       if(op==='update')for(const entry of rows)Object.assign(entry,row)
       return {data:structuredClone(single?rows[0]??null:rows.slice(start,end+1)),error:null,count:rows.length}
     }
+    if(tableName==='practice_test_runs')return {data:attempts==='none'?[]:sampleRuns,error:null}
     if(tableName==='message_reactions'){
       if(params.has('noreactions'))return {data:null,error:new Error('No such table')}
       if(op==='upsert'){
