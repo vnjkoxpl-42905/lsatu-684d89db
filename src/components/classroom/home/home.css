@@ -1436,7 +1436,7 @@ html.dark .home-desk-sheet {
 .home-desk-sheet,.home-desk-overlay {animation-duration:160ms!important;transition-duration:160ms!important;}
 @container classroom-home (max-width:380px) {.classroom-root .home-desk .classroom-home-task-heading {display:grid;grid-template-columns:minmax(0,1fr);gap:4px;}.classroom-root .home-desk .classroom-home-task-heading button {justify-self:start;}}
 html.dark .home-desk-sheet {background:#1d2124!important;color:#f1f2f1!important;}
-.home-desk-sheet :is(input,select,textarea) {background-color:#fff;}
+.home-desk-sheet :is(button,a,input,select,textarea,summary):focus-visible {outline-color:hsl(var(--ring));}
 html.dark .home-desk-sheet :is(input,select) {background:#16191b;color:#f1f2f1;border-color:#6e777c;}
 html.dark .home-desk-sheet :is(.home-desk-empty,small,.classroom-home-task-heading p,.classroom-home-task-sync,.home-desk-task-summary span) {color:#b8bdaf;}
 html.dark .home-desk-confirm {background:#363d37;}
@@ -1470,7 +1470,7 @@ html.dark .home-desk-sheet [role="alert"] { color: #ffb4a8; }
 /* Portal form fields cannot inherit the classroom-only input palette. */
 .home-desk-sheet :is(input,select,textarea) {
   color: #252b26;
-  background-color: #fffefa;
+  background-color: #fff;
   caret-color: #252b26;
   color-scheme: light;
 }
