@@ -17,7 +17,7 @@ import * as DialogPrimitive from "@radix-ui/react-dialog";
  */
 import * as React from "react";
 import { parseWorkIdentity, withWorkIdentity } from '@/lib/studentWorkIdentity';
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowUpRight, Dice5, Loader2, MousePointer2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -502,9 +502,16 @@ export default function TestingCentre() {
   const retake = React.useMemo(() => readTrainingRetake(searchParams), [searchParams]);
   const requestedDoor: Door = assignedOnly || selectedPt || view === "test" ? "test" : view === "section" ? "section" : null;
   const [door, setDoor] = React.useState<Door>(requestedDoor);
+  // The top bar can ask for the same setup twice. The address is the same the second time, so each visit counts.
+  const { key: visit } = useLocation();
+  const lastVisit = React.useRef(visit);
   React.useEffect(() => {
     setDoor(requestedDoor);
-  }, [requestedDoor, selectedPt, view]);
+    if (lastVisit.current === visit) return;
+    lastVisit.current = visit;
+    setSelection(retake ? "specific" : null);
+    setRandomPt(null);
+  }, [requestedDoor, selectedPt, view, visit, retake]);
   const { sections: rcSections, error: rcError } = useRcSections(door === "test");
   const [actionError, setActionError] = React.useState<string | null>(null);
   const runsQuery = useQuery({
