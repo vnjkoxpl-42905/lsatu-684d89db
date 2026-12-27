@@ -1,4 +1,6 @@
 import type { HomeWeekDay } from "./homeModel";
+import { Tip } from "@/components/student693/Tip";
+import { parseLocalDay } from "@/lib/localDate";
 
 /** The shared seven-day band. Empty dates never imply verified availability. */
 export function HomeWeekStrip({
@@ -32,18 +34,18 @@ export function HomeWeekStrip({
             const short = compact && day.label
               ? /^session/i.test(label) ? "Lesson" : /due/i.test(label) ? "Due" : label
               : label;
+            const date = compact ? parseLocalDay(day.iso)?.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" }) : undefined;
             const className = `classroom-home-day${day.isToday ? " classroom-home-day-today" : ""}`;
             const content = <>
               <span className="classroom-home-day-head">
                 <span className="classroom-home-day-abbr">{day.abbr}</span>
                 <span className="classroom-home-day-num">{day.dayNum}</span>
               </span>
-              <span className="classroom-home-day-label" title={label} aria-label={label}>{short}</span>
+              <span className="classroom-home-day-label" title={date ? undefined : label} aria-label={label}>{short}</span>
             </>;
-            return <li key={day.iso}>
-              {onDayOpen ? <button type="button" className={className} onClick={onDayOpen} aria-current={day.isToday ? "date" : undefined}>{content}</button>
-                : <div className={className} aria-current={day.isToday ? "date" : undefined}>{content}</div>}
-            </li>;
+            const cell = onDayOpen ? <button type="button" className={className} onClick={onDayOpen} aria-current={day.isToday ? "date" : undefined}>{content}</button>
+                : <div className={className} aria-current={day.isToday ? "date" : undefined}>{content}</div>;
+            return <li key={day.iso}>{date ? <Tip label={date} detail={day.label ?? (emptyLabel === "None" ? "Nothing booked or due" : emptyLabel)}>{cell}</Tip> : cell}</li>;
           })}
         </ol>
       </div>

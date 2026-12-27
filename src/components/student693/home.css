@@ -94,13 +94,11 @@
   color:var(--ink693);background:var(--panel693);border:1px solid var(--line693);border-radius:20px;box-shadow:0 1px 2px #1215190a;transition:border-color .16s,box-shadow .16s;
   &:hover{border-color:var(--muted693);box-shadow:0 10px 26px -12px #12151933}
   .s-letter-from{display:flex;align-items:center;gap:12px;width:100%}
-  .s-letter-from>span:not(.s-letter-mark){flex:1;min-width:0}
+  .s-letter-from>span:not(.s-initial){flex:1;min-width:0}
   .s-letter-from strong,.s-letter-from small{display:block}
   .s-letter-from strong{font:600 15px/1.3 var(--ui693)}
   .s-letter-from small{font:400 13px/1.4 var(--ui693);color:var(--muted693)}
   .s-letter-from i{flex:none;width:9px;height:9px;border-radius:50%;background:#a9652c}
-  .s-letter-mark{flex:none;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:linear-gradient(140deg,#3b4043,#15191b)}
-  .s-letter-mark img{filter:brightness(0) saturate(100%) invert(92%) sepia(17%) saturate(340%)}
   .s-letter-body{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;font:400 16px/1.5 var(--ui693)}
   .s-letter-reply{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:46px;padding:0 6px 0 16px;border:1px solid var(--line693);border-radius:26px;background:var(--paper693);color:var(--muted693);font:450 14px var(--ui693)}
   .s-letter-reply svg{box-sizing:content-box;padding:9px;border-radius:50%;color:var(--panel693);background:var(--ink693);transition:transform .18s cubic-bezier(.2,.8,.3,1)}

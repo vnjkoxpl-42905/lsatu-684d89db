@@ -1,9 +1,11 @@
 import { useStudentDesign } from '@/components/student693/StudentDesign'
 import { ArrowUp } from "lucide-react";
-import inscription from "@/components/student693/assets/inscription.svg";
 import { Meridian } from "@/components/student693/Meridian";
 import { openStudentTool } from "@/components/student693/openTool";
-import { FeaturedWorkMenu } from "@/components/student693/FeaturedWorkMenu";
+import { WorkPager } from "@/components/student693/WorkPager";
+import { DeskIcon, type DeskIconName } from "@/components/student693/DeskIcon";
+import { Tip } from "@/components/student693/Tip";
+import { rcSmartDrill } from "@/components/student693/navPeeks";
 import { HomeDockChat } from "./HomeDockChat";
 import { useSearchParams } from "react-router-dom";
 import { HomePrototypeSwitcher, StudentEclipse, StudentPreviewDock } from "./StudentHomePrototype";
@@ -24,6 +26,7 @@ import { HomePrototypeSwitcher, StudentEclipse, StudentPreviewDock } from "./Stu
  */
 
 import * as React from "react";
+import { flushSync } from "react-dom";
 import {
   ArrowRightIcon,
   ReloadIcon,
@@ -102,6 +105,13 @@ function KindGlyph({ kind }: { kind: HomeRow["kind"] }) {
   }
 }
 
+/** The redesign's object for each kind of work. A timed section is known by its clock, whatever it was assigned as. */
+const KIND_OBJECT: Record<HomeRow["kind"], DeskIconName> = {
+  guided: "drill", ta: "drill", homework: "sheet", practice_test: "timer", recap: "book", note: "book", link: "book",
+  bootcamp: "steps", plan: "steps", activity: "piece",
+};
+const objectFor = (row: HomeRow): DeskIconName => row.briefing ? "timer" : KIND_OBJECT[row.kind];
+
 /** In the redesign a drill is known by its name, so its number of questions is left out. */
 const isDrill = (row: HomeRow) => row.kind === "guided" || row.kind === "activity";
 
@@ -156,7 +166,7 @@ function WorkRow({
           </span>
         ) : null}
         <span className={`classroom-home-row-glyph classroom-home-row-glyph-${row.tone}`} aria-hidden="true">
-          <KindGlyph kind={row.kind} />
+          {redesign ? <DeskIcon name={objectFor(row)} size={56} /> : <KindGlyph kind={row.kind} />}
         </span>
         <span className="classroom-home-row-text">
           {kindLabel ? <span className="classroom-home-row-kind">{kindLabel}</span> : null}
@@ -280,6 +290,7 @@ export function ClassroomHomeView({
   const preview = import.meta.env.DEV ? searchParams.get("variant") : null;
   const variant = preview === "focus" || preview === "score" || preview === "agenda" ? preview : "focus";
   const rootRef = React.useRef<HTMLDivElement>(null);
+  const cardRef = React.useRef<HTMLDivElement>(null);
   useHomeFeedback(rootRef);
   const finderRef = React.useRef<QuestionFinderHandle>(null);
   const modern = useStudentDesign() && !model.isAdmin && !preview;
@@ -346,6 +357,16 @@ export function ClassroomHomeView({
     [handleOpen],
   );
 
+  /** Brings another assignment onto the main card, the way a page turns. */
+  const turnTo = (key: string, way: -1 | 1) => {
+    flushSync(() => setChoice({ actor: actorId ?? undefined, key }));
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    for (const part of cardRef.current?.children ?? []) {
+      if (!part.classList.contains("classroom-home-focus-actions"))
+        part.animate?.([{ opacity: 0, transform: `translateX(${way * 18}px)` }, { opacity: 1, transform: "none" }], { duration: 260, easing: "cubic-bezier(.2,.8,.2,1)" });
+    }
+  };
+
   const nextAction = featuredContinue ? nextActionFor(featuredContinue) : null;
   const featuredRow = featuredContinue ?? featuredHero?.row ?? null;
   const featuredHeroData = heroForContinue ?? featuredHero;
@@ -402,7 +423,7 @@ export function ClassroomHomeView({
           ) : null}
         </header>
         <div className="student-home-scene">
-          {modern && permissionsResolved && model.access.drill && <button type="button" className="s-rc-action" aria-label="Start RC Smart Drill" title="RC Smart Drill" onClick={()=>handleOpen("/practice/drills?section=rc&count=1&start=1&smart=1&reveal=per_question&returnTo=%2Fclassroom")}>RC</button>}
+          {modern && permissionsResolved && model.access.drill && <Tip label="RC Smart Drill" detail="One passage, picked from your answers" side="top"><button type="button" className="s-rc-action" aria-label="Start RC Smart Drill" onClick={()=>handleOpen(rcSmartDrill)}>RC</button></Tip>}
           {permissionsResolved && model.access.drill ? (
             !modern && previewRating
               ? <HomeOrbitRating result={previewRating} onOpen={handleOpen}>{scene}</HomeOrbitRating>
@@ -432,7 +453,7 @@ export function ClassroomHomeView({
                       <div className="pen"><i/></div>
                     </div>
                   </div>}
-                  <div className="classroom-home-feature-main">
+                  <div className="classroom-home-feature-main" ref={cardRef}>
                     <span className="classroom-home-feature-eyebrow">
                       {drill ? <b>{KIND_LABEL[featuredRow.kind]}</b> : null}
                       {featuredContinue
@@ -481,8 +502,6 @@ export function ClassroomHomeView({
                           <ArrowRightIcon aria-hidden="true" />
                         </button>
                       )}
-                      {modern && eligible.length>1 && <FeaturedWorkMenu items={eligible} value={featuredRow.key}
-                        onChange={key=>setChoice({actor:actorId??undefined,key})}/>}
                       {featuredRow.canComplete && onMarkDone ? (
                         <button
                           type="button"
@@ -496,6 +515,7 @@ export function ClassroomHomeView({
                       ) : null}
                     </div>
                   </div>
+                  {modern && eligible.length > 1 ? <WorkPager items={eligible} value={featuredRow.key} onTurn={turnTo} /> : null}
                   {featuredHeroData?.progress ? <HeroProgress progress={featuredHeroData.progress} plain={drill} /> : null}
                 </section>
               ) : null}
@@ -503,13 +523,13 @@ export function ClassroomHomeView({
               <section className="classroom-home-region classroom-home-upnext" aria-labelledby="classroom-home-upnext-title">
                 <header className="classroom-home-region-head">
                   <h2 id="classroom-home-upnext-title">{featuredRow ? "Up next" : "Assigned to you"}</h2>
-                  {modern && model.access.schedule && <button type="button" className="s-schedule" onClick={()=>handleOpen('/schedule')}>Plan week</button>}
+                  {modern && model.access.schedule && <Tip label="Open your schedule"><button type="button" className="s-schedule" onClick={()=>handleOpen('/schedule')}>Plan week</button></Tip>}
                   {modern && model.assignedWorkRoute && <button type="button" className="s-schedule" onClick={()=>handleOpen(model.assignedWorkRoute!)}>View all work</button>}
                   {!model.workFailed && remainingNew > 0 ? (
                     <span className="classroom-home-badge">{remainingNew} new</span>
                   ) : null}
                   {onRefresh ? (
-                    <button
+                    <Tip label="Check for new work"><button
                       type="button"
                       className="classroom-home-quiet-button classroom-home-region-action"
                       onClick={onRefresh}
@@ -517,7 +537,7 @@ export function ClassroomHomeView({
                     >
                       <ReloadIcon aria-hidden="true" />
                       {refreshing ? "Refreshing" : "Refresh"}
-                    </button>
+                    </button></Tip>
                   ) : null}
                 </header>
                 {upNext.length ? (
@@ -563,7 +583,7 @@ export function ClassroomHomeView({
       {variant !== "agenda" && weekStrip}
       {modern && model.access.messages && model.message && <button className="s-letter" type="button" onClick={()=>openMessages(model.message!.route)}>
         <span className="s-letter-from">
-          <span className="s-letter-mark" aria-hidden="true"><img width="24" height="24" src={inscription} alt="" /></span>
+          <span className="s-initial" aria-hidden="true">J</span>
           <span><strong>Joshua</strong> <small>{model.message.unread?'New message':'Last message'}, {model.message.timeLabel}</small></span>
           {model.message.unread && <i aria-hidden="true" />}
         </span>

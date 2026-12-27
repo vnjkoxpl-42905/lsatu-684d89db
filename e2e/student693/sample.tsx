@@ -9,7 +9,7 @@ import "@/components/classroom/classroom.css";
 const today = new Date(2026, 10, 17);
 const row = {
   key: "sample-drill", title: "Recall the main point", kind: "guided", tone: "activity",
-  meta: "Guided drill | 6 questions", route: "/practice/drills", actionLabel: "Open",
+  meta: "Guided drill · 6 questions", route: "/practice/drills", actionLabel: "Open",
   emphasis: true, isNew: true, dueToday: true, overdue: false,
 } as const;
 export const model: ClassroomHomeModel = {
@@ -20,7 +20,8 @@ export const model: ClassroomHomeModel = {
   hero: { row, eyebrow: "Due today", kindLabel: "Guided drill", meta: "6 questions",
     prose: "Translate each conditional and check the direction of the inference.",
     primaryLabel: "Open guided drill", progress: { completed: 3, total: 6, unit: "questions", estimateMinutes: null } },
-  rows: [row, { ...row, key: "sample-section", title: "PrepTest 148, Section 2", meta: "Timed section · 25 questions", dueToday: false },
+  rows: [row, { ...row, key: "sample-section", title: "PrepTest 148, Section 2", kind: "homework", meta: "Timed section · 25 questions", dueToday: false,
+    briefing: { minutes: 35, sectionName: "Logical Reasoning", href: "/practice/drills", sealed: false } },
     { ...row, key: "sample-recap", title: "Review your conditional translations", kind: "recap", tone: "recap", meta: "Session recap · November 16", dueToday: false, isNew: false, actionLabel: "Read", route: "/my-work/notes" }],
   newCount: 1, message: { id: "sample-message", from: "Joshua", initial: "J", timeLabel: "Nov 17", body: "Before our session, revisit the questions you flagged. Bring one example where the direction of the conditional was unclear.", unread: true, route: "/inbox" }, messages: [], unreadMessages: 1,
   homeBooking: { state: "credits", creditsRemaining: 3 },

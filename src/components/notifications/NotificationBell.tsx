@@ -12,6 +12,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { useNotifications, type Notification } from "@/hooks/useNotifications";
 import { useUserPermissions } from "@/hooks/useUserPermissions";
 import { useToast } from "@/hooks/use-toast";
+import { Tip } from "@/components/student693/Tip";
 import { cn } from "@/lib/utils";
 import { subscribeNotifications } from "./notificationsBus";
 import { NotificationsList } from "./NotificationsList";
@@ -113,7 +114,7 @@ export default function NotificationBell({ mouseX, quiet = false }: Props) {
       )}
     >
       <Popover open={open} onOpenChange={setOpen}>
-        <PopoverTrigger asChild>
+        <Tip label="Notifications" detail={unreadCount > 0 ? `${unreadCount} unread` : undefined} side={quiet ? "bottom" : "top"} off={open}><PopoverTrigger asChild>
           <button
             type="button"
             aria-label={
@@ -135,7 +136,7 @@ export default function NotificationBell({ mouseX, quiet = false }: Props) {
               <Bell className={quiet ? "h-4 w-4" : "h-5 w-5"} aria-hidden />
             </motion.div>
           </button>
-        </PopoverTrigger>
+        </PopoverTrigger></Tip>
         <PopoverContent
           // Radix hands focus back to the bell on close, which left its focus
           // ring stuck on after the panel closed.

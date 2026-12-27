@@ -1,0 +1,15 @@
+/* Tooltips render at the end of the body, so they carry their own colours. */
+.s-hint{
+  z-index:1100;display:grid;gap:2px;max-width:min(264px,calc(100vw - 20px));padding:8px 12px 9px;border-radius:11px;pointer-events:none;
+  background:linear-gradient(175deg,#363b3e,#1b1f21);color:#fffaf0;border:1px solid #ffffff1f;
+  box-shadow:0 1px 2px #0c0e1040,0 12px 28px -8px #0c0e1073,inset 0 1px #ffffff1f;
+  font:450 13px/1.4 Inter693,Arial,sans-serif;letter-spacing:-.008em;text-align:left;
+  transform-origin:var(--radix-tooltip-content-transform-origin);animation:s-hint-in .16s cubic-bezier(.2,.8,.2,1);
+  strong{display:flex;align-items:center;gap:8px;font-weight:600;overflow-wrap:anywhere}
+  >span:not([role=tooltip]){color:#d3d6d7;overflow-wrap:anywhere}
+  kbd{display:grid;place-items:center;min-width:19px;height:19px;margin-left:auto;padding:0 5px;border:1px solid #ffffff40;border-radius:5px;font:600 12px/1 Inter693,Arial,sans-serif}
+  &[data-state=instant-open]{animation:none}
+}
+.dark .s-hint{background:#33393d;border-color:#ffffff33}
+@keyframes s-hint-in{from{opacity:0;transform:scale(.95)}}
+@media(prefers-reduced-motion:reduce){.s-hint{animation:none}}

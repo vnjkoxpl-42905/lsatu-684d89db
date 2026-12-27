@@ -14,10 +14,14 @@
    .classroom-home-region-head{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:0!important}
    .classroom-home-region-head h2{margin-right:auto}
    .classroom-home-row-wrap{background:none;border:0;border-radius:0;border-bottom:1px solid var(--line693)}
+   .classroom-home-row-wrap:before{display:none}
    .classroom-home-row{padding:14px 2px!important}
    .classroom-home-row-title{font:560 16px/1.36 var(--ui693)}
    .classroom-home-row-meta{font:450 14px/1.45 var(--ui693)}
-   .classroom-home-row-glyph{background:#fffaf0;color:#313036;box-shadow:0 2px 6px #1212141f;transform:rotate(-5deg)}
+   /* Each kind of work is an object on the page, so it needs no box round it. */
+   .classroom-home-row .classroom-home-row-glyph{width:56px;height:56px;border:0;border-radius:0;background:none;box-shadow:none;overflow:visible}
+   .classroom-home-row-glyph img{width:100%;height:100%;transition:transform .22s cubic-bezier(.2,.8,.2,1)}
+   @media(hover:hover){.classroom-home-row:hover .classroom-home-row-glyph img{transform:translateY(-3px)}}
    .pen{transform:translateZ(26px) rotate(1deg);left:80%}
  }
  .classroom-account-avatar{display:none!important}
@@ -52,42 +56,41 @@
 
 [data-student693].classroom-root {
  /* Pages run the full height of the window and scroll under the toolbar. The last row can always be scrolled clear of it. */
- &:has(.s-tools[data-dock=float])>main{padding-bottom:calc(88px + env(safe-area-inset-bottom))!important;scroll-padding-bottom:88px}
+ &:has(.s-tools[data-rest=bottom])>main{padding-bottom:calc(88px + env(safe-area-inset-bottom))!important;scroll-padding-bottom:88px}
  @media(min-width:941px) and (pointer:fine){
-   &.classroom-root-home:has(.student-home-scene):has(.s-tools[data-dock=float]),
-   &:has(.my-work-student-notes):has(.s-tools[data-dock=float]){
+   &.classroom-root-home:has(.student-home-scene):has(.s-tools[data-rest=bottom]),
+   &:has(.my-work-student-notes):has(.s-tools[data-rest=bottom]){
      height:100dvh!important;
      grid-template-rows:auto minmax(0,1fr)!important;
      >main{height:100%!important;overflow-y:auto!important}
    }
-   &:has(.my-work-student-notes):has(.s-tools[data-dock=float])>main{height:calc(100% - 76px)!important;padding-bottom:0!important}
+   &:has(.my-work-student-notes):has(.s-tools[data-rest=bottom])>main{height:calc(100% - 82px)!important;padding-bottom:0!important}
    /* The writing box in Messages ends above the toolbar. */
    &:has(.classroom-messages-stage)>main{height:100%!important;padding-bottom:0!important}
-   &:has(.classroom-messages-stage):has(.s-tools[data-low=true])>main{padding-bottom:60px!important}
+   &:has(.classroom-messages-stage):has(.s-tools[data-rest=bottom])>main{padding-bottom:66px!important}
  }
  /* Beside the page, the toolbar uses the margin that is already there and asks for only what is missing. */
- --beside693:clamp(0px,72px - clamp(16px,3.1vw,47px) - max(0px,(100vw - 1430px)/2),56px);
- &:has(.s-tools[data-dock=left])>main{margin-left:var(--beside693)!important}
- &:has(.s-tools[data-dock=right])>main{margin-right:var(--beside693)!important}
+ --beside693:clamp(0px,80px - clamp(16px,3.1vw,47px) - max(0px,(100vw - 1430px)/2),64px);
+ &:has(.s-tools[data-rest=left])>main{margin-left:var(--beside693)!important}
+ &:has(.s-tools[data-rest=right])>main{margin-right:var(--beside693)!important}
  /* Messages is a centred column, so it moves over only when its own margin is too thin for the toolbar. */
  @media(min-width:941px) and (pointer:fine){
-   &:has(.classroom-messages-stage):has(.s-tools:is([data-dock=left],[data-dock=right]))>main{--aside:max(72px,(100% - 1200px)/2);width:min(94%,100% - 88px)!important}
-   &:has(.classroom-messages-stage):has(.s-tools[data-dock=left])>main{margin-left:var(--aside)!important}
-   &:has(.classroom-messages-stage):has(.s-tools[data-dock=right])>main{margin-right:var(--aside)!important}
+   &:has(.classroom-messages-stage):has(.s-tools:is([data-rest=left],[data-rest=right]))>main{--aside:max(80px,(100% - 1200px)/2);width:min(94%,100% - 96px)!important}
+   &:has(.classroom-messages-stage):has(.s-tools[data-rest=left])>main{margin-left:var(--aside)!important}
+   &:has(.classroom-messages-stage):has(.s-tools[data-rest=right])>main{margin-right:var(--aside)!important}
  }
  @media(max-width:940px),(pointer:coarse){
    /* The note editor keeps its Save row above the toolbar instead. */
-   &:has(.my-work-student-notes):has(.s-tools[data-dock=float])>main{margin-bottom:calc(76px + env(safe-area-inset-bottom))!important;padding-bottom:0!important}
+   &:has(.my-work-student-notes):has(.s-tools[data-rest=bottom])>main{margin-bottom:calc(82px + env(safe-area-inset-bottom))!important;padding-bottom:0!important}
    &:has(.classroom-messages-stage) .s-tools{display:none}
    &:has(.classroom-messages-stage)>main{margin-bottom:0!important;padding-bottom:0!important}
-   &:has(.classroom-messages-stage):has(.s-tools[data-dock])>main{margin-inline:auto!important}
+   &:has(.classroom-messages-stage):has(.s-tools)>main{margin-inline:auto!important}
  }
  /* What scrolls past the toolbar fades out beside it. This sits over the page and under the header, which holds the toolbar. */
- &:has(.s-tools[data-low=true]):not(:has(.my-work-student-notes,.classroom-messages-stage))::after{
+ &:has(.s-tools[data-rest=bottom]):not(:has(.my-work-student-notes,.classroom-messages-stage))::after{
    content:"";display:block;position:fixed;z-index:33;inset:auto 0 0;height:calc(74px + env(safe-area-inset-bottom));pointer-events:none;
    background:linear-gradient(#0000,var(--paper693) 78%);
  }
- &:has(.s-tools[data-low=true][data-collapsed=true])::after{height:calc(52px + env(safe-area-inset-bottom))}
 }
 
 :is([data-student693],[data-teacher693]).classroom-root {
@@ -129,39 +132,35 @@
  [data-student693] .msgs-scope.shrink-0{padding:6px}
 }
 
-.classroom-home-feature .s-switch-work{display:inline-flex;align-items:center;gap:8px;min-height:46px;padding:0 16px 0 20px;border:1px solid #ffffff3d;border-radius:36px;background:#ffffff0d;color:#fcf8ef;font:550 14px var(--ui693);transition:background .16s,border-color .16s}
-.classroom-home-feature .s-switch-work:is(:hover,[data-state=open]){background:#ffffff1f;border-color:#ffffff70}
-.classroom-home-feature .s-switch-work:focus-visible{outline:2px solid white;outline-offset:3px}
-.s-switch-work svg{transition:transform .18s}
-.s-switch-work[data-state=open] svg{transform:rotate(180deg)}
+/* Turns the main card to another assignment. It keeps to one corner, so the arrows stay under the pointer while the card changes. */
+.classroom-home-feature .s-pager{position:absolute;z-index:3;top:16px;right:16px;display:inline-flex;align-items:center;border:1px solid #ffffff3d;border-radius:36px;background:#171b1dcc;color:#fcf8ef;font:550 14px var(--ui693);font-variant-numeric:tabular-nums}
+.s-pager>span{min-width:42px;text-align:center;white-space:nowrap}
+.s-pager button{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;color:inherit;transition:background .16s}
+.s-pager button:hover{background:#ffffff26}
+.s-pager button svg{transition:transform .18s cubic-bezier(.2,.8,.2,1)}
+.s-pager button:first-child:hover svg{transform:translateX(-2px)}
+.s-pager button:last-child:hover svg{transform:translateX(2px)}
+.s-pager button:focus-visible{outline:2px solid white;outline-offset:-2px}
 @media(max-width:900px){
+ /* The arrows and the label above the title share one row, so a long title never runs under the arrows. */
+ [data-student693].classroom-root .classroom-home .classroom-home-feature:has(.s-pager){justify-content:flex-start!important;padding-top:16px;
+  .classroom-home-feature-main{width:100%;max-width:100%}
+  .classroom-home-feature-eyebrow{box-sizing:border-box;display:flex;flex-wrap:wrap;align-content:center;align-items:center;gap:2px 14px;min-height:46px;margin:0 0 4px;padding-right:136px}
+  .classroom-home-feature-eyebrow b{margin-right:0}
+  p{max-width:88%}
+ }
+ /* Home starts at the top here. Centred on a tall screen, it moved each time the card changed height. */
+ [data-student693].classroom-root.classroom-root-home .classroom-stage>.classroom-column{margin-block:0 auto}
+ [data-student693].classroom-root .classroom-home .classroom-home-day-label{font-size:10px}
  /* Keeps the pill beside long labels like "Open guided drill". They may use a few pixels of the card's own padding. */
  [data-student693].classroom-root .classroom-home-feature .classroom-home-focus-actions{gap:8px;width:max-content;max-width:106%}
  [data-student693].classroom-root .classroom-home-feature .classroom-home-focus-actions .classroom-home-cta{padding-inline:16px}
- .classroom-home-feature .s-switch-work{gap:6px;padding:0 12px 0 15px}
 }
-/* The menu renders at the end of the body, outside .classroom-root, so it carries its own colours. */
-.s-work-menu{
-  --menu-ink:#191c1e;--menu-muted:#565b60;--menu-active:#f1f1f0;
-  z-index:60;width:min(360px,calc(100vw - 24px));max-height:min(420px,var(--radix-dropdown-menu-content-available-height));overflow-y:auto;overscroll-behavior:contain;
-  padding:6px;border:1px solid #171b1f23;border-radius:16px;background:#fff;color:var(--menu-ink);
-  box-shadow:0 1px 2px #0e10131f,0 18px 44px -10px #0e101347;font:450 14px/1.4 Inter693,Arial,sans-serif;letter-spacing:-.012em;
-  transform-origin:var(--radix-dropdown-menu-content-transform-origin);animation:s-work-menu-in .16s cubic-bezier(.2,.8,.3,1);
-}
-.dark .s-work-menu{--menu-ink:#f1f2f1;--menu-muted:#bdc0c3;--menu-active:#ffffff17;background:#24292c;border-color:#ffffff30}
-.s-work-option{display:flex;align-items:center;justify-content:space-between;gap:14px;min-height:56px;padding:9px 12px;border-radius:10px;cursor:pointer;user-select:none;outline:none}
-.s-work-option+.s-work-option{margin-top:2px}
-.s-work-option[data-highlighted]{background:var(--menu-active)}
-.s-work-option[data-highlighted]:not(:hover){outline:2px solid var(--menu-ink);outline-offset:-2px}
-.s-work-menu .s-work-option[data-highlighted]:hover{outline:none}
-.s-work-option>span:first-child{min-width:0;overflow-wrap:anywhere}
-.s-work-option :is(strong,small){display:block}
-.s-work-option strong{font-weight:500}
-.s-work-option[data-state=checked] strong{font-weight:650}
-.s-work-option small{margin-top:2px;color:var(--menu-muted);font-size:13px}
-.s-work-check{flex:none}
-@keyframes s-work-menu-in{from{opacity:0;transform:translateY(-4px) scale(.98)}}
-@media(prefers-reduced-motion:reduce){.s-work-menu{animation:none}.s-switch-work,.s-switch-work svg{transition:none}}
+/* Joshua, by his initial. The LSAT U mark is the product, not the person. */
+.s-initial{flex:none;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:var(--ink693,#191c1e);color:var(--panel693,#fff);font:600 18px/1 var(--ui693,Inter693,Arial,sans-serif);letter-spacing:0}
+.s-tutor header .s-initial{background:#fffaf1;color:#191c1e}
+@keyframes s-menu-in{from{opacity:0;transform:translateY(-4px) scale(.98)}}
+@media(prefers-reduced-motion:reduce){.s-pager button,.s-pager button svg{transition:none;transform:none!important}}
 
 .dark [data-student693].classroom-root .student-destination [aria-label="Student analytics"]{
  color-scheme:dark;background:var(--paper693);color:var(--ink693);--card:203 10% 14%;--border:200 6% 27%;--muted-foreground:202 6% 73%;
@@ -205,7 +204,7 @@
   z-index:1000;width:min(272px,calc(100vw - 20px));max-height:var(--radix-dropdown-menu-content-available-height);overflow-y:auto;padding:6px;
   color:var(--ink693);background:var(--panel693);border:1px solid #171b1f23;border-radius:16px;
   box-shadow:0 1px 2px #0e10131f,0 18px 44px -10px #0e101347;font:500 15px/1.3 Inter693,Arial,sans-serif;letter-spacing:-.012em;
-  transform-origin:var(--radix-dropdown-menu-content-transform-origin);animation:s-work-menu-in .16s cubic-bezier(.2,.8,.3,1);
+  transform-origin:var(--radix-dropdown-menu-content-transform-origin);animation:s-menu-in .16s cubic-bezier(.2,.8,.3,1);
 }
 .dark .s-menu{--ink693:#f1f2f1;--panel693:#24292c;--menu-muted:#bdc0c3;--menu-active:#ffffff17;--menu-line:#ffffff24;border-color:#ffffff30}
 .s-menu-item{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;padding:8px 12px;border-radius:10px;cursor:pointer;user-select:none;outline:none}

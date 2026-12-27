@@ -1,0 +1,80 @@
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
+import { useRef } from 'react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { NavPeek } from './NavPeek'
+import { navPeeks } from './navPeeks'
+
+const none = { loading: false, is_admin: false }
+const full = { ...none, has_classroom_access: true, has_drill_access: true, has_practice_access: true, has_analytics_access: true, has_schedule_access: true }
+const go = vi.fn(), openWork = vi.fn(), toPage = vi.fn()
+
+function Bar() {
+  const nav = useRef<HTMLElement>(null)
+  return <NavPeek peeks={navPeeks(full, 2)} names={{ practice: 'Practice', 'my-work': 'My Work', home: 'Home' }} nav={nav} go={go}
+    work={[{ id: 'work:1', label: 'Recall the main point', detail: 'Due Dec 28', onClick: openWork }]}>
+    <header><nav ref={nav}>{['home', 'my-work', 'practice'].map(id => <button type="button" key={id} data-id={id} onClick={() => toPage(id)}>{id}</button>)}</nav></header>
+  </NavPeek>
+}
+const link = (id: string) => screen.getByRole('button', { name: id })
+const over = (id: string, pointerType = 'mouse') => fireEvent(link(id), Object.assign(new MouseEvent('pointerover', { bubbles: true }), { pointerType }))
+const wait = (ms: number) => act(() => { vi.advanceTimersByTime(ms) })
+const panel = (name: string) => screen.queryByRole('group', { name: `Inside ${name}` })
+
+describe('Pages under the top bar', () => {
+  beforeEach(() => { vi.useFakeTimers(); vi.clearAllMocks(); render(<MemoryRouter><Bar/></MemoryRouter>) })
+  afterEach(() => { vi.useRealTimers() })
+
+  it('opens once the pointer rests on a link, not while it passes over', () => {
+    over('practice'); wait(60); over('home'); wait(400)
+    expect(panel('Practice')).toBeNull()
+    over('practice'); wait(200)
+    expect(within(panel('Practice')!).getAllByRole('button').map(row => row.textContent)).toEqual(['LR Smart Drill', 'RC Smart Drill', 'Build a drill', 'Testing Centre', 'Past attempts'])
+  })
+  it('moves to the next link and closes over one with nothing inside', () => {
+    over('practice'); wait(200); over('my-work'); wait(200)
+    const work = within(panel('My Work')!)
+    expect(work.getByRole('button', { name: /Assigned work/ })).toHaveTextContent('Assigned work2')
+    fireEvent.click(work.getByRole('button', { name: /Recall the main point/ }))
+    expect(openWork).toHaveBeenCalledOnce()
+    expect(panel('My Work')).toBeNull()
+    over('practice'); wait(200); over('home'); wait(300)
+    expect(panel('Practice')).toBeNull()
+  })
+  it('leaves the link itself alone and closes when it is clicked', () => {
+    over('practice'); wait(200)
+    fireEvent.click(link('practice'))
+    expect(toPage).toHaveBeenCalledWith('practice')
+    expect(panel('Practice')).toBeNull()
+  })
+  it('never opens from touch', () => {
+    over('practice', 'touch'); wait(600)
+    expect(panel('Practice')).toBeNull()
+  })
+  it('opens with Arrow Down, walks the list and gives the link back on Escape', () => {
+    link('practice').focus()
+    fireEvent.keyDown(link('practice'), { key: 'ArrowDown' }); wait(50)
+    const rows = within(panel('Practice')!).getAllByRole('button')
+    expect(rows[0]).toHaveFocus()
+    fireEvent.keyDown(rows[0], { key: 'ArrowDown' })
+    expect(rows[1]).toHaveFocus()
+    fireEvent.keyDown(rows[1], { key: 'Escape' })
+    expect(link('practice')).toHaveFocus()
+    expect(panel('Practice')).toBeNull()
+  })
+})
+
+describe('What each panel lists', () => {
+  it('leaves out pages the account cannot open, and panels with one page', () => {
+    const peeks = navPeeks({ ...none, has_schedule_access: true }, 0)
+    expect(peeks['my-work']).toBeUndefined()
+    expect(peeks.library).toBeUndefined()
+    expect(peeks.review).toBeUndefined()
+    expect(peeks.practice).toBeUndefined()
+    expect(peeks.schedule.links.map(link => link.path)).toEqual(['/schedule', '/booking'])
+  })
+  it('never offers the staff page, and waits until access is known', () => {
+    expect(navPeeks({ ...full, has_activity_access: true }, 0).library.links.map(link => link.label)).toEqual(['Lessons', 'Activities', 'Bootcamps'])
+    expect(navPeeks({ ...full, loading: true }, 0)).toEqual({})
+  })
+})

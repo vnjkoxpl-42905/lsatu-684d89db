@@ -4,7 +4,7 @@
 .s-score{
   --size:74px;
   position:absolute;z-index:2;top:12px;left:14px;display:grid;place-items:center;width:var(--size);height:var(--size);
-  pointer-events:none;color:#fffaf0;border-radius:50%;
+  color:#fffaf0;border-radius:50%;
   background:radial-gradient(circle,#090c1199 35%,#090c1100 70%);
   transition:--score .9s cubic-bezier(.2,.8,.2,1);animation:s-score-in 1.4s cubic-bezier(.2,.8,.2,1) backwards;
 }

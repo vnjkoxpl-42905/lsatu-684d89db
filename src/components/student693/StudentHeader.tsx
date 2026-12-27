@@ -9,6 +9,9 @@ import { listPages } from '@/lib/journalService'
 import { StudentTools } from './StudentTools'
 import { groupSearch } from './searchGroups'
 import { PagesMenu, ProfileMenu } from './HeaderMenus'
+import { NavPeek } from './NavPeek'
+import type { Peek } from './navPeeks'
+import { Tip, TipGroup } from './Tip'
 
 export type Entry = { id:string; label:string; active?:boolean; onClick:()=>void; onPrefetch?:()=>void; count?:number
   /** What tells two results with the same name apart, such as a due date. */
@@ -17,9 +20,12 @@ type Props = {
   teacher?:boolean
   items: Entry[]; index:Entry[]; actorId?:string; notesAllowed:boolean; name:string; email?:string; reading:boolean; chat:boolean; drill:boolean
   unread:number; bell:ReactNode; dark:boolean; onTheme:()=>void; onSignOut:()=>void; go:(path:string)=>void
+  /** The pages inside each link of the bar, shown on hover, and the open work that comes first. */
+  peeks?:Record<string,Peek>; nextWork?:Entry[]
 }
+const noPeeks:Record<string,Peek>={}
 
-export function StudentHeader({teacher=false, items, index, actorId, notesAllowed, name, email, reading, chat, drill, unread, bell, dark, onTheme, onSignOut, go}:Props) {
+export function StudentHeader({teacher=false, items, index, actorId, notesAllowed, name, email, reading, chat, drill, unread, bell, dark, onTheme, onSignOut, go, peeks=noPeeks, nextWork=[]}:Props) {
   const location=useLocation()
   const dialog=useRef<HTMLDialogElement>(null)
   const finder=useRef<QuestionFinderHandle>(null)
@@ -109,15 +115,19 @@ export function StudentHeader({teacher=false, items, index, actorId, notesAllowe
   const button=(x:Entry)=><button type="button" key={x.id} aria-current={x.active?'page':undefined} onClick={()=>{close();x.onClick()}}
     onFocus={x.onPrefetch} onPointerEnter={x.onPrefetch} aria-label={x.id==='reading'?'Reading Center':undefined} data-id={x.id}>{x.detail?<span className="s-label">{x.label}</span>:x.label}{x.detail&&<small>{x.detail}</small>}{x.id==='reading'&&<ArrowUpRight size={14} aria-hidden/>}
     {!!x.count&&<span className="s-count">{x.count}{x.id==='students'&&<span className="sr-only"> new student signups</span>}</span>}</button>
-  return <>
+  const names=Object.fromEntries(routes.map(route=>[route.id,route.label]))
+  return <TipGroup>
+    <NavPeek peeks={peeks} names={names} work={nextWork} nav={nav} go={go}>
     <header className="s-mast">
       <button className="s-logo" onClick={()=>go('/classroom')}>LSAT U</button>
-      <nav ref={nav} aria-label={teacher?'Teacher navigation':'Student navigation'}>{primary.map(id=>routes.find(r=>r.id===id)).filter(Boolean).map(button)}
+      <nav ref={nav} aria-label={teacher?'Teacher navigation':'Student navigation'}>{primary.map(id=>routes.find(r=>r.id===id)).filter((x):x is Entry=>!!x).map(x=>x.id==='reading'
+        ?<Tip key={x.id} label="Reading Center" detail="Articles, reading modes and reading goals">{button(x)}</Tip>:button(x))}
         <PagesMenu pages={elsewhere} teacher={teacher} onLayout={openLayout} open={menu==='pages'} onOpenChange={toggle('pages')}/>
       </nav>
       <div className="s-actions">
-        <button aria-label="Search LSAT U" className="s-search" onClick={open}><Search size={18}/><span>Search LSAT U</span></button>
-        {chat&&<button aria-label={unread?'Messages, '+unread+' unread':'Messages'} className="s-mail" onClick={inbox.onClick} aria-current={location.pathname.startsWith('/inbox')?'page':undefined}><MessagesSquare size={19}/>{unread>0&&<i/>}</button>}
+        <Tip label="Search" keys="/" detail={teacher?'Pages and teaching tools':'Pages, assignments and your notes'}>
+          <button aria-label="Search LSAT U" className="s-search" onClick={open}><Search size={18}/><span>Search LSAT U</span></button></Tip>
+        {chat&&<Tip label="Messages" detail={unread?unread+' unread':undefined}><button aria-label={unread?'Messages, '+unread+' unread':'Messages'} className="s-mail" onClick={inbox.onClick} aria-current={location.pathname.startsWith('/inbox')?'page':undefined}><MessagesSquare size={19}/>{unread>0&&<i/>}</button></Tip>}
         {bell}
         <ProfileMenu name={name} email={email} dark={dark} onTheme={onTheme} onAccount={openAccount} onLayout={openLayout} onSignOut={onSignOut}
           open={menu==='profile'} onOpenChange={toggle('profile')}>
@@ -125,6 +135,7 @@ export function StudentHeader({teacher=false, items, index, actorId, notesAllowe
         </ProfileMenu>
       </div>
     </header>
+    </NavPeek>
     <dialog className="s-panel" aria-labelledby="s-panel-title" ref={dialog} onClose={()=>{setSearching(false);setQuery('')}} onClick={e=>{if(e.target===dialog.current)close()}}>
       <section onKeyDown={walk}>
         <header><h2 id="s-panel-title">Search LSAT U</h2>
@@ -143,5 +154,5 @@ export function StudentHeader({teacher=false, items, index, actorId, notesAllowe
     </dialog>
     {drill&&<QuestionFinder key={'finder:'+actorId} ref={finder} hideTrigger enabled actorId={actorId} returnTo={location.pathname+location.search}/>}
     {notesAllowed&&actorId&&<StudentTools key={'tools:'+actorId} actorId={actorId} go={go} chat={chat} unread={unread} schedule={items.some(x=>x.id==='schedule')}/>}
-  </>
+  </TipGroup>
 }

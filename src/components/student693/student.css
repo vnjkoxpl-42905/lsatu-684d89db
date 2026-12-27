@@ -55,7 +55,7 @@
 .s-mast .s-logo{font:450 26px/1 var(--serif693);letter-spacing:-.055em;white-space:nowrap;margin-top:5px}
 .s-mast nav{gap:clamp(15px,2vw,29px);align-self:stretch}
 .s-mast nav button{position:relative;gap:4px;min-height:44px;height:100%;white-space:nowrap;color:var(--muted693);font-weight:500;letter-spacing:-.02em}
-.s-mast nav button:is(:hover,[aria-current]){color:var(--ink693)}
+.s-mast nav button:is(:hover,[aria-current],[data-peek]){color:var(--ink693)}
 .s-mast nav button[aria-current]{font-weight:650}
 .s-mast nav button[aria-current]:after{content:"";position:absolute;inset:auto 0 -1px;height:2px;background:currentColor;border-radius:9px}
 .s-mast .s-more{display:none}
