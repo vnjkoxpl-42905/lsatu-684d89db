@@ -1,10 +1,12 @@
-import { useEffect, useRef, type PointerEvent as ReactPointerEvent, type RefObject } from 'react'
+import { useEffect, useLayoutEffect, useRef, type PointerEvent as ReactPointerEvent, type RefObject } from 'react'
 import { flushSync } from 'react-dom'
 import { along, gapTo, landing, type Dock, type ToolbarPosition } from './toolbarPosition'
 
 type Point = { x: number; y: number }
 type Held = { id: number; from: Point; at: Point; grab: Point; slack: Point; dock: Dock; button: Element | null; trail: (Point & { t: number })[]; moved: boolean }
 
+/** A share of the page's width, as CSS. */
+export const acrossPage = (x: number) => `calc(var(--page) * ${x})`
 /** The spring that pulls the toolbar home. It is just short of critical, so it arrives quickly and does not wobble. */
 const pull = 300, drag = 30
 /** How close to an edge, in pixels, the magnet takes hold while the toolbar is still in the hand. */
@@ -12,6 +14,8 @@ const reach = 96
 /** How far past its resting place a hard flick may push it. */
 const give = 4
 const ease = 'cubic-bezier(.2,.85,.25,1)'
+/** The width students can see, without the scrollbar. */
+const pageWidth = () => document.documentElement.clientWidth || window.innerWidth
 const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 const middle = (el: Element) => { const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 } }
 const buttons = (el: Element) => [...el.children].filter((node): node is HTMLElement => node instanceof HTMLButtonElement)
@@ -33,13 +37,21 @@ export function useMagnet(root: RefObject<HTMLDivElement>, spot: ToolbarPosition
   const letGo = useRef<() => void>()
   useEffect(() => () => { cancelAnimationFrame(frame.current); letGo.current?.() }, [])
 
+  useLayoutEffect(() => {
+    const fit = () => root.current?.style.setProperty('--page', pageWidth() + 'px')
+    fit()
+    const watch = new ResizeObserver(fit)
+    watch.observe(document.documentElement)
+    return () => watch.disconnect()
+  }, [root])
+
   function put(x: number, y: number) {
     off.current = { x, y }
     root.current?.style.setProperty('--off-x', x + 'px')
     root.current?.style.setProperty('--off-y', y + 'px')
   }
   function aim({ x, y }: ToolbarPosition) {
-    root.current?.style.setProperty('--at-x', x * 100 + 'vw')
+    root.current?.style.setProperty('--at-x', acrossPage(x))
     root.current?.style.setProperty('--at-y', y * 100 + 'dvh')
   }
 
@@ -71,7 +83,7 @@ export function useMagnet(root: RefObject<HTMLDivElement>, spot: ToolbarPosition
   }
 
   function follow(h: Held) {
-    const width = window.innerWidth, height = window.innerHeight
+    const width = pageWidth(), height = window.innerHeight
     const within = (n: number, max: number) => Math.max(0, Math.min(max, n))
     const wish = { x: within(h.at.x + h.grab.x + h.slack.x, width), y: within(h.at.y + h.grab.y + h.slack.y, height) }
     let next = landing(wish, { x: 0, y: 0 }, width, height)
@@ -170,7 +182,7 @@ export function useMagnet(root: RefObject<HTMLDivElement>, spot: ToolbarPosition
       const first = h.trail[0], end = h.trail[h.trail.length - 1], time = end && end.t - first.t
       const top = 4500, cap = (n: number) => Math.max(-top, Math.min(top, n))
       const v = dropped && time > 8 && event.timeStamp - end.t < 90 ? { x: cap((end.x - first.x) / time * 1000), y: cap((end.y - first.y) / time * 1000) } : { x: 0, y: 0 }
-      const next = dropped ? landing(middle(el), v, window.innerWidth, window.innerHeight) : live.current.spot
+      const next = dropped ? landing(middle(el), v, pageWidth(), window.innerHeight) : live.current.spot
       speed.current = v
       send(next)
       if (calm()) put(0, 0)

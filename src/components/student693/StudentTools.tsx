@@ -10,7 +10,7 @@ import { openToolEvent, type StudentTool } from './openTool'
 import { Tip, TipGroup } from './Tip'
 import { ToolbarPlacement } from './ToolbarPlacement'
 import { nextSpot, readSpot, useDefaultSpot, type Dock, type ToolbarPosition } from './toolbarPosition'
-import { useMagnet } from './useMagnet'
+import { acrossPage, useMagnet } from './useMagnet'
 import { useQuickNote } from './useQuickNote'
 
 const TeacherConversation = lazy(() => import('@/components/inbox/TeacherConversation').then(m => ({ default: m.TeacherConversation })))
@@ -101,7 +101,7 @@ export function StudentTools({actorId,go,chat,schedule,unread=0}:{actorId:string
 
   return <TipGroup><div ref={root} className="s-tools" data-small={small} role="group" aria-label="Quick actions"
     data-dock={dock} data-rest={spot.dock} data-held={aimed!==null}
-    style={{"--at-x":spot.x*100+"vw","--at-y":spot.y*100+"dvh"} as CSSProperties}
+    style={{"--at-x":acrossPage(spot.x),"--at-y":spot.y*100+"dvh"} as CSSProperties}
     onPointerDown={magnet.grab}
     onBlur={e=>{if(placing&&!e.currentTarget.contains(e.relatedTarget))setPlacing(false)}}
     onKeyDown={e=>{

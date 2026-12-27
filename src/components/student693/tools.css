@@ -2,7 +2,9 @@
 [data-student693].classroom-root .s-tools{
   /* It is placed by its centre, so it can change shape without moving. --off-x and --off-y carry it while it is dragged or springing home. */
   --thick:58px;--half:122px;
-  --cx:clamp(min(var(--half),50vw),var(--at-x),100vw - min(var(--half),50vw));
+  /* The page without its scrollbar. useMagnet keeps it current, because 100vw counts the scrollbar in. */
+  --page:100vw;
+  --cx:clamp(min(var(--half),50vw),var(--at-x),var(--page) - min(var(--half),50vw));
   --cy:calc(100dvh - 14px - env(safe-area-inset-bottom) - var(--thick)/2);
   --room:calc(var(--cy) - 48px);
   position:fixed;top:var(--cy);left:var(--cx);z-index:42;
@@ -50,7 +52,7 @@
 
   >.s-tool-panel,>.s-placement{
     position:absolute;bottom:calc(100% + 10px);cursor:auto;user-select:text;-webkit-user-select:text;touch-action:auto;
-    left:clamp(50% + var(--panel-width)/2 - var(--cx) + 8px,50%,100vw - var(--cx) - var(--panel-width)/2 + 50% - 8px);
+    left:clamp(50% + var(--panel-width)/2 - var(--cx) + 8px,50%,var(--page) - var(--cx) - var(--panel-width)/2 + 50% - 8px);
     transform:translateX(-50%);width:var(--panel-width);max-height:var(--room);
     color:var(--ink693);background:var(--panel693);border:1px solid var(--line693);border-radius:18px;
     box-shadow:0 1px 2px #0e10131a,0 20px 50px -12px #0e10134d;font:400 14px/1.45 var(--ui693);
@@ -67,7 +69,7 @@
     >.s-tool-panel,>.s-placement{left:calc(100% + 8px);top:50%;bottom:auto;transform:translateY(-50%);max-width:calc(100vw - 84px)}
   }
   &[data-dock=right]{
-    --cx:calc(100vw - 8px - var(--thick)/2);
+    --cx:calc(var(--page) - 8px - var(--thick)/2);
     >.s-tool-panel,>.s-placement{left:auto;right:calc(100% + 8px)}
   }
 

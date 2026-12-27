@@ -255,6 +255,14 @@ describe("Toolbar popups", () => {
     expect(screen.getByRole("button",{name:"Unsaved note"})).toBeInTheDocument();
   });
 
+  it("measures the page without its scrollbar, so the bar never sits under it", () => {
+    const width = vi.spyOn(document.documentElement,"clientWidth","get").mockReturnValue(1425);
+    try {
+      toolbar();
+      expect(screen.getByRole("group",{name:"Quick actions"}).style.getPropertyValue("--page")).toBe("1425px");
+    } finally { width.mockRestore(); }
+  });
+
   it("steps through the spots with the arrow keys", () => {
     toolbar();
     const bar = screen.getByRole("group",{name:"Quick actions"}), grip = screen.getByRole("button",{name:"Move toolbar"});
