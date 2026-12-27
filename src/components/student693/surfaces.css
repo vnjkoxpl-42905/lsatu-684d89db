@@ -155,11 +155,37 @@
  [data-student693] .msgs-scope.shrink-0{padding:6px}
 }
 
-.s-switch-work{position:relative;display:inline-flex;align-items:center;min-height:44px;font:550 14px var(--ui693);gap:8px}
-.s-switch-work::after{content:"";width:6px;height:6px;transform:rotate(45deg);border:solid currentColor;border-width:0 1px 1px 0;margin-bottom:4px}
-.s-switch-work:focus-within{outline:2px solid white;outline-offset:3px}
-.s-switch-work select{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;color:black}
-.s-switch-work option{background:white;color:#191d20}
+.classroom-home-feature .s-switch-work{display:inline-flex;align-items:center;gap:8px;min-height:46px;padding:0 16px 0 20px;border:1px solid #ffffff3d;border-radius:36px;background:#ffffff0d;color:#fcf8ef;font:550 14px var(--ui693);transition:background .16s,border-color .16s}
+.classroom-home-feature .s-switch-work:is(:hover,[data-state=open]){background:#ffffff1f;border-color:#ffffff70}
+.classroom-home-feature .s-switch-work:focus-visible{outline:2px solid white;outline-offset:3px}
+.s-switch-work svg{transition:transform .18s}
+.s-switch-work[data-state=open] svg{transform:rotate(180deg)}
+@media(max-width:900px){
+ /* Keeps the pill beside long labels like "Open guided drill". They may use a few pixels of the card's own padding. */
+ [data-student693].classroom-root .classroom-home-feature .classroom-home-focus-actions{gap:8px;width:max-content;max-width:106%}
+ [data-student693].classroom-root .classroom-home-feature .classroom-home-focus-actions .classroom-home-cta{padding-inline:16px}
+ .classroom-home-feature .s-switch-work{gap:6px;padding:0 12px 0 15px}
+}
+/* The menu renders at the end of the body, outside .classroom-root, so it carries its own colours. */
+.s-work-menu{
+  --menu-ink:#191c1e;--menu-muted:#565b60;--menu-active:#f1f1f0;
+  z-index:60;width:min(360px,calc(100vw - 24px));max-height:min(420px,var(--radix-dropdown-menu-content-available-height));overflow-y:auto;overscroll-behavior:contain;
+  padding:6px;border:1px solid #171b1f23;border-radius:16px;background:#fff;color:var(--menu-ink);
+  box-shadow:0 1px 2px #0e10131f,0 18px 44px -10px #0e101347;font:450 14px/1.4 Inter693,Arial,sans-serif;letter-spacing:-.012em;
+  transform-origin:var(--radix-dropdown-menu-content-transform-origin);animation:s-work-menu-in .16s cubic-bezier(.2,.8,.3,1);
+}
+.dark .s-work-menu{--menu-ink:#f1f2f1;--menu-muted:#bdc0c3;--menu-active:#ffffff17;background:#24292c;border-color:#ffffff30}
+.s-work-option{display:flex;align-items:center;justify-content:space-between;gap:14px;min-height:56px;padding:9px 12px;border-radius:10px;cursor:pointer;user-select:none;outline:none}
+.s-work-option+.s-work-option{margin-top:2px}
+.s-work-option[data-highlighted]{background:var(--menu-active)}
+.s-work-option>span:first-child{min-width:0;overflow-wrap:anywhere}
+.s-work-option :is(strong,small){display:block}
+.s-work-option strong{font-weight:500}
+.s-work-option[data-state=checked] strong{font-weight:650}
+.s-work-option small{margin-top:2px;color:var(--menu-muted);font-size:13px}
+.s-work-check{flex:none}
+@keyframes s-work-menu-in{from{opacity:0;transform:translateY(-4px) scale(.98)}}
+@media(prefers-reduced-motion:reduce){.s-work-menu{animation:none}.s-switch-work,.s-switch-work svg{transition:none}}
 
 .dark [data-student693].classroom-root .student-destination [aria-label="Student analytics"]{
  color-scheme:dark;background:var(--paper693);color:var(--ink693);--card:203 10% 14%;--border:200 6% 27%;--muted-foreground:202 6% 73%;
