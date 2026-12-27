@@ -9,7 +9,7 @@
  */
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { MemoryRouter } from "react-router-dom";
+import { Link, MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, beforeAll, describe, expect, it, vi } from "vitest";
 import TestingCentre from "./TestingCentre";
 import { listPracticeTestRuns } from "@/lib/practiceTest";
@@ -224,6 +224,24 @@ describe("Testing Centre", () => {
     renderPage("/practice/exams?view=section");
     fireEvent.click(screen.getByRole("button", { name: "Pick a PrepTest and section" }));
     expect(screen.getByTestId("section-selector")).toHaveAttribute("data-initial-section", "");
+  });
+
+  it("opens the setup again when the same link is followed twice", () => {
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <MemoryRouter initialEntries={["/practice/exams?view=section"]}>
+          <Link to="/practice/exams?view=section">Section from the top bar</Link>
+          <TestingCentre />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Pick a PrepTest and section" }));
+    fireEvent.click(screen.getByRole("button", { name: "Close setup" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    fireEvent.click(screen.getByRole("link", { name: "Section from the top bar" }));
+    expect(screen.getByRole("dialog", { name: "Choose a section" })).toBeTruthy();
+    // It starts from the first choice, not from where the last one was left.
+    expect(screen.getByRole("button", { name: "Pick a PrepTest and section" })).toBeTruthy();
   });
 
   it("offers exactly two doors", () => {

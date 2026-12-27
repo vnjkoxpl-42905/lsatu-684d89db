@@ -29,12 +29,12 @@ describe('Pages under the top bar', () => {
     over('practice'); wait(60); over('home'); wait(400)
     expect(panel('Practice')).toBeNull()
     over('practice'); wait(200)
-    expect(within(panel('Practice')!).getAllByRole('button').map(row => row.textContent)).toEqual(['LR Smart Drill', 'RC Smart Drill', 'Build a drill', 'Testing Centre', 'Past attempts'])
+    expect(within(panel('Practice')!).getAllByRole('button').map(row => row.querySelector('span')!.firstChild!.textContent)).toEqual(['Create a drill', 'Take a section', 'Take a practice test', 'Past attempts'])
   })
   it('moves to the next link and closes over one with nothing inside', () => {
     over('practice'); wait(200); over('my-work'); wait(200)
     const work = within(panel('My Work')!)
-    expect(work.getByRole('button', { name: /Assigned work/ })).toHaveTextContent('Assigned work2')
+    expect(work.getByRole('button', { name: /Assigned work/ })).toHaveTextContent('Assigned workEverything still to do2')
     fireEvent.click(work.getByRole('button', { name: /Recall the main point/ }))
     expect(openWork).toHaveBeenCalledOnce()
     expect(panel('My Work')).toBeNull()
@@ -72,6 +72,21 @@ describe('What each panel lists', () => {
     expect(peeks.review).toBeUndefined()
     expect(peeks.practice).toBeUndefined()
     expect(peeks.schedule.links.map(link => link.path)).toEqual(['/schedule', '/booking'])
+  })
+  it('opens each kind of practice on its own setup', () => {
+    const { links } = navPeeks(full, 0).practice
+    expect(links.map(link => link.path)).toEqual(['/practice/drills', '/practice/exams?view=section', '/practice/exams?view=test', '/practice/exams/attempts'])
+    expect(links.map(link => link.label).join()).not.toMatch(/smart drill/i)
+  })
+  it('offers assigned PrepTests, and no section of their choice, without practice access', () => {
+    const { links } = navPeeks({ ...none, has_classroom_access: true }, 0).practice
+    expect(links.map(link => link.label)).toEqual(['Take a practice test', 'Past attempts'])
+    expect(links[0].detail).toBe('The PrepTests assigned to you')
+  })
+  it('says what every row is for, and names no panel after itself', () => {
+    const peeks = navPeeks({ ...full, has_activity_access: true }, 0)
+    for (const { links } of Object.values(peeks)) for (const link of links) expect(link.detail).toBeTruthy()
+    expect(peeks.analytics.links.map(link => link.label)).toEqual(['Overview', 'To review', 'Progress', 'Strengths & weaknesses', 'History'])
   })
   it('never offers the staff page, and waits until access is known', () => {
     expect(navPeeks({ ...full, has_activity_access: true }, 0).library.links.map(link => link.label)).toEqual(['Lessons', 'Activities', 'Bootcamps'])
