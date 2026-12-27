@@ -4,11 +4,19 @@ import { rcEvidenceFingerprint } from '../lib/rcEvidenceFingerprint';
 
 export function RcLearningStatus({ training }: { training: RcTrainingState }) {
   if (!training.enabled || !training.open) return null;
-  return <div className="border-b bg-white p-2 text-sm text-slate-900">
-    {training.error ? <p role="alert">{training.error}</p> : training.saving ? <p role="status">Saving your learning note to your account…</p> : training.loaded ? <p role="status">Learning notes save separately from scored answers.</p> : <p role="status">Loading your learning notes…</p>}
-    {training.pending && <button type="button" className="min-h-11 rounded border px-3" disabled={training.saving} onClick={() => void training.retry()}>Retry learning note</button>}
-    {!training.loaded && training.error && <button type="button" className="min-h-11 rounded border px-3" onClick={training.reload}>Retry learning notes load</button>}
-  </div>;
+  const status = training.saving ? 'Saving your learning note to your account…' : training.loaded ? 'Learning notes save separately from scored answers.' : 'Loading your learning notes…';
+  const retry = (label: string, onClick: () => void) => <button type="button" className="q-pill" disabled={training.saving} onClick={onClick}>{label}</button>;
+  // A note kept on this device from an earlier visit has no error of its own, but it still needs saving.
+  const problem = training.error ?? (training.pending && !training.saving ? 'This learning note is not saved. Retry it before leaving. Your scored answer is separate.' : null);
+  // Routine saves are announced, not shown. Only something the student has to act on takes a line on the page.
+  return <>
+    {!problem && <p role="status" className="sr-only">{status}</p>}
+    {problem && <div role="alert" className="q-notice">
+      <p>{problem}</p>
+      {training.pending && retry('Retry learning note', () => void training.retry())}
+      {!training.loaded && training.error && retry('Retry learning notes load', training.reload)}
+    </div>}
+  </>;
 }
 
 export function RcTrainingPanel({ training, questionId, canPredict, allowReflection }: { training: RcTrainingState; questionId: number; canPredict: boolean; allowReflection: boolean }) {

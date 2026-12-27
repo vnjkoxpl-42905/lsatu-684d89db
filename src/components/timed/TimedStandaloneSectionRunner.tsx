@@ -7,7 +7,6 @@ import { ScorePrediction } from '@/components/drill/ScorePrediction';
 import { SectionComplete } from '@/components/drill/SectionComplete';
 import { saveSectionPrediction } from '@/lib/sectionReviewRecord';
 import { Button } from '@/components/ui/button';
-import OfficialDrillFrame from '@/components/drill/official/OfficialDrillFrame';
 import DrillNotepad from '@/components/drill/DrillNotepad';
 import QuestionFoot from '@/components/drill/question/QuestionFoot';
 import QuestionPane from '@/components/drill/question/QuestionPane';
@@ -21,10 +20,16 @@ import type { TimedLetter } from '@/lib/timedWorkClient';
 import { recordSectionEvent, toSectionEventLog, type SectionEvent } from '@/lib/sectionEvents';
 import { getPracticeTestDeviceId } from '@/lib/practiceTestStore';
 import { RcTimedReader } from '@/components/timed/RcTimedReader';
-import { initialState } from '@/features/rc/lib/rcSession';
+import { RcDisplayMenu } from '@/features/rc/components/RcDisplayMenu';
+import { useRcFind } from '@/features/rc/hooks/useRcFind';
+import type { RcColorScheme } from '@/features/rc/hooks/useRcA11y';
+import { RC_DIRECTIONS_TIMED } from '@/features/rc/lib/rcDirections';
+import { initialState, passageGroups, passageHeading } from '@/features/rc/lib/rcSession';
 import type { RcHighlight, RcHighlightColor } from '@/features/rc/lib/rcTypes';
 import { captureSelectionAcross, eraseRange, replaceOverlappingHighlights, type Highlight, type HighlightMode } from '@/lib/highlightUtils';
 import { timedSectionMarksKey, validateRcTimedMarks } from './rcTimedReaderStorage';
+
+const RC_TIMED_SPACING = [{ value: 0, label: 'Standard' }, { value: 0.2, label: 'Relaxed' }, { value: 0.4, label: 'Wide' }];
 
 export type StandaloneControllerFactory = (owner: string, sitting: string, device: string) => TimedSectionController;
 const factory: StandaloneControllerFactory = (owner, sitting, device) => new TimedSectionController(new TimedSectionClient(owner, sitting), device);
@@ -129,6 +134,7 @@ export default function TimedStandaloneSectionRunner({ controllerFactory = facto
     }
   }, [marksReady, marksKey, owner, sittingId, rcMarks, lrMarks, fontScale, extraLeading, scheme, paragraphFocus, passageOnly, localRetry]);
   const rcItems = React.useMemo(() => state?.snapshot.sitting.kind === 'rc' ? initialState(state.passages).items : [], [state?.passages, state?.snapshot.sitting.kind]);
+  const rcFind = useRcFind(find, rcItems[state?.currentIndex ?? 0]?.passage.passageId);
   const apply = React.useCallback((reply: TimedSectionState, options: { keepClock?: boolean } = {}) => {
     if (active.current !== identity || reply.snapshot.sitting.owner_id !== owner || reply.snapshot.sitting.id !== sittingId) return;
     const sitting = reply.snapshot.sitting;
@@ -482,71 +488,54 @@ export default function TimedStandaloneSectionRunner({ controllerFactory = facto
     pendingPrediction={failedPrediction} retryingPrediction={savingPrediction}
     onRetryPrediction={() => { if (failedPrediction !== null) void persistPrediction(failedPrediction); }} />}
   </>;
-  if (state.snapshot.sitting.kind === 'lr') {
-    const budgetMs = state.snapshot.sitting.budget_ms ?? 0;
-    const overtime = clock.remainingMs === 0 && regulationAcknowledged.current;
-    return <><QuestionScreen isPaused={paused} onResume={() => void perform('resume')}
-      top={<QuestionTopBar
-        crumbs={[{ label: returnLabel, onClick: leave, disabled: busy }, { label: `PrepTest ${state.snapshot.sitting.pt} · Section ${state.snapshot.sitting.section}` }]}
-        mode={marker} setMode={setMarker} search={find} setSearch={setFind} fontScale={fontScale} setFontScale={setFontScale} fontScaleOptions={TIMED_FONT_SCALES}
-        toolsDisabled={paused} extraTools={<DrillNotepad />}
-        clock={{ kind: 'remaining', over: overtime, value: overtime ? `Overtime +${format(clock.elapsedMs - budgetMs)}` : format(clock.remainingMs),
-          left: budgetMs && clock.remainingMs != null ? Math.min(1, clock.remainingMs / budgetMs) : undefined }}
-        pause={{ paused, label: paused ? 'Resume section' : 'Pause', onToggle: () => void perform(paused ? 'resume' : 'pause'), disabled: busy || !['running', 'paused'].includes(state.snapshot.sitting.phase) }}
-        finish={{ label: 'Finish section', onClick: () => setConfirm(true), disabled: blocked || busy }} />}
-      foot={<QuestionFoot
-        numbers={{ questionQueue: state.questions.map(value => value.qid), currentIndex: state.currentIndex, jumpEnabled: !blocked, onJumpTo: go,
-          answeredQids: new Set(state.questions.filter(value => answers[value.qid].selected).map(value => value.qid)),
-          flaggedQids: new Set(state.questions.filter(value => answers[value.qid].flagged).map(value => value.qid)) }}
-        actions={[{ label: 'Previous', disabled: blocked || state.currentIndex === 0, onClick: () => go(state.currentIndex - 1) },
-          { label: 'Next', main: true, disabled: blocked || state.currentIndex === state.questions.length - 1, onClick: () => go(state.currentIndex + 1) }]} />}>
-      {localSaveError && <div role="alert" className="q-notice"><p>{localSaveError}</p><button type="button" className="q-pill" onClick={() => setLocalRetry(value => value + 1)}>Retry saving marks</button></div>}
-      {confirmLeave && <div role="dialog" aria-label="Leave section" className="q-notice"><p>Leave this section? Your clock pauses, and you can pick up where you left off.</p><button type="button" className="q-pill" onClick={() => setConfirmLeave(false)}>Keep working</button><button type="button" className="q-pill" data-main="true" disabled={busy} onClick={() => { setConfirmLeave(false); void perform('exit'); }}>Leave</button></div>}
-      {confirm && <div role="dialog" aria-label="Finish section" className="q-notice"><p>{unanswered} unanswered. Finish this section?</p><button type="button" className="q-pill" onClick={() => setConfirm(false)}>Keep working</button><button type="button" className="q-pill" data-main="true" disabled={busy} onClick={() => { setConfirm(false); void perform('finish'); }}>Confirm finish</button></div>}
-      <QuestionPane question={{ ...question, stimulus: question.stimulus ?? '' }} displayNumber={state.currentIndex + 1}
+  const lr = state.snapshot.sitting.kind === 'lr';
+  const budgetMs = state.snapshot.sitting.budget_ms ?? 0;
+  // Reading Comprehension closes at time. Logical Reasoning keeps going and counts the overtime.
+  const overtime = lr && clock.remainingMs === 0 && regulationAcknowledged.current;
+  const pick = (value: string) => change(previous => ({ ...previous, selected: value as TimedLetter, switchCount: previous.switchCount + (previous.selected && previous.selected !== value ? 1 : 0), eliminations: previous.eliminations.filter(letter => letter !== value) }));
+  const crossOut = (value: string) => change(previous => ({ ...previous, eliminations: previous.eliminations.includes(value as TimedLetter) ? previous.eliminations.filter(letter => letter !== value) : [...previous.eliminations, value as TimedLetter] }));
+  const flag = () => change(previous => ({ ...previous, flagged: !previous.flagged }));
+  return <><QuestionScreen isPaused={paused} onResume={() => void perform('resume')}
+    top={<QuestionTopBar
+      crumbs={[{ label: returnLabel, onClick: leave, disabled: busy }, { label: `PrepTest ${state.snapshot.sitting.pt} · Section ${state.snapshot.sitting.section}` }]}
+      mode={marker} setMode={setMarker} search={find} setSearch={setFind} fontScale={fontScale} setFontScale={setFontScale} fontScaleOptions={TIMED_FONT_SCALES}
+      {...(lr ? {} : {
+        directions: RC_DIRECTIONS_TIMED, matches: rcFind.matches,
+        passageOnly: { on: passageOnly, onToggle: () => setPassageOnly(value => !value) },
+        display: { label: 'Text and display', content: <RcDisplayMenu
+          size={{ value: fontScale, options: TIMED_FONT_SCALES, onChange: setFontScale }}
+          spacing={{ value: extraLeading, options: RC_TIMED_SPACING, onChange: setExtraLeading }}
+          scheme={(scheme || 'default') as RcColorScheme} onScheme={value => setScheme(value === 'default' ? '' : value)}
+          paragraphFocus={paragraphFocus} onParagraphFocus={setParagraphFocus} /> },
+      })}
+      toolsDisabled={paused} extraTools={<DrillNotepad />}
+      clock={{ kind: 'remaining', over: overtime, value: overtime ? `Overtime +${format(clock.elapsedMs - budgetMs)}` : format(clock.remainingMs),
+        left: budgetMs && clock.remainingMs != null ? Math.min(1, clock.remainingMs / budgetMs) : undefined }}
+      pause={{ paused, label: paused ? 'Resume section' : 'Pause', onToggle: () => void perform(paused ? 'resume' : 'pause'), disabled: busy || !['running', 'paused'].includes(state.snapshot.sitting.phase) }}
+      finish={{ label: 'Finish section', onClick: () => setConfirm(true), disabled: blocked || busy }} />}
+    foot={<QuestionFoot
+      numbers={{ questionQueue: state.questions.map(value => value.qid), currentIndex: state.currentIndex, jumpEnabled: !blocked, onJumpTo: go,
+        passages: lr ? undefined : passageGroups(rcItems),
+        answeredQids: new Set(state.questions.filter(value => answers[value.qid].selected).map(value => value.qid)),
+        flaggedQids: new Set(state.questions.filter(value => answers[value.qid].flagged).map(value => value.qid)) }}
+      actions={[{ label: 'Previous', disabled: blocked || state.currentIndex === 0, onClick: () => go(state.currentIndex - 1) },
+        { label: 'Next', main: true, disabled: blocked || state.currentIndex === state.questions.length - 1, onClick: () => go(state.currentIndex + 1) }]} />}>
+    {localSaveError && <div role="alert" className="q-notice"><p>{localSaveError}</p><button type="button" className="q-pill" onClick={() => setLocalRetry(value => value + 1)}>Retry saving marks</button></div>}
+    {confirmLeave && <div role="dialog" aria-label="Leave section" className="q-notice"><p>Leave this section? Your clock pauses, and you can pick up where you left off.</p><button type="button" className="q-pill" onClick={() => setConfirmLeave(false)}>Keep working</button><button type="button" className="q-pill" data-main="true" disabled={busy} onClick={() => { setConfirmLeave(false); void perform('exit'); }}>Leave</button></div>}
+    {confirm && <div role="dialog" aria-label="Finish section" className="q-notice"><p>{unanswered} unanswered. Finish this section?</p><button type="button" className="q-pill" onClick={() => setConfirm(false)}>Keep working</button><button type="button" className="q-pill" data-main="true" disabled={busy} onClick={() => { setConfirm(false); void perform('finish'); }}>Confirm finish</button></div>}
+    {lr && <QuestionPane question={{ ...question, stimulus: question.stimulus ?? '' }} displayNumber={state.currentIndex + 1}
       selectedAnswer={answer.selected ?? ''} eliminatedAnswers={new Set(answer.eliminations)} isFlagged={answer.flagged} interactionLocked={blocked}
       highlights={lrMarks[question.qid] ?? []} highlightMode={marker} searchTerm={find} fontScale={fontScale}
-      onAnswerSelect={value => change(previous => ({ ...previous, selected: value as TimedLetter, switchCount: previous.switchCount + (previous.selected && previous.selected !== value ? 1 : 0), eliminations: previous.eliminations.filter(letter => letter !== value) }))}
-      onEliminate={value => change(previous => ({ ...previous, eliminations: previous.eliminations.includes(value as TimedLetter) ? previous.eliminations.filter(letter => letter !== value) : [...previous.eliminations, value as TimedLetter] }))}
-      onToggleFlag={() => change(previous => ({ ...previous, flagged: !previous.flagged }))} onTextSelection={regions => { if (blocked || busyRef.current || marksReady !== marksKey || marker === 'none') return false; const captured = captureSelectionAcross(regions); if (!captured.length) return false;
+      onAnswerSelect={pick} onEliminate={crossOut} onToggleFlag={flag} onTextSelection={regions => { if (blocked || busyRef.current || marksReady !== marksKey || marker === 'none') return false; const captured = captureSelectionAcross(regions); if (!captured.length) return false;
         // Same overlap rules as the PrepTest runner: a new mark cuts away what it covers, so text is never drawn twice.
         setLrMarks(previous => ({ ...previous, [question.qid]: captured.reduce((marks, value) => marker === 'erase'
           ? eraseRange(marks, value.section, value.start, value.end)
           : replaceOverlappingHighlights(marks, { ...value, id: crypto.randomUUID(), color: marker }), previous[question.qid] ?? []) })); window.getSelection()?.removeAllRanges(); return true; }}
-      onHighlightClick={id => { if (!blocked && !busyRef.current && marksReady === marksKey && marker === 'erase') setLrMarks(previous => ({ ...previous, [question.qid]: (previous[question.qid] ?? []).filter(value => value.id !== id) })); }} />
-    </QuestionScreen><div className="light text-slate-900">{finishFlow}</div></>;
-  }
-  return <div className="light text-slate-900"><OfficialDrillFrame isPaused={state.snapshot.sitting.phase === 'paused'} onResume={() => void perform('resume')}
-    header={<div className="flex flex-wrap gap-3 items-center"><strong>PrepTest {state.snapshot.sitting.pt} · RC section {state.snapshot.sitting.section}</strong><span aria-label="Section time remaining">{format(clock.remainingMs)}</span>
-      <Button variant="outline" disabled={busy || state.snapshot.sitting.phase !== 'running'} onClick={() => void perform('pause')}>Pause</Button><Button variant="outline" disabled={busy} onClick={leave}>{returnLabel}</Button>{/* B6: no storage mechanics on a task screen. A failed save still stops the section and offers "Try saving again". */}</div>}>
-    {localSaveError && <div role="alert" className="border-b p-2"><p>{localSaveError}</p><Button size="sm" variant="outline" onClick={() => setLocalRetry(value => value + 1)}>Retry saving marks</Button></div>}
-    {confirmLeave && <div role="dialog" aria-label="Leave section" className="p-4 flex flex-wrap gap-3"><p>Leave this section? Your clock pauses, and you can pick up where you left off.</p><Button disabled={busy} onClick={() => { setConfirmLeave(false); void perform('exit'); }}>Leave</Button><Button variant="outline" onClick={() => setConfirmLeave(false)}>Keep working</Button></div>}
-    {confirm && <div role="dialog" aria-label="Finish section" className="p-4 flex flex-wrap gap-3"><p>{unanswered} unanswered. Finish this section?</p><Button disabled={busy} onClick={() => { setConfirm(false); void perform('finish'); }}>Confirm finish</Button><Button variant="outline" onClick={() => setConfirm(false)}>Keep working</Button></div>}
-    {rcItem && <div className="flex flex-wrap items-center gap-2 border-b p-2">
-      <details className="relative"><summary className="min-h-11 cursor-pointer rounded border px-3 py-2">Display</summary>
-      <div className="absolute left-0 top-full z-30 w-72 max-w-[80vw] space-y-3 rounded border bg-background p-3 shadow-lg">
-      <label className="block text-sm">Text size <select aria-label="Text size" value={fontScale} onChange={event => setFontScale(Number(event.target.value))}><option value={1}>Standard</option><option value={1.15}>Large</option><option value={1.3}>Larger</option></select></label>
-      <label className="block text-sm">Line spacing <select aria-label="Line spacing" value={extraLeading} onChange={event => setExtraLeading(Number(event.target.value))}><option value={0}>Standard</option><option value={0.2}>Relaxed</option><option value={0.4}>Wide</option></select></label>
-      <label className="block text-sm">Color scheme <select aria-label="Color scheme" value={scheme} onChange={event => setScheme(event.target.value)}>
-        <option value="">Black on white</option><option value="grey">Grey on light grey</option><option value="purple">Purple on light green</option>
-        <option value="violet">Black on violet</option><option value="navy">Yellow on navy</option><option value="black">White on black</option>
-      </select></label>
-      <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={paragraphFocus} onChange={event => setParagraphFocus(event.target.checked)} />Paragraph focus</label>
-      </div></details>
-      <label className="text-sm">Marker <select aria-label="Marker" value={marker} onChange={event => setMarker(event.target.value as HighlightMode)}><option value="none">Select</option><option value="yellow">Yellow</option><option value="pink">Pink</option><option value="orange">Orange</option><option value="underline">Underline</option><option value="erase">Erase</option></select></label>
-      <input aria-label="Find in passage" className="border rounded px-2 w-36" value={find} onChange={event => setFind(event.target.value)} placeholder="Find in passage" />
-      <Button size="sm" variant="outline" onClick={() => setPassageOnly(value => !value)}>{passageOnly ? 'Show questions' : 'Passage only'}</Button>
-    </div>}
-    {rcItem && <RcTimedReader item={rcItem} answer={answer} blocked={blocked} annotationsDisabled={marksReady !== marksKey} fontScale={fontScale} extraLeading={extraLeading} paragraphFocus={paragraphFocus} schemeClassName={scheme ? `rc-scheme-${scheme}` : ''} find={find} marker={marker}
-      color={color} onColorChange={setColor} passageOnly={passageOnly}
+      onHighlightClick={id => { if (!blocked && !busyRef.current && marksReady === marksKey && marker === 'erase') setLrMarks(previous => ({ ...previous, [question.qid]: (previous[question.qid] ?? []).filter(value => value.id !== id) })); }} />}
+    {rcItem && <RcTimedReader item={rcItem} heading={passageHeading(rcItems, rcItem)} answer={answer} blocked={blocked} annotationsDisabled={marksReady !== marksKey} fontScale={fontScale} extraLeading={extraLeading} paragraphFocus={paragraphFocus} schemeClassName={scheme ? `rc-scheme-${scheme}` : ''}
+      find={find} findIndex={rcFind.findIndex} onFindCount={rcFind.onFindCount} findFocusKey={rcFind.focusKey} marker={marker} color={color} onColorChange={setColor} passageOnly={passageOnly}
       marks={marksReady === marksKey ? rcMarks[String(rcItem.passage.passageId)] ?? [] : []} onMarksChange={next => { if (!blocked && !busyRef.current && marksReady === marksKey) setRcMarks(previous => ({ ...previous, ...validateRcTimedMarks({ [rcItem.passage.passageId]: next }, [rcItem.passage]) })); }}
       scrollTop={scrollTops[rcItem.passage.passageId] ?? 0} onScrollTop={top => setScrollTops(previous => ({ ...previous, [rcItem.passage.passageId]: top }))}
-      onSelect={value => change(previous => ({ ...previous, selected: value as TimedLetter, switchCount: previous.switchCount + (previous.selected && previous.selected !== value ? 1 : 0), eliminations: previous.eliminations.filter(letter => letter !== value) }))}
-      onToggleElimination={value => change(previous => ({ ...previous, eliminations: previous.eliminations.includes(value as TimedLetter) ? previous.eliminations.filter(letter => letter !== value) : [...previous.eliminations, value as TimedLetter] }))}
-      onToggleFlag={() => change(previous => ({ ...previous, flagged: !previous.flagged }))} />}
-    <div className="border-t p-3 flex flex-wrap gap-2"><Button variant="outline" disabled={blocked || state.currentIndex === 0} onClick={() => go(state.currentIndex - 1)}>Previous</Button>
-      <nav aria-label="Section questions" className="flex flex-wrap gap-1 flex-1">{state.questions.map((value, index) => <button key={value.qid} aria-current={index === state.currentIndex ? 'step' : undefined} disabled={blocked} onClick={() => go(index)} className="border rounded px-2 py-1">{index + 1}{answers[value.qid].flagged ? ' ⚑' : ''}{answers[value.qid].selected ? ' •' : ''}</button>)}</nav>
-      <Button variant="outline" disabled={blocked || state.currentIndex === state.questions.length - 1} onClick={() => go(state.currentIndex + 1)}>Next</Button><Button disabled={blocked || busy} onClick={() => setConfirm(true)}>Finish section</Button></div>
-  </OfficialDrillFrame>
-  {finishFlow}</div>;
+      onSelect={pick} onToggleElimination={crossOut} onToggleFlag={flag} />}
+  </QuestionScreen><div className="light text-slate-900">{finishFlow}</div></>;
 }

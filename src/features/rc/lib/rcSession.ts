@@ -165,6 +165,27 @@ export function pagerEntries(s: RcSessionState): RcPagerEntry[] {
   return entries;
 }
 
+/** How the question numbers divide into passages, in the order they are worked. */
+export function passageGroups(items: readonly RcSessionItem[]): { label: string; size: number }[] {
+  const groups: { passageId: number; label: string; size: number }[] = [];
+  for (const { passage } of items) {
+    const last = groups[groups.length - 1];
+    if (last?.passageId === passage.passageId) last.size += 1;
+    else groups.push({ passageId: passage.passageId, label: `Passage ${groups.length + 1}`, size: 1 });
+  }
+  return groups.map(({ label, size }) => ({ label, size }));
+}
+
+/** The line above a passage: "Passage 2 of 4 · Questions 8 to 13". */
+export function passageHeading(items: readonly RcSessionItem[], item: RcSessionItem): string {
+  const own = items.filter((entry) => entry.passage.passageId === item.passage.passageId).map((entry) => entry.number);
+  const passages = passageGroups(items).length;
+  const first = Math.min(...own);
+  const last = Math.max(...own);
+  const range = first === last ? `Question ${first}` : `Questions ${first} to ${last}`;
+  return passages > 1 ? `Passage ${item.passageIndex + 1} of ${passages} · ${range}` : range;
+}
+
 /* ---------------------------------------------------------------- reduction */
 
 export type RcSessionAction =

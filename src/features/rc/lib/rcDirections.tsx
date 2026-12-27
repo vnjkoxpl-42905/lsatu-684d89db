@@ -1,5 +1,6 @@
 import * as React from 'react';
 import type { ToolbarDirections } from '@/components/drill/official/OfficialDrillToolbar';
+import { SECTION_DIRECTIONS } from '@/lib/sectionDirections';
 import { RC_FONT_SIZES } from '../hooks/useRcA11y';
 
 /**
@@ -26,6 +27,13 @@ export const RC_DIRECTIONS: ToolbarDirections = {
       </p>
     </>
   ),
+};
+
+/** A timed section, on its own or inside a PrepTest: the official wording, as the directions page shows it. */
+export const RC_DIRECTIONS_TIMED: ToolbarDirections = {
+  title: 'Directions',
+  srDescription: 'Directions for the LSAT Reading Comprehension section.',
+  body: <p>{SECTION_DIRECTIONS.rc}</p>,
 };
 
 /**

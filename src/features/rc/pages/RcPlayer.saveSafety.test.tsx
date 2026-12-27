@@ -20,26 +20,20 @@ vi.mock('../api/rcProtectedRelease', () => ({ assertRcParentReleased: parentRele
 vi.mock('../api/rcProgress', () => ({ ...api, createSession: vi.fn() }));
 vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: { id: 'student-one' } }) }));
 vi.mock('../lib/rcBank', () => ({ loadPassages: async () => loadedPassages, loadPassage: vi.fn() }));
-vi.mock('../hooks/useRcA11y', () => ({ RC_FONT_SIZES: [100], useRcA11y: () => ({ settings: {}, fontScale: 1, update: vi.fn() }) }));
+vi.mock('../hooks/useRcA11y', () => ({ RC_FONT_SIZES: [100], RC_LINE_HEIGHTS: [], useRcA11y: () => ({ settings: {}, fontScale: 1, update: vi.fn() }) }));
 vi.mock('../hooks/useRcHighlights', () => ({ useRcHighlights: () => ({ forPassage: () => [], loaded: true, loadError: null, statusForPassage: () => 'idle' }) }));
-vi.mock('@/components/drill/official/OfficialDrillFrame', () => ({
-  default: ({ children, header, maxWidthClassName }: { children: ReactNode; header: ReactNode; maxWidthClassName?: string }) => <div data-testid="player-frame" data-width={maxWidthClassName}>{header}{children}</div>,
-}));
-vi.mock('@/components/drill/official/OfficialSessionStrip', () => ({
-  default: ({ onComplete, breadcrumbs, onTogglePause, isPaused }: { onComplete?: () => void; breadcrumbs: { label: string }[]; onTogglePause?: () => void; isPaused: boolean }) => <div>
-    <p data-testid="source-breadcrumb">{breadcrumbs.map((entry) => entry.label).join(' / ')}</p>
-    {onComplete && <button onClick={onComplete}>Complete Drill</button>}
-    {onTogglePause && <button onClick={onTogglePause}>{isPaused ? 'Resume Drill' : 'Pause Drill'}</button>}
+vi.mock('@/components/drill/question/QuestionTopBar', () => ({
+  default: ({ crumbs, clock, pause, finish, passageOnly, extraTools }: { crumbs: { label: string }[]; clock?: { value: string }; pause?: { label: string; onToggle: () => void }; finish?: { label: string; onClick: () => void }; passageOnly: { on: boolean; onToggle: () => void }; extraTools: ReactNode }) => <div>
+    <p data-testid="source-breadcrumb">{crumbs.map((entry) => entry.label).join(' / ')}</p>
+    <output data-testid="clock">{clock?.value}</output>
+    {finish && <button onClick={finish.onClick}>{finish.label}</button>}
+    {pause && <button onClick={pause.onToggle}>{pause.label}</button>}
+    <button aria-pressed={passageOnly.on} onClick={passageOnly.onToggle}>Passage only</button>
+    {extraTools}
   </div>,
 }));
-vi.mock('@/components/drill/official/OfficialDrillToolbar', () => ({
-  default: ({ timerLabel, leftTools }: { timerLabel: string; leftTools: ReactNode }) => <div>{leftTools}<output data-testid="clock">{timerLabel}</output></div>,
-}));
-vi.mock('@/components/drill/official/OfficialSmartDrillBar', () => ({
-  default: ({ pager, onOpenMenu, menuLabel, onEnd, endLabel, primaryVisible, primaryLabel, primaryDisabled, onSubmit }: { pager: ReactNode; onOpenMenu: () => void; menuLabel: string; onEnd: () => void; endLabel: string; primaryVisible: boolean; primaryLabel: string; primaryDisabled: boolean; onSubmit: () => void }) => <div>{pager}<button onClick={onOpenMenu}>{menuLabel}</button><button onClick={onEnd}>{endLabel}</button>{primaryVisible && <button disabled={primaryDisabled} onClick={onSubmit}>{primaryLabel}</button>}</div>,
-}));
 vi.mock('../components/RcExamPane', () => ({
-  rcTypeStyles: () => ({}),
+  rcScreenTypeStyles: () => ({}),
   RcExamPane: ({ question, passageOnly }: { question: ReactNode; passageOnly: boolean }) => <div>{passageOnly ? <p>Full passage view</p> : question}</div>,
 }));
 vi.mock('../components/RcQuestionPane', () => ({
@@ -55,7 +49,6 @@ vi.mock('../components/RcQuestionPane', () => ({
 }));
 vi.mock('../components/RcChrome', () => ({
   formatClock: (seconds: number) => String(seconds),
-  RcToolbarButton: ({ children, ...props }: React.ButtonHTMLAttributes<HTMLButtonElement>) => <button {...props}>{children}</button>, RcToolbarIcon: () => null,
   RcPager: ({ onNext, onPrev, onNavigate, entries, pillStatus }: { onNext: () => void; onPrev: () => void; onNavigate: (index: number) => void; entries: RcPagerEntry[]; pillStatus: (entry: RcPagerEntry) => string }) => <div>
     <output data-testid="pager-statuses">{entries.filter((entry) => entry.kind === 'question').map((entry) => `${entry.sourceLabel} · Drill ${entry.label}: ${pillStatus(entry)}`).join(' / ')}</output>
     <button onClick={onNext}>Next question</button>
@@ -68,7 +61,6 @@ vi.mock('../components/RcPassageSummary', () => ({ RcPassageSummary: () => null 
 vi.mock('../components/RcModals', () => ({
   RcQuestionDetails: ({ number, passage: source }: { number: number; passage: RcPassage }) => <div role="dialog" aria-label="Question details">PT {source.preptest} Section {source.section} Passage {source.setNumber} Question {number}</div>,
   RcSubmitConfirm: ({ onConfirm }: { onConfirm: () => void }) => <button onClick={onConfirm}>Confirm submission</button>,
-  RcTextSettings: () => null, RcLineSpacingMenu: () => null,
 }));
 vi.mock('@/components/help/HelpSheet', () => ({ default: () => null }));
 
@@ -381,7 +373,9 @@ describe('RC account save safety', () => {
     mount();
     await screen.findByText('Question 1: blank');
     fireEvent.click(screen.getByRole('button', { name: 'Pause Drill' }));
-    expect(screen.getByRole('button', { name: 'Choose B' })).toBeDisabled();
+    // Behind the pause screen the question is off, and out of a screen reader's reach.
+    expect(screen.queryByRole('button', { name: 'Choose B' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Choose B', hidden: true })).toBeDisabled();
     vi.useFakeTimers();
     await act(async () => { vi.advanceTimersByTime(4_000); });
     expect(screen.getByTestId('clock')).toHaveTextContent('88');
@@ -571,7 +565,7 @@ describe('RC account save safety', () => {
       questions: passage.questions.map((question, index) => ({ ...question, position: index + 17 })) }];
     mount();
     await screen.findByText('Question 1: blank');
-    expect(screen.getByTestId('source-breadcrumb')).toHaveTextContent('Section 4 · Passage 3 · Question 17 (1 of 3)');
+    expect(screen.getByTestId('source-breadcrumb')).toHaveTextContent('PrepTest 140 · Section 4 · Question 17');
     expect(screen.getByTestId('pager-statuses')).toHaveTextContent('PT 140 · Section 4 · Passage 3 · Question 17 · Drill 1: unanswered');
     fireEvent.click(screen.getByRole('button', { name: 'Question details' }));
     expect(screen.getByRole('dialog', { name: 'Question details' })).toHaveTextContent('PT 140 Section 4 Passage 3 Question 17');
@@ -593,6 +587,22 @@ describe('RC account save safety', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
     expect(await screen.findByText('30/100')).toBeInTheDocument();
     expect(api.recordAttempt).toHaveBeenCalledTimes(2);
+  });
+
+  it('shows that an answer is being checked, and never holds up another question', async () => {
+    api.getSession.mockResolvedValue(session({ reveal: 'per_question' }));
+    let save: () => void = () => undefined;
+    api.recordAttempt.mockImplementationOnce(() => new Promise<void>((resolve) => { save = resolve; }));
+    mount();
+    await screen.findByText('Question 1: blank');
+    fireEvent.click(screen.getByRole('button', { name: 'Choose B' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+    expect(screen.getByRole('button', { name: 'Checking…' })).toBeDisabled();
+    expect(screen.getByTestId('pager-statuses')).not.toHaveTextContent('incorrect');
+    await act(async () => { save(); });
+    expect(await screen.findByRole('button', { name: 'Confirm' })).toBeDisabled();
+    expect(screen.getByTestId('pager-statuses')).toHaveTextContent('incorrect');
+    expect(api.recordAttempt).toHaveBeenCalledTimes(1);
   });
 
   it('keeps pager correctness hidden until the configured per-question confirmation', async () => {
@@ -656,7 +666,6 @@ describe('RC account save safety', () => {
     expect(toggle).toHaveAttribute('aria-pressed', 'false');
     fireEvent.click(toggle);
     expect(toggle).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByTestId('player-frame')).toHaveAttribute('data-width', 'max-w-none');
     expect(screen.getByText('Full passage view')).toBeInTheDocument();
     fireEvent.click(toggle);
     expect(screen.getByText('Question 1: blank')).toBeInTheDocument();

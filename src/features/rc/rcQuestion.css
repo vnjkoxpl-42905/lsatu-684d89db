@@ -1,0 +1,164 @@
+/* Reading Comprehension on the question screen: a passage on the left, its
+   questions on the right, in Logical Reasoning's ink and type (question.css).
+   Marks, find and paragraph rules stay in player.css, which these panes share
+   with blind review. */
+.q-screen{
+  --rc-correct:var(--right);--rc-correct-soft:var(--right-wash);--rc-correct-ink:var(--right);
+  --rc-wrong:var(--wrong);--rc-wrong-soft:var(--wrong-wash);
+  --rc-surface-quiet:var(--soft);--rc-line:var(--line);--rc-ink:var(--ink);
+}
+.q-screen .rc-timed-reader{flex:1;min-height:0;display:flex;flex-direction:column}
+.q-screen .rc-exam{flex:1;min-height:0;display:flex;flex-direction:column;color:var(--rc-fg);background:var(--rc-bg)}
+.q-screen .rc-exam:not([class*='rc-scheme-']){--rc-bg:var(--panel);--rc-fg:var(--ink)}
+/* A color scheme repaints both columns, so everything in them is mixed from its two colors. */
+.q-screen .rc-exam[class*='rc-scheme-']{
+  --ink:var(--rc-fg);--panel:var(--rc-bg);--paper:var(--rc-bg);--on-ink:var(--rc-bg);
+  --muted:color-mix(in srgb,var(--rc-fg) 88%,var(--rc-bg));--line:color-mix(in srgb,var(--rc-fg) 26%,var(--rc-bg));
+  --soft:color-mix(in srgb,var(--rc-fg) 11%,var(--rc-bg));--edge:color-mix(in srgb,var(--rc-fg) 62%,var(--rc-bg));
+  --right:var(--rc-fg);--wrong:var(--rc-fg);--right-wash:var(--soft);--wrong-wash:var(--rc-bg);
+}
+
+/* Highlights multiply into light paper. On a dark page that would darken the words too, so there the color only sits behind them. */
+:is(.q-screen.dark .rc-exam:not([class*='rc-scheme-']),.q-screen .rc-exam:is(.rc-scheme-navy,.rc-scheme-black)) mark[data-rc-highlight]{mix-blend-mode:normal!important}
+.q-screen .rc-exam:is(.rc-scheme-navy,.rc-scheme-black) mark[data-rc-find]{background-color:#ffd54f!important;color:#14171a!important}
+.q-screen .rc-exam:is(.rc-scheme-navy,.rc-scheme-black) mark[data-rc-find].rc-find-active{background-color:#ff9800!important}
+
+/* The passage is what a student reads most, so it gets the wider column. */
+.q-split.q-rc{grid-template-columns:minmax(0,52fr) minmax(0,48fr)}
+.q-split.q-rc[data-panes='1']{grid-template-columns:minmax(0,1fr)}
+.q-rc>.q-left,.q-rc>.q-right{position:relative}
+.q-rc[data-panes='1']>.q-left{border-right:0}
+.q-passage{width:100%;max-width:calc(33em + 76px);margin-left:auto;padding:18px 44px 32px 32px;font-family:var(--serif);font-weight:430;letter-spacing:-.003em;flex:none}
+.q-passage-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px;margin-bottom:12px;line-height:1.4}
+.q-passage-head p{margin:0;font:550 13px/1.4 var(--ui);letter-spacing:-.008em;color:var(--muted)}
+.q-passage :is(.rc-summary-toggle,.rc-tag-chip,button,details,label){font-family:var(--ui)}
+.q-passage .rc-passage-title{font-weight:620}
+.q-hint{margin:0 0 12px;font:450 13.5px/1.5 var(--ui);color:var(--muted)}
+.q-rc .q-ask{line-height:inherit}
+/* Wider spacing opens above the first line too. Taking that back keeps each letter level with its choice. */
+.q-rc :is(.q-stem,.q-text){margin-top:calc((1.45em - 1lh)/2)}
+.q-rc .q-letter{line-height:1}
+.q-ask .q-hint{margin-left:54px}
+.q-aside{margin-top:18px;font-size:14px}
+.q-aside:empty{display:none}
+.q-ask>.rc-reattempt-banner{margin:0 0 14px}
+/* Alone on the page the text turns to two columns where there is room for both. */
+.q-left.rc-passage-only .q-passage{max-width:none;margin:0;padding-inline:clamp(18px,4vw,64px)}
+.q-left.rc-passage-only .q-passage-head{max-width:72ch;margin-inline:auto}
+@container (min-width:68rem){.q-left.rc-passage-only .q-passage-head{max-width:156ch}}
+@container question (max-width:1023px){
+  .q-split.q-rc{display:grid;overflow:hidden}
+  .q-rc>.q-left,.q-rc>.q-right{overflow-y:auto}
+  .q-rc>.q-left{border-bottom:0;border-right:1px solid var(--line)}
+  .q-rc[data-panes='1']>.q-left{border-right:0}
+  .q-rc .q-passage{max-width:calc(33em + 76px);padding-inline:24px}
+  .q-rc[data-panes='1'] .q-passage{margin-inline:auto}
+  .q-rc .q-more{display:flex}
+}
+
+/* Narrow screens show one side at a time. */
+.q-switch{display:flex;gap:3px;margin:8px 14px;padding:3px;border-radius:12px;background:var(--soft);flex:none}
+.q-switch button{flex:1;height:38px;border-radius:9px;font-weight:570;color:var(--muted)}
+.q-switch button[aria-pressed=true]{background:var(--panel);color:var(--ink);box-shadow:0 0 0 1px var(--line),0 1px 2px #1618191a}
+
+/* Small sets of choices: a comparative passage's view, and the display menu. */
+.q-segments{display:flex;gap:4px}
+.q-segments button{flex:1;display:inline-flex;align-items:center;justify-content:center;width:auto;min-width:0;min-height:34px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);font:550 13px/1 var(--ui);white-space:nowrap}
+.q-segments button:hover:not(:disabled){border-color:var(--ink)}
+.q-segments button[aria-pressed=true]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink);font-weight:650}
+.q-segments button:disabled{opacity:.45}
+.q-pop.q-display{width:21rem;max-width:calc(100vw - 16px);max-height:var(--radix-popover-content-available-height);overflow-y:auto;padding:14px}
+.q-display>[role=group]{margin-bottom:16px}
+.q-display h3{margin:0 0 7px;font:600 13px/1.3 var(--ui);color:var(--muted)}
+.q-display .q-segments button{min-height:40px;padding:0 4px;border-radius:8px}
+.q-display .q-segments button:hover{background:var(--panel)}
+.q-display .q-schemes{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.q-display .q-schemes button,.q-display .q-schemes button:hover{background:var(--scheme-bg,var(--panel));color:var(--scheme-fg,var(--ink))}
+.q-schemes button[data-scheme=grey]{--scheme-bg:#d9d9d9;--scheme-fg:#4a4a4a}
+.q-schemes button[data-scheme=purple]{--scheme-bg:#dcf5dc;--scheme-fg:#4b0082}
+.q-schemes button[data-scheme=violet]{--scheme-bg:#b9a6d4;--scheme-fg:#000}
+.q-schemes button[data-scheme=navy]{--scheme-bg:#001a4d;--scheme-fg:#ffe600}
+.q-schemes button[data-scheme=black]{--scheme-bg:#000;--scheme-fg:#fff}
+.q-display .q-schemes button[aria-pressed=true]{border-color:var(--ink);box-shadow:0 0 0 2px var(--panel),0 0 0 3.5px var(--ink)}
+.q-menu .q-paragraph-focus{display:block;padding:9px 12px;font-weight:570;border:1px solid var(--line)}
+.q-paragraph-focus small{display:block;font-size:13px;font-weight:450;color:var(--muted)}
+/* It follows a mouse, so a touch screen has nothing to turn on. */
+@media (hover:none){.q-menu .q-paragraph-focus{display:none}}
+
+/* The drill's own numbers, with a way to see every question by its source. */
+.q-pager{flex:1;min-width:0;display:flex;align-items:center;gap:6px}
+.q-steps{display:flex;gap:2px;flex:none}
+.q-overview{flex:none}
+.q-overview summary{list-style:none;cursor:pointer}
+.q-overview summary::-webkit-details-marker{display:none}
+.q-overview[open] summary{background:var(--soft);border-color:var(--ink)}
+.q-overview summary:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.q-overview-panel{position:absolute;left:20px;bottom:calc(100% + 8px);z-index:15;width:min(520px,calc(100% - 40px));max-height:min(60vh,520px);overflow-y:auto;padding:16px;border:1px solid var(--line);border-radius:14px;background:var(--panel);box-shadow:0 12px 36px #16181929}
+.q-overview-head{display:flex;align-items:baseline;justify-content:space-between;gap:16px;margin-bottom:12px}
+.q-overview-head p{margin:0;font:480 20px/1.2 var(--serif);letter-spacing:-.02em}
+.q-overview-head span{font-size:13px;color:var(--muted)}
+.q-overview h3{margin:12px 0 4px;font:600 13px/1.3 var(--ui);color:var(--muted)}
+.q-overview ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:2px 8px}
+.q-overview li button{display:flex;align-items:center;gap:10px;width:100%;min-height:46px;padding:5px 8px;border-radius:9px;text-align:left}
+.q-overview li button:hover{background:var(--soft)}
+.q-overview li button[aria-current]{background:var(--soft);box-shadow:inset 0 0 0 1.5px var(--ink)}
+.q-overview li b{flex:none;width:28px;height:28px;display:grid;place-items:center;border:1px solid var(--edge);border-radius:8px;font-size:13px;font-weight:600;font-variant-numeric:tabular-nums}
+.q-overview li b[data-done=true]{background:var(--soft);border-color:transparent;box-shadow:inset 0 -3px 0 var(--ink)}
+.q-overview li span{flex:1;font-weight:550;line-height:1.25}
+.q-overview li small{display:block;font-size:13px;font-weight:450;color:var(--muted)}
+.q-overview li small[data-verdict=correct]{color:var(--right);font-weight:600}
+.q-overview li small[data-verdict=incorrect]{color:var(--wrong);font-weight:600}
+.q-overview li svg{fill:var(--ink);flex:none}
+
+/* Loading, and a drill that could not open. */
+.q-wait{flex:1;display:grid;place-content:center;justify-items:center;gap:16px;padding:32px;text-align:center;font-size:16px}
+.q-wait p{margin:0;max-width:44ch}
+
+/* Review and optional exercises, which other pages show in the site's own colors. */
+.q-screen .rc-review{margin:0 0 14px}
+.q-screen .rc-verdict{border-radius:10px;margin-bottom:10px}
+.q-screen .rc-verdict strong{color:var(--right)}.q-screen .rc-verdict-wrong strong{color:var(--wrong)}
+.q-screen .rc-verdict-detail{opacity:1}
+.q-screen .rc-block{border-color:var(--line);border-radius:10px}
+.q-screen :is(.rc-block-toggle,.rc-disclosure-toggle){font-size:14px}
+.q-screen .rc-block-toggle:hover{background:var(--soft)}
+.q-screen .rc-block-toggle:focus-visible{outline-offset:-2px}
+.q-screen :is(.rc-block-body,.rc-disclosure-body){font-size:15px;line-height:1.6;max-width:66ch}
+.q-screen .rc-disclosure{margin:4px 0 0;font-size:13px}
+.q-screen .rc-disclosure-toggle{min-height:32px}
+.q-screen .rc-tag-chip{background:none;padding:0;color:var(--ink);font-weight:620}
+.q-screen .rc-tag-correct{color:var(--right)}
+.q-screen .rc-tag-outline{border:0;opacity:1;font-weight:550}
+.q-screen .rc-disclosure-percent{opacity:1;color:var(--muted)}
+.q-screen .rc-button{background:var(--panel);border-color:var(--edge);color:var(--ink);font-weight:570}
+.q-screen .rc-button:hover{background:var(--panel);border-color:var(--ink)}
+.q-screen .rc-tutor-fallback{border-color:var(--line);border-radius:10px;font-size:14px}
+.q-screen .rc-summary-toggle{border-color:var(--line);font-size:14px}
+.q-screen .rc-summary-tab{border-color:var(--line)}
+.q-screen .rc-summary-tab.rc-active{border-color:var(--ink);color:var(--ink)}
+.q-screen .rc-summary-body{font-family:var(--serif);font-size:1.12em;margin-top:12px}
+.q-screen .rc-reattempt-banner{border-radius:10px;font-size:14px}
+/* A plain note, such as blind review keeping scores hidden, is not an error and should not look like one. */
+.q-screen .rc-save-error[role='status']{border-top-color:var(--line);background:var(--soft);color:var(--ink)}
+.q-screen .rc-skip-link{font-weight:570;min-height:32px}
+.q-screen .rc-selection-popover{background:var(--panel);color:var(--ink);border-color:var(--line);border-radius:10px;font-family:var(--ui)}
+.q-screen .rc-selection-popover button:not(.rc-swatch):hover{background:var(--soft)}
+.q-screen :is(.q-passage,.q-aside) :is(details,.border){border-color:var(--line);border-radius:10px}
+.q-screen :is(.q-passage,.q-aside) :is(textarea,select){background:var(--panel);color:var(--ink);border-color:var(--edge)}
+.q-screen :is(.q-passage,.q-aside) button.border{border-color:var(--edge)}
+.q-screen :is(.q-passage,.q-aside) button:disabled{opacity:.45}
+.q-screen :is(.q-passage,.q-aside) input[type=checkbox]{accent-color:var(--ink)}
+.q-screen .q-passage>:is(div.border,details){font-family:var(--ui)}
+.q-screen :is(.q-passage,.q-aside) details{margin:0 0 10px;padding:0 14px}
+.q-screen :is(.q-passage,.q-aside) details[open]{padding-bottom:14px}
+.q-screen :is(.q-passage,.q-aside) summary{min-height:0;padding-block:12px}
+
+@media (max-width:639px){
+  .q-switch button{height:44px}
+  .q-rc .q-passage{padding:12px 18px 28px}
+  .q-passage-head .q-segments button{min-height:44px}
+  .q-ask .q-hint{margin-left:0}
+  .q-pager{order:-1;flex-basis:100%}
+  .q-overview-panel{left:10px;width:calc(100% - 20px)}
+  .q-screen :is(.rc-block-toggle,.rc-disclosure-toggle,.rc-skip-link){min-height:44px}
+}

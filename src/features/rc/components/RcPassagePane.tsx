@@ -1,5 +1,6 @@
 import * as React from 'react';
 import { cn } from '@/lib/utils';
+import { useOnQuestionScreen } from '@/components/drill/question/questionSurface';
 import { RcMarkdown } from './RcMarkdown';
 import { RcSelectionPopover, type RcSelectionAnchor } from './RcSelectionPopover';
 import { useRcMarkSurface } from '../hooks/useRcMarkSurface';
@@ -53,6 +54,8 @@ interface Props {
   onParagraphCount?: (count: number) => void;
   readingControls?: React.ReactNode;
   onContentShown?: (passageId: number) => void;
+  /** Question screen: which passage this is and which questions it carries. */
+  heading?: string;
 }
 
 export function RcPassagePane({
@@ -80,7 +83,9 @@ export function RcPassagePane({
   onParagraphCount,
   readingControls,
   onContentShown,
+  heading,
 }: Props) {
+  const onScreen = useOnQuestionScreen();
   const paneRef = React.useRef<HTMLDivElement>(null);
   const textRef = React.useRef<HTMLDivElement>(null);
   React.useEffect(() => { onContentShown?.(passage.passageId); }, [passage.passageId, onContentShown]);
@@ -177,6 +182,53 @@ export function RcPassagePane({
     onAnchor: (next) => setAnchor(next),
   });
 
+  const passageText = (
+    <div className="rc-passage-text" ref={textRef}>
+      <RcMarkdown key={passage.passageId}>{passage.text}</RcMarkdown>
+    </div>
+  );
+  const popover = (
+    <RcSelectionPopover
+      anchor={annotationsDisabled ? null : anchor}
+      color={color}
+      onColorChange={onColorChange}
+      onApply={surface.applyPending}
+      onRemove={surface.removePending}
+      onDismiss={() => setAnchor(null)}
+    />
+  );
+  const viewLocked = !canSeparate || findQuery.trim().length >= 2 || paragraphLimit !== undefined || sentenceLimit !== undefined;
+  const showView = (view: 'both' | 'A' | 'B') => { setComparativeView(view); if (paneRef.current) paneRef.current.scrollTop = 0; };
+
+  if (onScreen) {
+    return (
+      <section
+        aria-label="Passage"
+        className={cn('q-left', paragraphFocus && 'rc-paragraph-focus', passageOnly && 'rc-passage-only')}
+        ref={paneRef}
+        style={textStyle}
+        onScroll={(e) => onScroll((e.target as HTMLDivElement).scrollTop)}
+      >
+        <div className="q-passage">
+          <div className="q-passage-head">
+            {heading && <p>{heading}</p>}
+            {comparative && <div className="q-segments" role="group" aria-label="Comparative passage view">
+              {(['both', 'A', 'B'] as const).map(view => <button type="button" key={view} aria-pressed={effectiveView === view}
+                disabled={view !== 'both' && viewLocked} onClick={() => showView(view)}>{view === 'both' ? 'Both' : `Passage ${view}`}</button>)}
+            </div>}
+          </div>
+          {comparative && !canSeparate && <p className="q-hint">This passage is available in Both view only because its separate parts could not be verified.</p>}
+          {comparative && findQuery.trim().length >= 2 && <p className="q-hint">Find searches both passages. Clear Find to view one passage.</p>}
+          {readingControls}
+          {passage.title && <h2 className="rc-passage-title">{passage.title}</h2>}
+          {passageText}
+          {children}
+        </div>
+        {popover}
+      </section>
+    );
+  }
+
   return (
     <div
       className={cn(
@@ -196,28 +248,19 @@ export function RcPassagePane({
     >
       {comparative && <div className="sticky top-0 z-10 mb-3 rounded border bg-[var(--rc-bg)] p-2" role="group" aria-label="Comparative passage view">
         {(['both', 'A', 'B'] as const).map(view => <button type="button" key={view} aria-pressed={effectiveView === view}
-          disabled={view !== 'both' && (!canSeparate || findQuery.trim().length >= 2 || paragraphLimit !== undefined || sentenceLimit !== undefined)}
-          className="min-h-11 rounded border px-3 py-2 disabled:opacity-50" onClick={() => { setComparativeView(view); if (paneRef.current) paneRef.current.scrollTop = 0; }}>
+          disabled={view !== 'both' && viewLocked}
+          className="min-h-11 rounded border px-3 py-2 disabled:opacity-50" onClick={() => showView(view)}>
           {view === 'both' ? 'Both' : `Passage ${view}`}</button>)}
         {!canSeparate && <p className="text-sm">This passage is available in Both view only because its separate parts could not be verified.</p>}
         {findQuery.trim().length >= 2 && <p className="text-sm">Find searches both passages. Clear Find to view one passage.</p>}
       </div>}
       {readingControls}
       {passage.title && <h1 className="rc-passage-title">{passage.title}</h1>}
-      <div className="rc-passage-text" ref={textRef}>
-        <RcMarkdown key={passage.passageId}>{passage.text}</RcMarkdown>
-      </div>
+      {passageText}
 
       {children}
 
-      <RcSelectionPopover
-        anchor={annotationsDisabled ? null : anchor}
-        color={color}
-        onColorChange={onColorChange}
-        onApply={surface.applyPending}
-        onRemove={surface.removePending}
-        onDismiss={() => setAnchor(null)}
-      />
+      {popover}
     </div>
   );
 }

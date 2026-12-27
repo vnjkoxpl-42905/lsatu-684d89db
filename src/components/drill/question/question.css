@@ -26,9 +26,12 @@
 .q-back svg{flex:none}.q-back span{overflow:hidden;text-overflow:ellipsis}.q-official{font-style:normal}
 button.q-back{margin-left:-6px;padding-right:2px}
 button.q-back:hover:not(:disabled){color:var(--ink);text-decoration:underline;text-underline-offset:4px}
+/* Reading Comprehension has one more button here, so the way back gives up its room before the title loses a word. */
+.q-top:has(.q-passage-only) .q-back{flex-shrink:9999}
 .q-tools-row{margin-left:auto}
 .q-gap{flex:1}
 .q-progress{flex:1;white-space:nowrap}
+.q-progress[data-beside=true]{flex:none}
 .q-progress [role=status]{color:var(--muted)}
 .q-progress strong{color:var(--ink)}
 @container question (max-width:540px){.q-foot .q-progress{order:-1;flex-basis:100%}}
@@ -50,6 +53,10 @@ button.q-back:hover:not(:disabled){color:var(--ink);text-decoration:underline;te
 .q-find input{border:0;outline:0!important;background:none;min-width:0;width:100%}
 .q-find:focus-within{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink)}
 .q-find input::placeholder{color:var(--muted)}
+.q-find button{display:inline-flex;align-items:center;flex:none}
+.q-find button:disabled{opacity:.42}
+.q-find[data-steps=true]{width:250px}
+.q-matches{font-size:13px;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
 .q-clock{display:flex;align-items:center;gap:4px;border-left:1px solid var(--line);margin-left:6px;padding-left:10px}
 .q-clock [role=timer]{font:600 16px/1 var(--ui);font-variant-numeric:tabular-nums;min-width:46px;text-align:right}
 .q-clock [data-over=true]{color:var(--wrong)}
@@ -91,6 +98,8 @@ button.q-back:hover:not(:disabled){color:var(--ink);text-decoration:underline;te
 .q-row:hover{background:var(--soft)}
 .q-letter{width:30px;height:30px;border-radius:50%;border:1px solid var(--edge);display:grid;place-items:center;font-weight:600!important;font-size:14px!important;letter-spacing:0!important;background:var(--panel);transition:background-color .15s,color .15s,border-color .15s}
 .q-row:not([data-locked=true]):hover .q-letter{border-color:var(--ink)}
+/* A fingertip needs more than the 30px circle. The room around it, up to the text, picks the answer too. */
+@media (pointer:coarse){.q-letter{position:relative}.q-letter::after{content:"";position:absolute;inset:-9px -12px -9px -8px}}
 .q-text{min-width:0;padding-top:.16em;overflow-wrap:anywhere;cursor:pointer}
 .q-row[data-locked=true] .q-text{cursor:default}
 .q-cross{color:var(--edge)}
@@ -133,7 +142,7 @@ button.q-back:hover:not(:disabled){color:var(--ink);text-decoration:underline;te
 .q-more button{width:100%;height:34px;display:flex;align-items:center;justify-content:center;gap:5px;font-size:13px;font-weight:550;background:none;border:0}
 
 /* Numbers you can hit. A number is a question, never a verdict. */
-.q-foot{display:flex;align-items:center;gap:16px;min-height:60px;padding:0 20px;background:var(--panel);border-top:1px solid var(--line);flex:none}
+.q-foot{position:relative;display:flex;align-items:center;gap:16px;min-height:60px;padding:0 20px;background:var(--panel);border-top:1px solid var(--line);flex:none}
 .q-nums{flex:1;min-width:0;display:flex;justify-content:safe center;gap:5px;list-style:none;margin:0;padding:6px 2px;overflow-x:auto;scrollbar-width:none}
 .q-nums button{position:relative;width:34px;height:34px;border-radius:9px;border:1px solid var(--edge);background:var(--panel);font-weight:560;font-variant-numeric:tabular-nums;font-size:13.5px}
 .q-nums button:disabled{opacity:.55}
@@ -142,6 +151,13 @@ button.q-back:hover:not(:disabled){color:var(--ink);text-decoration:underline;te
 .q-nums button[aria-current]{background:var(--ink);border-color:var(--ink);color:var(--on-ink);box-shadow:none}
 .q-nums svg{position:absolute;top:-4px;right:-3px;fill:var(--ink);stroke:var(--panel)}
 .q-nums [aria-current] svg{fill:var(--panel);stroke:var(--ink)}
+/* Reading Comprehension: one group a passage, with a line between them. */
+.q-set{display:flex;gap:inherit;list-style:none;margin:0;padding:0;flex:none}
+.q-set+.q-set{margin-left:7px;padding-left:12px;border-left:1px solid var(--line)}
+/* Only the Reading Comprehension drill marks a number, and only once it has shown the answer. */
+.q-nums button i{position:absolute;right:-3px;bottom:-4px;width:15px;height:15px;border-radius:50%;display:grid;place-items:center;background:var(--right);color:var(--panel);box-shadow:0 0 0 1.5px var(--panel)}
+.q-nums button[data-verdict=incorrect] i{background:var(--wrong);border-radius:4px}
+.q-nums button i svg{position:static;fill:none;stroke:currentColor}
 .q-pill{height:42px;padding:0 20px;border-radius:30px;border:1px solid var(--edge);background:var(--panel);font-weight:570!important;white-space:nowrap;flex:none;transition:background-color .15s,border-color .15s}
 .q-pill:hover:not(:disabled){border-color:var(--ink)}
 .q-pill:disabled{opacity:.42}
@@ -185,7 +201,8 @@ button.q-back:hover:not(:disabled){color:var(--ink);text-decoration:underline;te
 :is(.q-screen,.q-pop).dark .bg-slate-900{background-color:var(--ink);color:var(--on-ink)}
 :is(.q-screen,.q-pop).dark :is(.hover\:bg-slate-50,.hover\:bg-slate-100):hover{background-color:var(--soft)}
 /* A highlight multiplies into white paper. On dark paper that would swallow the words. */
-.q-screen.dark mark{background-color:rgba(56,189,248,.4)!important}
+.q-screen.dark mark:not([data-rc-highlight]){background-color:rgba(56,189,248,.4)!important}
+.q-screen.dark mark.rc-find-active{background-color:#7dd3fc!important;color:#101416!important}
 .q-screen.dark [data-highlight-id]{mix-blend-mode:normal!important;text-decoration-color:currentColor!important}
 
 @container question (max-width:1439px){.q-nums{gap:4px}.q-nums button{width:31px}}
@@ -209,6 +226,8 @@ button.q-back:hover:not(:disabled){color:var(--ink);text-decoration:underline;te
 .q-screen.dark :is(.section-directions-questions,.section-directions-go){background:var(--ink);color:var(--on-ink)}
 @media (max-width:1599px){.q-official{display:none}}
 @media (max-width:1439px){.q-top{gap:3px;padding-inline:16px}.q-find{width:132px}.q-top .q-rule{margin:0 3px}}
+/* One column already fills the page, so there is nothing for this to widen. */
+@media (max-width:899px){.q-passage-only:not([aria-pressed=true]){display:none}}
 @media (max-width:1199px){
   .q-top{flex-wrap:wrap;padding-block:8px;row-gap:4px}
   .q-crumbs{flex:1 1 0}
@@ -233,6 +252,10 @@ button.q-back:hover:not(:disabled){color:var(--ink);text-decoration:underline;te
   .q-find{width:44px;height:44px;padding:0 13px;border-color:transparent;position:relative}
   .q-find:focus-within,.q-find:has(input:not(:placeholder-shown)){width:136px;border-color:var(--ink)}
   .q-find:not(:focus-within) input:placeholder-shown{opacity:0;position:absolute;inset:0;cursor:pointer}
+  /* Two letters in, Find has matches to step through, so it takes the row until it is cleared. */
+  .q-find.q-find[data-steps=true]{width:100%;padding:0 4px 0 12px;border-color:var(--ink)}
+  .q-tools-row:has(.q-find[data-steps=true])>:not(.q-find){display:none}
+  .q-find[data-steps=true] button{min-width:40px;height:42px;justify-content:center}
   .q-stim{padding:20px 18px}.q-under{padding:0 18px 20px}.q-ask{padding:18px 12px 16px}
   .q-head{padding-left:6px}.q-row{padding:10px 2px 10px 6px;column-gap:12px}
   .q-cross.q-btn{margin:-7px 0}.q-back{min-height:44px}.q-reveal{min-height:44px}
