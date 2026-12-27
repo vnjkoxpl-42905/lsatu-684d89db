@@ -6,6 +6,7 @@ import { prefetchBooking, readBooking } from "@/hooks/useStudentBooking";
 import { edgeErrorText } from "@/lib/edgeFunctionError";
 import CalendlyBookingCard, { type BookingApi } from "@/components/booking/CalendlyBookingCard";
 import BookingOfferHub, { type BookingCommerceItem, type BookingOffer, type ExternalBookingItem } from "@/components/booking/BookingOfferHub";
+import { STUDENT_BOOKING_FUNCTION } from "@/lib/studentBookingFunction";
 
 // The student-facing booking surface, with no page chrome of its own so it can
 // sit inside the Schedule shell as a tab.
@@ -22,7 +23,7 @@ const invoke = async (action: string, extra: Record<string, unknown> = {}) => {
   const { waitForAccessToken } = await import("@/lib/waitForSession");
   const token = await waitForAccessToken();
   if (!token) throw new Error("Please sign in again to load your booking.");
-  const { data, error } = await supabase.functions.invoke("student-booking", { body: { action, ...extra } });
+  const { data, error } = await supabase.functions.invoke(STUDENT_BOOKING_FUNCTION, { body: { action, ...extra } });
   // supabase-js discards the response body on a non-2xx, leaving only the
   // generic wrapper string. Read the real `{ error }` back off the Response so
   // the code (slot_conflict, no_active_pass, ...) survives to the UI, which

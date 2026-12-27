@@ -2,6 +2,7 @@ import { useQuery, type QueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { edgeErrorText } from "@/lib/edgeFunctionError";
+import { STUDENT_BOOKING_FUNCTION } from "@/lib/studentBookingFunction";
 
 export type StudentPass = {
   status: string;
@@ -57,7 +58,7 @@ async function callBooking<T>(action: "info" | "slots"): Promise<T | null> {
   const { waitForAccessToken } = await import("@/lib/waitForSession");
   const token = await waitForAccessToken();
   if (!token) throw new Error("not_signed_in");
-  const { data, error } = await supabase.functions.invoke("student-booking", {
+  const { data, error } = await supabase.functions.invoke(STUDENT_BOOKING_FUNCTION, {
     body: { action },
   });
   // The real code (no_active_pass, rate_limited, ...) sits on the Response;
