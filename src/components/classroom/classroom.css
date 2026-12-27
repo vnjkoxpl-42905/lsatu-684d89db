@@ -217,48 +217,6 @@ html.dark .classroom-root .classroom-panel-wash-dark {
   z-index: 20;
 }
 
-.classroom-root .classroom-sidebar-card {
-  background: var(--classroom-panel);
-  border: 1px solid var(--classroom-line);
-  border-radius: var(--classroom-radius);
-  height: 100%;
-  overflow: auto;
-  padding: 24px;
-  position: relative;
-  transition:
-    background-color var(--classroom-transition) ease,
-    border-color var(--classroom-transition) ease;
-}
-
-.classroom-root .classroom-brand {
-  align-items: center;
-  background: transparent;
-  border: 0;
-  cursor: pointer;
-  display: flex;
-  gap: 9px;
-  margin: 0 0 24px;
-  padding: 0;
-  text-align: left;
-}
-
-.classroom-root .classroom-brand i {
-  align-items: center;
-  background: var(--classroom-ink);
-  border-radius: 6px;
-  color: var(--classroom-panel);
-  display: flex;
-  font-size: 9px;
-  font-style: normal;
-  font-weight: 700;
-  height: 22px;
-  justify-content: center;
-  width: 22px;
-}
-
-.classroom-root .classroom-brand span,
-.classroom-root .classroom-nav-group > b,
-.classroom-root .classroom-profile-copy small,
 .classroom-root .classroom-row-status,
 .classroom-root .classroom-section-meta,
 .classroom-root .classroom-message time,
@@ -268,159 +226,8 @@ html.dark .classroom-root .classroom-panel-wash-dark {
   font-weight: 500;
 }
 
-.classroom-root .classroom-brand span {
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
 
-.classroom-root .classroom-nav-group {
-  margin-bottom: 18px;
-}
-
-.classroom-root .classroom-nav-group > b {
-  color: var(--classroom-meta-text);
-  display: block;
-  letter-spacing: 0.04em;
-  margin-bottom: 6px;
-  padding: 0 8px;
-  text-transform: uppercase;
-}
-
-.classroom-root .classroom-nav {
-  align-items: center;
-  background: transparent;
-  border: 0;
-  border-radius: var(--classroom-radius);
-  cursor: pointer;
-  display: flex;
-  font-size: 14px;
-  gap: 8px;
-  line-height: 1.45;
-  padding: 7px 8px;
-  text-align: left;
-  text-decoration: none;
-  /* 14px x 1.45 + 7px x 2 came to 34px. The rail is already flex-centred, so a
-     min-height gives a real target rather than one faked with padding. */
-  transition:
-    background-color var(--classroom-transition) ease,
-    color var(--classroom-transition) ease;
-  width: 100%;
-}
-
-.classroom-root .classroom-nav:hover {
-  background: var(--classroom-hover);
-}
-
-.classroom-root .classroom-nav-locked,
-.classroom-root .classroom-nav-locked:hover {
-  background: transparent;
-  color: var(--classroom-meta-text);
-  cursor: default;
-  opacity: 0.7;
-}
-
-/* A destination with nothing open yet. Still a link: the page it opens says
-   which sections are locked and why. */
-.classroom-root .classroom-nav-dimmed:not(.classroom-nav-active) {
-  color: var(--classroom-meta-text);
-}
-
-.classroom-root .classroom-nav-lock {
-  flex: 0 0 auto;
-  height: 13px;
-  margin-left: auto;
-  width: 13px;
-}
-
-.classroom-root .classroom-nav-active {
-  background: var(--classroom-active);
-  color: var(--classroom-active-ink);
-}
-
-/* Whiteboard rail button: white pill instead of the rail's usual dark
-   active fill, so it doesn't read as another dark nav item. */
-.classroom-root .classroom-nav-active-white {
-  background: var(--classroom-surface);
-  color: var(--classroom-ink);
-}
-
-/* Unread count on a rail item. Sits where the `em` chevron sits on the section
-   rows, so nav labels stay on one baseline whether an item is counted or not. */
-.classroom-root .classroom-nav-badge {
-  align-items: center;
-  background: var(--classroom-badge-fill);
-  border-radius: 999px;
-  color: var(--classroom-badge-ink);
-  display: inline-flex;
-  flex: 0 0 auto;
-  font-family: "IBM Plex Mono", ui-monospace, "SF Mono", monospace;
-  font-size: 0.6875rem;
-  font-weight: 600;
-  justify-content: center;
-  line-height: 1;
-  margin-left: auto;
-  min-width: 18px;
-  padding: 3px 5px;
-}
-
-.classroom-root .classroom-nav em {
-  color: var(--classroom-meta-text);
-  font-family: "IBM Plex Mono", ui-monospace, "SF Mono", monospace;
-  font-size: 0.75rem;
-  font-style: normal;
-  margin-left: auto;
-}
-
-.classroom-root .classroom-nav-active em {
-  color: var(--classroom-active-ink);
-  opacity: 0.6;
-}
-
-.classroom-root .classroom-profile {
-  align-items: stretch;
-  border-top: 1px solid var(--classroom-line);
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-top: auto;
-  padding-top: 12px;
-}
-
-.classroom-root .classroom-avatar {
-  align-items: center;
-  background: var(--classroom-hover);
-  border: 1px solid var(--classroom-line);
-  border-radius: 50%;
-  display: flex;
-  flex: 0 0 auto;
-  font-size: 12px;
-  font-weight: 600;
-  height: 28px;
-  justify-content: center;
-  width: 28px;
-}
-
-.classroom-root .classroom-profile-copy {
-  flex: 1 1 auto;
-  font-size: 13px;
-  line-height: 1.25;
-  min-width: 0;
-}
-
-.classroom-root .classroom-profile-copy span {
-  display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.classroom-root .classroom-profile-copy small {
-  color: var(--classroom-meta-text);
-  display: block;
-}
-
-.classroom-root .classroom-icon-button,
-.classroom-root .classroom-overlay-close {
+.classroom-root .classroom-icon-button {
   align-items: center;
   background: transparent;
   border: 1px solid var(--classroom-line-strong);
@@ -438,203 +245,17 @@ html.dark .classroom-root .classroom-panel-wash-dark {
   width: 28px;
 }
 
-.classroom-root .classroom-icon-button:hover,
-.classroom-root .classroom-overlay-close:hover {
+.classroom-root .classroom-icon-button:hover {
   background: var(--classroom-hover);
   border-color: var(--classroom-meta-soft);
   color: var(--classroom-ink);
 }
 
-.classroom-root .classroom-icon-button:focus-visible,
-.classroom-root .classroom-overlay-close:focus-visible {
+.classroom-root .classroom-icon-button:focus-visible {
   outline: 2px solid var(--classroom-link-text);
   outline-offset: 2px;
 }
 
-/* Leaving is a labelled control, not a glyph. An arrow-out icon asks the
-   student to decode it; the words do not. It sits on its own full-width row
-   because the profile row already carries three controls and a name that
-   truncates, and "Log Out" wedged in beside them is what read as cramped. */
-.classroom-root .classroom-signout {
-  align-items: center;
-  background: var(--classroom-trigger);
-  border: 1px solid var(--classroom-line-strong);
-  border-radius: 9px;
-  color: var(--classroom-ink);
-  cursor: pointer;
-  display: flex;
-  font-size: 12px;
-  font-weight: 600;
-  justify-content: center;
-  letter-spacing: 0.02em;
-  padding: 9px 12px;
-  transition:
-    background-color 150ms ease,
-    border-color 150ms ease,
-    color 150ms ease;
-  width: 100%;
-}
-
-.classroom-root .classroom-signout:hover {
-  background: var(--classroom-hover);
-  border-color: var(--classroom-wrong);
-  color: var(--classroom-wrong);
-}
-
-.classroom-root .classroom-signout:focus-visible {
-  outline: 2px solid var(--classroom-link-text);
-  outline-offset: 2px;
-}
-
-.classroom-root .classroom-profile {
-  position: relative;
-}
-
-.classroom-root .classroom-profile-trigger {
-  align-items: center;
-  background: transparent;
-  border: 1px solid transparent;
-  border-radius: 9px;
-  cursor: pointer;
-  display: flex;
-  flex: 1 1 auto;
-  gap: 9px;
-  margin: -4px 0 -4px -5px;
-  min-width: 0;
-  padding: 4px 5px;
-  text-align: left;
-}
-
-.classroom-root .classroom-profile-trigger:hover,
-.classroom-root .classroom-profile-trigger[aria-expanded="true"] {
-  background: var(--classroom-hover);
-  border-color: var(--classroom-line);
-}
-
-.classroom-root .classroom-profile-chevron {
-  color: var(--classroom-meta-text);
-  flex: 0 0 auto;
-}
-
-.classroom-root .classroom-profile-menu {
-  background: var(--classroom-panel);
-  border: 1px solid var(--classroom-line);
-  border-radius: 12px;
-  bottom: calc(100% + 10px);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.12);
-  left: 0;
-  padding: 6px;
-  position: absolute;
-  right: 0;
-  z-index: 40;
-}
-
-.classroom-root .classroom-profile-menu-header {
-  border-bottom: 1px solid var(--classroom-line);
-  margin-bottom: 6px;
-  padding: 6px 8px 9px;
-}
-
-.classroom-root .classroom-profile-menu-header span {
-  display: block;
-  font-size: 13px;
-  font-weight: 600;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.classroom-root .classroom-profile-menu-header small {
-  color: var(--classroom-meta-text);
-  display: block;
-  font-size: 11px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.classroom-root .classroom-profile-menu-item {
-  align-items: center;
-  background: transparent;
-  border: 0;
-  border-radius: 8px;
-  color: inherit;
-  cursor: pointer;
-  display: flex;
-  font-size: 13px;
-  gap: 8px;
-  padding: 7px 8px;
-  text-align: left;
-  width: 100%;
-}
-
-.classroom-root .classroom-profile-menu-item:hover {
-  background: var(--classroom-hover);
-}
-
-.classroom-root .classroom-profile-menu-item svg {
-  color: var(--classroom-meta-text);
-}
-
-.classroom-root .classroom-profile-menu-signout {
-  border-top: 1px solid var(--classroom-line);
-  border-radius: 0 0 8px 8px;
-  margin-top: 6px;
-  padding-top: 9px;
-}
-
-.classroom-root .classroom-profile-menu-signout,
-.classroom-root .classroom-profile-menu-signout svg {
-  color: var(--classroom-wrong);
-}
-
-.classroom-root .classroom-profile-menu-signout:hover {
-  background: var(--classroom-hover);
-}
-
-.classroom-root .classroom-profile-menu-appearance {
-  align-items: center;
-  border-top: 1px solid var(--classroom-line);
-  display: flex;
-  font-size: 12px;
-  gap: 8px;
-  justify-content: space-between;
-  margin-top: 6px;
-  padding: 9px 8px 4px;
-}
-
-.classroom-root .classroom-profile-menu-appearance > span {
-  color: var(--classroom-meta-text);
-}
-
-.classroom-root .classroom-profile-menu-segment {
-  background: var(--classroom-hover);
-  border: 1px solid var(--classroom-line);
-  border-radius: 8px;
-  display: flex;
-  gap: 2px;
-  padding: 2px;
-}
-
-.classroom-root .classroom-profile-menu-segment button {
-  align-items: center;
-  background: transparent;
-  border: 0;
-  border-radius: 6px;
-  color: var(--classroom-meta-text);
-  cursor: pointer;
-  display: flex;
-  font-size: 11.5px;
-  font-weight: 500;
-  gap: 5px;
-  padding: 4px 8px;
-}
-
-.classroom-root .classroom-profile-menu-segment button.classroom-segment-active {
-  background: var(--classroom-panel);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
-  color: var(--classroom-ink);
-}
 
 .classroom-root .classroom-account-heading {
   align-items: center;
@@ -837,8 +458,8 @@ html.dark .classroom-root .classroom-panel-wash-dark {
   padding: 24px 0 64px;
 }
 
-/* Reserves the stage while a code-split route resolves, so the rail never sits
-   beside a collapsed column. See StageFallback in ClassroomLayout.tsx. */
+/* Reserves the stage while a code-split route resolves, so the page never
+   collapses under the bar. See StageFallback in ClassroomLayout.tsx. */
 .classroom-root .classroom-stage-pending {
   min-height: 100dvh;
   width: 100%;
@@ -854,8 +475,8 @@ html.dark .classroom-root .classroom-panel-wash-dark {
 /* Route changes move the stage's geometry: Home is a 1260px dashboard with no
    stage padding, Drill is full-bleed at 8px, everything else is a 720px reading
    column. Untransitioned, that swap lands as a jump the moment the new route
-   paints. --classroom-transition is the same 300ms the rail and panel wash
-   already use, so this reads as one motion rather than a new one. */
+   paints. --classroom-transition is the 300ms the panel wash already uses, so
+   this reads as one motion rather than a new one. */
 @media (prefers-reduced-motion: no-preference) {
   .classroom-root .classroom-stage {
     transition:
@@ -891,8 +512,7 @@ html.dark .classroom-root .classroom-panel-wash-dark {
 }
 
 /* Home is the student dashboard: a full-width grid rather than a reading
-   column, and the rail's warm paper carried across the whole page instead of
-   stopping at the rail's own edge. */
+   column. */
 .classroom-root.classroom-root-home .classroom-stage {
   background: var(--classroom-page);
   justify-content: flex-start;
@@ -970,14 +590,6 @@ html.dark .classroom-root.classroom-root-home .classroom-stage {
   --observatory-shadow-image: 0 12px 32px rgba(0, 0, 0, 0.16);
   --observatory-shadow-glass: 0 10px 28px rgba(0, 0, 0, 0.22);
 
-  /* Kept for the side rail, which is out of this redesign's scope and still
-     draws its active dot from them. Nothing in the main column uses them. */
-  --observatory-field: var(--lsatu-action-on-dark);
-  --observatory-shell: var(--lsatu-surface-dark);
-  --observatory-light-ink: var(--lsatu-text-on-dark);
-  --observatory-muted: rgba(239, 237, 230, 0.55);
-  --observatory-line: rgba(239, 237, 230, 0.09);
-  --observatory-blue: #79c4ff;
   --observatory-amber: #ff8a3d;
 
   /* Spacing ladder. Every padding, margin and gap in the observatory resolves to
@@ -1068,26 +680,6 @@ html:not(.light) .drill-setup-preview {
 
 .classroom-root.classroom-root-drill .classroom-column {
   padding: 0;
-}
-
-.classroom-root.classroom-root-drill .classroom-sidebar-card {
-  background:
-    radial-gradient(circle at 100% 0%, rgba(255, 138, 61, 0.045), transparent 32%),
-    var(--classroom-panel);
-}
-
-.classroom-root.classroom-root-drill .classroom-nav-active {
-  position: relative;
-}
-
-.classroom-root.classroom-root-drill .classroom-nav-active::after {
-  background: linear-gradient(180deg, var(--observatory-amber), var(--observatory-blue));
-  border-radius: 999px;
-  box-shadow: 0 0 12px rgba(121, 196, 255, 0.35);
-  content: "";
-  height: 6px;
-  margin-left: auto;
-  width: 6px;
 }
 
 .drill-observatory-root {
@@ -2440,11 +2032,6 @@ html:not(.light) .drill-setup-preview {
   margin-bottom: 12px;
 }
 
-.classroom-root .classroom-message header .classroom-avatar {
-  height: 32px;
-  width: 32px;
-}
-
 .classroom-root .classroom-message header strong {
   font-size: 14px;
   font-weight: 600;
@@ -2848,97 +2435,7 @@ html:not(.light) .drill-setup-preview {
   margin-top: 28px;
 }
 
-/* The menu button sits in this bar below 1024px. The bar is sticky, so it
-   holds the top of the viewport while the student scrolls, but it takes its
-   own 56px in the flow instead of floating over the page the way the fixed
-   button did. Above 1024px the sidebar is visible and the bar is not drawn. */
-.classroom-root .classroom-mobile-bar {
-  display: none;
-}
 
-.classroom-root .classroom-mobile-menu-button {
-  align-items: center;
-  background: var(--classroom-trigger);
-  border: 1px solid var(--classroom-line-strong);
-  border-radius: var(--classroom-radius);
-  cursor: pointer;
-  display: none;
-  flex: none;
-  height: 44px;
-  justify-content: center;
-  width: 44px;
-}
-
-/* The shell's own label voice, not the hub's mono micro-label: this bar is
-   part of the classroom chrome and appears on every section. */
-/* The bar's section name, promoted to the control that opens that section's
-   list. It replaces a 48px full-width trigger that sat inside the reading
-   column above the note's own dateline and h1, costing 23% of a 390px screen
-   before a word the coach wrote. Three things about the bar make it the better
-   home: it already prints the section's real name, so the control no longer has
-   to say "Open the list" and leave the object unnamed; it is sticky, so it
-   survives a long note instead of scrolling away; and it puts the room control
-   and the section control in one row where the difference between them reads.
-
-   It carries the rail’s own chevron glyph, which already means "this opens a list"
-   everywhere else in this shell, rather than an icon the student has to decode.
-   No border: the words carry the affordance, the same reasoning the sign-out
-   control is built on. */
-.classroom-root .classroom-mobile-bar-trigger {
-  align-items: center;
-  align-self: stretch;
-  background: transparent;
-  border: 0;
-  border-radius: var(--classroom-radius);
-  color: var(--classroom-ink);
-  cursor: pointer;
-  display: flex;
-  font-family: inherit;
-  font-size: 13px;
-  font-weight: 500;
-  gap: 5px;
-  margin-left: -8px;
-  min-width: 0;
-  padding: 0 8px;
-}
-
-.classroom-root .classroom-mobile-bar-trigger > span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.classroom-root .classroom-mobile-bar-trigger > em {
-  color: var(--classroom-meta-text);
-  flex: none;
-  font-size: 15px;
-  font-style: normal;
-  line-height: 1;
-}
-
-.classroom-root .classroom-mobile-bar-trigger:hover {
-  background: var(--classroom-hover);
-}
-
-/* --classroom-link is the decorative orange and measures 2.38:1 on the light
-   ground, under the 3:1 a focus indicator owes. --classroom-link-text is the
-   themed pair that carries meaning: 5.38:1 light, and the same #ff8906 in dark
-   where the ground is near-black. */
-.classroom-root .classroom-mobile-bar-trigger:focus-visible {
-  outline: 2px solid var(--classroom-link-text);
-  outline-offset: -2px;
-}
-
-.classroom-root .classroom-mobile-bar-label {
-  color: var(--classroom-meta-text);
-  font-size: 13px;
-  font-weight: 500;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.classroom-root .classroom-mobile-menu,
 .classroom-root .classroom-section-overlay {
   inset: 0;
   position: fixed;
@@ -2953,28 +2450,6 @@ html:not(.light) .drill-setup-preview {
   padding: 0;
   position: absolute;
   width: 100%;
-}
-
-.classroom-root .classroom-mobile-menu > aside {
-  bottom: 0;
-  left: 0;
-  max-width: 336px;
-  position: absolute;
-  top: 0;
-  width: calc(100% - 32px);
-}
-
-.classroom-root .classroom-mobile-menu .classroom-sidebar-card {
-  border-left: 0;
-  border-radius: 0 var(--classroom-radius) var(--classroom-radius) 0;
-}
-
-.classroom-root .classroom-mobile-menu .classroom-overlay-close {
-  margin: 0;
-  position: absolute;
-  right: 16px;
-  top: 16px;
-  z-index: 4;
 }
 
 .classroom-root .classroom-section-overlay > aside {
@@ -3613,58 +3088,18 @@ html:not(.light) .drill-setup-preview {
 }
 
 @media (max-width: 1023px) {
-  /* The root is a flex ROW: sidebar beside stage. The bar is a third child, so
-     in a row it claimed a column of its own and squeezed the stage (271px of
-     375 on a phone). Below the sidebar breakpoint the room stacks instead, and
-     the bar is a full-width band above the stage. */
+  /* A section list and its page stack here instead of sitting side by side. */
   .classroom-root {
     align-items: stretch;
     flex-direction: column;
   }
 
-  .classroom-root .classroom-sidebar {
-    display: none;
-  }
-
-  /* The bar takes 56px of the flow, so a full-height stage would push every
-     short page 56px past the viewport. */
+  /* Leaves room for the bar, so a short page does not scroll. */
   .classroom-root .classroom-stage,
   .classroom-root .classroom-stage-pending {
     min-height: calc(100dvh - 56px);
   }
 
-  .classroom-root .classroom-mobile-bar {
-    align-items: center;
-    background: var(--classroom-page);
-    border-bottom: 1px solid var(--classroom-line);
-    display: flex;
-    /* A column flex item shrinks when its siblings ask for the full height, and
-       Messages did exactly that: the bar came out 52px instead of 56. */
-    flex: none;
-    gap: 12px;
-    height: 56px;
-    padding: 0 12px;
-    position: sticky;
-    top: 0;
-    z-index: 70;
-  }
-
-  .classroom-root.classroom-root-drill .classroom-mobile-bar {
-    background: var(--classroom-drill-page);
-  }
-
-  /* A full-screen question review brings its own way back. The bar used to
-     paint over it and hide the button that closes it. */
-  body:has([data-fullscreen-review]) .classroom-mobile-bar {
-    z-index: 1;
-  }
-
-  .classroom-root .classroom-mobile-menu-button {
-    display: flex;
-  }
-
-  /* Was 72px, the clearance the fixed button needed. The bar has its own
-     space now, so the column only needs its ordinary inset. */
   .classroom-root .classroom-column {
     padding: 16px 0 90px;
   }
@@ -3799,10 +3234,9 @@ html:not(.light) .drill-setup-preview {
 /* ─────────────────────────────────────────────────────────────────────────
    Messages stage
 
-   Messages is reached from the rail's Support group and must stay inside this
-   frame — routing it out swapped the whole rail mid-navigation. Unlike the
-   reading surfaces it is a chat: it needs the full height beside the rail, not
-   the 720px centred column, so it gets its own stage and no section list.
+   Unlike the reading surfaces this is a chat: it needs the full height under
+   the bar, not the 720px centred column, so it gets its own stage and no
+   section list.
    ───────────────────────────────────────────────────────────────────────── */
 .classroom-root.classroom-root-messages {
   height: 100dvh;
@@ -3814,13 +3248,6 @@ html:not(.light) .drill-setup-preview {
   height: 100dvh;
   min-width: 0;
   overflow: hidden;
-}
-
-@media (max-width: 1023px) {
-  /* Clear the fixed menu button, the same way .classroom-column does. */
-  .classroom-root .classroom-messages-stage {
-    padding-top: 62px;
-  }
 }
 
 /* ─────────────────────────────────────────────────────────────────────────
@@ -3843,13 +3270,6 @@ html:not(.light) .drill-setup-preview {
   overflow: hidden;
 }
 
-@media (max-width: 1023px) {
-  /* Clear the fixed menu button, the same way .classroom-column does. */
-  .classroom-root .classroom-workspace-stage {
-    padding-top: 62px;
-  }
-}
-
 /* ─────────────────────────────────────────────────────────────────────────
    Account stage
 
@@ -3857,21 +3277,6 @@ html:not(.light) .drill-setup-preview {
    controls are hand-styled on classroom tokens (no shadcn) so dark mode
    follows the classroom palette, not the broken global .dark variables.
    ───────────────────────────────────────────────────────────────────────── */
-.classroom-root .classroom-account-grid {
-  align-items: flex-start;
-  display: grid;
-  gap: 16px;
-  grid-template-columns: minmax(0, 1fr) 240px;
-}
-
-@media (max-width: 1023px) {
-  .classroom-root .classroom-account-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .classroom-root .classroom-account-side {
-    display: none;
-  }
-}
 
 .classroom-root .classroom-account-main {
   display: flex;
@@ -3911,13 +3316,6 @@ html:not(.light) .drill-setup-preview {
   align-items: flex-start;
   display: flex;
   gap: 14px;
-}
-
-.classroom-root .classroom-account-avatar {
-  flex: 0 0 auto;
-  font-size: 16px;
-  height: 44px;
-  width: 44px;
 }
 
 .classroom-root .classroom-account-identity-copy {
@@ -4213,30 +3611,6 @@ html:not(.light) .drill-setup-preview {
   border-top: 1px solid var(--classroom-line);
 }
 
-.classroom-root .classroom-account-row-arrows {
-  display: flex;
-  flex-direction: column;
-}
-
-.classroom-root .classroom-account-row-arrows button {
-  background: transparent;
-  border: 0;
-  border-radius: 4px;
-  color: var(--classroom-meta-text);
-  cursor: pointer;
-  display: flex;
-  padding: 0 2px;
-}
-
-.classroom-root .classroom-account-row-arrows button:hover:not(:disabled) {
-  color: var(--classroom-ink);
-}
-
-.classroom-root .classroom-account-row-arrows button:disabled {
-  cursor: default;
-  opacity: 0.3;
-}
-
 .classroom-root .classroom-account-row-label {
   align-items: center;
   color: var(--classroom-ink);
@@ -4251,11 +3625,6 @@ html:not(.light) .drill-setup-preview {
   opacity: 0.45;
   text-decoration: line-through;
   text-decoration-color: var(--classroom-dash);
-}
-
-.classroom-root .classroom-account-row-lock {
-  color: var(--classroom-meta-text);
-  flex: 0 0 auto;
 }
 
 .classroom-root .classroom-account-row-note {
@@ -4279,25 +3648,6 @@ html:not(.light) .drill-setup-preview {
   color: var(--classroom-ink);
 }
 
-/* Preview rail */
-.classroom-root .classroom-account-preview-rail {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.classroom-root .classroom-account-preview-rail .classroom-nav {
-  cursor: default;
-}
-
-.classroom-root .classroom-account-preview-note {
-  border-top: 1px solid var(--classroom-line);
-  color: var(--classroom-meta-text);
-  font-size: 11px;
-  line-height: 1.5;
-  margin: 12px 0 0;
-  padding-top: 10px;
-}
 
 /* Confirm dialog (in-tree, classroom tokens) */
 .classroom-root .classroom-account-dialog-veil {
@@ -5485,31 +4835,6 @@ html:not(.light) .drill-setup-preview {
   .section-briefing-start { transition: none; }
 }
 
-/* ── Touch targets ─────────────────────────────────────────────────────────
-   `.classroom-nav` computes to 34px, and the same class draws the mobile
-   drawer, where it is a genuine touch target rather than a mouse one. So the
-   44px floor is applied where a finger is doing the pointing.
-
-   This is not a deviation, despite an earlier note here that said it was.
-   PRODUCT.md's binding floor is WCAG 2.1 AA. The 44x44 figure is 2.5.5, which
-   is Level AAA; the AA target-size rule is 2.2's 2.5.8, and it asks 24x24. A
-   34px row clears the binding floor by ten pixels. Applying 44px globally would
-   add ~170px of height to a 17-row rail to satisfy a criterion the product has
-   not adopted.
-
-   PRODUCT.md line 104 lists the AAA number inside its AA section. That is worth
-   correcting in the doc; it is not a defect in this file. */
-@media (pointer: coarse) {
-  .classroom-root .classroom-nav,
-  .classroom-root .classroom-profile-menu-item {
-    min-height: 44px;
-  }
-}
-
-.classroom-root .classroom-mobile-menu .classroom-nav {
-  min-height: 44px;
-}
-
 /* ── The Notes and recaps landing ──────────────────────────────────────────
    The stage carried a dateline, an <h1> and a one-line count into a 720px
    column, so the widest region of the page held the least information. These
@@ -5739,14 +5064,6 @@ html:not(.light) .drill-setup-preview {
   .classroom-root.classroom-root-destination .classroom-column { padding-top: 24px; }
 }
 
-.classroom-root .classroom-rail-shortcut-note {
-  color: var(--classroom-meta-text);
-  font-size: 13px;
-  line-height: 1.5;
-  margin: 8px 0 0;
-  overflow-wrap: anywhere;
-}
-
 /* RC creation has one primary action; lookup and homework remain separate. */
 .drill-observatory-root .drill-view-tabs .drill-destination-tabs > button:not([aria-current="page"]) {
   color: hsl(var(--foreground));
@@ -5872,9 +5189,6 @@ html:not(.light) .drill-setup-preview {
   margin-top: 16px;
 }
 
-.classroom-brand-row { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
-.classroom-brand-row .classroom-brand { min-width: 0; }
-
 /* One shared Review workspace: compact shell, three route-backed views. */
 .classroom-root .student-destination:has(.review-hub-utilities)>.student-destination-tabs{margin-block:20px 10px}
 .classroom-root .student-destination:has(.review-hub-utilities)>.review-hub-utilities{display:flex;flex-wrap:wrap;align-items:center;gap:6px 18px;margin:0 0 14px;font-size:12px;color:var(--classroom-meta-text)}
@@ -5886,54 +5200,4 @@ html:not(.light) .drill-setup-preview {
  .classroom-root .student-destination:has(.review-hub-utilities)>.student-destination-heading p{font-size:12px;margin-top:6px;line-height:1.5}
  .classroom-root .student-destination:has(.review-hub-utilities)>.student-destination-tabs{margin-block:12px 6px;gap:4px 20px}
  .classroom-root .student-destination:has(.review-hub-utilities)>.review-hub-utilities{margin-bottom:8px;gap:2px 14px;font-size:12px}
-}
-
-
-@media (max-width: 1023px) {
-  .classroom-root.classroom-root-nav-open .classroom-sidebar {
-    display: block;
-    position: static;
-    width: auto;
-    height: auto;
-    min-height: 0;
-  }
-
-  .classroom-root.classroom-root-nav-open .classroom-sidebar-card {
-    height: auto;
-    max-height: calc(100dvh - 56px);
-    overflow-y: auto;
-  }
-}
-
-@media (min-width: 640px) and (max-width: 1023px) {
-  .classroom-root.classroom-root-nav-open {
-    display: grid;
-    grid-template-columns: minmax(180px, 25%) minmax(0, 1fr);
-    align-items: start;
-  }
-
-  .classroom-root.classroom-root-nav-open > .classroom-mobile-bar {
-    grid-column: 1 / -1;
-    grid-row: 1;
-  }
-
-  .classroom-root.classroom-root-nav-open > .classroom-sidebar {
-    grid-column: 1;
-    grid-row: 2 / span 2;
-    position: sticky;
-    top: 56px;
-  }
-
-  .classroom-root.classroom-root-nav-open > :not(.classroom-mobile-bar, .classroom-sidebar) {
-    grid-column: 2;
-    min-width: 0;
-  }
-
-  .classroom-root.classroom-root-nav-open.classroom-root-journal-detail .classroom-journal-stage {
-    grid-row: 2;
-  }
-
-  .classroom-root.classroom-root-nav-open.classroom-root-journal-detail .classroom-aside {
-    grid-row: 3;
-  }
 }

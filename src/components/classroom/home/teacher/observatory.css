@@ -695,180 +695,7 @@ html.dark .classroom-root .home-obs .obs-btn-ink {
   }
 }
 
-/* dock: fixed pill; Home reserves room so it never covers the last content */
-.classroom-root .home-desk.home-obs { padding-bottom: 112px; }
-.classroom-root .home-obs .obs-dock {
-  position: fixed;
-  left: 50%;
-  bottom: 22px;
-  transform: translateX(-50%);
-  z-index: 40;
-  display: flex;
-  gap: 4px;
-  align-items: center;
-  padding: 6px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.86);
-  backdrop-filter: blur(16px) saturate(1.4);
-  -webkit-backdrop-filter: blur(16px) saturate(1.4);
-  border: 1px solid rgba(21, 24, 26, 0.08);
-  box-shadow: 0 1px 0 #fff inset, 0 18px 40px -16px rgba(16, 20, 22, 0.35);
-  max-width: calc(100vw - 24px);
-}
-html.dark .classroom-root .home-obs .obs-dock {
-  background: rgba(21, 25, 27, 0.88);
-  border-color: rgba(255, 255, 255, 0.08);
-  box-shadow: 0 18px 40px -16px rgba(0, 0, 0, 0.7);
-}
-.classroom-root .home-obs .obs-dock button {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 40px;
-  border: 0;
-  background: transparent;
-  color: var(--obs-ink);
-  border-radius: 999px;
-  padding: 10px 16px;
-  font-size: 14px;
-  font-weight: 500;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: background 0.12s;
-}
-.classroom-root .home-obs .obs-dock button:hover,
-.classroom-root .home-obs .obs-dock button[aria-expanded="true"] {
-  background: color-mix(in srgb, var(--obs-ink) 8%, transparent);
-}
-.classroom-root .home-obs .obs-dock .obs-lit,
-.classroom-root .home-obs .obs-dock .obs-lit:hover {
-  background: var(--obs-night-1);
-  color: #fff;
-  font-weight: 600;
-}
-html.dark .classroom-root .home-obs .obs-dock .obs-lit { background: var(--obs-lamp); color: var(--obs-night-1); }
-.classroom-root .home-obs .obs-dock-n {
-  min-width: 20px;
-  height: 20px;
-  padding: 0 6px;
-  border-radius: 10px;
-  display: inline-grid;
-  place-items: center;
-  font: 600 12px/1 system-ui, sans-serif;
-  background: var(--obs-ink);
-  color: var(--obs-sheet);
-}
-.classroom-root .home-obs .obs-dock-q {
-  width: 240px;
-  min-height: 40px;
-  border: 1px solid var(--obs-rule);
-  border-radius: 999px;
-  padding: 8px 16px;
-  font-size: 14px;
-  background: var(--obs-sheet);
-  color: var(--obs-ink);
-}
-.classroom-root .home-obs .obs-dock :focus-visible,
-.classroom-root .home-obs .obs-panel :focus-visible {
-  outline: 2px solid var(--obs-ink);
-  outline-offset: 2px;
-}
-.classroom-root .home-obs .obs-m-only { display: none !important; }
-.classroom-root .home-obs .obs-panel {
-  position: fixed;
-  left: 50%;
-  bottom: 84px;
-  transform: translateX(-50%);
-  z-index: 39;
-  width: min(460px, calc(100vw - 24px));
-  max-height: min(60vh, 520px);
-  overflow: auto;
-  background: var(--obs-sheet);
-  color: var(--obs-ink);
-  border: 1px solid var(--obs-rule);
-  border-radius: 20px;
-  padding: 20px;
-  box-shadow: 0 30px 60px -24px rgba(16, 20, 22, 0.4);
-}
-.classroom-root .home-obs .obs-panel[hidden] { display: none; }
-.classroom-root .home-obs .obs-ph {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  margin-bottom: 10px;
-}
-.classroom-root .home-obs .obs-ph h2 { margin: 0; font: 400 22px/1.2 var(--obs-serif); }
-.classroom-root .home-obs .obs-ph h2:focus { outline: none; }
-.classroom-root .home-obs .obs-x {
-  border: 0;
-  background: transparent;
-  color: var(--obs-mute);
-  cursor: pointer;
-  font-size: 13px;
-  padding: 8px 10px;
-  border-radius: 8px;
-}
-.classroom-root .home-obs .obs-x:hover { color: var(--obs-ink); }
-.classroom-root .home-obs .obs-plist { list-style: none; margin: 0; padding: 0; }
-.classroom-root .home-obs .obs-plist li + li { border-top: 1px solid var(--obs-rule); }
-.classroom-root .home-obs .obs-prow {
-  width: 100%;
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  align-items: center;
-  padding: 12px 8px;
-  border: 0;
-  background: transparent;
-  color: var(--obs-ink);
-  border-radius: 10px;
-  text-align: left;
-  font-size: 14px;
-  text-decoration: none;
-  cursor: pointer;
-}
-.classroom-root .home-obs .obs-prow:hover { background: color-mix(in srgb, var(--obs-ink) 5%, transparent); }
-.classroom-root .home-desk.home-obs .obs-prow small {
-  display: inline;
-  margin: 0;
-  color: var(--obs-mute);
-  font-size: 13px;
-  text-align: right;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 55%;
-}
-.classroom-root .home-obs .obs-ptext { display: block; padding: 12px 8px; color: var(--obs-ink-2); font-size: 14px; }
-.classroom-root .home-obs .obs-pin {
-  width: 100%;
-  border: 1px solid var(--obs-rule);
-  border-radius: 12px;
-  padding: 10px 14px;
-  margin-bottom: 8px;
-  font-size: 14px;
-  background: var(--obs-sheet);
-  color: var(--obs-ink);
-}
-.classroom-root .home-obs .obs-plink {
-  margin-top: 10px;
-  border: 0;
-  background: none;
-  padding: 8px;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--obs-ink);
-  cursor: pointer;
-}
-@media (max-width: 820px) {
-  .classroom-root .home-obs .obs-d-only { display: none !important; }
-  .classroom-root .home-obs .obs-m-only { display: inline-flex !important; }
-  .classroom-root .home-obs .obs-dock { gap: 2px; }
-  .classroom-root .home-obs .obs-dock button { padding: 10px 14px; }
-}
 @media (prefers-reduced-motion: reduce) {
-  .classroom-root .home-obs .obs-dock button,
   .classroom-root .home-obs .obs-mrow { transition: none; }
 }
 
@@ -942,31 +769,6 @@ html.dark .classroom-root .home-obs .obs-dock .obs-lit { background: var(--obs-l
   .classroom-root .home-obs .obs-access-open-rail { justify-self: start; }
 }
 
-
-
-.obs-access-edge-tab {
-  position: fixed;
-  z-index: 25;
-  inset: 44% 0 auto auto;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 44px;
-  padding: 0 13px;
-  border: 1px solid #ffffff30;
-  border-right: 0;
-  border-radius: 14px 0 0 14px;
-  background: #202526;
-  color: #f3f0e8;
-  box-shadow: 0 3px 15px #1114;
-  font: 600 12px/1 system-ui, sans-serif;
-  touch-action: pan-y;
-  user-select: none;
-  text-decoration: none;
-}
-.obs-access-edge-tab:hover { background: #303736; text-decoration: none; }
-.obs-access-edge-tab:focus-visible { outline: 2px solid #efede6; outline-offset: -4px; }
-
 .home-access-sheet.home-desk-sheet {
   width: min(100%, 500px) !important;
   padding: 32px clamp(16px, 4vw, 28px) !important;
@@ -977,37 +779,37 @@ html.dark .classroom-root .home-obs .obs-dock .obs-lit { background: var(--obs-l
   margin-bottom: 16px;
   padding: 4px;
   border-radius: 14px;
-  background: #e8e6de;
+  background: #eceeef;
 }
 .teacher-rail-nav button {
   flex: 1;
   min-height: 44px;
   border-radius: 10px;
-  color: #444a45;
+  color: #4c5256;
   font-size: 13px;
   font-weight: 600;
 }
-.teacher-rail-nav button[aria-pressed="true"] { background: #202526; color: #f3f0e8; box-shadow: 0 2px 5px #20252626; }
+.teacher-rail-nav button[aria-pressed="true"] { background: #191c1e; color: #fff; box-shadow: 0 2px 5px #191c1e26; }
 .teacher-rail-nav button span { margin-left: 5px; font-variant-numeric: tabular-nums; }
 .home-access-sheet .home-access-rail .obs-card {
   padding: 16px;
-  border: 1px solid #dedbd1;
+  border: 1px solid #e1e3e4;
   border-radius: 14px;
-  background: #fdfcf8;
-  color: #252b26;
+  background: #fff;
+  color: #191c1e;
 }
-.home-access-sheet .home-access-rail .obs-access-views { background: #eae8df; border-color: #dfddd3; }
-.home-access-sheet .home-access-rail .obs-student-access button { color: #303730; min-height: 44px; }
-.home-access-sheet .home-access-rail .obs-access-views button[aria-pressed="true"] { background: #fcfbf6; box-shadow: 0 1px 4px #18201b1f; }
-.home-access-sheet .home-access-rail .obs-student-access button:hover:not([aria-pressed="true"]) { background: #e9e7dd; }
-.home-access-sheet .home-access-rail .obs-student-access :is(th, td) { border-color: #e4e1d8; }
-.home-access-sheet .home-access-rail .obs-student-access :is(thead, small, .obs-access-empty) { color: #64685e; }
-.home-access-sheet .home-access-rail .obs-student-access :is(input, td button) { border-color: #d9d7cd; background: #f3f1ea; color: #252b26; }
-.home-access-sheet .home-access-rail .obs-student-access input::placeholder { color: #64685e; }
-.home-access-sheet .home-access-rail .obs-student-access :is(button, input):focus-visible { outline-color: #49685e; }
+.home-access-sheet .home-access-rail .obs-access-views { background: #eceeef; border-color: #e1e3e4; }
+.home-access-sheet .home-access-rail .obs-student-access button { color: #2c3134; min-height: 44px; }
+.home-access-sheet .home-access-rail .obs-access-views button[aria-pressed="true"] { background: #fff; box-shadow: 0 1px 4px #18201b1f; }
+.home-access-sheet .home-access-rail .obs-student-access button:hover:not([aria-pressed="true"]) { background: #e4e7e8; }
+.home-access-sheet .home-access-rail .obs-student-access :is(th, td) { border-color: #e6e8e9; }
+.home-access-sheet .home-access-rail .obs-student-access :is(thead, small, .obs-access-empty) { color: #565b60; }
+.home-access-sheet .home-access-rail .obs-student-access :is(input, td button) { border-color: #d8dbdc; background: #fafafa; color: #191c1e; }
+.home-access-sheet .home-access-rail .obs-student-access input::placeholder { color: #565b60; }
+.home-access-sheet .home-access-rail .obs-student-access :is(button, input):focus-visible { outline-color: #191c1e; }
 .teacher-rail-messages .obs-lbl { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 8px; }
 .teacher-rail-messages .obs-lbl h2 { font-weight: 600; }
-.teacher-rail-messages :is(.obs-note, .obs-lbl span, .obs-mtime) { color: #64685e; font-size: 12px; }
+.teacher-rail-messages :is(.obs-note, .obs-lbl span, .obs-mtime) { color: #565b60; font-size: 12px; }
 .teacher-rail-messages .obs-mrow {
   display: grid;
   grid-template-columns: 33px minmax(0, 1fr) auto;
@@ -1015,17 +817,12 @@ html.dark .classroom-root .home-obs .obs-dock .obs-lit { background: var(--obs-l
   gap: 9px;
   width: 100%;
   padding: 12px 2px;
-  border-bottom: 1px solid #e4e1d8;
+  border-bottom: 1px solid #e6e8e9;
   text-align: left;
 }
-.teacher-rail-messages .obs-mrow:hover { background: #f1efe7; }
-.teacher-rail-messages .obs-face { display: grid; place-items: center; width: 33px; height: 33px; border-radius: 50%; background: #e8e6de; font-size: 12px; }
+.teacher-rail-messages .obs-mrow:hover { background: #f3f4f5; }
+.teacher-rail-messages .obs-face { display: grid; place-items: center; width: 33px; height: 33px; border-radius: 50%; background: #eceeef; font-size: 12px; }
 .teacher-rail-messages .obs-mtext { display: grid; gap: 3px; min-width: 0; font-size: 13px; }
-.teacher-rail-messages .obs-mprev { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #64685e; }
+.teacher-rail-messages .obs-mprev { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #565b60; }
 .teacher-rail-messages .obs-textbtn { margin-top: 10px; min-height: 40px; text-decoration: underline; text-underline-offset: 3px; font-size: 13px; }
 
-@media (max-width: 760px) {
-  .classroom-root .home-desk.home-obs { padding-right: 51px; }
-  .obs-access-edge-tab { width: 44px; justify-content: center; padding: 0; }
-  .obs-access-edge-tab span { display: none; }
-}

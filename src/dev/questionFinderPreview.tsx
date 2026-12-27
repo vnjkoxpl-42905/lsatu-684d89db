@@ -30,7 +30,7 @@ function Fixture() {
   return <div className="classroom-root classroom-root-home" style={{ minHeight: '100vh' }}>
     <aside className="classroom-sidebar" style={{ width: 240, padding: 20 }}>
       <p style={{ fontWeight: 700, marginBottom: 24 }}>LSAT U</p>
-      <nav aria-label="Verification navigation"><button className="classroom-nav" onClick={() => setHome(true)}>Home</button><button className="classroom-nav" onClick={() => setHome(false)}>Practice</button></nav>
+      <nav aria-label="Verification navigation"><button className="classroom-button" onClick={() => setHome(true)}>Home</button><button className="classroom-button" onClick={() => setHome(false)}>Practice</button></nav>
       <p style={{ marginTop: 32, fontSize: 12 }}>Development fixture. Fictional learner.</p>
     </aside>
     <main className="classroom-stage" style={{ flex: 1, minWidth: 0 }}>

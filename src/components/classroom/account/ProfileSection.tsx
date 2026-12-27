@@ -6,6 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useClassroomLayout } from "@/components/classroom/shell/classroomLayoutContext";
 import PrepSection from "@/components/classroom/account/PrepSection";
 import StudySettingsSection from "@/components/classroom/account/StudySettingsSection";
+import { useTeacherDesign } from "@/components/student693/StudentDesign";
 
 // The Profile tab: identity (editable name, password) plus study preferences.
 // Everything is styled with classroom tokens — no shadcn primitives, so dark
@@ -20,6 +21,8 @@ interface ProfileStats {
 export default function ProfileSection() {
   const { user } = useAuth();
   const { displayName, setDisplayName } = useClassroomLayout();
+  // A teacher has no test date, target schools or score of their own to track.
+  const teacher = useTeacherDesign();
 
   const [stats, setStats] = React.useState<ProfileStats | null>(null);
 
@@ -35,7 +38,7 @@ export default function ProfileSection() {
   const [savingPw, setSavingPw] = React.useState(false);
 
   React.useEffect(() => {
-    if (!user) return;
+    if (!user || teacher) return;
     let cancelled = false;
     void (async () => {
       const { data } = await supabase
@@ -48,7 +51,7 @@ export default function ProfileSection() {
     return () => {
       cancelled = true;
     };
-  }, [user]);
+  }, [user, teacher]);
 
   const email = user?.email ?? "";
   const memberSince = user?.created_at
@@ -81,17 +84,18 @@ export default function ProfileSection() {
     if (!user) return;
     setSavingName(true);
     try {
+      // Upsert: an update reports success even when there is no row to change.
       const { error: profileError } = await supabase
         .from("profiles")
-        .update({ display_name: next })
-        .eq("class_id", user.id);
+        .upsert({ class_id: user.id, display_name: next }, { onConflict: "class_id" });
       if (profileError) throw profileError;
-      // Keep auth metadata in step so both identity sources agree.
+      setDisplayName(next);
+      // Older pages read the name from auth metadata. The profile is the
+      // authority, so a failure here does not undo a name that is saved.
       const { error: authError } = await supabase.auth.updateUser({
         data: { display_name: next },
       });
-      if (authError) throw authError;
-      setDisplayName(next);
+      if (authError) console.error("[account] auth name not updated", authError.message);
       setEditingName(false);
       toast.success("Name updated");
     } catch {
@@ -137,9 +141,6 @@ export default function ProfileSection() {
         {/* ── Identity ──────────────────────────────────────────────────── */}
         <section className="classroom-account-card">
           <div className="classroom-account-identity">
-            <div className="classroom-avatar classroom-account-avatar" aria-hidden="true">
-              {displayName.trim().charAt(0).toUpperCase()}
-            </div>
             <div className="classroom-account-identity-copy">
               {editingName ? (
                 <div className="classroom-account-name-edit">
@@ -179,7 +180,7 @@ export default function ProfileSection() {
                 </div>
               ) : (
                 <span className="classroom-account-name">
-                  {displayName}
+                  {displayName || "Add your name"}
                   <button
                     type="button"
                     className="classroom-account-icon-button"
@@ -266,7 +267,7 @@ export default function ProfileSection() {
         </section>
 
         {/* ── Your prep (the orientation card's answers, editable) ──────── */}
-        <PrepSection />
+        {teacher ? null : <PrepSection />}
 
         {/* ── Section timing and question pool ──────────────────────────── */}
         <StudySettingsSection />

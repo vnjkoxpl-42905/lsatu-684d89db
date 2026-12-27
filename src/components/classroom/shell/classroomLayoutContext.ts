@@ -8,6 +8,8 @@ type ClassroomLayoutContextValue = {
   testDate: string | null;
   setTestDate: (date: string | null) => void;
   openSection: (section: ClassroomSection) => void;
+  /** Setup was already finished when the page opened. Home can hold its shape while it loads. */
+  onboarded: boolean;
 };
 
 // Keep the context outside the refreshed layout component module so its

@@ -27,12 +27,24 @@
   overflow:visible;transform:none!important;visibility:visible!important;opacity:1!important;pointer-events:auto!important;
   z-index:34;background:var(--panel693);border-bottom:1px solid var(--line693);box-shadow:0 4px 18px #16181905;
 }
-:is([data-student693],[data-teacher693]).classroom-root>.classroom-mobile-bar{display:none!important}
 :is([data-student693],[data-teacher693]).classroom-root>main {
   grid-area:2/1/-1/-1!important; position:relative!important;inset:auto!important;width:auto!important;
   padding:0!important;min-width:0;min-height:0;max-width:none;height:auto!important;overflow:auto;
   background:var(--paper693);color:var(--ink693);border:0;box-shadow:none;border-radius:0;
 }
+:is([data-student693],[data-teacher693]).classroom-root .classroom-account{--classroom-panel:var(--panel693);--classroom-line:var(--line693)}
+:is([data-student693],[data-teacher693]).classroom-root .classroom-account h1{font:450 clamp(31px,3vw,46px)/1.06 var(--serif693);letter-spacing:-.025em}
+:is([data-student693],[data-teacher693]).classroom-root .classroom-account :is(.classroom-account-select,.classroom-account-number){background:var(--paper693)}
+:is([data-student693],[data-teacher693]).classroom-root .classroom-account .profile-timing-preference+p{margin-top:12px}
+:is([data-student693],[data-teacher693]).classroom-root .classroom-account-card{background:var(--panel693);border-color:var(--line693);border-radius:16px;padding:20px}
+:is([data-student693],[data-teacher693]).classroom-root .classroom-account-card-head h2{font:470 22px/1.2 var(--serif693);letter-spacing:-.018em;text-transform:none;color:var(--ink693)}
+:is([data-student693],[data-teacher693]).classroom-root .classroom-account-eye{gap:7px;min-height:44px;padding:0 10px;font:520 13px var(--ui693)}
+:is([data-student693],[data-teacher693]).classroom-root .classroom-account-row{padding:2px 0;min-height:48px}
+:is([data-student693],[data-teacher693]).classroom-root .classroom-stage-failed{max-width:46ch;margin:auto;padding:clamp(40px,12vh,120px) 24px;text-align:center}
+.classroom-stage-failed h1{font:450 32px/1.15 var(--serif693);letter-spacing:-.022em}
+.classroom-stage-failed p{margin:10px 0 20px;color:var(--muted693)}
+.classroom-root .classroom-stage-failed button{min-height:44px;padding:0 20px;border-radius:22px;font:570 14px var(--ui693);color:var(--panel693);background:var(--ink693)}
+.classroom-stage-failed button:focus-visible{outline:2px solid var(--ink693);outline-offset:2px}
 @media(min-width:1000px){
   :is([data-student693],[data-teacher693]).classroom-root:has(>.classroom-section-list){grid-template-columns:minmax(245px,22vw) minmax(0,1fr)!important}
   :is([data-student693],[data-teacher693]).classroom-root>.classroom-section-list{grid-area:2/1/3/2!important}

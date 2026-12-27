@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Menu, Send } from "lucide-react";
+import { Send } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
 import { ClassroomHomeView } from "@/components/classroom/home/ClassroomHomeView";
 import { buildWeek, weekDates, type ClassroomHomeModel } from "@/components/classroom/home/homeModel";
@@ -63,7 +63,6 @@ function SampleDockChat() {
 
 export default function StudentHomePreview() {
   const [params] = useSearchParams();
-  const [menuOpen, setMenuOpen] = useState(false);
   const open = (route: string) => window.location.assign(route);
   const rating = { rating: 1463, count: 48 };
   const state = params.get("state");
@@ -76,15 +75,8 @@ export default function StudentHomePreview() {
   };
   const previewModel = state === "empty" ? { ...model, hero: null, rows: [], message: null, unreadMessages: 0, newCount: 0, subtitle: "Your next step is up to you.", homeBooking: { state: "none" as const }, daysToTest: null, week: buildWeek(weekDates(today), [], today) }
     : state === "error" ? { ...model, hero: null, rows: [], workFailed: true, subtitle: "Your assigned work could not load." } : model;
-  return <div className={`classroom-root classroom-root-home${menuOpen ? " classroom-root-nav-open" : ""}`}>
-    <div className="classroom-mobile-bar">
-      <button type="button" className="classroom-mobile-menu-button" aria-label="Classroom menu"
-        aria-controls="classroom-navigation-rail" aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}>
-        <Menu size={19} />
-      </button>
-      <span className="classroom-mobile-bar-label">Home</span>
-    </div>
-    <aside id="classroom-navigation-rail" className="classroom-sidebar" aria-label="Classroom navigation">
+  return <div className="classroom-root classroom-root-home">
+    <aside className="classroom-sidebar" aria-label="Classroom navigation">
       <div className="m-2 rounded-xl border border-[#d5cbbd] bg-[#f4eee5] p-5 text-[#282824]">
         <strong>LSAT U</strong>
         <nav className="mt-6 grid gap-2">

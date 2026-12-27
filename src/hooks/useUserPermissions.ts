@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocation, useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
@@ -160,6 +160,71 @@ function releaseProfileWatch(userId: string, listener: WatchListener) {
   }
 }
 
+/**
+ * The permissions read for one account. StudentAccessNoticeGate starts it while
+ * its own check runs, so the two waits overlap instead of following each other.
+ */
+export function permissionsQuery(userId: string) {
+  return queryOptions<PermissionFlags>({
+    // Cached per user, shared across all ProtectedRoute / consumer mounts, so
+    // navigating between gated pages reads cached permissions synchronously
+    // instead of re-fetching (and re-showing the full-screen loading gate).
+    queryKey: ["user-permissions", userId],
+    // Realtime (below) is the primary path for a revoke to land; the short
+    // stale window and the focus refetch are the fallback when the socket is
+    // down, so "Revoke All Access" is never more than a tab switch away from
+    // taking effect. Cached data keeps `loading` false, so neither flashes.
+    staleTime: 5 * 60_000,
+    gcTime: 30 * 60_000,
+    // Retry transient failures a couple times, but never retry a dead session
+    // (that path signs the user out).
+    retry: (count, err) =>
+      !(err instanceof SessionExpiredError) && !(err instanceof AccountArchivedError) && count < 3,
+    queryFn: async () => {
+      // Pre-check: is the session still alive on the client?
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) throw new SessionExpiredError();
+
+      const [{ data: profile, error: profileErr }, { data: roleData, error: roleErr }] = await Promise.all([
+        supabase
+          .from("profiles")
+          .select([...ACCESS_FLAGS, "archived_at"].join(", "))
+          .eq("class_id", userId)
+          .maybeSingle(),
+        supabase
+          .from("user_roles")
+          .select("role")
+          .eq("user_id", userId)
+          .eq("role", "admin")
+          .maybeSingle(),
+      ]);
+      if (isSessionDeadError(profileErr) || isSessionDeadError(roleErr)) throw await sessionErrorAfterRefresh();
+      // A non-session read failure (transient network / 5xx) must NOT be
+      // silently converted to all-false permissions; throw so TanStack Query
+      // records the error and retries instead of caching bogus denied flags.
+      if (profileErr) throw profileErr;
+      if (roleErr) throw roleErr;
+
+      const profileRow = (profile ?? null) as unknown as Record<string, unknown> | null;
+      // Archived: no flags, no app. Sign them out on the spot.
+      if (profileRow?.archived_at) throw new AccountArchivedError();
+
+      const flagValues = { ...DEFAULT_PERMISSIONS };
+      for (const flag of ACCESS_FLAGS) {
+        flagValues[flag] = Boolean(profileRow?.[flag]);
+      }
+      Object.assign(flagValues, withDerivedAccess(flagValues));
+      flagValues.is_admin = !!roleData;
+
+      // Presence is owned by usePresenceHeartbeat; this read stays read-only.
+      // Writing last_seen_at here produced a write per permissions fetch and
+      // (with profiles in the realtime publication) a self-sustaining
+      // fetch -> write -> event -> fetch loop.
+      return flagValues;
+    },
+  });
+}
+
 export function useUserPermissions(): UserPermissions {
   const { user, authReady, signOut } = useAuth();
   const navigate = useNavigate();
@@ -192,72 +257,10 @@ export function useUserPermissions(): UserPermissions {
     return () => releaseProfileWatch(userId, entry);
   }, [authReady, userId, queryClient]);
 
-  const query = useQuery<PermissionFlags>({
-    // Cached per user, shared across all ProtectedRoute / consumer mounts, so
-    // navigating between gated pages reads cached permissions synchronously
-    // instead of re-fetching (and re-showing the full-screen loading gate).
-    queryKey: ["user-permissions", userId],
+  const query = useQuery({
+    ...permissionsQuery(userId ?? ""),
     enabled: authReady && !!user,
-    // Realtime (below) is the primary path for a revoke to land; the short
-    // stale window and the focus refetch are the fallback when the socket is
-    // down, so "Revoke All Access" is never more than a tab switch away from
-    // taking effect. Cached data keeps `loading` false, so neither flashes.
-    staleTime: 5 * 60_000,
-    gcTime: 30 * 60_000,
     refetchOnWindowFocus: true,
-    // Retry transient failures a couple times, but never retry a dead session
-    // (that path signs the user out).
-    retry: (count, err) =>
-      !(err instanceof SessionExpiredError) && !(err instanceof AccountArchivedError) && count < 3,
-    queryFn: async () => {
-      const userId = user!.id;
-
-      // Pre-check: is the session still alive on the client?
-      const { data: { session } } = await supabase.auth.getSession();
-      if (!session) throw new SessionExpiredError();
-
-      // Fetch access flags from profile
-      const { data: profile, error: profileErr } = await supabase
-        .from("profiles")
-        .select([...ACCESS_FLAGS, "archived_at"].join(", "))
-        .eq("class_id", userId)
-        .maybeSingle();
-      if (isSessionDeadError(profileErr)) throw await sessionErrorAfterRefresh();
-      // A non-session read failure (transient network / 5xx) must NOT be
-      // silently converted to all-false permissions; throw so TanStack Query
-      // records the error and retries instead of caching bogus denied flags.
-      if (profileErr) throw profileErr;
-
-      // Fetch admin role
-      const { data: roleData, error: roleErr } = await supabase
-        .from("user_roles")
-        .select("role")
-        .eq("user_id", userId)
-        .eq("role", "admin")
-        .maybeSingle();
-      if (isSessionDeadError(roleErr)) throw await sessionErrorAfterRefresh();
-      if (roleErr) throw roleErr;
-
-      const profileRow = (profile ?? null) as unknown as Record<string, unknown> | null;
-      // Archived: no flags, no app. Sign them out on the spot.
-      if (profileRow?.archived_at) throw new AccountArchivedError();
-
-      const flagValues = { ...DEFAULT_PERMISSIONS };
-      for (const flag of ACCESS_FLAGS) {
-        flagValues[flag] = Boolean(profileRow?.[flag]);
-      }
-      Object.assign(flagValues, withDerivedAccess(flagValues));
-      flagValues.is_admin = !!roleData;
-
-      // Presence is owned by usePresenceHeartbeat; this read stays read-only.
-      // Writing last_seen_at here produced a write per permissions fetch and
-      // (with profiles in the realtime publication) a self-sustaining
-      // fetch -> write -> event -> fetch loop.
-
-
-
-      return flagValues;
-    },
   });
 
   // A dead session bounces to /auth once. Preserve lsatu_saved_email so

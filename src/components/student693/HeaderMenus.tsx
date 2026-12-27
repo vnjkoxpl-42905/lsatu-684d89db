@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import * as Menu from '@radix-ui/react-dropdown-menu'
 import { ArrowUpRight, Menu as MenuIcon, Moon, Settings, Sun, UserRound } from 'lucide-react'
 import type { Entry } from './StudentHeader'
@@ -41,8 +41,12 @@ function Surface({children}:{children:ReactNode}) {
 export function ProfileMenu({name,email,dark,onTheme,onAccount,onLayout,onSignOut,open,onOpenChange,children}:OpenState&{
   name:string; email?:string; dark:boolean; onTheme:()=>void; onAccount:()=>void; onLayout:()=>void; onSignOut:()=>void; children:ReactNode
 }) {
+  // Closing the menu gives focus back to the avatar, which would open its tip over the page just chosen.
+  const [used,setUsed]=useState(false)
+  if(open&&!used)setUsed(true)
+  const rest=()=>{ if(!open)setUsed(false) }
   return <Menu.Root open={open} onOpenChange={onOpenChange}>
-    <Tip label="Your account" detail="Layout, light or dark, log out" align="end" off={open}><Menu.Trigger asChild>{children}</Menu.Trigger></Tip>
+    <Tip label="Your account" detail="Layout, light or dark, log out" align="end" off={open||used}><Menu.Trigger asChild onBlur={rest} onPointerLeave={rest}>{children}</Menu.Trigger></Tip>
     <Surface>
       <div className="s-menu-you"><strong>{name}</strong>{email&&<small title={email}>{email}</small>}</div>
       <Menu.Separator className="s-menu-rule"/>

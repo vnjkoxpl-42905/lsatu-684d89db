@@ -17,9 +17,7 @@ import ClassroomLayout from '@/components/classroom/shell/ClassroomLayout'
 import {ClassroomHomeView} from '@/components/classroom/home/ClassroomHomeView'
 import {StudentDestination} from '@/pages/StudentDestination'
 import {ConversationView} from '@/components/inbox/ConversationView'
-import {thread,user,mode} from './mocks'
-import {studentDesignEnabled} from '@/components/student693/rollout'
-const enabled=studentDesignEnabled(user,mode)
+import {thread,user} from './mocks'
 import Hub from '@/pages/AcademyMainhub'
 import Work from '@/pages/MyWorkPage'
 import Notes from '@/pages/MyWorkNotesPage'
@@ -51,7 +49,7 @@ const qc=new QueryClient({defaultOptions:{queries:{retry:false}}})
 createRoot(document.getElementById('root')!).render(
  <QueryClientProvider client={qc}><BrowserRouter><ThemeProvider><UserSettingsProvider><ReviewViewMemoryProvider><TooltipProvider><QuestionBankProvider>
   <Toaster/>
-  <Routes><Route element={<ClassroomLayout key={user.id} studentRedesign={enabled}/>}>
+  <Routes><Route element={<ClassroomLayout key={user.id}/>}>
     {staff&&<Route path="/teacher" element={<TeacherWorkspaceShell/>}><Route path="today" element={<DeskTodaySurface/>}/><Route path="*" element={<Handoff/>}/></Route>}
     <Route path="/classroom" element={<Home/>}/>
     <Route path="/practice" element={<StudentDestination destination="practice"/>}><Route path="drills" element={<Hub/>}/></Route>
@@ -65,8 +63,8 @@ createRoot(document.getElementById('root')!).render(
     <Route path="/classroom/account" element={<Account/>}/>
     </Route>
     <Route path="/rc/drill" element={<RcPlayer/>}/>
-    <Route path="/rc/results/:sessionId" element={<StudentReportBoundary key={user.id} enabled={enabled}><RcResults/></StudentReportBoundary>}/>
-    {['results','section','blind'].map(kind=><Route key={kind} path={'/sample/'+kind} element={<StudentReportBoundary key={user.id} enabled={enabled}><ResultsFixture kind={kind}/></StudentReportBoundary>}/>)}
+    <Route path="/rc/results/:sessionId" element={<StudentReportBoundary key={user.id}><RcResults/></StudentReportBoundary>}/>
+    {['results','section','blind'].map(kind=><Route key={kind} path={'/sample/'+kind} element={<StudentReportBoundary key={user.id}><ResultsFixture kind={kind}/></StudentReportBoundary>}/>)}
     <Route path="/" element={<Navigate to="/classroom" replace/>}/>
     <Route path="*" element={<Handoff/>}/>
   </Routes>
