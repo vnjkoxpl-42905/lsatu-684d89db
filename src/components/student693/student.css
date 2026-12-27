@@ -112,10 +112,11 @@
 .s-notes article{white-space:pre-wrap;overflow-wrap:anywhere;padding:12px 0;border-bottom:1px solid var(--line693)}
 .s-notes button{display:block;text-decoration:underline}
 @media(max-width:1150px){.s-actions .s-search{justify-content:center;min-width:42px;padding:0;border:none;border-radius:50%}.s-search span{display:none}.s-mast{padding:0 20px;gap:18px}.s-mast nav{gap:15px}.s-actions{gap:4px}}
-@media(max-width:965px){.s-mast nav [data-id=schedule]{display:none}.s-mast .s-more{display:flex}}
+@media(max-width:965px){.s-mast nav :is([data-id=library],[data-id=schedule]){display:none}.s-mast .s-more{display:flex}}
 @media(max-width:900px){
  .s-mast{flex-wrap:wrap;min-height:auto;gap:0;height:auto;padding:4px 14px 0}
- .s-mast nav{width:100%;order:3;justify-content:space-between;overflow-x:auto}
+ .s-mast nav{width:100%;order:3;justify-content:space-between;overflow:auto hidden;scrollbar-width:none}
+ .s-mast nav button[aria-current]:after{bottom:0}
  .s-mast nav button{height:44px;font-size:13px}
  .s-actions>button{min-height:44px;min-width:44px}
  .s-tools{bottom:12px}
@@ -123,7 +124,7 @@
 @media(max-width:560px){
  .s-mast nav{gap:13px}
  .s-mast nav button{font-size:12px}
- .s-mast nav [data-id=analytics]{display:none}
+ .s-mast nav :is([data-id=analytics],[data-id=review]){display:none}
  .s-mast{padding-inline:10px}
  .s-mast .s-logo{font-size:24px}
  .s-tools>section{padding:13px}

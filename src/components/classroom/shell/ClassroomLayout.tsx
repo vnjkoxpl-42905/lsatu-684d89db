@@ -332,8 +332,8 @@ function ClassroomSidebar({
   if (useTopBar || teacherModern) {
     const routes: Entry[] = railGroups.flatMap(group=>group.items.map(item=>{
       const action=railBehavior(item)
-      return {id:item.id,label:item.id==="testing"?"Full sections and tests":item.label,...action,
-        ...(item.id==="testing"?{active:testingActive,onClick:()=>go(practiceExamLandingPath(permissions))}:{})}
+      return {id:item.id,label:item.label,...action,
+        ...(item.id==="testing"?{searchText:"testing centre full sections and practice tests",active:testingActive,onClick:()=>go(practiceExamLandingPath(permissions))}:{})}
     }))
     if (teacherModern) {
       const path = location.pathname;
@@ -351,7 +351,7 @@ function ClassroomSidebar({
         );
       }
       return <StudentHeader key={user?.id} teacher actorId={user?.id} notesAllowed={false}
-        name={displayName.trim().split(/\s+/)[0] || "Teacher"} items={items} reading chat drill
+        name={displayName.trim().split(/\s+/)[0] || "Teacher"} email={user?.email} items={items} reading chat drill
         unread={unreadMessages} dark={theme === "dark"} onTheme={() => setTheme(theme === "dark" ? "light" : "dark")}
         onSignOut={handleSignOut} bell={<NotificationBell mouseX={bellMouseX} quiet />} go={go}
         index={teacherRooms.map(({ label, to }) => ({ id: to, label: "Workspace · " + label, onClick: () => go(to) }))} />;
@@ -368,7 +368,7 @@ function ClassroomSidebar({
     if(work) work.count=assignments.filter(r=>r.status!=="completed").length
     const notes=groupNotes(permissions.has_classroom_access&&!sidebarNotes.isError?sidebarNotes.data??[]:[])
     if(showPersonalAnalytics)routes.push({id:"analytics",label:"Analytics",active:personalAnalyticsActive,onClick:()=>go(personalAnalyticsPath)})
-    return <StudentHeader key={user?.id} actorId={user?.id} notesAllowed={permissions.has_classroom_access} name={displayName} items={routes} reading={readingCenterAssigned}
+    return <StudentHeader key={user?.id} actorId={user?.id} notesAllowed={permissions.has_classroom_access} name={displayName} email={user?.email} items={routes} reading={readingCenterAssigned}
       chat={permissions.has_chat_access} unread={unreadMessages} drill={permissions.has_drill_access}
       dark={theme==="dark"} onTheme={()=>setTheme(theme==="dark"?"light":"dark")} onSignOut={handleSignOut}
       bell={<NotificationBell mouseX={bellMouseX} quiet/>} go={go}
