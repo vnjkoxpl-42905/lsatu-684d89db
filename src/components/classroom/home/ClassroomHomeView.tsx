@@ -1,5 +1,8 @@
 import { useStudentDesign } from '@/components/student693/StudentDesign'
+import { ArrowUp } from "lucide-react";
+import inscription from "@/components/student693/assets/inscription.svg";
 import { Meridian } from "@/components/student693/Meridian";
+import { openStudentTool } from "@/components/student693/openTool";
 import { FeaturedWorkMenu } from "@/components/student693/FeaturedWorkMenu";
 import { HomeDockChat } from "./HomeDockChat";
 import { useSearchParams } from "react-router-dom";
@@ -33,7 +36,7 @@ import type {
 import type { SectionBriefing as SectionBriefingData } from "@/lib/sectionBriefing";
 import { SectionBriefing } from "./SectionBriefing";
 import { markReportCardSeen } from "./reportCardSeen";
-import { pickContinueWork } from "./homeModel";
+import { drillDetail, KIND_LABEL, pickContinueWork } from "./homeModel";
 import { nextActionFor } from "./homeNextAction";
 import { useHomeFeedback } from "./useHomeFeedback";
 import { HomeWeekStrip } from "./HomeWeekStrip";
@@ -184,7 +187,7 @@ function WorkRow({
 }
 
 
-function HeroProgress({ progress }: { progress: NonNullable<HomeHero["progress"]> }) {
+function HeroProgress({ progress, plain }: { progress: NonNullable<HomeHero["progress"]>; plain?: boolean }) {
   return (
     <aside className="classroom-home-progress" aria-label="Progress">
       <span className="classroom-home-progress-count">
@@ -192,7 +195,7 @@ function HeroProgress({ progress }: { progress: NonNullable<HomeHero["progress"]
         <span>
           {progress.completed === null
             ? progress.unit
-            : `of ${progress.total} ${progress.unit}`}
+            : `of ${progress.total} ${plain ? "done" : progress.unit}`}
         </span>
       </span>
       {progress.completed !== null ? (
@@ -342,7 +345,13 @@ export function ClassroomHomeView({
   const featuredRow = featuredContinue ?? featuredHero?.row ?? null;
   const featuredHeroData = heroForContinue ?? featuredHero;
 
+  // A drill is known by its name. Its label moves above the name and its length goes.
+  const drill = modern && !!featuredRow && ["guided", "activity"].includes(featuredRow.kind);
+  const detail = drill ? drillDetail(featuredHeroData?.meta ?? featuredRow.meta, featuredRow.kind) : "";
+
   const scene = modern ? <Meridian /> : <StudentEclipse />;
+  // The toolbar answers in place. Without one, the inbox page still works.
+  const openMessages = (route: string) => { if (!openStudentTool("messages")) handleOpen(route); };
   const questionFinder = (
     permissionsResolved && model.access.drill ? <div className="classroom-home-finderbar">
               <QuestionFinder key={actorId ?? "guest"} ref={finderRef} enabled={permissionsResolved && model.access.drill} actorId={actorId} returnTo="/classroom" />
@@ -388,7 +397,7 @@ export function ClassroomHomeView({
           ) : null}
         </header>
         <div className="student-home-scene">
-          {modern && permissionsResolved && model.access.drill && <button type="button" className="s-rc-action" onClick={()=>handleOpen("/practice/drills?section=rc&count=1&start=1&smart=1&reveal=per_question&returnTo=%2Fclassroom")}>RC Smart Drill</button>}
+          {modern && permissionsResolved && model.access.drill && <button type="button" className="s-rc-action" aria-label="Start RC Smart Drill" title="RC Smart Drill" onClick={()=>handleOpen("/practice/drills?section=rc&count=1&start=1&smart=1&reveal=per_question&returnTo=%2Fclassroom")}>RC</button>}
           {permissionsResolved && model.access.drill ? (
             !modern && previewRating
               ? <HomeOrbitRating result={previewRating} onOpen={handleOpen}>{scene}</HomeOrbitRating>
@@ -420,6 +429,7 @@ export function ClassroomHomeView({
                   </div>}
                   <div className="classroom-home-feature-main">
                     <span className="classroom-home-feature-eyebrow">
+                      {drill ? <b>{KIND_LABEL[featuredRow.kind]}</b> : null}
                       {featuredContinue
                         ? featuredContinue.overdue
                           ? "Overdue"
@@ -430,9 +440,9 @@ export function ClassroomHomeView({
                               : "Next assignment"
                         : featuredHero!.eyebrow}
                     </span>
-                    <h2>{featuredRow.title}</h2>
-                    <p className="classroom-home-feature-meta">
-                      {featuredHeroData ? (
+                    <h2 className={drill ? "s-drill-name" : undefined}>{featuredRow.title}</h2>
+                    {!drill || detail ? <p className="classroom-home-feature-meta">
+                      {drill ? detail : featuredHeroData ? (
                         <>
                           <span className="classroom-home-tag">{featuredHeroData.kindLabel.toLowerCase().replace(/^./, (letter) => letter.toUpperCase())}</span>
                           {featuredHeroData.meta}
@@ -440,7 +450,7 @@ export function ClassroomHomeView({
                       ) : (
                         featuredRow.meta
                       )}
-                    </p>
+                    </p> : null}
                     {nextAction && !selected && !featuredHeroData?.prose && !featuredContinue?.dueToday && !featuredContinue?.overdue ? <p className="classroom-home-feature-reason">{nextAction.reason}</p> : null}
                     {featuredHeroData?.prose ? (
                       <p className="classroom-home-feature-prose">{featuredHeroData.prose}</p>
@@ -481,7 +491,7 @@ export function ClassroomHomeView({
                       ) : null}
                     </div>
                   </div>
-                  {featuredHeroData?.progress ? <HeroProgress progress={featuredHeroData.progress} /> : null}
+                  {featuredHeroData?.progress ? <HeroProgress progress={featuredHeroData.progress} plain={drill} /> : null}
                 </section>
               ) : null}
 
@@ -546,11 +556,17 @@ export function ClassroomHomeView({
         </section>
       </div>
       {variant !== "agenda" && weekStrip}
-      {modern && model.access.messages && model.message && <button className="s-letter" type="button" onClick={()=>handleOpen(model.message!.route)}>
-        <span>{model.message.unread?'New message':'Message'} from Joshua</span>
-        <strong>{model.message.body}</strong><span>{model.message.timeLabel}</span><small>Open conversation</small>
+      {modern && model.access.messages && model.message && <button className="s-letter" type="button" onClick={()=>openMessages(model.message!.route)}>
+        <span className="s-letter-from">
+          <span className="s-letter-mark" aria-hidden="true"><img width="24" height="24" src={inscription} alt="" /></span>
+          <span><strong>Joshua</strong> <small>{model.message.unread?'New message':'Last message'}, {model.message.timeLabel}</small></span>
+          {model.message.unread && <i aria-hidden="true" />}
+        </span>
+        <span className="s-letter-body">{model.message.body}</span>
+        <span className="s-letter-reply">Reply to Joshua<ArrowUp size={16} aria-hidden="true" /></span>
       </button>}
-      {variant && (
+      {/* The redesign has one bar, the toolbar. It and the top bar already open everything this dock did. */}
+      {variant && !modern && (
         <StudentPreviewDock
           onOpen={handleOpen}
           drill={permissionsResolved && Boolean(model.access.drill)}

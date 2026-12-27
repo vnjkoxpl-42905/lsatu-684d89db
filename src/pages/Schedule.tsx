@@ -5,13 +5,12 @@ import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import TodayAgenda from '@/components/schedule/TodayAgenda';
+import { ScheduleNotice } from '@/components/schedule/ScheduleNotice';
 import BookingView from '@/components/booking/BookingView';
 import { useAuth } from '@/contexts/AuthContext';
 import { prefetchBooking } from '@/hooks/useStudentBooking';
-import { useBookingScheduleItems } from '@/hooks/useBookingScheduleItems';
-import { useClassroomItems } from '@/hooks/useClassroomItems';
-import { useStudentTodo } from '@/hooks/useStudentTodo';
-import { buildScheduleEntries, groupScheduleEntries, type ScheduleEntry } from '@/lib/scheduleEntries';
+import { useStudentSchedule } from '@/hooks/useStudentSchedule';
+import { groupScheduleEntries, type ScheduleEntry } from '@/lib/scheduleEntries';
 import { cn } from '@/lib/utils';
 import '@/components/student693/schedule.css';
 
@@ -230,9 +229,7 @@ export default function Schedule({ initialTab = 'schedule' }: { initialTab?: Sta
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { user } = useAuth();
-  const classroom = useClassroomItems();
-  const bookings = useBookingScheduleItems();
-  const todo = useStudentTodo();
+  const { entries, todo, failed, loading } = useStudentSchedule();
   const [tab, setTab] = React.useState<StageTab>(initialTab);
   const [view, setView] = React.useState<ScheduleView>('month');
   const [focusedDate, setFocusedDate] = React.useState(() => startOfDay(new Date()));
@@ -245,14 +242,8 @@ export default function Schedule({ initialTab = 'schedule' }: { initialTab?: Sta
     navigate(TAB_PATH[next], { replace: true });
   }, [navigate]);
 
-  const entries = React.useMemo(
-    () => buildScheduleEntries(classroom.data ?? [], bookings.data ?? [], todo.items),
-    [classroom.data, bookings.data, todo.items],
-  );
   const entriesByDay = React.useMemo(() => groupScheduleEntries(entries), [entries]);
   const focusedEntries = entriesByDay.get(dayKey(focusedDate)) ?? [];
-  const loading = classroom.isLoading || bookings.isLoading || todo.loading;
-  const partialError = classroom.isError || bookings.isError || Boolean(todo.error);
 
   const navLabel = view === 'month'
     ? format(focusedDate, 'MMMM yyyy')
@@ -320,7 +311,7 @@ export default function Schedule({ initialTab = 'schedule' }: { initialTab?: Sta
         </div>
       </div>
 
-      {partialError ? <div role="alert" className="mb-5 flex items-start gap-2 rounded-xl border border-amber-300/50 bg-amber-50 px-4 py-3 text-sm text-amber-950 dark:bg-amber-950/25 dark:text-amber-100"><CircleAlert className="mt-0.5 h-4 w-4 shrink-0" /><span>Some schedule information could not be refreshed. The items that loaded successfully are still shown.</span></div> : null}
+      <ScheduleNotice failed={failed} />
       <p role="status" className="sr-only">{loading ? 'Loading your schedule' : ''}</p>
 
       {/* The calendar never waits for its entries. Three sources answer at three

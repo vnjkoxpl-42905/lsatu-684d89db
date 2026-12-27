@@ -1,4 +1,4 @@
-import { useSmartScore } from "@/components/drill/SmartDrillProgress";
+import { SmartScoreGauge } from "@/components/student693/SmartScoreGauge";
 import type { ReactNode } from "react";
 import type { usePracticeRating } from "@/hooks/usePracticeRating";
 import { MIN_RATED_ANSWERS } from "@/lib/practiceRating";
@@ -9,9 +9,8 @@ export type RatingResult = Pick<ReturnType<typeof usePracticeRating>, "profile" 
 type OrbitProps = { overall?: boolean; onOpen: (route: string) => void; children?: ReactNode };
 
 export function HomeRatingCard({ onOpen, children, overall }: OrbitProps) {
-  const score = useSmartScore();
   return <>
-    <div className="student-orbit-rating"><span>Smart score</span><strong>{score}/100</strong></div>
+    <SmartScoreGauge />
     <OrbitLaunch overall={overall} onOpen={onOpen}>{children}</OrbitLaunch>
   </>;
 }
@@ -43,9 +42,10 @@ function OrbitLaunch({ overall, onOpen, children }: OrbitProps) {
           type="button"
           className="student-orbit-drill"
           aria-label="Start LR Smart Drill"
+          title={overall ? "LR Smart Drill" : undefined}
           onClick={() => onOpen(`/drill?${launchDrill({ kind: "smart-drill", options: { returnTo: "/classroom" } })}`)}
         >
-          {overall && "LR Smart Drill"}
+          {overall && "LR"}
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinejoin="round" aria-hidden="true">
             <path d="M13.5 3 5 13h6l-1 8 9-11h-6l.5-7Z" />
           </svg>

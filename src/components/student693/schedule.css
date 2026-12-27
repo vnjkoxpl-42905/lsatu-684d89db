@@ -25,3 +25,10 @@
 .s-schedule-page .s-schedule-heading{font:470 26px/1.15 News693,Georgia,serif;letter-spacing:-.02em}
 .s-schedule-page .uppercase{text-transform:none;letter-spacing:0;font-size:13px}
 .s-schedule-page .booking-shadow,.s-schedule-page .shadow-sm{box-shadow:none}
+
+.s-schedule-notice{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 16px;margin-bottom:20px;padding:10px 10px 10px 16px;border:1px solid var(--line693);border-radius:14px;background:var(--panel693);color:var(--ink693);font:400 14px/1.45 var(--ui693)}
+.s-schedule-notice p{flex:1 1 220px;margin:0;padding:0;color:inherit}
+.s-schedule-notice strong{font-weight:600}
+.s-schedule-notice button{display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:0 14px;border:1px solid var(--line693);border-radius:30px;font-weight:560}
+.s-schedule-notice button:hover{background:var(--paper693)}
+.s-tools .s-schedule-notice{margin-bottom:0;background:var(--paper693)}

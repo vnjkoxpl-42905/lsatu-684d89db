@@ -14,7 +14,7 @@ function readNode(node: unknown): string {
 }
 
 export function noteBodyToText(body: TiptapDoc): string {
-  return (body.content ?? []).map(readNode).join("").replace(/\n$/, "");
+  return (body?.content ?? []).map(readNode).join("").replace(/\n$/, "");
 }
 
 export function textToNoteBody(value: string): TiptapDoc {

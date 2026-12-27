@@ -21,18 +21,21 @@ function Builder({ area }: { area:'LR'|'RC' }) {
 describe('Compact drill setup', () => {
   it('shares one score across subjects, ignores duplicates and bounds the score', () => {
     const view=render(<Builder area="LR"/>)
-    expect(screen.getByText('50/100')).toBeInTheDocument()
+    const score=screen.getByRole('img',{name:'Smart score: 50 out of 100'})
+    // The name is for screen readers. On screen it is the number and how far round the moon is.
+    expect(score).toHaveTextContent(/^50$/)
+    expect(score.style.getPropertyValue('--score')).toBe('50')
     act(()=>{
       scoreSmartAnswer('other','unrelated',false)
       scoreSmartAnswer('builder','first',true)
       scoreSmartAnswer('builder','first',true)
     })
     view.rerender(<Builder area="RC"/>)
-    expect(screen.getByText('60/100')).toBeInTheDocument()
+    expect(screen.getByRole('img',{name:'Smart score: 60 out of 100'})).toBeInTheDocument()
     act(()=>{for(let n=0;n<8;n++)scoreSmartAnswer('builder','wrong'+n,false)})
-    expect(screen.getByText('0/100')).toBeInTheDocument()
+    expect(screen.getByRole('img',{name:'Smart score: 0 out of 100'})).toBeInTheDocument()
     act(()=>{for(let n=0;n<12;n++)scoreSmartAnswer('builder','right'+n,true)})
-    expect(screen.getByText('100/100')).toBeInTheDocument()
+    expect(screen.getByRole('img',{name:'Smart score: 100 out of 100'})).toBeInTheDocument()
   })
   it.each(['LR','RC'] as const)('keeps the selected %s size until a valid custom size is applied', area => {
     render(<Builder area={area}/>)

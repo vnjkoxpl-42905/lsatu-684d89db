@@ -341,6 +341,18 @@ export function stripKind(meta: string, kind: HomeKind): string {
 }
 
 /**
+ * A drill's card leads with its name. Its kind and due day sit above the name,
+ * so this keeps only what neither says, such as the day it was assigned. The
+ * number of questions goes.
+ */
+export function drillDetail(meta: string, kind: HomeKind): string {
+  return meta
+    .split(/ [·|] /)
+    .filter((part) => part !== KIND_LABEL[kind] && !/^(?:due|overdue)\b|^\S+ (?:questions?|prompts?|items?)$/i.test(part))
+    .join(" · ");
+}
+
+/**
  * The one line under the greeting. Built from counts we can prove, and honest
  * when there is nothing: it never invents a streak or a projection.
  */

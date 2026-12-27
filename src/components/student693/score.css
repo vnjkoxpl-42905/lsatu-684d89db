@@ -1,0 +1,31 @@
+/* The Smart score, drawn as a small orbit of its own: the number in the middle, and one moon that has travelled
+   as far round as the score. It keeps to the open corner of the sky, on Home and in the drill builder. */
+@property --score{syntax:'<number>';inherits:true;initial-value:0}
+.s-score{
+  --size:74px;
+  position:absolute;z-index:2;top:12px;left:14px;display:grid;place-items:center;width:var(--size);height:var(--size);
+  pointer-events:none;color:#fffaf0;border-radius:50%;
+  background:radial-gradient(circle,#090c1199 35%,#090c1100 70%);
+  transition:--score .9s cubic-bezier(.2,.8,.2,1);animation:s-score-in 1.4s cubic-bezier(.2,.8,.2,1) backwards;
+}
+.s-score strong{translate:0 .1em;font:400 calc(var(--size)*.4)/1 var(--serif693,Georgia,serif);letter-spacing:-.045em;font-variant-numeric:lining-nums;text-shadow:0 1px 10px #090c11}
+.s-score i{position:absolute;inset:0;border-radius:50%}
+/* The whole path, then the lit part behind the moon. */
+.s-score i:nth-of-type(1){border:1px solid #fffaf03d}
+.s-score i:nth-of-type(2){
+  inset:-1px;background:conic-gradient(#ffcf8a26,#ffd59a calc(var(--score)*.6%),#fff3dc calc(var(--score)*1%),#0000 0);
+  mask:radial-gradient(closest-side,#0000 calc(100% - 3.5px),#000 calc(100% - 3px));
+}
+.s-score i:nth-of-type(3){rotate:calc(var(--score)*3.6deg)}
+.s-score i:nth-of-type(3)::after{
+  content:"";position:absolute;top:-4px;left:calc(50% - 5px);width:10px;height:10px;border-radius:50%;
+  background:radial-gradient(circle at 36% 32%,#fffaf0,#f0b86c 58%,#a5672d);box-shadow:0 0 12px 1px #ffc67c8c;
+}
+@keyframes s-score-in{from{--score:0}}
+@media(min-width:1180px){.s-score{--size:88px;top:14px;left:16px}}
+.s-sky .s-score{--size:96px;top:26px;left:34px}
+/* The narrow two-column layouts have the least sky beside the planet. */
+@media(min-width:741px) and (max-width:1100px){.student-home-scene .s-score{--size:64px;top:10px;left:10px}.s-sky .s-score{--size:82px;top:18px;left:20px}}
+@media(max-width:480px){.s-score,.s-sky .s-score{--size:68px;top:12px;left:12px}}
+@media(max-width:360px){.s-score,.s-sky .s-score{--size:60px;top:10px;left:10px}}
+@media(prefers-reduced-motion:reduce){.s-score{transition:none;animation:none}}

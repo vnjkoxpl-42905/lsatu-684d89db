@@ -11,6 +11,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/integrations/supabase/client';
 import { useConversationMessages, type Conversation, type Message, type MessageAttachment } from '@/hooks/useInbox';
+import { useMessageReactions } from '@/hooks/useMessageReactions';
 import { useTypingIndicator } from '@/hooks/useTypingIndicator';
 import { MessageBubble } from './MessageBubble';
 import { MessageComposer, type ComposerSeed, type PendingHandlers } from './MessageComposer';
@@ -136,6 +137,7 @@ export function ConversationView({
     observer.observe(element);
     return () => observer.disconnect();
   }, [conversation.id, user?.id]);
+  const reactions = useMessageReactions(conversation.id);
   const prevCountRef = useRef(0);
   const [showScrollPill, setShowScrollPill] = useState(false);
   const [newWhileAway, setNewWhileAway] = useState(0);
@@ -573,6 +575,8 @@ export function ConversationView({
                       onReply={handleReply}
                       resolveQuote={resolveQuote}
                       onJumpToMessage={jumpToMessage}
+                      reactions={reactions.ready ? (message) => reactions.of(message.id).map(({ userId, emoji }) => ({ emoji, mine: userId === user?.id, name: authorOf(userId) })) : undefined}
+                      onReact={(message, emoji) => reactions.react(message.id, emoji)}
                     />
                   ))}
                 </div>

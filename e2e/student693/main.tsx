@@ -12,6 +12,7 @@ import {UserSettingsProvider} from '@/contexts/UserSettingsContext'
 import {ReviewViewMemoryProvider} from '@/contexts/ReviewViewMemoryContext'
 import {QuestionBankProvider} from '@/contexts/QuestionBankContext'
 import {TooltipProvider} from '@/components/ui/tooltip'
+import {Toaster} from '@/components/ui/sonner'
 import ClassroomLayout from '@/components/classroom/shell/ClassroomLayout'
 import {ClassroomHomeView} from '@/components/classroom/home/ClassroomHomeView'
 import {StudentDestination} from '@/pages/StudentDestination'
@@ -49,6 +50,7 @@ function Handoff(){
 const qc=new QueryClient({defaultOptions:{queries:{retry:false}}})
 createRoot(document.getElementById('root')!).render(
  <QueryClientProvider client={qc}><BrowserRouter><ThemeProvider><UserSettingsProvider><ReviewViewMemoryProvider><TooltipProvider><QuestionBankProvider>
+  <Toaster/>
   <Routes><Route element={<ClassroomLayout key={user.id} studentRedesign={enabled}/>}>
     {staff&&<Route path="/teacher" element={<TeacherWorkspaceShell/>}><Route path="today" element={<DeskTodaySurface/>}/><Route path="*" element={<Handoff/>}/></Route>}
     <Route path="/classroom" element={<Home/>}/>

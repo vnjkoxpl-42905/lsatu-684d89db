@@ -97,3 +97,55 @@ html.dark .msgs-scope {
     animation: none;
   }
 }
+
+/* Emoji reactions. The menu is portaled out of the thread, so it carries its own colours. */
+.msg-react-anchor { position: relative; min-width: 0; max-width: 100%; transition: transform 0.18s cubic-bezier(0.2, 0.8, 0.3, 1); }
+.msg-react-anchor[data-open] { transform: scale(1.02); }
+.msg-react-anchor[data-reacted] { margin-top: 14px; }
+@media (pointer: coarse) {
+  .msg-react-anchor { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+}
+.msg-react-button {
+  flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%;
+  color: var(--msg-meta); opacity: 0; transition: opacity 0.15s, background 0.15s, color 0.15s;
+}
+.group\/msg:hover .msg-react-button, .msg-react-button:focus-visible, .msg-react-button[aria-expanded='true'] { opacity: 1; }
+.msg-react-button:hover, .msg-react-button[aria-expanded='true'] { background: var(--msg-hover); color: var(--msg-ink); }
+@media (pointer: coarse) { .msg-react-button { display: none; } }
+.msg-react-badge {
+  position: absolute; top: -17px; z-index: 1; display: flex; align-items: center; height: 28px; padding: 0 6px; gap: 3px;
+  border: 1px solid var(--msg-line); border-radius: 15px; background: var(--msg-panel); box-shadow: 0 0 0 2px var(--msg-panel), 0 2px 7px #0000001f;
+  font-size: 15px; line-height: 1; animation: msg-react-land 0.26s cubic-bezier(0.2, 1.3, 0.4, 1);
+}
+.msg-react-badge::after { content: ''; position: absolute; inset: -8px; }
+.msg-react-anchor[data-side='left'] .msg-react-badge { right: -12px; }
+.msg-react-anchor[data-side='right'] .msg-react-badge { left: -12px; }
+.msg-react-menu {
+  --react-ink: #191c1e; --react-panel: #fff; --react-line: #171b1f1c; --react-hover: #f0f1f1;
+  z-index: 1000; display: flex; flex-direction: column; max-width: calc(100vw - 16px); max-height: var(--radix-popover-content-available-height); padding: 5px; color: var(--react-ink); background: var(--react-panel);
+  border: 1px solid var(--react-line); border-radius: 27px; box-shadow: 0 1px 2px #0e10131a, 0 18px 44px -10px #0e10134d;
+  transform-origin: var(--radix-popover-content-transform-origin); animation: msg-react-open 0.2s cubic-bezier(0.2, 1.15, 0.4, 1);
+}
+.dark .msg-react-menu { --react-ink: #f1f2f1; --react-panel: #24292c; --react-line: #ffffff2e; --react-hover: #ffffff17; box-shadow: 0 18px 44px -8px #000b; }
+.msg-react-row { display: flex; flex: none; }
+.msg-react-row button, .msg-react-grid button { display: grid; place-items: center; flex: 0 1 44px; min-width: 36px; height: 44px; border-radius: 50%; font-size: 23px; line-height: 1; }
+.msg-react-row button span, .msg-react-grid button span { transition: transform 0.16s cubic-bezier(0.2, 1.3, 0.4, 1); }
+.msg-react-row button:hover span, .msg-react-grid button:hover span { transform: scale(1.22); }
+.msg-react-menu [aria-pressed='true'] { background: var(--react-ink); }
+.msg-react-more { color: var(--react-ink); }
+.msg-react-more:hover { background: var(--react-hover); }
+.msg-react-more svg { transition: transform 0.16s; }
+.msg-react-more[aria-expanded='true'] svg { transform: rotate(45deg); }
+.msg-react-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); min-height: 0; max-height: 188px; margin-top: 4px; padding-top: 4px; overflow-y: auto; border-top: 1px solid var(--react-line); }
+.msg-react-actions { display: grid; margin: 5px 6px 2px; border-top: 1px solid var(--react-line); font: 500 15px/1.3 var(--ui693, Inter, sans-serif); }
+.msg-react-actions button { display: flex; align-items: center; justify-content: space-between; min-height: 46px; padding: 0 8px; }
+.msg-react-actions button + button { border-top: 1px solid var(--react-line); }
+.msg-react-menu:focus { outline: none; }
+.msg-react-menu button:focus-visible, .msg-react-badge:focus-visible, .msg-react-button:focus-visible { outline: 2px solid var(--react-ink, var(--msg-ink)); outline-offset: 1px; }
+@keyframes msg-react-open { from { opacity: 0; transform: scale(0.82); } }
+@keyframes msg-react-land { from { opacity: 0; transform: scale(0.4); } }
+@media (prefers-reduced-motion: reduce) {
+  .msg-react-menu, .msg-react-badge { animation: none; }
+  .msg-react-anchor, .msg-react-menu button span, .msg-react-more svg { transition: none; }
+  .msg-react-anchor[data-open] { transform: none; }
+}

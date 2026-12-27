@@ -142,6 +142,6 @@ export function StudentHeader({teacher=false, items, index, actorId, notesAllowe
       </section>
     </dialog>
     {drill&&<QuestionFinder key={'finder:'+actorId} ref={finder} hideTrigger enabled actorId={actorId} returnTo={location.pathname+location.search}/>}
-    {notesAllowed&&actorId&&<StudentTools key={'tools:'+actorId} actorId={actorId} go={go} chat={chat} schedule={items.some(x=>x.id==='schedule')}/>}
+    {notesAllowed&&actorId&&<StudentTools key={'tools:'+actorId} actorId={actorId} go={go} chat={chat} unread={unread} schedule={items.some(x=>x.id==='schedule')}/>}
   </>
 }

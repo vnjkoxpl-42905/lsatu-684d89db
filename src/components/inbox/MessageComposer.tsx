@@ -41,15 +41,9 @@ import {
   validateInboxAttachment,
 } from '@/lib/inboxAttachments';
 import type { ReplyDraft } from './replyUtils';
+import { QUICK_EMOJIS } from './emojis';
 import './inbox-thread.css';
 import { appendQuestionContext, seedQuestionContext } from '@/lib/inboxQuestionContext';
-
-const QUICK_EMOJIS = [
-  '😀', '😁', '😂', '🙂', '😊', '😍', '😎', '🤔',
-  '👍', '👏', '🙌', '🙏', '💪', '🔥', '✨', '🎉',
-  '✅', '❌', '⭐', '💡', '📚', '📝', '⏰', '🚀',
-  '❤️', '💯', '😅', '😬', '😴', '🤝', '👀', '🎯',
-];
 
 /** Text handed to the composer from outside (e.g. empty-state prompt chips).
  *  `nonce` forces re-application when the same text is picked twice. */

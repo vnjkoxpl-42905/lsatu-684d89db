@@ -5,11 +5,11 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import Booking from './Booking';
 
-const state = vi.hoisted(() => ({ classroomLoading: false, items: [] as unknown[], mounts: 0, prefetch: vi.fn() }));
+const state = vi.hoisted(() => ({ bookingsFailed: false, retryBookings: vi.fn(), classroomLoading: false, items: [] as unknown[], mounts: 0, prefetch: vi.fn() }));
 vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: { id: 'student' } }) }));
 vi.mock('@/hooks/useUserPermissions', () => ({ useUserPermissions: () => ({ is_admin: false, loading: false }) }));
 vi.mock('@/hooks/useClassroomItems', () => ({ useClassroomItems: () => ({ data: state.items, isLoading: state.classroomLoading, isError: false }) }));
-vi.mock('@/hooks/useBookingScheduleItems', () => ({ useBookingScheduleItems: () => ({ data: [], isLoading: false, isError: false }) }));
+vi.mock('@/hooks/useBookingScheduleItems', () => ({ useBookingScheduleItems: () => ({ data: [], isLoading: false, isError: state.bookingsFailed, refetch: state.retryBookings }) }));
 vi.mock('@/hooks/useStudentBooking', () => ({ prefetchBooking: state.prefetch }));
 vi.mock('@/components/booking/BookingView', () => ({ default: () => <p>Booking calendar</p> }));
 vi.mock('@/hooks/useStudentTodo', async () => {
@@ -34,7 +34,7 @@ const tree = () => (
 );
 
 describe('Schedule', () => {
-  beforeEach(() => { state.classroomLoading = false; state.items = []; state.mounts = 0; state.prefetch.mockClear(); });
+  beforeEach(() => { state.bookingsFailed = false; state.retryBookings.mockClear(); state.classroomLoading = false; state.items = []; state.mounts = 0; state.prefetch.mockClear(); });
 
   it('draws the calendar while entries are still loading, and does not call the day empty yet', () => {
     state.classroomLoading = true;
@@ -46,8 +46,18 @@ describe('Schedule', () => {
     expect(within(month).queryByRole('button', { name: /nothing scheduled/ })).toBeNull();
   });
 
+  it('names the part that did not load and tries only that part again', () => {
+    state.bookingsFailed = true;
+    render(tree());
+    const notice = screen.getByRole('alert');
+    expect(notice).toHaveTextContent('Your sessions did not load. Everything else here is up to date.');
+    fireEvent.click(within(notice).getByRole('button', { name: 'Try again' }));
+    expect(state.retryBookings).toHaveBeenCalledOnce();
+  });
+
   it('offers a booking when the chosen day is really empty', () => {
     render(tree());
+    expect(screen.queryByRole('alert')).toBeNull();
     expect(screen.getByText('Nothing scheduled.')).toBeInTheDocument();
   });
 

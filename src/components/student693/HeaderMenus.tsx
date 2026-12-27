@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import * as Menu from '@radix-ui/react-dropdown-menu'
-import { ArrowUpRight, LogOut, Menu as MenuIcon, Moon, Settings, Sun, UserRound } from 'lucide-react'
+import { ArrowUpRight, Menu as MenuIcon, Moon, Settings, Sun, UserRound } from 'lucide-react'
 import type { Entry } from './StudentHeader'
 
 type OpenState = { open:boolean; onOpenChange:(open:boolean)=>void }
@@ -19,6 +19,15 @@ function Pages({title,pages}:{title?:string; pages:Entry[]}) {
     {title&&<Menu.Label className="s-menu-label">{title}</Menu.Label>}
     {pages.map(page=><Page key={page.id} page={page}/>)}
   </Menu.Group>
+}
+
+/** A closed door that opens when the row is highlighted. Both states are lucide's, so it sits with the other icons. */
+function DoorMark() {
+  return <svg className="s-door" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <g><path d="M18 20V6a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v14"/><path d="M2 20h20"/><path d="M14 12v.01"/></g>
+    <g><path d="M13 4h3a2 2 0 0 1 2 2v14"/><path d="M2 20h3"/><path d="M13 20h9"/><path d="M10 12v.01"/>
+      <path d="M13 4.562v16.157a1 1 0 0 1-1.242.97L5 20V5.562a2 2 0 0 1 1.515-1.94l4-1A2 2 0 0 1 13 4.561Z"/></g>
+  </svg>
 }
 
 function Surface({children}:{children:ReactNode}) {
@@ -42,8 +51,7 @@ export function ProfileMenu({name,email,dark,onTheme,onAccount,onLayout,onSignOu
         <Menu.RadioItem value="light" onSelect={e=>e.preventDefault()}><Sun size={16} aria-hidden="true"/>Light</Menu.RadioItem>
         <Menu.RadioItem value="dark" onSelect={e=>e.preventDefault()}><Moon size={16} aria-hidden="true"/>Dark</Menu.RadioItem>
       </Menu.RadioGroup>
-      <Menu.Separator className="s-menu-rule"/>
-      <Menu.Item className="s-menu-item s-menu-quiet" onSelect={onSignOut}><LogOut size={18} aria-hidden="true"/><span>Log out</span></Menu.Item>
+      <Menu.Item className="s-menu-out" onSelect={onSignOut}><DoorMark/>Log out</Menu.Item>
     </Surface>
   </Menu.Root>
 }

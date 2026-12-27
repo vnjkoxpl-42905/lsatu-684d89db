@@ -172,13 +172,13 @@ describe.each(SEALS)('redesigned screens and $name', ({ seal, release }) => {
   it('keeps Home and both Practice Orbs on the Smart Drill score before and after section release', async () => {
     const orbs = <><HomeRatingCard overall onOpen={() => {}} />{drill('LR')}{drill('RC')}</>;
     const view = show(orbs);
-    expect(screen.getAllByText('50/100')).toHaveLength(3);
+    expect(screen.getAllByRole('img', { name: 'Smart score: 50 out of 100' })).toHaveLength(3);
     act(() => scoreSmartAnswer(ME, 'lr:smart-control', true));
-    await waitFor(() => expect(screen.getAllByText('60/100')).toHaveLength(3));
+    await waitFor(() => expect(screen.getAllByRole('img', { name: 'Smart score: 60 out of 100' })).toHaveLength(3));
     view.unmount();
     release();
     show(orbs);
-    expect(screen.getAllByText('60/100')).toHaveLength(3);
+    expect(screen.getAllByRole('img', { name: 'Smart score: 60 out of 100' })).toHaveLength(3);
     expect(screen.queryByText(/Pending|more questions|Reasoning rating/)).toBeNull();
   });
 

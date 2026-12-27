@@ -9,9 +9,8 @@
    .classroom-home-feature-meta{gap:6px!important}
    .classroom-home-feature p{margin:4px 0!important}
    .classroom-home-progress{border:none!important;margin:8px 0 0!important}
-   .classroom-home-week,.classroom-home-upnext,.student-preview-dock{min-width:0;width:100%}
+   .classroom-home-week,.classroom-home-upnext{min-width:0;width:100%}
    .classroom-home-week-scroll{margin:0!important;padding:0!important}
-   .student-preview-dock{max-width:100%!important;margin:0!important;inset:auto!important;transform:none!important}
    .classroom-home-region-head{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:0!important}
    .classroom-home-region-head h2{margin-right:auto}
    .classroom-home-row-wrap{background:none;border:0;border-radius:0;border-bottom:1px solid var(--line693)}
@@ -20,9 +19,6 @@
    .classroom-home-row-meta{font:450 14px/1.45 var(--ui693)}
    .classroom-home-row-glyph{background:#fffaf0;color:#313036;box-shadow:0 2px 6px #1212141f;transform:rotate(-5deg)}
    .pen{transform:translateZ(26px) rotate(1deg);left:80%}
-   .s-letter{background:radial-gradient(circle at 112% 72%,#ffffff0b 9%,transparent 32%),repeating-radial-gradient(circle at 112% 72%,transparent 0 9px,#fff1 14px,transparent 23px),linear-gradient(130deg,#3d4144,#131618);background-blend-mode:normal,soft-light,normal}
-   .s-letter small{background:#faf8ef;border-radius:44px;padding:10px 18px;color:#161718;font-weight:560}
-   .s-letter strong{max-width:90%}
  }
  .classroom-account-avatar{display:none!important}
  .student-destination .student-destination-heading h1{font:450 clamp(34px,3.2vw,48px)/1.1 var(--serif693)!important;letter-spacing:-.026em!important}
@@ -51,69 +47,40 @@
  [data-student693].classroom-root .classroom-home.classroom-home-student[data-student-variant=focus]{
    .classroom-home-feature-main{width:100%;max-width:100%}
    .folio{opacity:.12}
-   .student-orbit-rating{inset-inline:30px;gap:6px}
-   .student-orbit-drill,.s-rc-action{width:114px}
  }
 }
 
 [data-student693].classroom-root {
- .s-tools{
-   --edge:calc(14px + env(safe-area-inset-bottom));
-   --cy:clamp(99px,var(--dock-y),100dvh - var(--edge) - 26px);
-   --cx:clamp(min(152px,50vw),var(--dock-x),100vw - min(152px,50vw));
-   position:fixed;top:var(--cy);left:var(--cx);bottom:auto;right:auto;
-   transform:translate(-50%,-50%);width:max-content;max-width:calc(100vw - 16px);
-   display:flex;align-items:center;gap:2px;padding:5px;
-   background:linear-gradient(175deg,#303437,#171a1c);color:#fffaf0;border:1px solid #fff3;
-   border-radius:28px;box-shadow:0 6px 22px #0003,inset 0 1px #fff1;
-   >button{display:grid;place-items:center;min-height:42px;width:42px;padding:0;color:inherit;background:none;border-radius:50%}
-   >button:is(:hover,:focus-visible,[aria-expanded=true]):not(.s-minimize){background:#ffffff24;color:white}
-   >button.s-minimize:hover{background:#ffffff24;color:white}
-   >button:focus-visible{outline:2px solid #f5d49a;outline-offset:-2px}
-   >button.s-grip{width:32px;cursor:grab;touch-action:none;color:#cacdcf}
-   >button.s-grip:active{cursor:grabbing}
-   >button.s-minimize{width:34px;color:#d1d3d4}
-   &[data-collapsed=true]>button:not(.s-minimize){display:none}
-   &[data-collapsed=true]>.s-minimize{width:42px}
-   &[data-draft=true]>.s-pencil{box-shadow:inset 0 -3px #edc47d}
-   >section,.s-placement{
-      position:absolute;top:auto;bottom:calc(100% + 10px);right:auto;
-      left:clamp(calc(50% + var(--panel-width)/2 - var(--cx) + 8px),50%,calc(100vw - var(--cx) - var(--panel-width)/2 + 50% - 8px));
-      transform:translateX(-50%);width:var(--panel-width);max-height:calc(var(--cy) - 46px);overflow:auto;
-   }
-   >section{--panel-width:min(360px,100vw - 20px)}
-   .s-placement{--panel-width:min(264px,100vw - 20px);display:flex;align-items:center;justify-content:space-evenly;background:var(--panel693);color:var(--ink693);border:1px solid var(--line693);border-radius:16px;padding:4px;box-shadow:0 6px 26px #0002;font-size:13px}
-   .s-placement button[aria-pressed=true]{background:var(--ink693);color:var(--panel693)}
-   &[data-upper=true]:is([data-dock=float])>:is(section,.s-placement){top:calc(100% + 10px);bottom:auto;max-height:calc(100dvh - var(--cy) - 48px)}
-   &:not([data-dock=float]){
-     --cy:clamp(min(50dvh,186px),var(--dock-y),max(50dvh,100dvh - 148px));
-     left:4px;transform:translateY(-50%);flex-direction:column;padding:3px;gap:0;
-     >button.s-grip{min-height:30px;width:42px}
-     >button.s-minimize{min-height:36px;width:42px}
-     >section,.s-placement{left:calc(100% + 6px);right:auto;transform:translateY(-50%);top:50%;bottom:auto;max-width:calc(100vw - 68px);max-height:min(370px,2 * min(var(--cy),100dvh - var(--cy)) - 14px)}
-     &[data-dock=right]{left:auto;right:4px}
-     &[data-dock=right]>:is(section,.s-placement){left:auto;right:calc(100% + 6px)}
-   }
- }
- &:has(.s-tools[data-dock=float])>main{padding-bottom:calc(80px + env(safe-area-inset-bottom))!important;scroll-padding-bottom:80px}
+ /* Pages run the full height of the window and scroll under the toolbar. The last row can always be scrolled clear of it. */
+ &:has(.s-tools[data-dock=float])>main{padding-bottom:calc(88px + env(safe-area-inset-bottom))!important;scroll-padding-bottom:88px}
  @media(min-width:941px) and (pointer:fine){
    &.classroom-root-home:has(.student-home-scene):has(.s-tools[data-dock=float]),
    &:has(.my-work-student-notes):has(.s-tools[data-dock=float]){
      height:100dvh!important;
      grid-template-rows:auto minmax(0,1fr)!important;
-     >main{height:calc(100% - 76px)!important;padding-bottom:0!important;overflow-y:auto!important}
+     >main{height:100%!important;overflow-y:auto!important}
    }
+   &:has(.my-work-student-notes):has(.s-tools[data-dock=float])>main{height:calc(100% - 76px)!important;padding-bottom:0!important}
+   /* The writing box in Messages ends above the toolbar. */
+   &:has(.classroom-messages-stage)>main{height:100%!important;padding-bottom:0!important}
+   &:has(.classroom-messages-stage):has(.s-tools[data-low=true])>main{padding-bottom:60px!important}
  }
- &:has(.s-tools[data-dock=left])>main{margin-left:50px!important}
- &:has(.s-tools[data-dock=right])>main{margin-right:50px!important}
+ /* Beside the page, the toolbar uses the margin that is already there and asks for only what is missing. */
+ --beside693:clamp(0px,72px - clamp(16px,3.1vw,47px) - max(0px,(100vw - 1430px)/2),56px);
+ &:has(.s-tools[data-dock=left])>main{margin-left:var(--beside693)!important}
+ &:has(.s-tools[data-dock=right])>main{margin-right:var(--beside693)!important}
  @media(max-width:940px),(pointer:coarse){
-   &:has(.s-tools[data-dock=float])>main{margin-bottom:calc(76px + env(safe-area-inset-bottom))!important;padding-bottom:0!important}
+   /* The note editor keeps its Save row above the toolbar instead. */
+   &:has(.my-work-student-notes):has(.s-tools[data-dock=float])>main{margin-bottom:calc(76px + env(safe-area-inset-bottom))!important;padding-bottom:0!important}
    &:has(.classroom-messages-stage) .s-tools{display:none}
-   &:has(.classroom-messages-stage)>main{padding-bottom:0!important;margin-inline:0!important}
+   &:has(.classroom-messages-stage)>main{margin-bottom:0!important;padding-bottom:0!important;margin-inline:0!important}
  }
- @media(max-height:280px){
-   .s-tools:not([data-dock=float])>button{min-height:30px}
+ /* What scrolls past the toolbar fades out beside it. This sits over the page and under the header, which holds the toolbar. */
+ &:has(.s-tools[data-low=true]):not(:has(.my-work-student-notes,.classroom-messages-stage))::after{
+   content:"";display:block;position:fixed;z-index:33;inset:auto 0 0;height:calc(74px + env(safe-area-inset-bottom));pointer-events:none;
+   background:linear-gradient(#0000,var(--paper693) 78%);
  }
+ &:has(.s-tools[data-low=true][data-collapsed=true])::after{height:calc(52px + env(safe-area-inset-bottom))}
 }
 
 :is([data-student693],[data-teacher693]).classroom-root {
@@ -251,8 +218,15 @@
 .s-menu-label{padding:8px 12px 4px;font-size:13px;font-weight:450;color:var(--menu-muted)}
 .s-menu [role=group]+[role=group]{margin-top:6px;padding-top:6px;border-top:1px solid var(--menu-line)}
 .s-menu-rule{height:1px;margin:6px 12px;background:var(--menu-line)}
-.s-menu-quiet{font-weight:450;color:var(--menu-muted)}
-.s-menu-quiet[data-highlighted]{color:var(--ink693)}
+.s-menu-out{display:flex;align-items:center;justify-content:center;gap:9px;min-height:46px;margin:8px 6px 6px;border:1px solid var(--menu-line);border-radius:12px;font-weight:560;cursor:pointer;user-select:none;outline:none;transition:background .16s,color .16s,border-color .16s}
+.s-menu-out[data-highlighted]{color:var(--panel693);background:var(--ink693);border-color:var(--ink693)}
+.s-menu-out[data-highlighted]:not(:hover){outline:2px solid var(--ink693);outline-offset:2px}
+.s-menu .s-menu-out[data-highlighted]:hover{outline:none}
+.s-door{flex:none}
+.s-door g{transition:opacity .16s}
+.s-door g:last-child{opacity:0}
+.s-menu-out[data-highlighted] .s-door g:first-child{opacity:0}
+.s-menu-out[data-highlighted] .s-door g:last-child{opacity:1}
 .s-menu-theme{display:grid;grid-template-columns:1fr 1fr;gap:2px;margin:6px 6px 8px;padding:3px;border-radius:12px;background:var(--menu-active)}
 .s-menu-theme [role=menuitemradio]{display:flex;align-items:center;justify-content:center;gap:7px;min-height:44px;padding:0 11px;border:1px solid transparent;border-radius:9px;font-size:14px;color:var(--menu-muted);cursor:pointer;user-select:none;outline:none}
 .s-menu-theme [role=menuitemradio]:hover{color:var(--ink693)}
@@ -261,4 +235,4 @@
 .s-menu .s-menu-theme [role=menuitemradio]:hover{outline:none}
 .s-account[data-state=open]{box-shadow:inset 0 0 0 2px var(--panel693),0 0 0 2px var(--ink693)}
 .s-mast nav .s-more[data-state=open]{color:var(--ink693)}
-@media(prefers-reduced-motion:reduce){.s-menu{animation:none}}
+@media(prefers-reduced-motion:reduce){.s-menu{animation:none}.s-menu-out,.s-door g{transition:none}}
