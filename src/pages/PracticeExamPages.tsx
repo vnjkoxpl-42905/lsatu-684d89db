@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Link, Navigate, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { Link, Navigate, useParams, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/contexts/AuthContext";
 import { useQuestionBank } from "@/contexts/QuestionBankContext";
@@ -17,6 +17,7 @@ import { listAccountPracticeTestRuns } from "@/lib/practiceTestStore";
 import { listPracticeSectionAttempts } from "@/lib/practiceSectionAttempts";
 import { ownsSectionHistoryRow } from "@/lib/sectionHistory";
 import { practiceTestPath } from "@/lib/practiceTestRunner";
+import { ExamAttempts, type AttemptFilter, type ExamAttempt } from "@/components/student693/ExamAttempts";
 import { PracticeExamsNav } from "./PracticeExamsNav";
 import "./testing-centre.css";
 
@@ -145,7 +146,7 @@ export function PracticeExamDetail() {
 export function PracticeExamAttempts() {
   const [searchParams, setSearchParams] = useSearchParams();
   const statusParam = searchParams.get("status");
-  const statusFilter = statusParam === "unfinished" || statusParam === "completed" ? statusParam : "all";
+  const statusFilter: AttemptFilter = statusParam === "unfinished" || statusParam === "completed" ? statusParam : "all";
   const { user } = useAuth();
   const permissions = useUserPermissions();
   const assigned = useQuery({
@@ -168,76 +169,59 @@ export function PracticeExamAttempts() {
     enabled: !!user?.id,
     queryFn: () => listPracticeSectionAttempts(user!.id),
   });
-  const entries = [
-    ...(exams.data ?? []).filter((run) => run.status !== "abandoned").map((run) => ({
-      id: `exam-${run.id}`,
-      at: run.createdAt,
-      title: `PrepTest ${run.pt} · Full exam`,
-      detail: run.status === "complete"
-        ? `${practiceTestRaw(run).correct} of ${practiceTestRaw(run).total} correct`
-        : `Section ${Math.min(run.currentLeg + 1, run.legs.length)} of ${run.legs.length}`,
-      result: null as string | null,
-      status: run.status === "complete" ? "Completed" : "Unfinished",
-      href: practiceTestPath(run.id),
-      canOpen: run.status === "complete" || permissions.is_admin || permissions.has_practice_access || !!assigned.data?.has(run.pt),
-    })),
-    ...(sections.data ?? []).map((section) => ({
-      id: `${section.kind}-${section.id}`,
-      at: section.startedAt,
-      title: `PrepTest ${section.preptest} · ${section.kind === "lr-section" ? "Logical Reasoning" : "Reading Comprehension"} section ${section.section}${section.training ? " · Training" : ""}`,
-      detail: `${section.answered} of ${section.total} answered`,
-      result: section.correct === null ? null : `${section.correct} of ${section.total} correct`,
-      status: section.status === "completed" ? "Completed" : "Unfinished",
-      href: section.href,
-      canOpen: section.status === "completed" || permissions.is_admin || permissions.has_drill_access,
-    })),
+  const attempts: ExamAttempt[] = [
+    ...(exams.data ?? []).filter((run) => run.status !== "abandoned").map((run) => {
+      const completed = run.status === "complete";
+      const at = Math.min(run.currentLeg + 1, run.legs.length);
+      return {
+        id: `exam-${run.id}`,
+        at: run.createdAt,
+        pt: run.pt,
+        name: "Full exam",
+        completed,
+        score: completed ? practiceTestRaw(run) : null,
+        detail: `Section ${at} of ${run.legs.length}`,
+        progress: run.currentLeg / Math.max(1, run.legs.length),
+        href: practiceTestPath(run.id),
+        canOpen: completed || permissions.is_admin || permissions.has_practice_access || !!assigned.data?.has(run.pt),
+      };
+    }),
+    ...(sections.data ?? []).map((section) => {
+      const completed = section.status === "completed";
+      return {
+        id: `${section.kind}-${section.id}`,
+        at: section.startedAt,
+        pt: section.preptest,
+        name: `${section.kind === "lr-section" ? "Logical Reasoning" : "Reading Comprehension"} section ${section.section}`,
+        training: section.training,
+        completed,
+        score: section.correct === null ? null : { correct: section.correct, total: section.total },
+        detail: `${section.answered} of ${section.total} answered`,
+        progress: section.answered / Math.max(1, section.total),
+        href: section.href,
+        canOpen: completed || permissions.is_admin || permissions.has_drill_access,
+      };
+    }),
   ].sort((a, b) => b.at.localeCompare(a.at));
-  const visibleEntries = statusFilter === "all"
-    ? entries
-    : entries.filter((entry) => entry.status === (statusFilter === "completed" ? "Completed" : "Unfinished"));
-  const setStatusFilter = (status: "all" | "unfinished" | "completed") => {
+  const setStatusFilter = (status: AttemptFilter) => {
     const next = new URLSearchParams(searchParams);
     if (status === "all") next.delete("status");
     else next.set("status", status);
     setSearchParams(next);
   };
-  const navigate = useNavigate();
+  // Exams and sections come from two places. Showing one before the other made the list appear, vanish and come back.
+  const loading = exams.isLoading || sections.isLoading;
+  const failed = exams.isError || sections.isError;
   return <ExamLayout>
-    <h1 data-motion-item className="classroom-title">Exam Attempts</h1>
+    <h1 data-motion-item className="classroom-title s-attempts-title">Exam Attempts</h1>
     <p data-motion-item className="testing-lede">Your unfinished and completed practice exams and timed sections.</p>
-    <div data-motion-item className="flex flex-wrap gap-2" role="group" aria-label="Filter exam attempts">
-      {([ ["all", "All"], ["unfinished", "Unfinished"], ["completed", "Completed"] ] as const).map(([value, label]) => (
-        <button
-          key={value}
-          type="button"
-          className={`practice-exams-nav-link${statusFilter === value ? " active" : ""}`}
-          aria-pressed={statusFilter === value}
-          onClick={() => setStatusFilter(value)}
-        >
-          {label} ({value === "all" ? entries.length : entries.filter((entry) => entry.status === (value === "completed" ? "Completed" : "Unfinished")).length})
-        </button>
-      ))}
-    </div>
-    {(exams.isLoading || sections.isLoading) && <p className="testing-note" role="status">Loading your attempts…</p>}
-    {(exams.isError || sections.isError) && <p className="testing-note" role="alert">Some attempts could not be loaded. Refresh to try again.</p>}
-    {!exams.isLoading && !sections.isLoading && entries.length === 0 && <div className="testing-panel">
+    {loading && <p className="testing-note" role="status">Loading your attempts…</p>}
+    {failed && <p className="testing-note" role="alert">Some attempts could not be loaded. Refresh to try again.</p>}
+    {!loading && !failed && attempts.length === 0 && <div className="s-attempts-empty">
       <p>You have not started an exam or timed section yet.</p>
-      <button className="practice-exams-primary-link" onClick={() => navigate("/practice/exams")}>Choose a practice exam</button>
+      <Link to="/practice/exams">Choose a practice exam</Link>
     </div>}
-    {!exams.isLoading && !sections.isLoading && !exams.isError && !sections.isError && entries.length > 0 && visibleEntries.length === 0 && (
-      <p className="testing-note">No {statusFilter === "completed" ? "completed" : "unfinished"} attempts yet.</p>
-    )}
-    <div data-motion-item data-motion-ready={exams.isLoading || sections.isLoading ? "false" : "true"} className="practice-exams-list">
-      {visibleEntries.map((entry) => entry.canOpen
-        ? <Link className="practice-exams-card" key={entry.id} to={entry.href} state={entry.status === "Completed" ? { viewResults: true } : undefined}>
-            <span><strong>{entry.title}</strong><small>{entry.status} · {entry.result ?? entry.detail} · Started {new Date(entry.at).toLocaleDateString()}</small></span>
-            <span aria-hidden="true">{entry.status === "Completed" ? "View results →" : "Resume →"}</span>
-          </Link>
-        : <div className="practice-exams-card" key={entry.id}>
-            <span><strong>{entry.title}</strong><small>{entry.status} · {entry.detail} · Started {new Date(entry.at).toLocaleDateString()}</small></span>
-            <span>Access needed to resume</span>
-          </div>)}
-    </div>
+    {!loading && attempts.length > 0 && <ExamAttempts attempts={attempts} filter={statusFilter} onFilter={setStatusFilter} />}
   </ExamLayout>;
 }
 
