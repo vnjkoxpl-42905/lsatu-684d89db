@@ -15,20 +15,13 @@ vi.mock('../api/rcProtectedRelease', () => ({ assertRcParentReleased: release.ch
 vi.mock('../api/rcProgress', () => api);
 vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: auth.user }) }));
 vi.mock('../lib/rcBank', () => ({ loadPassages: async () => [passage], loadPassage: vi.fn() }));
-vi.mock('../hooks/useRcA11y', () => ({ RC_FONT_SIZES: [100], useRcA11y: () => ({ settings: {}, fontScale: 1, update: vi.fn() }) }));
-vi.mock('../hooks/useRcHighlights', () => ({ useRcHighlights: () => ({ forPassage: () => [] }) }));
-vi.mock('@/components/drill/official/OfficialDrillFrame', () => ({
-  default: ({ children }: { children: ReactNode }) => <div>{children}</div>,
-}));
-vi.mock('@/components/drill/official/OfficialSessionStrip', () => ({ default: () => null }));
-vi.mock('@/components/drill/official/OfficialDrillToolbar', () => ({
-  default: ({ studyTools }: { studyTools: ReactNode }) => <div>{studyTools}</div>,
-}));
-vi.mock('@/components/drill/official/OfficialSmartDrillBar', () => ({
-  default: ({ pager }: { pager: ReactNode }) => <div>{pager}</div>,
+vi.mock('../hooks/useRcA11y', () => ({ RC_FONT_SIZES: [100], RC_LINE_HEIGHTS: [], useRcA11y: () => ({ settings: {}, fontScale: 1, update: vi.fn() }) }));
+vi.mock('../hooks/useRcHighlights', () => ({ useRcHighlights: () => ({ forPassage: () => [], loaded: true, loadError: null, statusForPassage: () => 'idle' }) }));
+vi.mock('@/components/drill/question/QuestionTopBar', () => ({
+  default: ({ extraTools }: { extraTools: ReactNode }) => <div>{extraTools}</div>,
 }));
 vi.mock('../components/RcExamPane', () => ({
-  rcTypeStyles: () => ({}),
+  rcScreenTypeStyles: () => ({}),
   RcExamPane: ({ question, passage }: { question: ReactNode; passage: ReactNode }) => <div>{passage}{question}</div>,
 }));
 vi.mock('../components/RcQuestionPane', () => ({
@@ -48,12 +41,12 @@ vi.mock('../components/RcQuestionPane', () => ({
 }));
 vi.mock('../components/RcChrome', () => ({
   formatClock: (seconds: number) => String(seconds),
-  RcToolbarButton: () => null, RcToolbarIcon: () => null, RcPager: () => null,
+  RcPager: () => null,
 }));
 vi.mock('../components/RcPassagePane', () => ({ RcPassagePane: ({ readingControls, sentenceLimit }: { readingControls?: ReactNode; sentenceLimit?: number }) => <div>{readingControls}<p>Sentence limit: {sentenceLimit ?? 'none'}</p></div> }));
 vi.mock('../components/RcPassageSummary', () => ({ RcPassageSummary: () => null }));
 vi.mock('../components/RcModals', () => ({
-  RcQuestionDetails: () => null, RcSubmitConfirm: () => null, RcTextSettings: () => null, RcLineSpacingMenu: () => null,
+  RcQuestionDetails: () => null, RcSubmitConfirm: () => null,
 }));
 vi.mock('@/components/help/HelpSheet', () => ({ default: () => null }));
 

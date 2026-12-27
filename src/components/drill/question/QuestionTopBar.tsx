@@ -1,8 +1,8 @@
 import * as React from "react";
-import { ChevronLeft, CircleHelp, Eraser, FileText, Highlighter, Pause, Play, Search, Underline, X } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronUp, CircleHelp, Eraser, FileText, Highlighter, Pause, Play, Search, Underline, X } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { FONT_SCALES, LR_DIRECTIONS } from "@/components/drill/official/OfficialDrillToolbar";
+import { FONT_SCALES, LR_DIRECTIONS, type ToolbarDirections } from "@/components/drill/official/OfficialDrillToolbar";
 import type { HighlightMode } from "@/lib/highlightUtils";
 import { cn } from "@/lib/utils";
 import { useQuestionSurface } from "./QuestionScreen";
@@ -48,6 +48,14 @@ interface Props {
   fontScaleOptions?: readonly { key: string; label: string; value: number }[];
   /** Turns the page to the section's directions. Omit and they open in a dialog. */
   onOpenDirections?: () => void;
+  /** What the directions dialog says. Logical Reasoning's unless given. */
+  directions?: ToolbarDirections;
+  /** Reading Comprehension: the passage takes the whole page. */
+  passageOnly?: Toggle;
+  /** Where Find has landed, and the way to the next match. Omit and Find only marks them. */
+  matches?: { count: number; index: number; onStep: (by: 1 | -1) => void };
+  /** Everything behind Aa, for a surface with more than text size to set. */
+  display?: { label: string; content: React.ReactNode };
   /** Bookmarks, a notepad: whatever this surface adds to the reading tools. */
   extraTools?: React.ReactNode;
   notes?: Toggle;
@@ -71,7 +79,7 @@ interface Props {
 /** One bar: where you are, the reading tools, the review actions, the clock. */
 export default function QuestionTopBar({
   crumbs, mode, setMode, search, setSearch, fontScale, setFontScale, fontScaleOptions = FONT_SCALES, onOpenDirections,
-  extraTools, notes, onOpenHelp, answer, explanation, clock, pause, finish, toolsDisabled,
+  directions = LR_DIRECTIONS, passageOnly, matches, display, extraTools, notes, onOpenHelp, answer, explanation, clock, pause, finish, toolsDisabled,
 }: Props) {
   const [directionsOpen, setDirectionsOpen] = React.useState(false);
   const [textOpen, setTextOpen] = React.useState(false);
@@ -96,6 +104,7 @@ export default function QuestionTopBar({
           <h1 className="q-title" aria-current="page" title={title.label}>{titleText(title.label)}</h1>
         </nav>
         <button type="button" className="q-btn q-directions" onClick={onOpenDirections ?? (() => setDirectionsOpen(true))} disabled={toolsDisabled}>Directions</button>
+        {passageOnly && <button type="button" className="q-btn q-word q-passage-only" aria-pressed={passageOnly.on} onClick={passageOnly.onToggle} disabled={toolsDisabled || passageOnly.disabled}>Passage only</button>}
         <div className="q-tools q-tools-row" role="group" aria-label="Reading tools">
           <div className="q-marks">
             {MARKS.map((mark) => (
@@ -120,17 +129,27 @@ export default function QuestionTopBar({
             </PopoverContent>
           </Popover>
           <span className="q-rule" aria-hidden />
-          <label className="q-find">
+          <label className="q-find" data-steps={!!matches}>
             <Search size={15} aria-hidden />
-            <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Find text" aria-label="Find text in passage" disabled={toolsDisabled} />
+            <input
+              value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Find text" aria-label="Find text in passage" disabled={toolsDisabled}
+              onKeyDown={matches && ((event) => { if (event.key === "Enter" && matches.count) { event.preventDefault(); matches.onStep(event.shiftKey ? -1 : 1); } })}
+            />
+            {matches && (
+              <>
+                <span role="status" className="q-matches">{matches.count ? `${matches.index + 1} of ${matches.count}` : "No matches"}</span>
+                <button type="button" onClick={() => matches.onStep(-1)} disabled={!matches.count} aria-label="Previous match" title="Previous match"><ChevronUp size={16} aria-hidden /></button>
+                <button type="button" onClick={() => matches.onStep(1)} disabled={!matches.count} aria-label="Next match" title="Next match"><ChevronDown size={16} aria-hidden /></button>
+              </>
+            )}
             {search && <button type="button" onClick={() => setSearch("")} aria-label="Clear search"><X size={14} aria-hidden /></button>}
           </label>
           <Popover open={textOpen} onOpenChange={setTextOpen}>
             <PopoverTrigger asChild>
-              <button type="button" className="q-btn q-aa" aria-label="Text size" title="Text size" disabled={toolsDisabled}>Aa</button>
+              <button type="button" className="q-btn q-aa" aria-label={display?.label ?? "Text size"} title={display?.label ?? "Text size"} disabled={toolsDisabled}>Aa</button>
             </PopoverTrigger>
-            <PopoverContent align="end" className={cn(surface, "q-menu w-52")} aria-label="Text size options">
-              {fontScaleOptions.map((option) => (
+            <PopoverContent align="end" className={cn(surface, "q-menu", display ? "q-display" : "w-52")} aria-label={display ? display.label : "Text size options"}>
+              {display?.content ?? fontScaleOptions.map((option) => (
                 <button key={option.key} type="button" aria-pressed={Math.abs(fontScale - option.value) < 0.001} onClick={() => { setFontScale(option.value); setTextOpen(false); }}>
                   {option.label}<span aria-hidden style={{ fontSize: 15 * option.value }}>Aa</span>
                 </button>
@@ -178,10 +197,10 @@ export default function QuestionTopBar({
         <Dialog open={directionsOpen} onOpenChange={setDirectionsOpen}>
           <DialogContent className={cn(surface, "q-dialog max-w-2xl")}>
             <DialogHeader>
-              <DialogTitle>{LR_DIRECTIONS.title}</DialogTitle>
-              <DialogDescription className="sr-only">{LR_DIRECTIONS.srDescription}</DialogDescription>
+              <DialogTitle>{directions.title}</DialogTitle>
+              <DialogDescription className="sr-only">{directions.srDescription}</DialogDescription>
             </DialogHeader>
-            {LR_DIRECTIONS.body}
+            {directions.body}
           </DialogContent>
         </Dialog>
       )}

@@ -1,23 +1,12 @@
 import * as React from "react";
-import { Check, ChevronDown, Flag, Strikethrough, Undo2, X } from "lucide-react";
+import { Check, Flag, Strikethrough, Undo2, X } from "lucide-react";
 import { HighlightedText } from "@/components/drill/HighlightedText";
 import InlineChoiceExplanation, { ChoiceNoteToggle } from "@/components/drill/official/InlineChoiceExplanation";
-import { useHasMoreBelow } from "@/components/drill/official/ScrollMoreCue";
 import { useQuestionPane, type QuestionPaneProps } from "@/components/drill/official/useQuestionPane";
 import { SentenceRevealBar } from "@/components/drill/TrainingReveal";
+import MoreBelow from "./MoreBelow";
 
 type Props = Omit<QuestionPaneProps, "stackedScroll" | "stimulusSurfaceClassName" | "choiceNotesHiddenUntilOpen">;
-
-function MoreBelow({ scrollRef }: { scrollRef: React.RefObject<HTMLElement> }) {
-  if (!useHasMoreBelow(scrollRef)) return null;
-  return (
-    <div className="q-more">
-      <button type="button" onClick={() => scrollRef.current?.scrollBy({ top: scrollRef.current.clientHeight * 0.8, behavior: "smooth" })}>
-        More below <ChevronDown size={15} aria-hidden />
-      </button>
-    </div>
-  );
-}
 
 /**
  * The Logical Reasoning question as a student works it: argument on one side,

@@ -68,7 +68,7 @@ test('RC passage text is unchanged after repeated drags over one sentence', asyn
   await expect(passageEl).toBeVisible();
   const read = () => page.evaluate(() => document.body.innerText.replace(/\s+/g, ' '));
   const before = await read();
-  await page.getByLabel('Marker').selectOption('yellow');
+  await page.getByRole('button', { name: 'Yellow highlighter' }).click();
   for (const [from, to] of [[0, 30], [8, 50], [15, 25], [0, 55], [20, 40], [3, 55]]) {
     const box = await page.evaluate(({ phrase, from, to }) => {
       // Deepest element whose text holds the phrase; marks may split its text into several nodes.

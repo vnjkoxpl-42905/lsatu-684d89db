@@ -132,7 +132,7 @@ test('when time runs out the section closes itself, keeps blanks, and still offe
 
 test('a highlight made under time is there when blind review opens', async ({ page }) => {
   await page.goto('/?fixture=self-review');
-  await page.getByLabel('Marker').selectOption('yellow');
+  await page.getByRole('button', { name: 'Yellow highlighter' }).click();
   const line = page.locator('p').filter({ hasText: 'A claim needs evidence' }).first();
   const box = (await line.boundingBox())!;
   await page.mouse.move(box.x + 5, box.y + 5);

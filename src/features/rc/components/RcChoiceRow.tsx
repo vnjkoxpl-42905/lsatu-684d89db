@@ -1,7 +1,8 @@
 import * as React from 'react';
 import { PICKED_BADGE, PICKED_ROW } from "@/lib/answerChoiceStyles";
-import { Eye, EyeOff } from 'lucide-react';
+import { Check, Eye, EyeOff, Strikethrough, Undo2, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { useOnQuestionScreen } from '@/components/drill/question/questionSurface';
 import { RcMarkdown } from './RcMarkdown';
 import type { RcSelectionAnchor } from './RcSelectionPopover';
 import { useRcMarkSurface, type RcMarkSurfaceHandle } from '../hooks/useRcMarkSurface';
@@ -119,6 +120,7 @@ export function RcChoiceRow({
   onAnchor,
   paneRef,
 }: Props) {
+  const onScreen = useOnQuestionScreen();
   const isCorrect = revealed && choice.correct;
   const isWrongPick = markWrongPick && revealed && selected && !choice.correct;
   const effectiveEliminated = eliminated && !selected;
@@ -178,6 +180,44 @@ export function RcChoiceRow({
     });
   };
 
+  const text = <RcMarkdown>{choice.text}</RcMarkdown>;
+  const crossOut = (event: React.MouseEvent) => {
+    event.stopPropagation();
+    // Guarded here as well as on the element: a disabled attribute alone
+    // still leaves the handler reachable by a synthetic event.
+    if (!noCrossOut) onToggleElimination(choice.letter);
+  };
+
+  // The question screen: Logical Reasoning's own row, with this row's marking and picking.
+  if (onScreen) {
+    const wrong = revealed && selected && !choice.correct;
+    return (
+      <li className="q-row" data-state={isCorrect ? 'right' : wrong ? 'wrong' : selected ? 'picked' : effectiveEliminated ? 'out' : 'idle'} data-picked={selected} data-locked={!!disabled}>
+        <button type="button" className="q-letter" onClick={pick} disabled={disabled || effectiveEliminated} aria-label={`Choice ${choice.letter}`} aria-pressed={selected} aria-describedby={textId}>
+          {choice.letter}
+        </button>
+        <div key={questionId} id={textId} ref={textRef} data-rc-mark-surface className="q-text" onClick={clickText} onDoubleClick={() => deferredPick.cancel()}>
+          {text}
+        </div>
+        {isCorrect || wrong ? (
+          // Colour alone never carries the verdict (ADR 0001).
+          <span className="q-verdict">
+            {isCorrect ? <Check size={16} strokeWidth={2.4} aria-hidden /> : <X size={16} strokeWidth={2.4} aria-hidden />}
+            {isCorrect ? (selected ? `${pickLabel}, correct` : 'Correct') : <>{pickLabel}<span className="sr-only">, incorrect</span></>}
+          </span>
+        ) : selected || revealed ? (
+          // The chosen letter cannot be crossed out, and nothing can once the answer is out.
+          <span aria-hidden />
+        ) : (
+          <button type="button" className="q-btn q-cross" onClick={crossOut} disabled={noCrossOut} aria-label={`${effectiveEliminated ? 'Restore' : 'Cross out'} choice ${choice.letter}`} title={effectiveEliminated ? 'Restore' : 'Cross out'}>
+            {effectiveEliminated ? <Undo2 size={16} aria-hidden /> : <Strikethrough size={16} aria-hidden />}
+          </button>
+        )}
+        {children && <div className="q-note">{children}</div>}
+      </li>
+    );
+  }
+
   return (
     <li
       className={cn(
@@ -232,17 +272,12 @@ export function RcChoiceRow({
         )}
         style={textStyle}
       >
-        <RcMarkdown>{choice.text}</RcMarkdown>
+        {text}
       </div>
 
       <button
         type="button"
-        onClick={(e) => {
-          e.stopPropagation();
-          // Guarded here as well as on the element: a disabled attribute alone
-          // still leaves the handler reachable by a synthetic event.
-          if (!noCrossOut) onToggleElimination(choice.letter);
-        }}
+        onClick={crossOut}
         disabled={noCrossOut}
         aria-label={
           selected ? `Choice ${choice.letter} is ${pickLabel === 'Your answer' ? 'your answer' : `the ${pickLabel.toLowerCase()}`} and cannot be crossed out` : effectiveEliminated ? `Restore choice ${choice.letter}` : `Cross out choice ${choice.letter}`

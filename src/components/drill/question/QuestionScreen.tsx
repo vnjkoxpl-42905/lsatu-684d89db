@@ -3,6 +3,7 @@ import "./question.css";
 import DrillNotesPanel from "@/components/drill/official/DrillNotesPanel";
 import { useTheme } from "@/contexts/ThemeContext";
 import { cn } from "@/lib/utils";
+import { QuestionSurfaceContext } from "./questionSurface";
 
 /** Popovers and dialogs leave the screen's own element, so they carry the skin themselves. */
 export function useQuestionSurface(): string {
@@ -17,20 +18,21 @@ interface Props {
   children: React.ReactNode;
   isPaused?: boolean;
   onResume?: () => void;
-  /** "Section" or "Question". */
+  /** "Section", "Question" or "Drill". */
   pauseNoun?: string;
   /** The docked notes drawer. Omit where the surface has its own notepad. */
   notes?: { open: boolean; panel: React.ComponentProps<typeof DrillNotesPanel> };
 }
 
 /**
- * The full page a Logical Reasoning question is worked on: one bar, the
- * question, the question numbers. Follows the student's light or dark setting.
- * Review screens and Reading Comprehension keep `OfficialDrillFrame`.
+ * The full page a question is worked on, Logical Reasoning or Reading
+ * Comprehension: one bar, the question, the question numbers. Follows the
+ * student's light or dark setting. Review screens keep `OfficialDrillFrame`.
  */
 export default function QuestionScreen({ top, foot, children, isPaused, onResume, pauseNoun = "Section", notes }: Props) {
   const dark = useTheme().theme === "dark";
   return (
+    <QuestionSurfaceContext.Provider value={true}>
     <div className={cn("q-screen", dark && "dark")}>
       {top}
       <main className="q-main">
@@ -56,5 +58,6 @@ export default function QuestionScreen({ top, foot, children, isPaused, onResume
         )}
       </main>
     </div>
+    </QuestionSurfaceContext.Provider>
   );
 }
