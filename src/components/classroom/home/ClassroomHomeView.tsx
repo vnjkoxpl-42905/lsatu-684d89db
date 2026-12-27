@@ -1,5 +1,6 @@
 import { useStudentDesign } from '@/components/student693/StudentDesign'
 import { Meridian } from "@/components/student693/Meridian";
+import { FeaturedWorkMenu } from "@/components/student693/FeaturedWorkMenu";
 import { HomeDockChat } from "./HomeDockChat";
 import { useSearchParams } from "react-router-dom";
 import { HomePrototypeSwitcher, StudentEclipse, StudentPreviewDock } from "./StudentHomePrototype";
@@ -465,12 +466,8 @@ export function ClassroomHomeView({
                           <ArrowRightIcon aria-hidden="true" />
                         </button>
                       )}
-                      {modern && eligible.length>1 && <label className="s-switch-work">Change
-                        <select aria-label="Change featured work" value={featuredRow.key}
-                          onChange={e=>setChoice({actor:actorId??undefined,key:e.target.value})}>
-                          {eligible.map(item=><option key={item.key} value={item.key}>{item.title}</option>)}
-                        </select>
-                      </label>}
+                      {modern && eligible.length>1 && <FeaturedWorkMenu items={eligible} value={featuredRow.key}
+                        onChange={key=>setChoice({actor:actorId??undefined,key})}/>}
                       {featuredRow.canComplete && onMarkDone ? (
                         <button
                           type="button"
