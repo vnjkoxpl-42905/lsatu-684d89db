@@ -6,7 +6,7 @@ import QuestionTopBar from '@/components/drill/question/QuestionTopBar';
 import { RcTimedReader, type RcTimedReaderProps } from '@/components/timed/RcTimedReader';
 import { MemoryRouter } from 'react-router-dom';
 import { useRcFind } from '../hooks/useRcFind';
-import { initialState, passageGroups, passageHeading } from '../lib/rcSession';
+import { initialState, passageGroups } from '../lib/rcSession';
 import type { RcPassage } from '../lib/rcTypes';
 import { RcExamPane, rcScreenTypeStyles } from './RcExamPane';
 import { RcQuestionPane } from './RcQuestionPane';
@@ -26,7 +26,7 @@ const Router = ({ children }: { children: React.ReactNode }) => <MemoryRouter>{c
 
 const reader = (over: Partial<RcTimedReaderProps> = {}) => (
   <RcTimedReader
-    item={items[0]} heading={passageHeading(items, items[0])} answer={{ selected: null, timeMs: 0, flagged: false, switchCount: 0, eliminations: [] }} blocked={false}
+    item={items[0]} answer={{ selected: null, timeMs: 0, flagged: false, switchCount: 0, eliminations: [] }} blocked={false}
     fontScale={1} find="" marker="none" color="yellow" onColorChange={noop} passageOnly={false} marks={[]} onMarksChange={noop} scrollTop={0} onScrollTop={noop}
     onSelect={noop} onToggleElimination={noop} onToggleFlag={noop} {...over}
   />
@@ -44,21 +44,18 @@ function narrow() {
 afterEach(() => { vi.unstubAllGlobals(); });
 
 describe('which passage a question belongs to', () => {
-  it('groups the numbers by passage and says where each passage sits', () => {
+  it('groups the numbers by passage', () => {
     expect(passageGroups(items)).toEqual([{ label: 'Passage 1', size: 2 }, { label: 'Passage 2', size: 3 }]);
-    expect(passageHeading(items, items[0])).toBe('Passage 1 of 2 · Questions 1 to 2');
-    expect(passageHeading(items, items[4])).toBe('Passage 2 of 2 · Questions 3 to 5');
-    const alone = initialState([passageOf(9, 1)]).items;
-    expect(passageHeading(alone, alone[0])).toBe('Question 1');
   });
 });
 
 describe('a Reading Comprehension question on the question screen', () => {
   it('uses the number in the set, and offers cross-out without a hover', () => {
     const onToggleElimination = vi.fn();
-    render(onScreen(reader({ item: items[3], heading: passageHeading(items, items[3]), onToggleElimination, answer: { selected: 'B', timeMs: 0, flagged: false, switchCount: 0, eliminations: ['C'] } })));
+    render(onScreen(reader({ item: items[3], onToggleElimination, answer: { selected: 'B', timeMs: 0, flagged: false, switchCount: 0, eliminations: ['C'] } })));
     expect(screen.getByRole('region', { name: 'Question' })).toHaveTextContent(/^4\s*Stem 8-2\?/);
-    expect(screen.getByText('Passage 2 of 2 · Questions 3 to 5')).toBeInTheDocument();
+    // The numbers along the bottom already say this, so the passage starts with its title.
+    expect(screen.queryByText(/Questions 3 to 5/)).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Cross out choice A' }));
     expect(onToggleElimination).toHaveBeenCalledWith('A');
     fireEvent.click(screen.getByRole('button', { name: 'Restore choice C' }));

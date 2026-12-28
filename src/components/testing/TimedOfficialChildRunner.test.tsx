@@ -105,6 +105,7 @@ describe('official timed child integration boundaries', () => {
     render(ui('rc')); await act(async () => { await Promise.resolve(); });
     expect(screen.getByText('Synthetic main point?')).toBeInTheDocument();
     expect(screen.getByText('A synthetic passage about research.')).toBeInTheDocument();
+    expect(document.querySelector('.q-screen')).toHaveAttribute('data-subject', 'rc');
   });
   it('reports local marker write failures separately and retries without an account checkpoint', async () => {
     await mount();

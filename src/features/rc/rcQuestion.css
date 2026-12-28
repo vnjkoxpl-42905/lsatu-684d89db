@@ -2,7 +2,8 @@
    questions on the right, in Logical Reasoning's ink and type (question.css).
    Marks, find and paragraph rules stay in player.css, which these panes share
    with blind review. */
-.q-screen{
+/* Named again on a colour scheme, so the result box is repainted with the page. */
+.q-screen,.q-screen .rc-exam[class*='rc-scheme-']{
   --rc-correct:var(--right);--rc-correct-soft:var(--right-wash);--rc-correct-ink:var(--right);
   --rc-wrong:var(--wrong);--rc-wrong-soft:var(--wrong-wash);
   --rc-surface-quiet:var(--soft);--rc-line:var(--line);--rc-ink:var(--ink);
@@ -15,6 +16,7 @@
   --ink:var(--rc-fg);--panel:var(--rc-bg);--paper:var(--rc-bg);--on-ink:var(--rc-bg);
   --muted:color-mix(in srgb,var(--rc-fg) 88%,var(--rc-bg));--line:color-mix(in srgb,var(--rc-fg) 26%,var(--rc-bg));
   --soft:color-mix(in srgb,var(--rc-fg) 11%,var(--rc-bg));--edge:color-mix(in srgb,var(--rc-fg) 62%,var(--rc-bg));
+  --tone:var(--rc-fg);--on-tone:var(--rc-bg);--tone-soft:var(--soft);
   --right:var(--rc-fg);--wrong:var(--rc-fg);--right-wash:var(--soft);--wrong-wash:var(--rc-bg);
 }
 
@@ -29,8 +31,7 @@
 .q-rc>.q-left,.q-rc>.q-right{position:relative}
 .q-rc[data-panes='1']>.q-left{border-right:0}
 .q-passage{width:100%;max-width:calc(33em + 76px);margin-left:auto;padding:18px 44px 32px 32px;font-family:var(--serif);font-weight:430;letter-spacing:-.003em;flex:none}
-.q-passage-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px;margin-bottom:12px;line-height:1.4}
-.q-passage-head p{margin:0;font:550 13px/1.4 var(--ui);letter-spacing:-.008em;color:var(--muted)}
+.q-passage>.q-segments{max-width:320px;margin:0 0 14px}
 .q-passage :is(.rc-summary-toggle,.rc-tag-chip,button,details,label){font-family:var(--ui)}
 .q-passage .rc-passage-title{font-weight:620}
 .q-hint{margin:0 0 12px;font:450 13.5px/1.5 var(--ui);color:var(--muted)}
@@ -39,13 +40,16 @@
 .q-rc :is(.q-stem,.q-text){margin-top:calc((1.45em - 1lh)/2)}
 .q-rc .q-letter{line-height:1}
 .q-ask .q-hint{margin-left:54px}
-.q-aside{margin-top:18px;font-size:14px}
+.q-aside{margin:14px 0 0 54px;font-size:14px}
+.q-saved-notes{margin:0;display:grid;gap:12px;padding-top:14px;border-top:1px solid var(--line)}
+.q-saved-notes dt{font-weight:620}.q-saved-notes dd{margin:2px 0 0;max-width:62ch;line-height:1.55;overflow-wrap:anywhere}
+.q-reading{position:sticky;top:0;z-index:3;display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin:-18px -10px 14px;padding:12px 10px;background:var(--paper);border-bottom:1px solid var(--line);font:500 14px/1.4 var(--ui)}
+.q-reading>span{margin-right:auto}
 .q-aside:empty{display:none}
 .q-ask>.rc-reattempt-banner{margin:0 0 14px}
 /* Alone on the page the text turns to two columns where there is room for both. */
 .q-left.rc-passage-only .q-passage{max-width:none;margin:0;padding-inline:clamp(18px,4vw,64px)}
-.q-left.rc-passage-only .q-passage-head{max-width:72ch;margin-inline:auto}
-@container (min-width:68rem){.q-left.rc-passage-only .q-passage-head{max-width:156ch}}
+.q-left.rc-passage-only .q-passage>.q-segments{margin-inline:auto}
 @container question (max-width:1023px){
   .q-split.q-rc{display:grid;overflow:hidden}
   .q-rc>.q-left,.q-rc>.q-right{overflow-y:auto}
@@ -156,7 +160,7 @@
 @media (max-width:639px){
   .q-switch button{height:44px}
   .q-rc .q-passage{padding:12px 18px 28px}
-  .q-passage-head .q-segments button{min-height:44px}
+  .q-passage>.q-segments button{min-height:44px}
   .q-ask .q-hint{margin-left:0}
   .q-pager{order:-1;flex-basis:100%}
   .q-overview-panel{left:10px;width:calc(100% - 20px)}

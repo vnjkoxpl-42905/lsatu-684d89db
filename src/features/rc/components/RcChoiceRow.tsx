@@ -1,7 +1,8 @@
 import * as React from 'react';
 import { PICKED_BADGE, PICKED_ROW } from "@/lib/answerChoiceStyles";
-import { Check, Eye, EyeOff, Strikethrough, Undo2, X } from 'lucide-react';
+import { Check, Eye, EyeOff, Undo2, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import CrossOutMark from '@/components/drill/question/CrossOutMark';
 import { useOnQuestionScreen } from '@/components/drill/question/questionSurface';
 import { RcMarkdown } from './RcMarkdown';
 import type { RcSelectionAnchor } from './RcSelectionPopover';
@@ -210,7 +211,7 @@ export function RcChoiceRow({
           <span aria-hidden />
         ) : (
           <button type="button" className="q-btn q-cross" onClick={crossOut} disabled={noCrossOut} aria-label={`${effectiveEliminated ? 'Restore' : 'Cross out'} choice ${choice.letter}`} title={effectiveEliminated ? 'Restore' : 'Cross out'}>
-            {effectiveEliminated ? <Undo2 size={16} aria-hidden /> : <Strikethrough size={16} aria-hidden />}
+            {effectiveEliminated ? <Undo2 size={16} aria-hidden /> : <CrossOutMark />}
           </button>
         )}
         {children && <div className="q-note">{children}</div>}

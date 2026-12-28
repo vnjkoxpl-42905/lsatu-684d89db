@@ -827,7 +827,8 @@ describe('RcHubSurface autostart', () => {
     expect(createSession).not.toHaveBeenCalled();
     expect(screen.getByRole('textbox', { name: 'Minutes and seconds per passage' })).toHaveValue('10:00');
     previewDrill(); await screen.findByRole('button', { name: 'Start drill' });
-    expect(screen.getByText('Training: Anticipation')).toBeInTheDocument();
+    expect(screen.getByRole('switch', { name: /Predict first/ })).toBeChecked();
+    expect(screen.getByRole('switch', { name: /One sentence at a time/ })).not.toBeChecked();
     fireEvent.click(screen.getByRole('button', { name: 'Start drill' }));
     await waitFor(() => expect(createSession).toHaveBeenCalledTimes(1));
     expect(createSession.mock.calls[0][0]).toMatchObject({ training: { anticipation: true, lineByLine: false }, timing: { mode: 'per_passage_budget', secondsPerPassage: 600 } });
@@ -884,11 +885,10 @@ describe('RcHubSurface autostart', () => {
     expect(screen.queryByRole('button', { name: /Change passage selection/ })).not.toBeInTheDocument();
     expect(within(workspace).getByRole('button', { name: /^Customize drill$/ })).toHaveAccessibleName('Customize drill');
     expect(screen.queryByText('Accommodations')).not.toBeInTheDocument();
-    expect(screen.queryByText('Training modes')).not.toBeInTheDocument();
+    expect(screen.queryByRole('switch', { name: /Predict first/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Start drill' })).not.toBeInTheDocument();
     openOptions();
     expect(screen.getByText('Accommodations')).toBeInTheDocument();
-    expect(screen.getByText('Training modes')).toBeInTheDocument();
     expect(screen.queryByRole('checkbox', { name: /Immediate feedback/ })).not.toBeInTheDocument();
   });
   it('does not save profile timing by opening, changing a draft, applying or cancelling the drawer', async () => {
@@ -1003,10 +1003,9 @@ describe('RcHubSurface autostart', () => {
   it.each(['assignment=homework-1', 'assignmentId=homework-1', 'source=assignment'])('keeps presentation training off for linked assigned work: %s', async marker => {
     mount(`/classroom/drill?passages=1188&${marker}`);
     await waitFor(() => expect(screen.getByRole('button', { name: 'Review passages' })).toBeEnabled());
-    openOptions();
-    expect(screen.queryByText('Training modes', { exact: true })).not.toBeInTheDocument();
-    commitDrawerIfOpen(); previewDrill();
+    previewDrill();
     await screen.findByRole('button', { name: 'Start drill' });
+    expect(screen.queryByRole('switch', { name: /Predict first|One sentence/ })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Start drill' }));
     await waitFor(() => expect(createSession).toHaveBeenCalledTimes(1));
     expect(createSession.mock.calls[0][0].source).toBe('manual');
@@ -1016,10 +1015,9 @@ describe('RcHubSurface autostart', () => {
   it('keeps count-only assignment-origin practice resumable without training', async () => {
     mount('/classroom/drill?count=1&source=assignment');
     await waitFor(() => expect(screen.getByRole('button', { name: 'Review passages' })).toBeEnabled());
-    openOptions();
-    expect(screen.queryByText('Training modes', { exact: true })).not.toBeInTheDocument();
-    commitDrawerIfOpen(); previewDrill();
+    previewDrill();
     await screen.findByRole('button', { name: 'Start drill' });
+    expect(screen.queryByRole('switch', { name: /Predict first|One sentence/ })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Start drill' }));
     await waitFor(() => expect(createSession).toHaveBeenCalledTimes(1));
     expect(createSession.mock.calls[0][0]).toMatchObject({ source: 'adaptive', assignmentOrigin: true });
@@ -1028,19 +1026,19 @@ describe('RcHubSurface autostart', () => {
   it.each(['timedSection=manual-canonical', 'ptRun=run-1&ptLeg=0'])('keeps presentation training off for protected section setup: %s', async marker => {
     mount(`/classroom/drill?passages=1188&${marker}`);
     await waitFor(() => expect(screen.getByRole('button', { name: 'Review passages' })).toBeEnabled());
-    openOptions();
-    expect(screen.queryByText('Training modes', { exact: true })).not.toBeInTheDocument();
-    expect(screen.queryByRole('checkbox', { name: /^Anticipation/ })).not.toBeInTheDocument();
+    previewDrill();
+    await screen.findByRole('button', { name: 'Start drill' });
+    expect(screen.queryByRole('switch', { name: /Predict first|One sentence/ })).not.toBeInTheDocument();
   });
-  it('cannot apply an ordinary training draft after an assignment link reaches the mounted builder', async () => {
+  it('drops training that was switched on before an assignment link reached the mounted builder', async () => {
     mount('/classroom/drill?passages=1188', 'passages=1188&source=assignment');
     await waitFor(() => expect(screen.getByRole('button', { name: 'Review passages' })).toBeEnabled());
-    openOptions(); fireEvent.click(screen.getByText('Training modes'));
-    fireEvent.click(screen.getByRole('checkbox', { name: /Anticipation/ }));
+    previewDrill(); fireEvent.click(await screen.findByRole('switch', { name: /Predict first/ }));
     // The driver models a new deep link reaching the same mounted route.
     fireEvent.click(screen.getByText('next link'));
-    expect(screen.queryByText('Training modes', { exact: true })).not.toBeInTheDocument();
-    commitDrawerIfOpen(); previewDrill(); await screen.findByRole('button', { name: 'Start drill' });
+    expect(screen.queryByRole('switch', { name: /Predict first/ })).not.toBeInTheDocument();
+    if (!screen.queryByRole('button', { name: 'Start drill' })) previewDrill();
+    await screen.findByRole('button', { name: 'Start drill' });
     fireEvent.click(screen.getByRole('button', { name: 'Start drill' }));
     await waitFor(() => expect(createSession).toHaveBeenCalledTimes(1));
     expect(createSession.mock.calls[0][0].source).toBe('manual');
@@ -1059,24 +1057,18 @@ describe('RcHubSurface autostart', () => {
     expect(createSession.mock.calls[0][0].training).toBeUndefined();
     expect(createSession.mock.calls[0][0].timing).toEqual({ mode: 'per_passage_budget', secondsPerPassage: seconds });
   });
-  it('applies training only on Apply and preserves the exact inspected IDs through Cancel and training edits', async () => {
+  it('sets training beside Start and keeps the exact passages that were reviewed', async () => {
     mount('/classroom/drill?count=2');
     await waitFor(() => expect(screen.getByRole('button', { name: 'Review passages' })).toBeEnabled());
     previewDrill(); await screen.findByRole('button', { name: 'Start drill' });
     const ids = [...loadPassages.mock.calls.at(-1)![0]];
     const calls = loadPassages.mock.calls.length;
-    openOptions(); fireEvent.click(screen.getByText('Training modes'));
-    fireEvent.click(screen.getByRole('checkbox', { name: /Anticipation/ }));
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    openOptions(); fireEvent.click(screen.getByText('Training modes'));
-    expect(screen.getByRole('checkbox', { name: /Anticipation/ })).not.toBeChecked();
-    fireEvent.click(screen.getByRole('checkbox', { name: /Anticipation/ }));
-    fireEvent.click(screen.getByRole('checkbox', { name: /Line-by-line/ }));
-    commitDrawerIfOpen(); await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    previewDrill(); await screen.findByRole('button', { name: 'Start drill' });
+    const predict = screen.getByRole('switch', { name: /Predict first/ });
+    const sentences = screen.getByRole('switch', { name: /One sentence at a time/ });
+    expect(predict).not.toBeChecked(); expect(sentences).not.toBeChecked();
+    fireEvent.click(predict); fireEvent.click(sentences);
+    expect(predict).toBeChecked(); expect(sentences).toBeChecked();
     expect(loadPassages).toHaveBeenCalledTimes(calls);
-    expect(screen.getByText('Training: Anticipation · Line-by-line')).toBeInTheDocument();
     expect(createSession).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Start drill' }));
     await waitFor(() => expect(createSession).toHaveBeenCalledTimes(1));
@@ -2300,8 +2292,6 @@ describe('RC direct passage lookup', () => {
     expect(screen.getByRole('dialog', { name: 'Customize drill' })).toBeInTheDocument();
     expect(screen.queryByRole('group', { name: 'Passage selection method' })).not.toBeInTheDocument();
     expect(screen.queryByRole('combobox', { name: 'Practice history' })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByText('Training modes'));
-    fireEvent.click(screen.getByRole('checkbox', { name: /Anticipation/ }));
     commitDrawerIfOpen();
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(within(lookupRegion()).getByRole('status')).toHaveTextContent('PT 142 · Section 1 · Passage 1');

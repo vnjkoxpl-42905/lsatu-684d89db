@@ -24,7 +24,7 @@ import { RcDisplayMenu } from '@/features/rc/components/RcDisplayMenu';
 import { useRcFind } from '@/features/rc/hooks/useRcFind';
 import type { RcColorScheme } from '@/features/rc/hooks/useRcA11y';
 import { RC_DIRECTIONS_TIMED } from '@/features/rc/lib/rcDirections';
-import { initialState, passageGroups, passageHeading } from '@/features/rc/lib/rcSession';
+import { initialState, passageGroups } from '@/features/rc/lib/rcSession';
 import type { RcHighlight, RcHighlightColor } from '@/features/rc/lib/rcTypes';
 import { captureSelectionAcross, eraseRange, replaceOverlappingHighlights, type Highlight, type HighlightMode } from '@/lib/highlightUtils';
 import { timedSectionMarksKey, validateRcTimedMarks } from './rcTimedReaderStorage';
@@ -495,7 +495,7 @@ export default function TimedStandaloneSectionRunner({ controllerFactory = facto
   const pick = (value: string) => change(previous => ({ ...previous, selected: value as TimedLetter, switchCount: previous.switchCount + (previous.selected && previous.selected !== value ? 1 : 0), eliminations: previous.eliminations.filter(letter => letter !== value) }));
   const crossOut = (value: string) => change(previous => ({ ...previous, eliminations: previous.eliminations.includes(value as TimedLetter) ? previous.eliminations.filter(letter => letter !== value) : [...previous.eliminations, value as TimedLetter] }));
   const flag = () => change(previous => ({ ...previous, flagged: !previous.flagged }));
-  return <><QuestionScreen isPaused={paused} onResume={() => void perform('resume')}
+  return <><QuestionScreen subject={lr ? 'lr' : 'rc'} isPaused={paused} onResume={() => void perform('resume')}
     top={<QuestionTopBar
       crumbs={[{ label: returnLabel, onClick: leave, disabled: busy }, { label: `PrepTest ${state.snapshot.sitting.pt} · Section ${state.snapshot.sitting.section}` }]}
       mode={marker} setMode={setMarker} search={find} setSearch={setFind} fontScale={fontScale} setFontScale={setFontScale} fontScaleOptions={TIMED_FONT_SCALES}
@@ -532,7 +532,7 @@ export default function TimedStandaloneSectionRunner({ controllerFactory = facto
           ? eraseRange(marks, value.section, value.start, value.end)
           : replaceOverlappingHighlights(marks, { ...value, id: crypto.randomUUID(), color: marker }), previous[question.qid] ?? []) })); window.getSelection()?.removeAllRanges(); return true; }}
       onHighlightClick={id => { if (!blocked && !busyRef.current && marksReady === marksKey && marker === 'erase') setLrMarks(previous => ({ ...previous, [question.qid]: (previous[question.qid] ?? []).filter(value => value.id !== id) })); }} />}
-    {rcItem && <RcTimedReader item={rcItem} heading={passageHeading(rcItems, rcItem)} answer={answer} blocked={blocked} annotationsDisabled={marksReady !== marksKey} fontScale={fontScale} extraLeading={extraLeading} paragraphFocus={paragraphFocus} schemeClassName={scheme ? `rc-scheme-${scheme}` : ''}
+    {rcItem && <RcTimedReader item={rcItem} answer={answer} blocked={blocked} annotationsDisabled={marksReady !== marksKey} fontScale={fontScale} extraLeading={extraLeading} paragraphFocus={paragraphFocus} schemeClassName={scheme ? `rc-scheme-${scheme}` : ''}
       find={find} findIndex={rcFind.findIndex} onFindCount={rcFind.onFindCount} findFocusKey={rcFind.focusKey} marker={marker} color={color} onColorChange={setColor} passageOnly={passageOnly}
       marks={marksReady === marksKey ? rcMarks[String(rcItem.passage.passageId)] ?? [] : []} onMarksChange={next => { if (!blocked && !busyRef.current && marksReady === marksKey) setRcMarks(previous => ({ ...previous, ...validateRcTimedMarks({ [rcItem.passage.passageId]: next }, [rcItem.passage]) })); }}
       scrollTop={scrollTops[rcItem.passage.passageId] ?? 0} onScrollTop={top => setScrollTops(previous => ({ ...previous, [rcItem.passage.passageId]: top }))}

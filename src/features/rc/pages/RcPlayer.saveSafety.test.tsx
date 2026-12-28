@@ -566,12 +566,12 @@ describe('RC account save safety', () => {
     expect(api.recordAttempt).toHaveBeenCalledTimes(1);
     expect(api.completeSession).not.toHaveBeenCalled();
   });
-  it('uses official Question 17 in breadcrumb and details while separately showing Question 1 of 3', async () => {
+  it('names the passage in the title and keeps the official Question 17 in details', async () => {
     loadedPassages = [{ ...passage, preptest: 140, section: 4, setNumber: 3,
       questions: passage.questions.map((question, index) => ({ ...question, position: index + 17 })) }];
     mount();
     await screen.findByText('Question 1: blank');
-    expect(screen.getByTestId('source-breadcrumb')).toHaveTextContent('PrepTest 140 · Section 4 · Question 17');
+    expect(screen.getByTestId('source-breadcrumb')).toHaveTextContent('PrepTest 140 · Section 4 · Passage 3');
     expect(screen.getByTestId('pager-statuses')).toHaveTextContent('PT 140 · Section 4 · Passage 3 · Question 17 · Drill 1: unanswered');
     fireEvent.click(screen.getByRole('button', { name: 'Question details' }));
     expect(screen.getByRole('dialog', { name: 'Question details' })).toHaveTextContent('PT 140 Section 4 Passage 3 Question 17');
@@ -800,7 +800,8 @@ describe('RC account save safety', () => {
     let resolve!: (value: RcAttempt[]) => void;
     api.getSessionAttempts.mockReturnValue(new Promise<RcAttempt[]>((done) => { resolve = done; }));
     mount();
-    expect(await screen.findByText('Loading your saved answers…')).toBeInTheDocument();
+    // The screen, not its words: the wait is counted across mounts, so a long run of tests can reach the "longer than usual" line.
+    await waitFor(() => expect(document.querySelector('[data-app-loading]')).toBeInTheDocument());
     expect(screen.queryByRole('button', { name: 'Next question' })).toBeNull();
     vi.useFakeTimers();
     await act(async () => { vi.advanceTimersByTime(10_000); });
