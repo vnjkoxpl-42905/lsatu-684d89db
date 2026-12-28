@@ -684,6 +684,9 @@ function DrillContent() {
   const [adaptiveHydrationStatus, setAdaptiveHydrationStatus] = React.useState<'idle' | 'loading' | 'ready' | 'failed'>('idle');
   const { classId, loading: classIdLoading } = useClassId();
   const [advanceToken, setAdvanceToken] = React.useState(0);
+  // The last advanceToken that put a question on the page. Each one gets one
+  // question, so a change in history status cannot swap the question on screen.
+  const answeredTokenRef = React.useRef(0);
   // Smart Drill: questions skipped (advanced without answering). Excluded from
   // the adaptive selector so a skipped question is not immediately re-served.
   const [skippedQids, setSkippedQids] = React.useState<Set<string>>(new Set());
@@ -1831,6 +1834,7 @@ function DrillContent() {
   // the picked qid back to question_exposures so subsequent picks see it.
   React.useEffect(() => {
     if (!session || session.mode !== 'adaptive') return;
+    if (answeredTokenRef.current === advanceToken) return;
     if (adaptiveHydrationStatus === 'idle' || adaptiveHydrationStatus === 'loading') return;
 
     let cancelled = false;
@@ -1916,6 +1920,7 @@ function DrillContent() {
 
       // Good for the first question only: every later pick must see the ones since.
       openingExposures.current = null;
+      answeredTokenRef.current = advanceToken;
       setCurrentQuestion(nextQuestion);
       resetPerQuestionState();
 

@@ -48,7 +48,7 @@ vi.mock('@/contexts/AdaptiveEngineContext', () => ({
   useAdaptiveEngine: () => ({
     recordAttempt: vi.fn(),
     ensureHydratedFromDB: vi.fn(async () => {}),
-    getHydrationStatus: () => 'hydrated',
+    getHydrationStatus: () => 'ready',
     getRecentAttempts: () => [],
     buildStudentProfile: () => ({}),
   }),
