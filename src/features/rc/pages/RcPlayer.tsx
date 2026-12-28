@@ -48,6 +48,7 @@ import {
 import { loadPassage, loadPassages } from '../lib/rcBank';
 import { hydrateFromAttempts } from '../lib/rcHydration';
 import { openingRcAttempts, openingRcSession } from '../lib/rcSmartDrillOpen';
+import { rcDrillSaved } from '../lib/rcUnsavedDrills';
 import {
   currentItem as getCurrentItem,
   initialState,
@@ -534,6 +535,13 @@ function RcPlayerRunner() {
     setSaveError(message);
     dispatch({ type: 'setPaused', paused: true });
   }, []);
+  // A drill just opened may still be saving. If that fails, say so before the student goes on.
+  React.useEffect(() => {
+    if (!sessionId || loadingAnswers) return;
+    let current = true;
+    rcDrillSaved(sessionId)?.catch(() => { if (current) failAccountSave('This drill has not reached your account yet.'); });
+    return () => { current = false; };
+  }, [sessionId, loadingAnswers, failAccountSave]);
   /**
    * LR carries a help circle on every question and RC carried none, in either
    * mode — so a student stuck on a passage had no route to Joshua from where

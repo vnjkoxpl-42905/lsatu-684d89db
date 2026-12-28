@@ -27,6 +27,7 @@ import { readRcDraftAnswers, readRcTrainingModes } from '../lib/rcTypes';
 import { isActivePracticeTestDevice } from '@/lib/practiceTestStore';
 import { canRevealRcResults } from '../lib/rcResultsReveal';
 import { countRcWrite } from '../lib/rcAccountWrites';
+import { rcDrillSaved } from '../lib/rcUnsavedDrills';
 import { pendingRcReviews } from './rcPendingReviews';
 
 /** Postgres "relation does not exist" — the migration has not been run. */
@@ -151,7 +152,12 @@ async function insertSession(
   return saved;
 }
 
-export async function getSession(id: string, expectedActorId?: string): Promise<RcDrillSession | null> {
+/**
+ * A drill can be on screen before its row is saved. This waits for that save, and
+ * nearly every write to a drill starts here. `beforeSaved` is for the save itself.
+ */
+export async function getSession(id: string, expectedActorId?: string, { beforeSaved = false } = {}): Promise<RcDrillSession | null> {
+  if (!beforeSaved) await rcDrillSaved(id);
   // Asked together to save a round trip. Nothing is returned unless the owner check passes.
   const [owner, { data, error }] = await Promise.all([
     expectedActorId ? requireUserId() : undefined,
@@ -197,6 +203,7 @@ async function writeSessionClock(id: string, elapsedSeconds: number, currentQues
   const userId = await requireUserId();
   if (drafts && drafts.actorId !== userId) throw new Error('The signed-in account changed.');
   const answers = drafts ? readRcDraftAnswers(drafts.answers) : undefined;
+  await rcDrillSaved(id);
   let rejectedConfig: string | null = null;
   for (let retry = 0; retry < 3; retry++) {
     const read = await rcDb.from(RC_SESSIONS_TABLE).select().eq('id', id).maybeSingle();
@@ -315,6 +322,7 @@ async function writeReveal(id: string, actorId: string): Promise<RcDrillSession>
 }
 
 async function removeSession(id: string): Promise<void> {
+  await rcDrillSaved(id);
   const { error } = await rcDb.from(RC_SESSIONS_TABLE).delete().eq('id', id);
   raise(error);
 }

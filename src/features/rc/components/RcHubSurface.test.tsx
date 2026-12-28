@@ -1132,36 +1132,136 @@ describe('RcHubSurface autostart', () => {
     });
   });
 
-  describe('RC Smart Drill reads that went out on the press', () => {
+  describe('RC Smart Drill opens before its save', () => {
     const link = '/classroom/drill?section=rc&count=1&start=1&smart=1&reveal=per_question';
+    const pending = () => sessionStorage.getItem('lsatu:rc-pending-launch:v1:owner');
     const setup = async () => {
       const progress = vi.mocked(await import('../api/rcProgress')), exposure = vi.mocked(await import('../api/rcExposure'));
-      const opening = await import('../lib/rcSmartDrillOpen');
-      opening.forgetRcSmartDrillReads();
-      createSession.mockClear(); getSession.mockClear(); progress.getRcHistorySnapshot.mockClear(); exposure.getRcExposureHistory.mockClear();
-      return { progress, exposure, opening };
+      const opening = await import('../lib/rcSmartDrillOpen'), unsaved = await import('../lib/rcUnsavedDrills');
+      opening.forgetRcSmartDrillReads(); unsaved.forgetUnsavedRcDrills(); sessionStorage.clear();
+      navigate.mockClear(); createSession.mockClear(); getSession.mockClear(); loadPassages.mockClear();
+      progress.getRcHistorySnapshot.mockClear(); exposure.getRcExposureHistory.mockClear();
+      return { progress, exposure, opening, unsaved };
     };
 
-    it('starts the drill from them without asking the account twice', async () => {
-      const { progress, exposure, opening } = await setup();
-      opening.startRcSmartDrillReads('owner', { pressed: true });
-      const checked = getSession.mock.calls[0][0];
+    it('asks the account for nothing twice, and opens the passage loaded on Home', async () => {
+      const { progress, exposure, opening, unsaved } = await setup();
+      opening.readyRcSmartDrill('owner');
+      await waitFor(() => expect(loadPassages).toHaveBeenCalledTimes(1));
+      opening.startRcSmartDrillReads('owner');
       mount(link);
       await waitFor(() => expect(createSession).toHaveBeenCalledTimes(1));
-      expect(createSession.mock.calls[0][2]).toEqual({ id: checked, actorId: 'owner' });
-      expect(createSession.mock.calls[0][0].passageExposureAtStart).toEqual({ [createSession.mock.calls[0][1][0]]: 'no-recorded-exposure' });
-      for (const read of [progress.getRcHistorySnapshot, exposure.getRcExposureHistory, getSession]) expect(read).toHaveBeenCalledTimes(1);
-      await waitFor(() => expect(navigate).toHaveBeenCalledWith(expect.stringContaining(checked), { replace: true }));
-      expect((await opening.openingRcSession(checked, 'owner'))?.id).toBe(checked);
-      expect(getSession).toHaveBeenCalledTimes(1);
+      const [config, ids, request] = createSession.mock.calls[0];
+      expect(ids).toEqual(loadPassages.mock.calls[0][0]);
+      expect(config.passageExposureAtStart).toEqual({ [ids[0]]: 'no-recorded-exposure' });
+      for (const read of [progress.getRcHistorySnapshot, exposure.getRcExposureHistory]) expect(read).toHaveBeenCalledTimes(1);
+      expect(getSession).not.toHaveBeenCalled();
+      expect(navigate).toHaveBeenCalledExactlyOnceWith(expect.stringContaining(request!.id), { replace: true });
+      expect(await opening.openingRcSession(request!.id, 'owner')).toMatchObject({ id: request!.id, passageIds: ids, config });
+      await unsaved.rcDrillSaved(request!.id);
+      expect(pending()).toBeNull();
     });
 
-    it('asks again when they failed, and still starts', async () => {
+    it.each([
+      ['no saved choice', '35', null, null],
+      ['standard time on the account', '35', '35', null],
+      ['time and a half on the account', '52.5', '52.5', null],
+      ['double time on the account', '70', '70', null],
+      ['untimed on the account', 'unlimited', 'unlimited', null],
+      ['a pace changed on this device after the account saved one', '70', '35', null],
+      ['a device default of standard', '52.5', null, { mode: 'standard', seconds: 525 }],
+      ['a device default of untimed', '35', null, { mode: 'untimed', seconds: 525 }],
+      ['a custom device default', '35', null, { mode: 'custom', seconds: 601 }],
+      ['the longest custom pace', '35', null, { mode: 'custom', seconds: 3600 }],
+      ['a device default the account overrides', '52.5', '52.5', { mode: 'custom', seconds: 600 }],
+    ] as const)('starts the same drill from Home as the builder does: %s', async (_name, mode, savedMode, device) => {
+      const { opening, unsaved } = await setup();
+      const { rcSmartDrillTiming } = await import('../lib/rcSmartDrillTiming');
+      profileTiming.mode = mode; profileTiming.savedMode = savedMode;
+      if (device) localStorage.setItem('lsatu:rc-timing-default:v1:owner', JSON.stringify(device));
+      vi.useFakeTimers({ toFake: ['Date'], now: 1_800_000_000_123 });
+      try {
+        const ready = async () => {
+          loadPassages.mockClear();
+          opening.readyRcSmartDrill('owner');
+          await waitFor(() => expect(loadPassages).toHaveBeenCalledTimes(1));
+          await act(async () => undefined);
+        };
+        await ready();
+        const timing = rcSmartDrillTiming('owner', { defaultTimingMode: mode, profileTimingMode: savedMode, profileTimingStatus: savedMode ? 'saved' : 'not-saved' });
+        expect(opening.openReadyRcSmartDrill('owner', new URLSearchParams(link.split('?')[1]), timing)).not.toBeNull();
+        await waitFor(() => expect(createSession).toHaveBeenCalledTimes(1));
+        opening.forgetRcSmartDrillReads(); unsaved.forgetUnsavedRcDrills(); sessionStorage.clear();
+        await ready();
+        mount(link);
+        await waitFor(() => expect(createSession).toHaveBeenCalledTimes(2));
+        const [[directConfig, directIds], [builderConfig, builderIds]] = createSession.mock.calls;
+        expect(directIds).toEqual(builderIds);
+        // As the account stores them: JSON drops the settings neither has.
+        expect(JSON.parse(JSON.stringify(directConfig))).toEqual(JSON.parse(JSON.stringify(builderConfig)));
+      } finally {
+        vi.useRealTimers();
+        localStorage.removeItem('lsatu:rc-timing-default:v1:owner');
+      }
+    });
+
+    it('leaves timing to the builder while it is loading or cannot be read', async () => {
+      const { rcSmartDrillTiming } = await import('../lib/rcSmartDrillTiming');
+      const timing = (profileTimingStatus: string) => rcSmartDrillTiming('owner', { defaultTimingMode: '35', profileTimingMode: '35', profileTimingStatus });
+      expect(timing('loading')).toBeNull();
+      expect(timing('saved')).not.toBeNull();
+      for (const broken of ['broken', 'null', '{"mode":"custom","seconds":5}', '{"mode":"soon","seconds":600}']) {
+        localStorage.setItem('lsatu:rc-timing-default:v1:owner', broken);
+        expect(timing('saved')).toBeNull();
+      }
+      localStorage.removeItem('lsatu:rc-timing-default:v1:owner');
+    });
+
+    it('goes to the player while the save is still on its way, with the launch on record', async () => {
+      await setup();
+      let land!: () => void;
+      createSession.mockImplementationOnce((config, passageIds, request) => new Promise((resolve) => {
+        land = () => resolve({ id: request!.id, userId: 'owner', config, passageIds, status: 'in_progress' } as RcDrillSession);
+      }));
+      mount(link);
+      await waitFor(() => expect(navigate).toHaveBeenCalledWith(expect.stringContaining('/rc/drill?sessionId='), { replace: true }));
+      expect(JSON.parse(pending()!).id).toBe(createSession.mock.calls[0][2]!.id);
+      await act(async () => { land(); });
+      await waitFor(() => expect(pending()).toBeNull());
+    });
+
+    it('starts the next drill while the last one is still saving, instead of offering to recover it', async () => {
+      const { unsaved } = await setup();
+      createSession.mockImplementationOnce(() => new Promise(() => {}));
+      const first = mount(link);
+      await waitFor(() => expect(createSession).toHaveBeenCalledTimes(1));
+      expect(unsaved.isRcDrillSaving(createSession.mock.calls[0][2]!.id)).toBe(true);
+      first.unmount();
+      mount(link);
+      await waitFor(() => expect(createSession).toHaveBeenCalledTimes(2));
+      expect(createSession.mock.calls[1][2]!.id).not.toBe(createSession.mock.calls[0][2]!.id);
+    });
+
+    it('offers to recover a drill whose save failed, and creates that same drill', async () => {
+      await setup();
+      createSession.mockRejectedValueOnce(new Error('offline'));
+      const first = mount(link);
+      await waitFor(() => expect(createSession).toHaveBeenCalledTimes(1));
+      await waitFor(() => expect(getSession).toHaveBeenCalled());
+      await act(async () => undefined);
+      first.unmount();
+      mount('/classroom/drill?section=rc');
+      fireEvent.click(await screen.findByRole('button', { name: 'Retry original launch' }));
+      await waitFor(() => expect(createSession).toHaveBeenCalledTimes(2));
+      expect(createSession.mock.calls[1]).toEqual(createSession.mock.calls[0]);
+      sessionStorage.clear();
+    });
+
+    it('reads again when the early reads failed, and still starts', async () => {
       const { progress, exposure, opening } = await setup();
       progress.getRcHistorySnapshot.mockRejectedValueOnce(new Error('offline'));
       exposure.getRcExposureHistory.mockRejectedValueOnce(new Error('offline'));
-      getSession.mockRejectedValueOnce(new Error('offline'));
-      opening.startRcSmartDrillReads('owner', { pressed: true });
+      opening.startRcSmartDrillReads('owner');
       mount(link);
       await waitFor(() => expect(createSession).toHaveBeenCalledTimes(1));
       expect(progress.getRcHistorySnapshot).toHaveBeenCalledTimes(2);
@@ -1177,25 +1277,23 @@ describe('RcHubSurface autostart', () => {
       exposure.getRcExposureHistory.mockResolvedValue(new Set());
     });
 
-    it('starts nothing when the new drill cannot be checked', async () => {
-      const { opening } = await setup();
-      getSession.mockRejectedValue(new Error('offline'));
-      opening.startRcSmartDrillReads('owner', { pressed: true });
-      mount(link);
-      await screen.findByText(/could not confirm whether the drill was created/);
-      expect(createSession).not.toHaveBeenCalled();
-      getSession.mockResolvedValue(null);
-      sessionStorage.clear();
-    });
-
     it('never starts a drill from another account\'s reads', async () => {
       const { progress, opening } = await setup();
-      opening.startRcSmartDrillReads('someone-else', { pressed: true });
-      const theirs = getSession.mock.calls[0][0];
+      opening.readyRcSmartDrill('someone-else');
       mount(link);
       await waitFor(() => expect(createSession).toHaveBeenCalledTimes(1));
-      expect(createSession.mock.calls[0][2]!.id).not.toBe(theirs);
+      expect(createSession.mock.calls[0][2]!.actorId).toBe('owner');
       expect(progress.getRcHistorySnapshot).toHaveBeenLastCalledWith('owner');
+    });
+
+    it('still waits for the save on every drill but this one', async () => {
+      await setup();
+      createSession.mockImplementationOnce(() => new Promise(() => {}));
+      mount('/classroom/drill?section=rc&count=1&start=1');
+      await waitFor(() => expect(createSession).toHaveBeenCalledTimes(1));
+      await act(async () => undefined);
+      expect(navigate).not.toHaveBeenCalled();
+      sessionStorage.clear();
     });
   });
 
