@@ -33,5 +33,9 @@ export const preloadDrillHub = once("drill-hub", loadDrillHub);
 export const loadTestingCentre = () => import("@/pages/TestingCentre");
 export const preloadTestingCentre = once("testing-centre", loadTestingCentre);
 
+export const loadDrillRunner = () => import("@/pages/Drill");
+export const loadDrillLaunchGate = () => import("@/components/drill/DrillLaunchGate");
+export const preloadDrillRunner = once("drill-runner", () => Promise.all([loadDrillRunner(), loadDrillLaunchGate()]));
+
 export const loadRcPlayer = () => import("@/features/rc/pages/RcPlayer");
 export const preloadRcPlayer = once("rc-player", loadRcPlayer);

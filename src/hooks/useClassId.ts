@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
+import { knownClassId, readClassId } from "@/lib/classId";
 
 /**
  * Single source of truth for resolving the current user's `class_id`.
@@ -22,10 +22,9 @@ export interface UseClassIdResult {
 
 export function useClassId(): UseClassIdResult {
   const { user, authReady } = useAuth();
-  const [state, setState] = useState<UseClassIdResult>({
-    classId: "",
-    loading: true,
-    error: null,
+  const [state, setState] = useState<UseClassIdResult>(() => {
+    const classId = authReady ? knownClassId(user?.id) : null;
+    return { classId: classId ?? "", loading: !classId, error: null };
   });
 
   useEffect(() => {
@@ -35,27 +34,33 @@ export function useClassId(): UseClassIdResult {
       return;
     }
 
+    const remembered = knownClassId(user.id);
+    if (remembered) {
+      setState((now) => now.classId === remembered && !now.loading && !now.error
+        ? now : { classId: remembered, loading: false, error: null });
+      return;
+    }
+
     let cancelled = false;
     (async () => {
-      const { data: student, error } = await supabase
-        .from("students")
-        .select("class_id")
-        .eq("user_id", user.id)
-        .maybeSingle();
-
-      if (cancelled) return;
-
-      if (error) {
+      let classId: string | null;
+      try {
+        classId = await readClassId(user.id);
+      } catch (failure) {
+        if (cancelled) return;
+        const error = (failure as { message?: string } | null)?.message ?? "students lookup failed";
         console.warn("[useClassId] students lookup failed", {
           userId: user.id,
           email: user.email,
-          error: error.message,
+          error,
         });
-        setState({ classId: user.id, loading: false, error: error.message });
+        setState({ classId: user.id, loading: false, error });
         return;
       }
 
-      if (!student?.class_id) {
+      if (cancelled) return;
+
+      if (!classId) {
         console.warn(
           "[useClassId] no students row for user; falling back to user.id",
           { userId: user.id, email: user.email },
@@ -64,7 +69,7 @@ export function useClassId(): UseClassIdResult {
         return;
       }
 
-      setState({ classId: student.class_id, loading: false, error: null });
+      setState({ classId, loading: false, error: null });
     })();
 
     return () => {

@@ -63,8 +63,9 @@ vi.mock('@/contexts/AdaptiveEngineContext', () => ({
   }),
 }));
 vi.mock('@/hooks/useHomeworkSets', () => ({ useHomeworkSet: () => ({ set: null }) }));
+const exposureReads = vi.hoisted(() => ({ count: 0 }));
 vi.mock('@/lib/questionExposure', () => ({
-  getRecentExposureSet: async () => new Set<string>(),
+  getRecentExposureSet: async () => { exposureReads.count += 1; return new Set<string>(); },
   recordExposures: vi.fn(async () => {}),
 }));
 vi.mock('@/lib/wajService', () => ({
@@ -112,6 +113,7 @@ vi.mock('@/lib/drillRunLedger', () => ({
     return { id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' };
   }),
   loadStandaloneDrillRun: vi.fn(async () => null),
+  drillRunWrites: () => ({ inFlight: 0, landed: 0 }),
   listStandaloneDrillRuns: vi.fn(async () => []),
   saveStandaloneDrillRun: vi.fn(async () => ({})),
   completeStandaloneDrillRun: vi.fn(async () => ({})),
@@ -681,6 +683,19 @@ describe('Drill review controls — Smart Drill (adaptive)', () => {
         correct_answer: 'B',
       }),
     );
+  });
+
+  it('checks which questions were just shown again before choosing the next one', async () => {
+    exposureReads.count = 0;
+    renderDrill(adaptiveSpec);
+    await waitForQuestion(18);
+    expect(exposureReads.count).toBe(1);
+
+    fireEvent.click(choiceButton('A'));
+    fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+    await waitFor(() => expect(insertCalls.attempts).toHaveLength(1));
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    await waitFor(() => expect(exposureReads.count).toBe(2));
   });
 
   it('keeps choices live after auto-reveal without writing a second attempt', async () => {

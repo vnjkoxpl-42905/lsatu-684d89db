@@ -5,7 +5,8 @@ import { validateHubOriginOrOrdinary } from '@/lib/reviewHubReturn';
 import * as React from "react";
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
-import { loadLrRatingAnswers, lrRatingQuestion, ratingAnswersWithinDeadline } from '@/lib/practiceRatingSources';
+import { lrRatingQuestion, ratingAnswersWithinDeadline } from '@/lib/practiceRatingSources';
+import { smartDrillExposures, smartDrillRating, smartDrillRuns, smartDrillUsage, startSmartDrillReads } from '@/lib/smartDrillOpen';
 import type { GradedQuestionAnswer } from '@/lib/firstAnswerProgress';
 import { replayPracticeRating, type RatingProfile } from '@/lib/practiceRating';
 import { useUserPermissions } from '@/hooks/useUserPermissions';
@@ -432,6 +433,7 @@ function DrillContent() {
   }, []);
 
   const [session, setSession] = React.useState<DrillSession | null>(null);
+  const openingExposures = React.useRef<Promise<Set<string>> | null>(null);
   const ratingLedger = React.useRef<{ actorId: string; answers: Promise<GradedQuestionAnswer[] | null> } | null>(null);
   const [currentQuestion, setCurrentQuestion] = React.useState<LRQuestion | null>(null);
   const [selectedAnswer, setSelectedAnswer] = React.useState<string>('');
@@ -819,6 +821,13 @@ function DrillContent() {
       sessionInitKeyRef.current = initKey;
 
       const mode = state.mode === 'practice-set' ? 'type-drill' : state.mode;
+      // Everything the Smart Drill asks the account for goes out together, unless
+      // the press on Home already sent it.
+      if (mode === 'adaptive' && user) {
+        startSmartDrillReads(user.id, adaptiveEngine, { resuming: !!state.savedStandaloneRun || !!requestedStandaloneRunId });
+        openingExposures.current = smartDrillExposures(user.id);
+        openingExposures.current.catch(() => undefined);
+      }
       let questionQueue: string[] = [];
       let rawQuestions: LRQuestion[] = [];
 
@@ -903,7 +912,9 @@ function DrillContent() {
         // to an empty usage map (repeats possible) but tell the student why.
         let usage: Map<string, QuestionUsage> = new Map();
         try {
-          usage = await QuestionPoolService.getQuestionUsage(classId, mode);
+          usage = mode === 'adaptive' && user
+            ? await smartDrillUsage(user.id, classId)
+            : await QuestionPoolService.getQuestionUsage(classId, mode);
         } catch (err) {
           console.error('Failed to load question history for dedupe:', err);
           toast.error("Couldn't check your question history; some questions may repeat.");
@@ -1145,7 +1156,7 @@ function DrillContent() {
         const ownedRun = state.savedStandaloneRun ?? (requestedStandaloneRunId
           ? await loadStandaloneDrillRun(user.id, requestedStandaloneRunId)
           : mode === 'adaptive'
-            ? (await listStandaloneDrillRuns(user.id)).find((run) => run.source_key === standaloneSourceKey && run.session.status === 'in_progress') ?? null
+            ? (await smartDrillRuns(user.id)).find((run) => run.source_key === standaloneSourceKey && run.session.status === 'in_progress') ?? null
             : null);
         if ((requestedStandaloneRunId && !ownedRun) || (ownedRun && ownedRun.source_key !== standaloneSourceKey)) {
           setBootError('This saved drill run could not be found in your account.');
@@ -1810,7 +1821,7 @@ function DrillContent() {
     const actorId = user.id;
     ratingLedger.current = {
       actorId,
-      answers: loadLrRatingAnswers(actorId).catch(() => null),
+      answers: smartDrillRating(actorId).catch(() => null),
     };
   }, [user?.id, session?.mode]);
 
@@ -1827,7 +1838,7 @@ function DrillContent() {
       let excludedQids = new Set<string>();
       if (user?.id) {
         try {
-          excludedQids = await getRecentExposureSet(user.id, 500);
+          excludedQids = await (openingExposures.current ?? getRecentExposureSet(user.id, 500));
         } catch (e) {
           console.error('[Drill] getRecentExposureSet failed; falling back to no exclusion', e);
         }
@@ -1903,6 +1914,8 @@ function DrillContent() {
         return;
       }
 
+      // Good for the first question only: every later pick must see the ones since.
+      openingExposures.current = null;
       setCurrentQuestion(nextQuestion);
       resetPerQuestionState();
 
