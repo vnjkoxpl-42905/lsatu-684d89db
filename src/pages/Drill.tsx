@@ -13,6 +13,7 @@ import { AdminQuestionNotes } from '@/components/drill/AdminQuestionNotes';
 import { useUserSettings } from '@/contexts/UserSettingsContext';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import AppLoading from '@/components/common/AppLoading';
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
@@ -402,15 +403,15 @@ function DrillContent() {
 
   // ── Dark reading surface while the clock runs ──
   // Everything after the section (prediction, Section complete, blind review,
-  // the read-back walk, the score report) is light; the effect after
-  // `postSectionScreen` handles that. On leaving the page the root class is
-  // put back exactly as it was found.
-  React.useEffect(() => {
+  // the read-back walk, the score report) is light; the effect after `opening`
+  // handles that. On leaving the page the root class is put back exactly as it
+  // was found.
+  const foundLight = React.useRef(false);
+  React.useLayoutEffect(() => {
     const root = document.documentElement;
-    const wasLight = root.classList.contains('light');
-    root.classList.remove('light');
+    foundLight.current = root.classList.contains('light');
     return () => {
-      root.classList.toggle('light', wasLight);
+      root.classList.toggle('light', foundLight.current);
     };
   }, []);
 
@@ -607,13 +608,6 @@ function DrillContent() {
   
   // New post-section flow states
   const [postSectionScreen, setPostSectionScreen] = React.useState<'predict' | 'complete' | 'review' | 'review-walk' | 'score-report' | null>(null);
-  // Post-section screens, blind review included, are light like the rest of
-  // the classroom. Only the timed reading surface stays dark (Joshua,
-  // 2026-12-05: "it should not be black").
-  React.useEffect(() => {
-    const afterSection = postSectionScreen !== null || showBRSelection || showBRFlow;
-    document.documentElement.classList.toggle('light', afterSection);
-  }, [postSectionScreen, showBRSelection, showBRFlow]);
   // The saved section_history row for a standalone section closed out
   // atomically. Null on every other path (results screen saves as before).
   const [sectionHistoryId, setSectionHistoryId] = React.useState<string | null>(null);
@@ -668,6 +662,20 @@ function DrillContent() {
   const [bootError, setBootError] = React.useState<string | null>(null);
   const [bootLoadFailed, setBootLoadFailed] = React.useState(false);
   const [handoffLost, setHandoffLost] = React.useState(false);
+  // No question on screen does not mean the drill ended. The account reads behind
+  // the session, the Smart Drill pick, and the one render between a queue arriving
+  // and its question are all still opening.
+  const opening = session
+    ? !currentQuestion && (session.mode === 'adaptive' || !!questionBank.getQuestion(session.questionQueue[session.currentIndex]))
+    : !bootError;
+  // Post-section screens, blind review included, are light like the rest of
+  // the classroom. Only the timed reading surface stays dark (Joshua,
+  // 2026-12-05: "it should not be black"). While the drill opens the page keeps
+  // the look it arrived with, so the loading screen does not change colour.
+  React.useLayoutEffect(() => {
+    const afterSection = postSectionScreen !== null || showBRSelection || showBRFlow;
+    document.documentElement.classList.toggle('light', afterSection || (opening && foundLight.current));
+  }, [postSectionScreen, showBRSelection, showBRFlow, opening]);
   const [sectionSaveError, setSectionSaveError] = React.useState(false);
   const [sectionRevisionConflict, setSectionRevisionConflict] = React.useState(false);
   const [retryingSectionSave, setRetryingSectionSave] = React.useState(false);
@@ -4377,37 +4385,6 @@ function DrillContent() {
     );
   }
 
-  // Adaptive: currentQuestion null while session exists = hydration/selection
-  // chain still loading. Keep this truthful instead of showing a blank page.
-  if (session?.mode === 'adaptive' && !currentQuestion) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-background">
-        <Card className="p-6 text-center">
-          <h2 className="text-lg font-semibold mb-2">Preparing Smart Drill…</h2>
-          <p className="text-sm text-muted-foreground">
-            {adaptiveHydrationStatus === 'loading' || adaptiveHydrationStatus === 'idle'
-              ? 'Loading your attempt history.'
-              : 'Selecting your next question.'}
-          </p>
-        </Card>
-      </div>
-    );
-  }
-
-  // Initial loading — class id, question bank, or session not yet ready.
-  // Must come BEFORE the "session ended" branch so we don't render
-  // "Session Complete" while we're actually still booting.
-  if (!session && !bootError && (classIdLoading || qbLoading)) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-background">
-        <Card className="p-6 text-center">
-          <h2 className="text-lg font-semibold mb-2">Preparing your drill…</h2>
-          <p className="text-sm text-muted-foreground">Loading question bank.</p>
-        </Card>
-      </div>
-    );
-  }
-
   // Initialization failed truthfully (pool exhausted, empty bank, etc.) —
   // show a real message instead of the misleading completion card.
   if (!session && bootError) {
@@ -4429,10 +4406,12 @@ function DrillContent() {
     return renderSectionFinish();
   }
 
+  if (opening) return <AppLoading label="Opening your drill" />;
+
   // Handle session completion with BR (old flow)
-  if (!session || !currentQuestion) {
+  if (!currentQuestion) {
     // Check if we should show BR selection
-    if (session && brEnabled && brMarked.size > 0 && !showBRSelection && !showBRFlow) {
+    if (brEnabled && brMarked.size > 0 && !showBRSelection && !showBRFlow) {
       setShowBRSelection(true);
     }
 
@@ -4491,18 +4470,9 @@ function DrillContent() {
         <Card className="p-8 max-w-2xl">
           <h2 className="text-2xl font-bold mb-4">Session Complete</h2>
           <p className="text-muted-foreground mb-6">
-            {session ? (
-              <>
-                You answered {session.attempts.size} questions.
-                <br />
-                Correct: {Array.from(session.attempts.values()).filter(a => a.correct).length} / {session.attempts.size}
-              </>
-            ) : (
-              // Defensive: should be unreachable after the loading and
-              // bootError guards above. If we still hit this, send the
-              // user back to the hub rather than trapping them.
-              'Returning to hub…'
-            )}
+            You answered {session.attempts.size} questions.
+            <br />
+            Correct: {Array.from(session.attempts.values()).filter(a => a.correct).length} / {session.attempts.size}
           </p>
           <div className="flex gap-3">
             <Button onClick={() => navigate(drillReturnTo || '/classroom')}>
