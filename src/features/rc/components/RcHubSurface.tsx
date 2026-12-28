@@ -15,6 +15,7 @@ import { RcPassageFinder } from './RcPassageFinder';
 import { RcAdaptiveSummary } from './RcAdaptiveSummary';
 import { buildRcAdaptiveSummary } from '../lib/rcAdaptiveSummary';
 import { getRcExposureHistory } from '../api/rcExposure';
+import { handOverNewRcSession, openingRcExposures, openingRcHistory, openingRcLaunch, startRcSmartDrillReads, startsRcSmartDrill } from '../lib/rcSmartDrillOpen';
 import {
   RC_ADAPTIVE_LABEL,
   formatPassageStatusLabel,
@@ -323,6 +324,20 @@ function ActorRcHubSurface({ student, embedded = false, showHistory = true, onCa
     setHistoryStatus('loading');
     setExposureStatus('loading');
     setIndexStatus('loading');
+    // An RC Smart Drill's reads went out on the press. From anywhere else they go out here.
+    const smartOpening = actorId !== null && startsRcSmartDrill(params);
+    if (smartOpening) startRcSmartDrillReads(actorId);
+    /* Question history drives the adaptive filters and is always needed.
+       The session list is only for the history block, which the embedded
+       builder does not draw — and the RC practice bay mounts
+       RcSessionHistory for it anyway, so loading it here would fetch the
+       same rows twice plus one attempts query per completed drill. */
+    const accountReads = Promise.allSettled([
+      smartOpening ? openingRcHistory(actorId) : getRcHistorySnapshot(actorId ?? undefined),
+      showHistory ? listSessions() : Promise.resolve([] as RcDrillSession[]),
+      smartOpening ? openingRcExposures(actorId)
+        : actorId ? getRcExposureHistory(actorId) : Promise.reject(new Error('Sign in to check exposure.')),
+    ]);
     (async () => {
       try {
         const all = await loadAllIndexPassages();
@@ -339,16 +354,7 @@ function ActorRcHubSurface({ student, embedded = false, showHistory = true, onCa
           setIndexStatus('failed');
         }
       }
-      /* Question history drives the adaptive filters and is always needed.
-         The session list is only for the history block, which the embedded
-         builder does not draw — and the RC practice bay mounts
-         RcSessionHistory for it anyway, so loading it here would fetch the
-         same rows twice plus one attempts query per completed drill. */
-      const [historyRead, sessionsRead, exposuresRead] = await Promise.allSettled([
-        getRcHistorySnapshot(actorId ?? undefined),
-        showHistory ? listSessions() : Promise.resolve([] as RcDrillSession[]),
-        actorId ? getRcExposureHistory(actorId) : Promise.reject(new Error('Sign in to check exposure.')),
-      ]);
+      const [historyRead, sessionsRead, exposuresRead] = await accountReads;
       if (cancelled) return;
       if (historyRead.status === 'fulfilled') {
         setHistory(historyRead.value.history);
@@ -732,6 +738,9 @@ function ActorRcHubSurface({ student, embedded = false, showHistory = true, onCa
         return;
       }
       if (!actorId || !mounted.current) throw new Error('You need to be signed in to drill.');
+      // Only the Smart Drill that opens by itself. Every other launch reads as it goes.
+      const smartLaunch = !uncertainStart.current && options?.replace === true && config.smartDrill === true
+        && filters.status !== 'strict_no_exposure';
       let launchExposures: Set<number> | null = null;
       if (!uncertainStart.current && filters.status === 'strict_no_exposure') {
         let latestHistory: Awaited<ReturnType<typeof getRcHistorySnapshot>>;
@@ -746,7 +755,7 @@ function ActorRcHubSurface({ student, embedded = false, showHistory = true, onCa
         }
       }
       if (!uncertainStart.current) {
-        try { launchExposures = await getRcExposureHistory(actorId); }
+        try { launchExposures = await (smartLaunch ? openingRcExposures(actorId) : getRcExposureHistory(actorId)); }
         catch { if (filters.status === 'strict_no_exposure') throw new Error('Recorded exposure could not be checked. Retry before starting this exposure-filtered drill.'); }
         if (!mounted.current || (inspected!.key !== selectionKeyRef.current || startingKey !== launchKeyRef.current)) throw new Error('Your settings changed. Review the selection again before starting.');
         if (filters.status === 'strict_no_exposure' && chosen.some(id => launchExposures?.has(id))) {
@@ -757,8 +766,9 @@ function ActorRcHubSurface({ student, embedded = false, showHistory = true, onCa
       }
       // An unresolved save owns its immutable UUID and settings, even if the
       // student edits or inspects another set while reconnecting.
+      const launch = smartLaunch ? openingRcLaunch(actorId) : null;
       const request = uncertainStart.current ?? {
-        id: crypto.randomUUID(), actorId, ids: [...chosen], config: { ...structuredClone(config), passageExposureAtStart: Object.fromEntries(chosen.map(id => [String(id), launchExposures === null ? 'unknown' as const : launchExposures.has(id) ? 'recorded-exposure' as const : 'no-recorded-exposure' as const])) },
+        id: launch?.id ?? crypto.randomUUID(), actorId, ids: [...chosen], config: { ...structuredClone(config), passageExposureAtStart: Object.fromEntries(chosen.map(id => [String(id), launchExposures === null ? 'unknown' as const : launchExposures.has(id) ? 'recorded-exposure' as const : 'no-recorded-exposure' as const])) },
         back: safeReturnTo(params.get('returnTo')), replace: replace || undefined,
       };
       uncertainStart.current = request;
@@ -772,9 +782,10 @@ function ActorRcHubSurface({ student, embedded = false, showHistory = true, onCa
         return saved;
       };
       let saved: RcDrillSession | null;
-      try { saved = await getSession(request.id, request.actorId); }
+      try { saved = await (launch ? launch.saved() : getSession(request.id, request.actorId)); }
       catch { throw new Error('We could not confirm whether the drill was created. Press Start again to retry this exact launch.'); }
       if (!mounted.current) return;
+      const created = !saved;
       if (!saved) {
         try { saved = await createSession(request.config, request.ids, { id: request.id, actorId: request.actorId }); }
         catch (err) {
@@ -791,6 +802,7 @@ function ActorRcHubSurface({ student, embedded = false, showHistory = true, onCa
       }
       if (!mounted.current) return;
       verify(saved);
+      if (smartLaunch && created) handOverNewRcSession(saved);
       sessionStorage.removeItem(pendingKey(request.actorId));
       uncertainStart.current = null;
       setRecoveryPending(null);

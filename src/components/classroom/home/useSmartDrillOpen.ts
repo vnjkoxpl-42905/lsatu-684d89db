@@ -1,5 +1,6 @@
 import { useCallback, useEffect } from 'react';
 import { useAdaptiveEngine } from '@/contexts/AdaptiveEngineContext';
+import { startRcSmartDrillReads, startsRcSmartDrill, warmRcSmartDrill } from '@/features/rc/lib/rcSmartDrillOpen';
 import { startSmartDrillReads, warmSmartDrill } from '@/lib/smartDrillOpen';
 
 /** Home's own reads go first. */
@@ -13,8 +14,14 @@ export function smartDrillRoute(route: string): { resuming: boolean } | null {
   return params.get('drill') === 'smart-drill' ? { resuming: !!params.get('run') } : null;
 }
 
+/** The RC Smart Drill link. It always starts a new passage. */
+export function isRcSmartDrillRoute(route: string): boolean {
+  const [path, query = ''] = route.split('?');
+  return path === '/practice/drills' && startsRcSmartDrill(new URLSearchParams(query));
+}
+
 /**
- * Has the LR Smart Drill ready while a student looks at Home, and starts its
+ * Has both Smart Drills ready while a student looks at Home, and starts their
  * account reads on the press instead of after the drill page arrives.
  */
 export function useSmartDrillOpen(userId: string | undefined, hasAccess: boolean) {
@@ -26,7 +33,7 @@ export function useSmartDrillOpen(userId: string | undefined, hasAccess: boolean
     const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
     if (connection?.saveData) return;
     let done: (() => void) | undefined;
-    const timer = window.setTimeout(() => { done = warmSmartDrill(userId); }, SETTLE_MS);
+    const timer = window.setTimeout(() => { done = warmSmartDrill(userId); warmRcSmartDrill(); }, SETTLE_MS);
     return () => {
       window.clearTimeout(timer);
       done?.();
@@ -34,6 +41,7 @@ export function useSmartDrillOpen(userId: string | undefined, hasAccess: boolean
   }, [userId, hasAccess]);
 
   return useCallback((route: string) => {
+    if (userId && isRcSmartDrillRoute(route)) startRcSmartDrillReads(userId, { pressed: true });
     const smart = smartDrillRoute(route);
     if (userId && smart) startSmartDrillReads(userId, engine, { pressed: true, resuming: smart.resuming });
   }, [userId, engine]);

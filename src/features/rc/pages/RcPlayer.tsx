@@ -47,6 +47,7 @@ import {
 } from '@/lib/questionStudyTools';
 import { loadPassage, loadPassages } from '../lib/rcBank';
 import { hydrateFromAttempts } from '../lib/rcHydration';
+import { openingRcAttempts, openingRcSession } from '../lib/rcSmartDrillOpen';
 import {
   currentItem as getCurrentItem,
   initialState,
@@ -65,7 +66,6 @@ import {
   completeSession,
   createSession,
   getSession,
-  getSessionAttempts,
   recordAttempt,
   saveSessionClock,
 } from '../api/rcProgress';
@@ -256,7 +256,7 @@ function RcPlayerRunner() {
         }
 
         if (existingId) {
-          const session = await getSession(existingId);
+          const session = await openingRcSession(existingId, user?.id);
           if (!session) throw new Error('That drill could not be found.');
           if (session.status === 'abandoned') throw new Error('This drill was discarded. Start a new drill from Practice.');
           if (!user || session.userId !== user.id) throw new Error('This drill belongs to another account.');
@@ -409,7 +409,7 @@ function RcPlayerRunner() {
     // land after the player has already moved to a different drill. Without the
     // guard, session A's answers get restored into session B.
     let cancelled = false;
-    getSessionAttempts(sessionId)
+    openingRcAttempts(sessionId, sessionOwnerId)
       .then((attempts) => {
         if (cancelled) return;
         const hydrated = hydrateFromAttempts({

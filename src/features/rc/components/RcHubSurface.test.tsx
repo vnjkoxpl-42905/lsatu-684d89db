@@ -73,6 +73,7 @@ vi.mock('../api/rcExposure', async () => ({ ...(await vi.importActual('../api/rc
 
 /** Three drillable passages, enough for the adaptive selector to return one. */
 vi.mock('../lib/rcBank', () => ({
+  loadRcIndex: vi.fn(async () => ({ preptests: [] })),
   loadPassages: (ids: number[]) => loadPassages(ids),
   loadAllIndexPassages: vi.fn(async () =>
     [1188, 1201, 1202].map((passageId, i) => ({
@@ -1128,6 +1129,73 @@ describe('RcHubSurface autostart', () => {
     await waitFor(() => expect(createSession).toHaveBeenCalledTimes(1));
     expect(createSession.mock.calls[0][0]).toMatchObject({
       smartDrill: true, source: 'adaptive', reveal: 'per_question',
+    });
+  });
+
+  describe('RC Smart Drill reads that went out on the press', () => {
+    const link = '/classroom/drill?section=rc&count=1&start=1&smart=1&reveal=per_question';
+    const setup = async () => {
+      const progress = vi.mocked(await import('../api/rcProgress')), exposure = vi.mocked(await import('../api/rcExposure'));
+      const opening = await import('../lib/rcSmartDrillOpen');
+      opening.forgetRcSmartDrillReads();
+      createSession.mockClear(); getSession.mockClear(); progress.getRcHistorySnapshot.mockClear(); exposure.getRcExposureHistory.mockClear();
+      return { progress, exposure, opening };
+    };
+
+    it('starts the drill from them without asking the account twice', async () => {
+      const { progress, exposure, opening } = await setup();
+      opening.startRcSmartDrillReads('owner', { pressed: true });
+      const checked = getSession.mock.calls[0][0];
+      mount(link);
+      await waitFor(() => expect(createSession).toHaveBeenCalledTimes(1));
+      expect(createSession.mock.calls[0][2]).toEqual({ id: checked, actorId: 'owner' });
+      expect(createSession.mock.calls[0][0].passageExposureAtStart).toEqual({ [createSession.mock.calls[0][1][0]]: 'no-recorded-exposure' });
+      for (const read of [progress.getRcHistorySnapshot, exposure.getRcExposureHistory, getSession]) expect(read).toHaveBeenCalledTimes(1);
+      await waitFor(() => expect(navigate).toHaveBeenCalledWith(expect.stringContaining(checked), { replace: true }));
+      expect((await opening.openingRcSession(checked, 'owner'))?.id).toBe(checked);
+      expect(getSession).toHaveBeenCalledTimes(1);
+    });
+
+    it('asks again when they failed, and still starts', async () => {
+      const { progress, exposure, opening } = await setup();
+      progress.getRcHistorySnapshot.mockRejectedValueOnce(new Error('offline'));
+      exposure.getRcExposureHistory.mockRejectedValueOnce(new Error('offline'));
+      getSession.mockRejectedValueOnce(new Error('offline'));
+      opening.startRcSmartDrillReads('owner', { pressed: true });
+      mount(link);
+      await waitFor(() => expect(createSession).toHaveBeenCalledTimes(1));
+      expect(progress.getRcHistorySnapshot).toHaveBeenCalledTimes(2);
+      expect(Object.values(createSession.mock.calls[0][0].passageExposureAtStart!)).toEqual(['no-recorded-exposure']);
+    });
+
+    it('records the exposure as unknown, never as none, when it cannot be read at all', async () => {
+      const { exposure } = await setup();
+      exposure.getRcExposureHistory.mockRejectedValue(new Error('offline'));
+      mount(link);
+      await waitFor(() => expect(createSession).toHaveBeenCalledTimes(1));
+      expect(Object.values(createSession.mock.calls[0][0].passageExposureAtStart!)).toEqual(['unknown']);
+      exposure.getRcExposureHistory.mockResolvedValue(new Set());
+    });
+
+    it('starts nothing when the new drill cannot be checked', async () => {
+      const { opening } = await setup();
+      getSession.mockRejectedValue(new Error('offline'));
+      opening.startRcSmartDrillReads('owner', { pressed: true });
+      mount(link);
+      await screen.findByText(/could not confirm whether the drill was created/);
+      expect(createSession).not.toHaveBeenCalled();
+      getSession.mockResolvedValue(null);
+      sessionStorage.clear();
+    });
+
+    it('never starts a drill from another account\'s reads', async () => {
+      const { progress, opening } = await setup();
+      opening.startRcSmartDrillReads('someone-else', { pressed: true });
+      const theirs = getSession.mock.calls[0][0];
+      mount(link);
+      await waitFor(() => expect(createSession).toHaveBeenCalledTimes(1));
+      expect(createSession.mock.calls[0][2]!.id).not.toBe(theirs);
+      expect(progress.getRcHistorySnapshot).toHaveBeenLastCalledWith('owner');
     });
   });
 

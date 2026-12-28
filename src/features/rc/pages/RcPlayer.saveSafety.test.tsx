@@ -65,6 +65,7 @@ vi.mock('../components/RcModals', () => ({
 }));
 vi.mock('@/components/help/HelpSheet', () => ({ default: () => null }));
 
+import { forgetRcSmartDrillReads, handOverNewRcSession } from '../lib/rcSmartDrillOpen';
 import RcPlayer from './RcPlayer';
 
 const passage: RcPassage = {
@@ -99,6 +100,7 @@ function LocationProbe() {
 }
 beforeEach(() => {
   localStorage.clear();
+  forgetRcSmartDrillReads();
   vi.clearAllMocks();
   parentRelease.check.mockReset().mockImplementation(async (value: RcDrillSession) => {
     if (value.config.practiceTestRunId) throw new Error('Parent release must be supplied by this test.');
@@ -816,6 +818,20 @@ describe('RC account save safety', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Retry loading answers' }));
     expect(await screen.findByText('Question 2: blank')).toBeInTheDocument();
     expect(api.getSessionAttempts).toHaveBeenCalledTimes(2);
+  });
+
+  it('opens a drill the account just saved without reading it back, and still refuses it to another account', async () => {
+    handOverNewRcSession(session());
+    mount();
+    expect(await screen.findByText('Question 1: blank')).toBeInTheDocument();
+    expect(api.getSession).not.toHaveBeenCalled();
+    expect(api.getSessionAttempts).not.toHaveBeenCalled();
+    cleanup();
+    handOverNewRcSession({ ...session(), userId: 'student-two' });
+    api.getSession.mockResolvedValue({ ...session(), userId: 'student-two' });
+    mount();
+    expect(await screen.findByText('This drill belongs to another account.')).toBeInTheDocument();
+    expect(api.getSession).toHaveBeenCalledWith('session-one');
   });
 
   it.each(['Next question', 'Jump to question 2'])('pauses blank navigation through %s until position is acknowledged', async (control) => {
