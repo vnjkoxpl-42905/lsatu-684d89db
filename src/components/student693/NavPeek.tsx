@@ -8,7 +8,9 @@ type Work = { id: string; label: string; detail?: string; onClick: () => void }
 type Shown = { id: string; x: number; way: number }
 
 /** How long the pointer must rest on a link, how long it may cross a neighbour on its way down, and how long it may stray. */
-const rest = 110, cross = 70, stray = 220
+const rest = 110, cross = 70, stray = 320
+/** Stands for the panel itself wherever a link's id would. */
+const inside = ' panel'
 
 /**
  * One panel for the whole top bar. It opens under the link the pointer rests on, slides to the next one, and lists the
@@ -25,6 +27,7 @@ export function NavPeek({ peeks, names, work, nav, go, children }: {
   const body = useRef<HTMLDivElement>(null)
   const timer = useRef<number>()
   const over = useRef<string>()
+  const trail = useRef<{ x: number; y: number; at: number }[]>([])
   const hide = useCallback(() => { clearTimeout(timer.current); over.current = undefined; setOpen(false) }, [])
   const link = (id: string) => nav.current?.querySelector<HTMLElement>(`[data-id="${id}"]`)
 
@@ -57,14 +60,31 @@ export function NavPeek({ peeks, names, work, nav, go, children }: {
     return () => { document.removeEventListener('keydown', key); window.removeEventListener('resize', hide) }
   })
 
+  const move = (e: PointerEvent) => {
+    trail.current = [...trail.current.filter(point => e.timeStamp - point.at < 120), { x: e.clientX, y: e.clientY, at: e.timeStamp }]
+  }
+  /** Whether the pointer is moving and its path, carried on, meets the open panel. The way from a link to a row can cross the next link. */
+  const heading = () => {
+    const from = trail.current[0], now = trail.current[trail.current.length - 1], to = panel.current?.getBoundingClientRect()
+    if (!to || !now || performance.now() - now.at > 120 || now.y <= from.y) return false
+    const x = now.x + (now.x - from.x) * Math.max(0, to.top - now.y) / (now.y - from.y)
+    return x > to.left && x < to.right
+  }
+  /** Changes the panel after a wait, but never while the pointer is on its way into it. */
+  const after = (wait: number, change: () => void) => {
+    timer.current = window.setTimeout(() => heading() ? after(60, change) : change(), wait)
+  }
   const hover = (e: PointerEvent) => {
     if (e.pointerType === 'touch') return
-    const id = (e.target as Element).closest<HTMLElement>('nav [data-id]')?.dataset.id
+    const at = e.target as Element
+    const id = panel.current?.contains(at) ? inside : at.closest<HTMLElement>('nav [data-id]')?.dataset.id
     if (id === over.current) return
     over.current = id
     clearTimeout(timer.current)
-    if (id && peeks[id]) { if (!open || id !== shown?.id) timer.current = window.setTimeout(() => show(id), open ? cross : rest) }
-    else if (open) timer.current = window.setTimeout(hide, id ? cross : stray)
+    // Reaching the panel cancels the close that leaving the link began, so it stays for as long as the pointer does.
+    if (id === inside) return
+    if (id && peeks[id]) { if (!open || id !== shown?.id) after(open ? cross : rest, () => show(id)) }
+    else if (open) after(id ? cross : stray, hide)
   }
   const leave = () => { over.current = undefined; clearTimeout(timer.current); if (open) timer.current = window.setTimeout(hide, stray) }
   const rows = () => [...panel.current!.querySelectorAll<HTMLElement>('button')]
@@ -82,18 +102,18 @@ export function NavPeek({ peeks, names, work, nav, go, children }: {
 
   const peek = shown ? peeks[shown.id] : undefined
   const next = shown?.id === 'my-work' ? work.slice(0, 3) : []
-  return <div className="s-peeks" data-open={open ? shown?.id : undefined} onPointerOver={hover} onPointerLeave={leave} onKeyDown={keys} onClickCapture={pressed} onBlur={blurred}>
+  return <div className="s-peeks" data-open={open ? shown?.id : undefined} onPointerOver={hover} onPointerMove={move} onPointerLeave={leave} onKeyDown={keys} onClickCapture={pressed} onBlur={blurred}>
     {children}
     <div ref={panel} className="s-peek" data-open={open} data-fresh={!shown?.way} role="group" aria-label={shown ? `Inside ${names[shown.id]}` : undefined} aria-hidden={!open}
       style={{ transform: `translateX(${shown?.x ?? 0}px)`, height }}>
       {peek && shown && <div ref={body} key={shown.id} className="s-peek-body" style={{ '--way': shown.way } as CSSProperties}>
-        <div className="s-peek-art"><PeekArt name={peek.art}/></div>
         <div className="s-peek-links">
           {peek.links.map(item => <button type="button" key={item.path} tabIndex={open ? undefined : -1} onClick={() => go(item.path)}>
             <span>{item.label}<em>{item.detail}</em></span>{!!item.count && <span className="s-count">{item.count}</span>}</button>)}
           {next.length > 0 && <div role="group" aria-label="Next up"><small aria-hidden="true">Next up</small>
             {next.map(item => <button type="button" key={item.id} tabIndex={open ? undefined : -1} onClick={item.onClick}><span>{item.label}{item.detail && <em>{item.detail}</em>}</span></button>)}</div>}
         </div>
+        <div className="s-peek-art"><PeekArt name={peek.art}/></div>
       </div>}
     </div>
   </div>

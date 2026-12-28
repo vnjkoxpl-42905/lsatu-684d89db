@@ -32,6 +32,12 @@ export interface RcPassageFinderProps {
   /** The builder's lookup address. Every change goes back through `onAddressChange`. */
   address: RcFinderAddress;
   onAddressChange: (address: RcFinderAddress) => void;
+  /**
+   * The Custom Drill card. The student adds as many passages as they like, so a passage goes to `onChoose`
+   * and the field clears for the next one. Choosing one that is already in `chosenIds` takes it out again.
+   */
+  onChoose?: (passageId: number) => void;
+  chosenIds?: readonly number[];
 }
 
 /** Phones get a full-width sheet; wider screens get a panel anchored under the field. */
@@ -99,11 +105,13 @@ function AddressPlate({ slots, surface }: { slots: RcFinderPlateSlot[]; surface:
 
 /**
  * The left-side passage finder for the RC builder. One combobox reads an
- * address ("140 3 1"), a partial address, or title and topic words, over the
+ * address ("140 4 1"), a partial address, or title and topic words, over the
  * already-loaded metadata index. Browsing and searching are metadata only:
  * nothing here loads passage text, records exposure or starts a drill.
  */
-export function RcPassageFinder({ passages, status, onRetry, address, onAddressChange }: RcPassageFinderProps) {
+export function RcPassageFinder({ passages, status, onRetry, address, onAddressChange, onChoose, chosenIds }: RcPassageFinderProps) {
+  const card = onChoose !== undefined;
+  const skin = card ? 'card' : undefined;
   const uid = React.useId().replace(/[^a-zA-Z0-9_-]/g, '');
   const ids = {
     input: `rc-finder-input-${uid}`,
@@ -224,7 +232,19 @@ export function RcPassageFinder({ passages, status, onRetry, address, onAddressC
 
   const openPanel = () => { setStep(null); setOpen(true); };
 
+  const isChosen = (option: RcFinderOption) => card
+    ? option.kind === 'passage' && Boolean(chosenIds?.includes(option.passage.passageId))
+    : isCommittedOption(option, address);
+
   const commit = (option: RcFinderOption) => {
+    if (onChoose && option.kind === 'passage') {
+      const added = !isChosen(option);
+      onChoose(option.passage.passageId);
+      setStep(null); setQuery(''); setOpen(false); setActiveKey(null);
+      onAddressChange(EMPTY_RC_FINDER_ADDRESS);
+      setAnnouncement(`${added ? 'Added' : 'Removed'}: ${finderOptionLabel(option)}.`);
+      return;
+    }
     const next = addressForOption(option);
     setStep(depth(next) > depth(address) ? 'forward' : 'back');
     onAddressChange(next);
@@ -265,7 +285,7 @@ export function RcPassageFinder({ passages, status, onRetry, address, onAddressC
     if (!phone) inputRef.current?.focus();
   };
 
-  const preferredKey = () => options.find(option => isCommittedOption(option, address))?.key ?? options[0]?.key ?? null;
+  const preferredKey = () => options.find(isChosen)?.key ?? options[0]?.key ?? null;
 
   const onKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
     const at = activeKey ? options.findIndex(option => option.key === activeKey) : -1;
@@ -319,7 +339,7 @@ export function RcPassageFinder({ passages, status, onRetry, address, onAddressC
 
   /* ------------------------------------------------------------- render */
 
-  const placeholder = loading ? 'Loading passages…' : failed ? 'Passage index unavailable' : '140 3 1, a title or a subject';
+  const placeholder = loading ? 'Loading passages…' : failed ? 'Passages unavailable' : card ? 'Title, topic or PrepTest' : '140 4 1, a title or a subject';
   const input = (
     <input
       ref={inputRef}
@@ -351,14 +371,14 @@ export function RcPassageFinder({ passages, status, onRetry, address, onAddressC
     />
   );
 
-  const levelLabel = view.level === 'preptest' ? 'Choose a PrepTest' : view.level === 'section' ? 'Choose a section' : view.level === 'passage' ? 'Choose a passage' : 'Matches';
+  const levelLabel = view.level === 'preptest' ? card ? 'Or type one, like 140 4 1' : 'Choose a PrepTest' : view.level === 'section' ? 'Choose a section' : view.level === 'passage' ? 'Choose a passage' : 'Matches';
   const listboxLabel = view.level === 'preptest' ? 'PrepTests'
     : view.level === 'section' ? `Sections${address.pt ? ` in PT ${address.pt}` : ''}`
       : view.level === 'passage' && !query ? `Passages in PT ${address.pt} Section ${address.section}` : 'Matching passages';
 
   const renderOption = (option: RcFinderOption) => {
     const highlighted = option.key === activeKey;
-    const chosen = isCommittedOption(option, address);
+    const chosen = isChosen(option);
     const common = {
       id: optionId(option.key),
       role: 'option' as const,
@@ -375,7 +395,7 @@ export function RcPassageFinder({ passages, status, onRetry, address, onAddressC
       return (
         <div key={option.key} {...common} className="rc-finder-option rc-finder-option-preptest">
           <span className="rc-finder-plate-number">{option.preptest.preptest}</span>
-          {multiple > 1 && <span className="rc-finder-plate-mark">×{multiple}</span>}
+          {!card && multiple > 1 && <span className="rc-finder-plate-mark">×{multiple}</span>}
         </div>
       );
     }
@@ -394,7 +414,7 @@ export function RcPassageFinder({ passages, status, onRetry, address, onAddressC
       <div key={option.key} {...common} className="rc-finder-option rc-finder-option-passage">
         <span className="rc-finder-card-ref">
           <span>{formatPassageReference(passage)}</span>
-          {chosen ? <span className="rc-finder-chosen">Chosen</span> : highlighted ? <span className="rc-finder-card-key">Enter to choose</span> : null}
+          {chosen ? <span className="rc-finder-chosen">{card ? 'Added' : 'Chosen'}</span> : highlighted ? <span className="rc-finder-card-key">{card ? 'Enter to add' : 'Enter to choose'}</span> : null}
         </span>
         <span className="rc-finder-card-title">{markTerms(passage.title || `Passage ${passage.setNumber}`, query)}</span>
         <span className="rc-finder-card-meta">{markTerms(meta, query)}</span>
@@ -418,8 +438,8 @@ export function RcPassageFinder({ passages, status, onRetry, address, onAddressC
       <div className="rc-finder-panel-head">
         <nav className="rc-finder-crumbs" aria-label="Passage index path">
           {address.pt
-            ? <button type="button" aria-label="Back to all PrepTests" onMouseDown={event => event.preventDefault()} onClick={() => moveTo(EMPTY_RC_FINDER_ADDRESS, 'Address cleared.')}>Index</button>
-            : <span aria-current="location">Index</span>}
+            ? <button type="button" aria-label="Back to all PrepTests" onMouseDown={event => event.preventDefault()} onClick={() => moveTo(EMPTY_RC_FINDER_ADDRESS, 'Address cleared.')}>{card ? 'All PrepTests' : 'Index'}</button>
+            : <span aria-current="location">{card ? 'All PrepTests' : 'Index'}</span>}
           {address.pt && <>
             <span className="rc-finder-crumb-sep" aria-hidden="true">/</span>
             {address.section
@@ -455,13 +475,13 @@ export function RcPassageFinder({ passages, status, onRetry, address, onAddressC
       </div>
       {!loading && !failed && view.message && <p id={ids.message} className="rc-finder-message">{view.message}</p>}
       {status === 'failed' && hasIndex && <p className="rc-finder-message rc-finder-message-quiet">The latest index refresh failed. You are browsing the list loaded earlier.</p>}
-      <div className="rc-finder-panel-foot">
+      {!card && <div className="rc-finder-panel-foot">
         <span className="rc-finder-source">Titles and topics only</span>
-      </div>
+      </div>}
     </>
   );
 
-  const statusRow = address.pt ? (
+  const statusRow = address.pt && !card ? (
     <div className="rc-finder-status" data-settled={settled} data-complete={committed ? true : undefined}>
       <span className="rc-finder-status-text" role="status">
         {committed
@@ -475,30 +495,31 @@ export function RcPassageFinder({ passages, status, onRetry, address, onAddressC
     </div>
   ) : null;
 
-  const hint = <p id={ids.hint} className="rc-finder-sr">Type an address like 140 3 1, or words from a title or subject. Arrow keys move through results and Enter chooses. Backspace in an empty field steps back one level.</p>;
+  const hint = <p id={ids.hint} className="rc-finder-sr">Type an address like 140 4 1, or words from a title or subject. Arrow keys move through results and Enter chooses. Backspace in an empty field steps back one level.</p>;
   const live = <p className="rc-finder-sr" aria-live="polite">{announcement}</p>;
 
   if (phone) {
     const summary = index.preptests.length ? `${index.preptests.length} PrepTests · ${index.preptests[0].preptest}–${index.preptests[index.preptests.length - 1].preptest}` : loading ? 'Loading passages' : 'No passages available';
     return (
-      <div className="rc-finder" data-mode="sheet">
+      <div className="rc-finder" data-mode="sheet" data-skin={skin}>
         <DialogPrimitive.Root open={open} onOpenChange={next => { setOpen(next); if (next) setStep(null); }}>
           <DialogPrimitive.Trigger asChild>
             <button type="button" className="rc-finder-instrument rc-finder-trigger">
               <Search className="rc-finder-glyph" aria-hidden="true" />
               <span className="rc-finder-field">
                 <span className="rc-finder-label">Find a passage</span>
-                <span className="rc-finder-trigger-value" data-empty={!address.pt || undefined}>
-                  {committed ? committed.title || `Passage ${committed.setNumber}` : address.pt ? `PT ${address.pt}${address.section ? ` · Section ${address.section}` : ''}` : 'Address, title or subject'}
+                <span className="rc-finder-trigger-value" data-empty={card || !address.pt || undefined}>
+                  {card ? 'Find a passage' : committed ? committed.title || `Passage ${committed.setNumber}` : address.pt ? `PT ${address.pt}${address.section ? ` · Section ${address.section}` : ''}` : 'Address, title or subject'}
                 </span>
               </span>
-              <AddressPlate slots={plate} surface="paper" />
+              {!card && <AddressPlate slots={plate} surface="paper" />}
             </button>
           </DialogPrimitive.Trigger>
           <DialogPrimitive.Portal>
             <DialogPrimitive.Overlay className="rc-finder-sheet-overlay" />
             <DialogPrimitive.Content
               className="rc-finder-sheet"
+              data-skin={skin}
               aria-describedby={ids.sheetDescription}
               onOpenAutoFocus={event => { event.preventDefault(); inputRef.current?.focus(); }}
             >
@@ -518,7 +539,7 @@ export function RcPassageFinder({ passages, status, onRetry, address, onAddressC
                 </span>
                 {query && <button type="button" className="rc-finder-icon-button" aria-label="Clear search text" onClick={() => { setQuery(''); inputRef.current?.focus(); }}><X aria-hidden="true" /></button>}
               </div>
-              <AddressPlate slots={plate} surface="dark" />
+              {!card && <AddressPlate slots={plate} surface="dark" />}
               <div ref={panelRef} className="rc-finder-panel rc-finder-panel-inline">{panelBody}</div>
               {hint}
               {live}
@@ -532,7 +553,7 @@ export function RcPassageFinder({ passages, status, onRetry, address, onAddressC
   }
 
   return (
-    <div className="rc-finder" data-mode="anchored">
+    <div className="rc-finder" data-mode="anchored" data-skin={skin}>
       <div ref={anchorRef} className="rc-finder-instrument" data-open={open || undefined}>
         <Search className="rc-finder-glyph" aria-hidden="true" />
         <span className="rc-finder-field">
@@ -540,12 +561,12 @@ export function RcPassageFinder({ passages, status, onRetry, address, onAddressC
           {input}
         </span>
         {query && <button type="button" className="rc-finder-icon-button" aria-label="Clear search text" onMouseDown={event => event.preventDefault()} onClick={() => { setQuery(''); inputRef.current?.focus(); }}><X aria-hidden="true" /></button>}
-        <AddressPlate slots={plate} surface="paper" />
+        {!card && <AddressPlate slots={plate} surface="paper" />}
         <button
           type="button"
           tabIndex={-1}
           className="rc-finder-icon-button rc-finder-browse"
-          aria-label={open ? 'Close the passage index' : 'Browse the passage index'}
+          aria-label={card ? open ? 'Close the list' : 'Open the list' : open ? 'Close the passage index' : 'Browse the passage index'}
           aria-expanded={open}
           aria-controls={open ? ids.listbox : undefined}
           onMouseDown={event => event.preventDefault()}
@@ -562,6 +583,7 @@ export function RcPassageFinder({ passages, status, onRetry, address, onAddressC
           ref={panelRef}
           className="rc-finder-panel"
           data-mode="anchored"
+          data-skin={skin}
           style={placement ? { ...placement, transformOrigin: placement.bottom === undefined ? 'top center' : 'bottom center' } : { visibility: 'hidden' }}
           // Pressing inside the index never takes focus from the field.
           onMouseDown={event => event.preventDefault()}

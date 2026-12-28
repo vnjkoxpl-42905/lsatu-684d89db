@@ -143,7 +143,7 @@ export function parseRcFinderQuery(raw: string): RcFinderQuery {
     return { kind: 'text', terms, numbers: numberTokens };
   }
   if (words.some(word => QUESTION_LABELS.has(word))) {
-    return { kind: 'invalid', message: 'This finder opens whole passages. Use P for a passage number, like 140 3 1.' };
+    return { kind: 'invalid', message: 'This finder opens whole passages. Use P for a passage number, like 140 4 1.' };
   }
   const slots: { pt: string | null; section: string | null; passage: string | null } = { pt: null, section: null, passage: null };
   const order: (keyof typeof slots)[] = ['pt', 'section', 'passage'];
@@ -157,20 +157,20 @@ export function parseRcFinderQuery(raw: string): RcFinderQuery {
     numbers += 1;
     const slot = pending ?? order.find(name => slots[name] === null && order.indexOf(name) >= lastFilled(slots, order));
     if (!slot || slots[slot] !== null) {
-      return { kind: 'invalid', message: 'An address has at most a PrepTest, a section and a passage, like 140 3 1.' };
+      return { kind: 'invalid', message: 'An address has at most a PrepTest, a section and a passage, like 140 4 1.' };
     }
     slots[slot] = token;
     pending = null;
   }
   if (numbers === 0) return { kind: 'empty' };
   if (slots.pt === null) {
-    return { kind: 'invalid', message: 'Start with the PrepTest number, like 140 3 1.' };
+    return { kind: 'invalid', message: 'Start with the PrepTest number, like 140 4 1.' };
   }
   if (slots.pt.length > 3) {
     return { kind: 'invalid', message: 'PrepTest numbers have three digits, like 140.' };
   }
   if (slots.passage !== null && slots.section === null) {
-    return { kind: 'invalid', message: 'Add the section before the passage, like 140 3 1.' };
+    return { kind: 'invalid', message: 'Add the section before the passage, like 140 4 1.' };
   }
   const ordinal = (value: string | null) => value === null ? null : Number(value);
   return {
@@ -305,7 +305,7 @@ function addressView(index: RcFinderIndex, query: Extract<RcFinderQuery, { kind:
   if (query.ptDigits.length < 3) {
     const matches = index.preptests.filter(item => String(item.preptest).startsWith(query.ptDigits));
     if (query.section !== null) {
-      return { level: 'search', groups: [], total: 0, message: 'PrepTest numbers have three digits, like 140 3 1.', exact: false };
+      return { level: 'search', groups: [], total: 0, message: 'PrepTest numbers have three digits, like 140 4 1.', exact: false };
     }
     return { level: 'preptest', groups: byDecade(matches), total: matches.length, message: matches.length ? null : `No PrepTest number starts with ${query.ptDigits}.`, exact: false };
   }
@@ -360,7 +360,7 @@ function textView(index: RcFinderIndex, query: Extract<RcFinderQuery, { kind: 't
   }
   const total = ranked.length;
   if (!total) {
-    return { level: 'search', groups: [], total: 0, message: 'No passage titles or topics match. Try one word from a title, a subject like law, or an address like 140 3 1.', exact: false };
+    return { level: 'search', groups: [], total: 0, message: 'No passage titles or topics match. Try one word from a title, a subject like law, or an address like 140 4 1.', exact: false };
   }
   // Best matches survive the cap; the shown set is then read in index order.
   const kept = [...ranked].sort((a, b) => a.score - b.score).slice(0, limit).map(item => item.passage)

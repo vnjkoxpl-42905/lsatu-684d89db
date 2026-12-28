@@ -139,7 +139,7 @@ export function passageStatus(
 export function formatPassageStatusLabel(status: RcPassageStatus): string {
   switch (status.state) {
     case 'not_attempted':
-      return 'Not attempted';
+      return 'New';
     case 'skipped_only':
       return 'Skipped';
     case 'partial':
@@ -298,7 +298,7 @@ export function selectPassages(input: RcSelectionInput): RcSelectionResult {
     poolSize: eligible.length,
     shortfallMessage:
       eligible.length < count
-        ? `Only ${eligible.length} passage${eligible.length === 1 ? '' : 's'} match — loosen a filter to get more`
+        ? `Only ${eligible.length} passage${eligible.length === 1 ? '' : 's'} match. Loosen a filter to get more.`
         : null,
     target,
     accuracy,

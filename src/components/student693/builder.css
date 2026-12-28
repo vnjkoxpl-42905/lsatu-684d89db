@@ -1,0 +1,191 @@
+/* The Custom Drill card. Every choice is on the page: who picks, how many, how hard, which kind, how long, when answers show.
+   A sheet stands for a passage in both modes, so the drill can be seen taking shape. */
+.s-build{--chalk:#f9f5ea;--dim:#c3c6c8;--hair:#ffffff29;--well:#1c1f21;--lift:#ffffff12}
+.s-build .s-setup header{margin-bottom:20px;min-height:46px}
+
+.drill-who{display:flex;gap:2px;padding:3px;border:1px solid var(--hair);border-radius:24px;background:#0c0e0f66}
+.s-build .drill-who button{min-height:38px;padding:0 16px;border-radius:20px;color:var(--dim);transition:background .18s,color .18s}
+.s-build .drill-who button:hover{box-shadow:none;color:#fff}
+.s-build .drill-who button[aria-pressed=true]{background:var(--chalk);color:#16191b}
+
+.drill-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:1px;overflow:hidden;border:1px solid var(--hair);border-radius:16px;background:var(--hair)}
+.drill-grid>*{grid-column:span 2;min-width:0;background:var(--well)}
+.drill-grid>.drill-cell:not(.drill-open),.drill-grid[data-own]>*{grid-column:span 3}
+.drill-grid[data-area=LR]>.drill-open{grid-column:1/-1}
+.drill-cell:not(.drill-open){padding:14px 18px 12px}
+.drill-cell-head{display:flex;align-items:center;gap:10px;min-height:24px;margin-bottom:10px}
+.drill-cell-head :is(label,span){margin-right:auto}
+.drill-cell-head :is(strong,.drill-reset){white-space:nowrap}
+.drill-cell-head strong{font:560 16px/1.4 var(--ui693);color:#fff;font-variant-numeric:tabular-nums}
+.s-build .drill-cell-head .drill-reset{margin-block:-12px;padding:0 2px;font-size:13px;font-weight:500;color:var(--dim);text-decoration:underline;text-underline-offset:3px;text-decoration-color:#ffffff4d}
+.s-build .drill-cell-head .drill-reset:hover{box-shadow:none;color:#fff}
+.drill-grid :is(.drill-cell-head>label,.drill-cell-head>span,.drill-open>span,.rc-field-label){font:500 13px/1.5 var(--ui693)!important;letter-spacing:-.005em;color:var(--dim)!important}
+
+/* Passages: eight sheets, lit up to the number chosen. */
+.drill-sheets{position:relative;container-type:inline-size;display:grid;grid-template-columns:repeat(var(--n),1fr);align-items:end;height:48px;border-radius:8px}
+.drill-sheets i,.drill-passages i,.drill-empty i{
+  display:block;justify-self:center;width:28px;height:36px;border-radius:3px 8px 3px 3px;border:1px solid #ffffff42;
+  --rule:#ffffff2e;background:
+    linear-gradient(var(--rule),var(--rule)) 5px 9px/9px 2px no-repeat,
+    linear-gradient(var(--rule),var(--rule)) 5px 15px/16px 1.5px no-repeat,
+    linear-gradient(var(--rule),var(--rule)) 5px 20px/16px 1.5px no-repeat,
+    linear-gradient(var(--rule),var(--rule)) 5px 25px/11px 1.5px no-repeat;
+  transition:background-color .2s calc(var(--i,0)*14ms),border-color .2s,translate .28s cubic-bezier(.2,.8,.2,1) calc(var(--i,0)*14ms);
+}
+.drill-sheets i[data-on]{--rule:#16191b59;translate:0 -6px;border-color:#fff;background-color:var(--chalk);box-shadow:0 8px 12px -6px #0009}
+.drill-sheets input{
+  position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer;appearance:none;-webkit-appearance:none;touch-action:pan-y;
+  &::-webkit-slider-runnable-track{height:100%}
+  &::-webkit-slider-thumb{-webkit-appearance:none;width:12.5cqw;height:100%}
+  &::-moz-range-thumb{width:12.5cqw;height:100%;border:0}
+}
+@media(hover:hover){.drill-sheets:hover i:not([data-on]){border-color:#ffffff70}}
+.drill-sheets:has(input:focus-visible){outline:2px solid #fff;outline-offset:5px}
+
+/* Difficulty: five steps, all of them open until the student narrows them. */
+.drill-levels{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;height:48px}
+.s-build .drill-levels button{flex-direction:column;justify-content:end;gap:3px;min-height:0;height:48px;padding:0;color:var(--dim)}
+.s-build .drill-levels button:hover{box-shadow:none;color:#fff}
+.drill-levels i{width:100%;height:calc(4px + var(--i)*5px);border-radius:3px;background:#ffffff26;transition:background .18s}
+.drill-levels[data-open] i{background:#ffffff70}
+.drill-levels button:hover i{background:#ffffff8c}
+.drill-levels button[aria-pressed=true] i{background:var(--chalk)}
+.drill-levels button[aria-pressed=true]{color:#fff}
+.drill-levels span{font-size:12px;line-height:1.2;font-variant-numeric:tabular-nums}
+.s-build .drill-levels button:focus-visible{outline:2px solid #fff;outline-offset:3px;border-radius:5px}
+
+.drill-sizes{display:flex;gap:4px;height:48px;align-items:end}
+.s-build .drill-sizes button{flex:1;min-width:0;min-height:44px;padding:0 4px;gap:3px;border-radius:10px;background:#ffffff0d;font-size:15px;color:#e8e9ea;font-variant-numeric:tabular-nums}
+.s-build .drill-sizes button:last-child{flex:1.5}
+.s-build .drill-sizes button:is([aria-pressed=true],[data-on]){background:var(--chalk);color:#16191b}
+
+/* Closed fields: the whole cell opens. */
+.s-build .drill-grid .drill-open,.drill-grid .rc-field{position:relative;display:block;min-height:72px;border-radius:0;transition:background .15s}
+.s-build .drill-grid .drill-open{display:grid;grid-template-columns:minmax(0,1fr) 16px;align-content:center;justify-items:start;gap:2px 8px;padding:12px 18px;text-align:left}
+.drill-open strong{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:560 16px/1.4 var(--ui693);color:#fff}
+.drill-open svg{grid-area:1/2/3/3;align-self:center;color:var(--dim)}
+.s-build .drill-grid :is(.drill-open,.rc-field):hover{background:#25292b;box-shadow:none}
+.s-build .drill-grid .drill-open:focus-visible{outline:2px solid #fff;outline-offset:-3px;border-radius:14px}
+.drill-grid .rc-field{margin:0;padding:12px 18px}
+.drill-grid .rc-field .rc-field-label{display:block;margin:0!important;padding:0;pointer-events:none;position:relative;z-index:1}
+.drill-grid .rc-field select{
+  position:absolute;inset:0;width:100%!important;height:100%!important;min-height:0!important;margin:0;padding:26px 40px 4px 18px!important;
+  border:0!important;border-radius:0!important;box-shadow:none!important;color:#fff!important;color-scheme:dark;cursor:pointer;text-overflow:ellipsis;
+  font:560 16px/1.4 var(--ui693)!important;letter-spacing:-.012em;appearance:none;-webkit-appearance:none;white-space:nowrap;overflow:hidden;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%23c3c6c8' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E") right 16px center no-repeat!important;
+}
+.drill-grid .rc-field select:focus-visible{outline:2px solid #fff!important;outline-offset:-3px!important;border-radius:14px!important}
+.drill-grid .rc-field select option{background:#24282a;color:#fff;font-weight:500}
+.drill-grid .rc-field [role=status]{margin:4px 0 0;color:#fff}
+.drill-grid .rc-field input{position:absolute;right:42px;bottom:9px;z-index:1;width:68px!important;height:34px!important;min-height:0!important;padding:0 6px!important;text-align:center;border:1px solid #ffffff57!important;border-radius:8px!important;background:#0d0f10!important;color:#fff!important;font:560 15px var(--ui693)!important;font-variant-numeric:tabular-nums}
+.drill-grid .rc-field input[aria-invalid=true]{border-color:#ffb4a8!important}
+.drill-grid .rc-field input:focus-visible{outline:2px solid #fff!important;outline-offset:1px!important}
+@supports(appearance:base-select){
+  .drill-grid .rc-field select,.drill-grid .rc-field select::picker(select){appearance:base-select}
+  .drill-grid .rc-field select{display:flex;align-items:center;&::picker-icon{display:none}}
+  .drill-grid .rc-field select::picker(select){margin:6px 0;min-width:anchor-size(width);padding:6px;border:1px solid var(--hair);border-radius:14px;background:#24282a;box-shadow:0 18px 44px #0007}
+  .drill-grid .rc-field select option{display:flex;align-items:center;min-height:42px;padding:0 12px;border-radius:9px;background:none;font:500 15px/1.4 var(--ui693)}
+  .drill-grid .rc-field select option::checkmark{order:1;margin-left:auto;font-size:13px}
+  .drill-grid .rc-field select option:is(:hover,:focus-visible){background:#ffffff1a;outline:0}
+}
+
+.s-build footer{margin-top:22px}
+.s-build .s-setup .drill-note{flex:1;min-width:0;margin:0;font:500 14px/1.45 var(--ui693);color:var(--dim)}
+.s-build .drill-note button{display:inline;min-height:0;padding:0;color:#fff;text-decoration:underline;text-underline-offset:3px}
+
+/* The student's own passages. */
+.drill-own{margin-bottom:12px;animation:drill-in .24s cubic-bezier(.2,.8,.2,1)}
+.drill-find{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+.s-build .drill-find>button{min-height:52px;padding:0 18px;border:1px solid var(--hair);border-radius:14px;background:var(--well)}
+.drill-passages{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0 0;padding:0;list-style:none}
+.drill-passages li{display:flex;align-items:center;gap:12px;min-height:58px;padding:6px 6px 6px 14px;border-radius:14px;background:var(--lift);animation:drill-in .28s cubic-bezier(.2,.8,.2,1)}
+.drill-passages i{flex:none;display:grid;place-items:center;border-color:#fff;background:var(--chalk);color:#16191b;font:600 14px/1 var(--ui693);font-variant-numeric:tabular-nums}
+.drill-passages li>span{flex:1;min-width:0}
+.drill-passages strong{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:560 15px/1.35 var(--ui693);color:#fff}
+.drill-passages small{display:block;font:450 13px/1.4 var(--ui693);color:var(--dim)}
+.s-build .drill-passages button{flex:none;width:44px;padding:0;border-radius:10px;color:var(--dim)}
+.s-build .drill-passages button:hover{box-shadow:none;background:#ffffff1f;color:#fff}
+.s-build .s-setup .drill-empty{display:flex;align-items:center;gap:6px;min-height:58px;margin:10px 0 0;color:var(--dim);font:450 14px/1.45 var(--ui693)}
+.drill-empty i{flex:none;border-style:dashed}
+.drill-empty i:nth-child(2){opacity:.65}.drill-empty i:nth-child(3){opacity:.35}
+.drill-empty span{margin-left:10px;max-width:38ch}
+@keyframes drill-in{from{opacity:0;transform:translateY(6px)}}
+
+/* The planet keeps its size however tall the setup beside it gets. */
+@media(min-width:851px){.s-build .s-sky{height:340px;align-self:center}}
+
+@container(max-width:620px){
+  .drill-cell-head{gap:8px}
+  .drill-grid:not([data-own])>.drill-open{grid-column:1/-1}
+  .drill-grid>.rc-field{grid-column:span 3}
+  .s-build .drill-grid .drill-open{min-height:60px}
+}
+@container(max-width:560px){
+  .drill-cell:not(.drill-open),.drill-grid .rc-field{padding-inline:14px}
+  .s-build .drill-grid .drill-open{padding-inline:14px}
+  .drill-grid .rc-field select{padding-left:14px!important}
+  .drill-sheets i,.drill-passages i,.drill-empty i{width:24px;height:32px;background-size:8px 2px,13px 1.5px,13px 1.5px,9px 1.5px;background-position:4px 8px,4px 13px,4px 18px,4px 23px}
+}
+@container(max-width:480px){
+  .drill-grid>*,.drill-grid>.rc-field,.drill-grid>.drill-cell:not(.drill-open),.drill-grid[data-own]>*{grid-column:1/-1}
+  /* On a phone the closed fields are a settings list: name on the left, choice on the right. */
+  .s-build .drill-grid .drill-open,.drill-grid .rc-field{min-height:54px}
+  .s-build .drill-grid .drill-open{grid-template-columns:auto minmax(0,1fr) 16px;align-items:center;gap:10px}
+  .drill-open strong{justify-self:end}
+  .drill-open svg{grid-area:auto}
+  .drill-grid .rc-field{padding-block:16px}
+  .drill-grid .rc-field select{justify-content:flex-end;text-align:right;text-align-last:right;padding-block:0!important}
+  .drill-grid .rc-field:has(input) select{padding-right:112px!important}
+  .drill-grid .rc-field input{bottom:10px;right:34px}
+  .drill-who{width:100%}
+  .s-build .drill-who button{flex:1;min-height:42px;padding:0 8px}
+  .drill-passages{grid-template-columns:minmax(0,1fr)}
+  .drill-grid .rc-field select{font-size:15px!important;padding-right:32px!important;background-position:right 10px center!important}
+  .s-build .s-setup footer{gap:12px}
+  .s-build .s-setup .drill-note{flex-basis:100%}
+}
+@media(pointer:coarse){.s-build .drill-who button{min-height:42px}}
+
+/* The finder inside the card: one plain field, and a list in the card's own charcoal. */
+.rc-finder[data-skin=card]{--fd-mono:var(--ui693);--fd-ring:#fff;font-family:var(--ui693)}
+.rc-finder[data-skin=card] .rc-finder-instrument{min-height:52px;padding:4px 4px 4px 16px;gap:6px;color:#fff;background:#0d0f10;border:1px solid #ffffff45;border-radius:14px;box-shadow:none;font-family:var(--ui693)}
+.rc-finder[data-skin=card] .rc-finder-instrument:is(:focus-within,[data-open]){border-color:#ffffff8c;box-shadow:none}
+.rc-finder[data-skin=card] .rc-finder-instrument:has(.rc-finder-input:focus-visible){outline:2px solid #fff!important;outline-offset:2px!important}
+.rc-finder[data-skin=card] .rc-finder-glyph{color:#c3c6c8}
+.rc-finder[data-skin=card] .rc-finder-label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.rc-finder[data-skin=card] .rc-finder-input{color:#fff!important;font:500 16px/1.4 var(--ui693)!important;&::placeholder{color:#c3c6c8!important}}
+.rc-finder[data-skin=card] .rc-finder-trigger{justify-content:flex-start;text-align:left}
+.rc-finder[data-skin=card] .rc-finder-trigger-value{font:500 16px/1.4 var(--ui693);color:#c3c6c8}
+.rc-finder[data-skin=card] .rc-finder-icon-button{color:#c3c6c8;&:hover{color:#fff;background:#ffffff14;box-shadow:none}}
+
+:is(.rc-finder-panel,.rc-finder-sheet)[data-skin=card]{
+  --fp-surface:#1c1f21;--fp-raise:#262a2c;--fp-edge:#ffffff1f;--fp-ink:#fff;--fp-muted:#c3c6c8;--fp-faint:#b3b7ba;--fp-paper:#f9f5ea;--fp-paper-ink:#16191b;--fp-paper-muted:#50565a;--fp-red:#f9f5ea;
+  font-family:Inter693,Arial,sans-serif;letter-spacing:-.01em;border-color:#ffffff2e;
+  &,& *{--fd-mono:Inter693,Arial,sans-serif;--fd-serif:Inter693,Arial,sans-serif;--fd-ring:#fff}
+  .rc-finder-panel-head{padding:2px 16px 2px 10px}
+  .rc-finder-crumbs{font-size:14px}
+  .rc-finder-level{font-size:13px;font-weight:450}
+  .rc-finder-group[data-layout=bay]{grid-template-columns:52px minmax(0,1fr);border:0;padding:4px 0}
+  .rc-finder-group[data-layout=bay]>.rc-finder-group-label{padding:13px 0 0 10px;font-size:13px}
+  .rc-finder-bay{padding:0;border-radius:0;background:none;box-shadow:none;gap:4px;grid-template-columns:repeat(10,minmax(0,1fr))}
+  @media(max-width:560px){.rc-finder-bay{gap:6px;grid-template-columns:repeat(5,minmax(0,1fr))}}
+  .rc-finder-option-preptest{min-height:44px;font-size:15px;font-weight:500;background:#ffffff0f;border-color:transparent;border-radius:10px;box-shadow:none}
+  .rc-finder-option{transition:background .1s}
+  .rc-finder-option[data-highlighted]{color:#fff;background:#ffffff26;border-color:transparent;box-shadow:none;transform:none}
+  .rc-finder-option-preptest[data-highlighted]{color:var(--fp-paper-ink);background:var(--fp-paper)}
+  .rc-finder-option[data-chosen]::before{display:none}
+  .rc-finder-card-ref{padding:0;margin:0;border:0!important;font-size:13px;color:var(--fp-faint)!important}
+  .rc-finder-card-title{font-size:16px;font-weight:560;color:#fff!important}
+  .rc-finder-option[data-highlighted] :is(.rc-finder-card-meta,.rc-finder-row-meta,.rc-finder-card-key){color:var(--fp-muted)}
+  .rc-finder-chosen,.rc-finder-option[data-highlighted] .rc-finder-chosen{padding:0 8px;border-radius:9px;font:600 12px/18px Inter693,Arial,sans-serif;color:var(--fp-paper-ink);background:var(--fp-paper)}
+  .rc-finder-mark,.rc-finder-option[data-highlighted] .rc-finder-mark{color:inherit;background:none;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:3px;text-decoration-color:#ffffff8c}
+  button:focus-visible{outline-color:#fff}
+}
+.rc-finder-sheet[data-skin=card] .rc-finder-instrument{min-height:52px;color:#fff;background:#0d0f10;border-color:#ffffff45;box-shadow:none}
+.rc-finder-sheet[data-skin=card] .rc-finder-input{color:#fff!important;font:500 16px/1.4 Inter693,Arial,sans-serif!important;&::placeholder{color:#c3c6c8!important}}
+.rc-finder-sheet[data-skin=card] .rc-finder-label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.rc-finder-sheet[data-skin=card] .rc-finder-sheet-title{font:460 26px/1.2 News693,Georgia,serif;letter-spacing:-.02em}
+.rc-finder-sheet[data-skin=card] .rc-finder-glyph{color:#c3c6c8}
+
+@media(prefers-reduced-motion:reduce){.drill-own,.drill-passages li{animation:none}.drill-sheets i,.drill-levels i{transition:none}}
+@media(max-width:480px){.s-build>.s-setup.s-setup{padding:22px 16px 10px}}
