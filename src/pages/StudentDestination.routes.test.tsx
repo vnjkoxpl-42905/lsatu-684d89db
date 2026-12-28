@@ -60,7 +60,7 @@ function renderAt(path: string) {
           <Route path={HUB.journal.path} element={<ProtectedRoute flag={HUB.journal.flag}><div>journal content</div></ProtectedRoute>} />
           <Route path={HUB.flagged.path} element={<ProtectedRoute flag={HUB.flagged.flag}><div>flagged content</div></ProtectedRoute>} />
           <Route path={HUB.imported.path} element={<ProtectedRoute flag={[...HUB.imported.flags]}><div>imported content</div></ProtectedRoute>} />
-          <Route path={HUB.progress.path} element={<ProtectedRoute flag={HUB.analyticsFlag}><div>progress overview content</div></ProtectedRoute>} />
+          <Route path={HUB.strengths.path} element={<ProtectedRoute flag={HUB.analyticsFlag}><div>strengths content</div></ProtectedRoute>} />
           <Route path={HUB.history.path} element={<ProtectedRoute flag={HUB.analyticsFlag}><div>history content</div></ProtectedRoute>} />
         </Route>
         <Route path="/library" element={<ProtectedRoute allowSignedIn><StudentDestination destination="library" /></ProtectedRoute>}>
@@ -219,15 +219,15 @@ describe('actual hub metadata route grants and aliases', () => {
   it.each(REVIEW_HUB_ALIASES.map(alias => [alias.path,alias.to]))('preserves period and anchor through canonical alias %s', (path,to) => {
     permissions.has_analytics_access = true;
     renderAt(`${path}?window=14#saved-answer-history-title`);
-    const target = to.startsWith('/review/history') ? 'history content' : 'progress overview content';
+    const target = to.startsWith('/review/history') ? 'history content' : 'strengths content';
     expect(screen.getByText(target)).toBeInTheDocument();
-    expect(screen.getByRole('link',{name:to.startsWith('/review/history')?'History':'Progress'})).toHaveAttribute('aria-current','page');
+    expect(screen.getByRole('link',{name:to.startsWith('/review/history')?'History':'Strengths & weaknesses'})).toHaveAttribute('aria-current','page');
   });
   it('keeps the old History area filter through its metadata-backed alias', () => {
     permissions.has_analytics_access = true; renderAt(`${REVIEW_HISTORY_ALIAS}?area=rc&window=7`);
     expect(screen.getByText('history content')).toBeInTheDocument();
   });
-  it.each([[HUB.progress.path,'progress overview content'],[HUB.history.path,'history content'],[HUB.journal.path,'journal content'],[HUB.flagged.path,'flagged content'],[HUB.imported.path,'imported content']])('denies protected child %s without its grant', (path,label) => {
+  it.each([[HUB.strengths.path,'strengths content'],[HUB.history.path,'history content'],[HUB.journal.path,'journal content'],[HUB.flagged.path,'flagged content'],[HUB.imported.path,'imported content']])('denies protected child %s without its grant', (path,label) => {
     renderAt(`${HUB.root.path}/${path}`); expect(screen.queryByText(label)).toBeNull(); expect(screen.getByText('Not open yet')).toBeInTheDocument();
   });
 });

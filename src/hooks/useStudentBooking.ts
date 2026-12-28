@@ -118,3 +118,12 @@ export function useStudentBooking() {
     refetchOnMount: "always",
   });
 }
+
+/**
+ * Times a student can still book. An answer may be a few minutes old here,
+ * because the server checks the time again before it books it.
+ */
+export function useOpenTimes(enabled: boolean) {
+  const { user } = useAuth();
+  return useQuery({ ...slotsQuery(user?.id), enabled: enabled && !!user, staleTime: 5 * 60_000 });
+}

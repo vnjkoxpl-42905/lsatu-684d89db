@@ -19,6 +19,7 @@ const SittingReview = React.lazy(() => import("./SittingReview"));
 import { useDossier } from "./StudentDossier";
 import AnalyticsInsights from "./AnalyticsInsights";
 import PracticeRatingCard from "./PracticeRatingCard";
+import StudentOverview from "@/components/analytics/StudentOverview";
 import {
   buildSittings, isReviewableSitting, loadStudentPractice, performanceSeries, questionRows, tagAnalytics,
   type Priority, type Sitting, type SittingKind, type TagStat, type StudentPractice, type QuestionRow,
@@ -37,6 +38,7 @@ const TABS: Array<[Tab, string]> = [
   ["preptests", "PrepTests"], ["tags", "Priorities by tag"], ["questions", "Questions & explanations"],
 ];
 
+const EVERY_KIND: Record<SittingKind, boolean> = { preptest: true, section: true, drill: true };
 const RANGES: Array<[string, number | null]> = [["All time", null], ["Last 14 days", 14], ["Last 21 days", 21], ["Last 30 days", 30], ["Last 60 days", 60]];
 const fmtDay = (iso: string) => new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric" });
 const fmtLong = (iso: string) => new Date(iso).toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric", year: "numeric" });
@@ -65,11 +67,20 @@ export default function DossierAnalytics() {
 }
 
 /** One student's analytics. Used by the dossier tab and the standalone page. */
-export function StudentAnalyticsView({ studentId, studentName, runHref, audience = "teacher", className }: {
+/**
+ * A student meets the same data on three pages, one question each: Overview, Strengths & weaknesses
+ * (`scores`, folded at the foot of it) and History (`questions`). Only the teacher sees it all in tabs.
+ */
+export type StudentPanel = "overview" | "scores" | "questions";
+
+export function StudentAnalyticsView({ studentId, studentName, runHref, audience = "teacher", panel = "overview", days, className }: {
   studentId: string;
   studentName: string | null;
   /** "student" when someone reads their own analytics: the wording turns to "you". */
   audience?: "teacher" | "student";
+  panel?: StudentPanel;
+  /** The student page's own period, in days. Left out, it is all time. */
+  days?: number;
   className?: string;
   /** Where a drill run opens. */
   runHref: (runId: string) => string;
@@ -79,12 +90,16 @@ export function StudentAnalyticsView({ studentId, studentName, runHref, audience
   const { isLoading: bankLoading } = useQuestionBank();
   const [tab, setTab] = React.useState<Tab>("overview");
   const [questionTag, setQuestionTag] = React.useState("all");
-  const reviewTag = (tag: string) => { setQuestionTag(tag); setTab("questions"); };
+  const reviewTag = (tag: string) => {
+    if (audience === "student") { navigate(`/review/history?historyView=questions&questionTag=${encodeURIComponent(tag)}`); return; }
+    setQuestionTag(tag); setTab("questions");
+  };
   const { data, isLoading, error } = useQuery({
     queryKey: ["dossier-analytics", studentId],
     queryFn: () => loadStudentPractice(studentId),
     enabled: !!studentId,
   });
+  const [insightsAsOf] = React.useState(() => new Date().toISOString());
   const [goal, setGoal] = React.useState(() => readGoal(studentId));
   const [goalDraft, setGoalDraft] = React.useState(String(goal));
   React.useEffect(() => { const g = readGoal(studentId); setGoal(g); setGoalDraft(String(g)); }, [studentId]);
@@ -120,7 +135,7 @@ export function StudentAnalyticsView({ studentId, studentName, runHref, audience
   const returnRow = React.useRef<string | null>(null);
   if (openedSitting) returnRow.current = openedSitting.id;
 
-  if (isLoading || bankLoading) return <p role="status" className="p-6 text-sm text-black/60">Loading {name}'s analytics…</p>;
+  if (isLoading || bankLoading) return <p role="status" className="p-6 text-sm text-black/60">{audience === "student" ? "Loading your results…" : `Loading ${name}'s analytics…`}</p>;
   if (error || !data) return <p role="alert" className="p-6 text-sm text-red-700">Analytics could not be loaded. Try again.</p>;
 
   if (openedSitting) {
@@ -132,6 +147,28 @@ export function StudentAnalyticsView({ studentId, studentName, runHref, audience
             backLabel={tab === "overview" ? "Back to analytics" : `Back to ${openedSitting.kind === "preptest" ? "PrepTests" : "sections"}`}
             onBack={() => { if (tab !== "overview") setTab(backTab); closeSitting(); }} />
         </React.Suspense>
+      </div>
+    );
+  }
+
+  const saveGoal = () => {
+    const g = Math.max(120, Math.min(180, Number(goalDraft) || 165));
+    setGoal(g); setGoalDraft(String(g));
+    try { localStorage.setItem(goalKey(studentId), String(g)); } catch { /* per-device only */ }
+  };
+
+  if (audience === "student") {
+    if (panel === "overview") return <StudentOverview sittings={sittings} onOpen={openSitting} returnRow={returnRow} />;
+    return (
+      <div className="s-analytics-panel s-material" aria-label={panel === "scores" ? "Scores by topic" : "Every question"}>
+        {panel === "scores" ? <>
+          <AnalyticsInsights id="closer-insights" studentId={studentId} self rangeLabel={days ? `Last ${days} days` : "All time"} since={days ? new Date(Date.parse(insightsAsOf) - days * 864e5).toISOString() : null} asOf={insightsAsOf} include={EVERY_KIND} />
+          <TagAnalytics tags={tags} goal={goal} goalDraft={goalDraft} setGoalDraft={setGoalDraft} onSaveGoal={saveGoal} onReview={reviewTag} compact student />
+        </> : <QuestionsTable key={studentId} practice={data} tag={searchParams.get("questionTag") ?? "all"} setTag={(tag) => {
+          const next = new URLSearchParams(searchParams);
+          if (tag === "all") next.delete("questionTag"); else next.set("questionTag", tag);
+          setSearchParams(next, { replace: true });
+        }} />}
       </div>
     );
   }
@@ -153,14 +190,10 @@ export function StudentAnalyticsView({ studentId, studentName, runHref, audience
 
       {tab === "overview" && (
         <>
-          <PracticeRatingCard key={"rating-" + studentId} studentId={audience === "student" ? undefined : studentId} />
-          <PerformanceCard key={studentId} sittings={sittings} studentId={studentId} self={audience === "student"} />
+          <PracticeRatingCard key={"rating-" + studentId} studentId={studentId} />
+          <PerformanceCard key={studentId} sittings={sittings} studentId={studentId} self={false} />
           <TagAnalytics tags={tags} goal={goal} goalDraft={goalDraft} setGoalDraft={setGoalDraft}
-            onSaveGoal={() => {
-              const g = Math.max(120, Math.min(180, Number(goalDraft) || 165));
-              setGoal(g); setGoalDraft(String(g));
-              try { localStorage.setItem(goalKey(studentId), String(g)); } catch { /* per-device only */ }
-            }}
+            onSaveGoal={saveGoal}
             onReview={reviewTag} compact />
           <PracticeHistory returnRow={returnRow} sittings={sittings} onOpen={openSitting} />
         </>
@@ -170,10 +203,10 @@ export function StudentAnalyticsView({ studentId, studentName, runHref, audience
       {tab === "preptests" && <PracticeHistory returnRow={returnRow} sittings={sittings} onOpen={openSitting} only="preptest" />}
       {tab === "tags" && (
         <TagAnalytics tags={tags} goal={goal} goalDraft={goalDraft} setGoalDraft={setGoalDraft}
-          onSaveGoal={() => { const g = Math.max(120, Math.min(180, Number(goalDraft) || 165)); setGoal(g); try { localStorage.setItem(goalKey(studentId), String(g)); } catch { /* */ } }}
+          onSaveGoal={saveGoal}
           onReview={reviewTag} />
       )}
-      {tab === "questions" && <QuestionsTable key={studentId} studentId={audience === "student" ? undefined : studentId} practice={data} tag={questionTag} setTag={setQuestionTag} />}
+      {tab === "questions" && <QuestionsTable key={studentId} studentId={studentId} practice={data} tag={questionTag} setTag={setQuestionTag} />}
     </div>
   );
 }
@@ -266,19 +299,19 @@ function PriorityBars({ p }: { p: Priority }) {
   );
 }
 
-function TagAnalytics({ tags, goal, goalDraft, setGoalDraft, onSaveGoal, onReview, compact }: {
-  tags: TagStat[]; goal: number; goalDraft: string; setGoalDraft: (v: string) => void; onSaveGoal: () => void; onReview: (tag: string) => void; compact?: boolean;
+function TagAnalytics({ tags, goal, goalDraft, setGoalDraft, onSaveGoal, onReview, compact, student }: {
+  tags: TagStat[]; goal: number; goalDraft: string; setGoalDraft: (v: string) => void; onSaveGoal: () => void; onReview: (tag: string) => void; compact?: boolean; student?: boolean;
 }) {
   const [open, setOpen] = React.useState<string | null>(null);
   return (
     <section aria-label="Tag analytics">
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h3 className="font-serif text-3xl font-semibold text-slate-800">Tag analytics</h3>
-          <p className="mt-1 text-sm text-slate-600">Tag score shows performance. Priority says what to work on.</p>
+          <h3 className="font-serif text-3xl font-semibold text-slate-800">{student ? "Topics against your goal" : "Tag analytics"}</h3>
+          <p className="mt-1 text-sm text-slate-600">{student ? "Highest priority first. Each score is about what a full test would score if every question were on that topic." : "Tag score shows performance. Priority says what to work on."}</p>
         </div>
         <form className="flex items-center gap-2" onSubmit={(e) => { e.preventDefault(); onSaveGoal(); }}>
-          <label className="sr-only" htmlFor="goal-score">Goal score</label>
+          <label className={student ? "text-sm font-medium" : "sr-only"} htmlFor="goal-score">Goal score</label>
           <input id="goal-score" inputMode="numeric" value={goalDraft} onChange={(e) => setGoalDraft(e.target.value)}
             className="w-24 rounded-xl border-2 border-black/10 px-3 py-2 text-sm" aria-describedby="goal-help" />
           <button type="submit" className="rounded-xl border-2 border-black/10 bg-white px-4 py-2 text-sm font-semibold hover:bg-slate-50">Save</button>
@@ -290,8 +323,8 @@ function TagAnalytics({ tags, goal, goalDraft, setGoalDraft, onSaveGoal, onRevie
       <h4 className="mb-3 mt-6 font-serif text-xl font-semibold text-slate-800">{title}</h4>
       <div className="overflow-hidden rounded-[20px] border-2 border-black/10 bg-white">
         <div className="grid grid-cols-[minmax(0,1fr)_5rem_5rem] gap-2 border-b-2 border-black/10 px-3 py-3 text-xs font-semibold text-slate-700 sm:grid-cols-[minmax(0,1fr)_140px_170px] sm:px-6 sm:py-4 sm:text-sm">
-          <span>Tag</span><span>Priority</span>
-          <span className="inline-flex items-center gap-1">Tag score (vs goal)<span title="Estimated LSAT score if every question were this tag, from first answers."><Info className="h-4 w-4 text-slate-400" /></span></span>
+          <span>{student ? "Topic" : "Tag"}</span><span>Priority</span>
+          <span className="inline-flex items-center gap-1">{student ? "Score (vs goal)" : "Tag score (vs goal)"}<span title="Estimated LSAT score if every question were this tag, from first answers."><Info className="h-4 w-4 text-slate-400" /></span></span>
         </div>
         <div className={cn(compact && "max-h-[430px] overflow-y-auto")}>
           {list.length === 0 ? <p className="px-6 py-10 text-center text-sm text-slate-500">No answered questions yet.</p> : list.map((t) => (
@@ -321,7 +354,7 @@ function TagAnalytics({ tags, goal, goalDraft, setGoalDraft, onSaveGoal, onRevie
       </div>
         </>))(title as string, list as TagStat[])}</React.Fragment>
       ))}
-      <p className="mt-2 text-xs text-slate-500">Goal {goal}. Tag scores use first answers only.</p>
+      <p className="mt-2 text-xs text-slate-500">Goal {goal}. {student ? "All time, counting only your first answer to each question." : "Tag scores use first answers only."}</p>
     </section>
   );
 }

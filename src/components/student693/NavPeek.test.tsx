@@ -109,7 +109,7 @@ describe('What each panel lists', () => {
   it('says what every row is for, and names no panel after itself', () => {
     const peeks = navPeeks({ ...full, has_activity_access: true }, 0)
     for (const { links } of Object.values(peeks)) for (const link of links) expect(link.detail).toBeTruthy()
-    expect(peeks.analytics.links.map(link => link.label)).toEqual(['Overview', 'To review', 'Progress', 'Strengths & weaknesses', 'History'])
+    expect(peeks.analytics.links.map(link => link.label)).toEqual(['Overview', 'Strengths & weaknesses', 'To review', 'History'])
   })
   it('never offers the staff page, and waits until access is known', () => {
     expect(navPeeks({ ...full, has_activity_access: true }, 0).library.links.map(link => link.label)).toEqual(['Lessons', 'Activities', 'Bootcamps'])

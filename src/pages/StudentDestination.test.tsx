@@ -45,11 +45,12 @@ describe("visible locked destination sections", () => {
   });
   it('keeps the persistent heading under one destination motion owner across tab changes', () => {
     permissions.has_analytics_access = true;
-    render(<MemoryRouter initialEntries={['/review/progress']}><Routes><Route path="/review/*" element={<StudentDestination destination="review" />} /></Routes></MemoryRouter>);
-    const heading = screen.getByRole('heading', { name: 'Review', level: 1 });
+    render(<MemoryRouter initialEntries={['/review/strengths']}><Routes><Route path="/review/*" element={<StudentDestination destination="review" />} /></Routes></MemoryRouter>);
+    const heading = screen.getByRole('heading', { name: 'Strengths & weaknesses', level: 1 });
     expect(heading.closest('header')).toHaveClass('classroom-motion-local');
     fireEvent.click(screen.getByRole('link', { name: 'History' }));
-    expect(screen.getByRole('heading', { name: 'Review', level: 1 })).toBe(heading);
+    // One heading for the whole hub. It names the page it is on.
+    expect(screen.getByRole('heading', { name: 'History', level: 1 })).toBe(heading);
     expect(headingMotion.mock.calls.every(([, key]) => key === 'destination:review')).toBe(true);
   });
   it('opens Assigned work and Completed for a specific Reading Center grant while Notes stays locked', () => {
@@ -81,26 +82,26 @@ describe("visible locked destination sections", () => {
   });
   it("distinguishes checking access from a confirmed lock", () => {
     permissions.loading = true;
-    render(<MemoryRouter initialEntries={["/review/progress"]}><StudentDestination destination="review" /></MemoryRouter>);
+    render(<MemoryRouter initialEntries={["/review/strengths"]}><StudentDestination destination="review" /></MemoryRouter>);
     expect(screen.getByRole("navigation", {name: "Review sections"})).toHaveAttribute("aria-busy", "true");
-    expect(screen.getByText("Progress")).toHaveAttribute("title", "Checking access");
+    expect(screen.getByText("Strengths & weaknesses")).toHaveAttribute("title", "Checking access");
     // Unknown is not denied: no padlock and no plan explanation yet.
     expect(screen.queryByText(/Sections with a lock aren't available/)).toBeNull();
     expect(screen.queryByText("(locked)")).toBeNull();
   });
   it("restores real links for an authorized account", () => {
     permissions.has_analytics_access = true;
-    render(<MemoryRouter initialEntries={["/review/progress"]}><StudentDestination destination="review" /></MemoryRouter>);
-    expect(screen.getByRole("link", { name: "Progress" })).toHaveAttribute("aria-current", "page");
+    render(<MemoryRouter initialEntries={["/review/strengths"]}><StudentDestination destination="review" /></MemoryRouter>);
+    expect(screen.getByRole("link", { name: "Strengths & weaknesses" })).toHaveAttribute("aria-current", "page");
     expect(screen.getByRole("link", { name: "History" })).toHaveAttribute("href", "/review/history");
     expect(screen.queryByText(/Sections with a lock aren't available/)).toBeNull();
   });
   it("keeps a first visit to another view at its independent default", () => {
     permissions.has_analytics_access = true;
-    render(<MemoryRouter initialEntries={["/review/progress?window=14&historyResult=missed&junk=1"]}><StudentDestination destination="review" /></MemoryRouter>);
+    render(<MemoryRouter initialEntries={["/review/strengths?window=14&historyResult=missed&junk=1"]}><StudentDestination destination="review" /></MemoryRouter>);
     expect(screen.getByRole("link", { name: "History" })).toHaveAttribute("href", "/review/history");
     cleanup();
-    render(<MemoryRouter initialEntries={["/review/progress?window=banana"]}><StudentDestination destination="review" /></MemoryRouter>);
+    render(<MemoryRouter initialEntries={["/review/strengths?window=banana"]}><StudentDestination destination="review" /></MemoryRouter>);
     expect(screen.getByRole("link", { name: "History" })).toHaveAttribute("href", "/review/history");
   });
   it("does not add a window to other destinations' tab links", () => {
@@ -110,15 +111,15 @@ describe("visible locked destination sections", () => {
   });
   it("explains a locked section in visible text tied to the tab", () => {
     permissions.has_chat_access = true;
-    render(<MemoryRouter initialEntries={["/review/progress"]}><StudentDestination destination="review" /></MemoryRouter>);
+    render(<MemoryRouter initialEntries={["/review/strengths"]}><StudentDestination destination="review" /></MemoryRouter>);
     const note = screen.getByText(/Sections with a lock aren't available/);
     expect(note).toHaveTextContent("message Joshua");
     expect(screen.getByText("History")).toHaveAttribute("aria-describedby", note.id);
     // The open-but-locked current tab still reads as the current page.
-    expect(screen.getByText("Progress")).toHaveAttribute("aria-current", "page");
+    expect(screen.getByText("Strengths & weaknesses")).toHaveAttribute("aria-current", "page");
   });
   it("does not suggest an inaccessible messaging shortcut or infer a plan cause", () => {
-    render(<MemoryRouter initialEntries={["/review/progress"]}><StudentDestination destination="review" /></MemoryRouter>);
+    render(<MemoryRouter initialEntries={["/review/strengths"]}><StudentDestination destination="review" /></MemoryRouter>);
     const note = screen.getByText(/Sections with a lock aren't available/);
     expect(note).not.toHaveTextContent(/message Joshua/i);
     expect(note).not.toHaveTextContent(/plan/i);
@@ -180,13 +181,13 @@ describe("bare destination URLs", () => {
 
 
 describe('review view URLs', () => {
-  it('opens the Progress overview when its actual tab is clicked from legacy question-type mode', () => {
+  it('opens Strengths & weaknesses when its actual tab is clicked from legacy question-type mode', () => {
     permissions.has_analytics_access = true;
-    render(<MemoryRouter initialEntries={['/review/progress?mode=types&window=14&progressType=Flaw#evidence']}>
+    render(<MemoryRouter initialEntries={['/review/strengths?mode=types&window=14&progressType=Flaw#evidence']}>
       <Routes><Route path="/review/*" element={<StudentDestination destination="review" />} /></Routes><Where />
     </MemoryRouter>);
-    fireEvent.click(screen.getByRole('link', {name:'Progress'}));
-    expect(screen.getByTestId('where')).toHaveTextContent('/review/progress?window=14&progressType=Flaw#evidence');
+    fireEvent.click(screen.getByRole('link', {name:'Strengths & weaknesses'}));
+    expect(screen.getByTestId('where')).toHaveTextContent('/review/strengths?window=14&progressType=Flaw#evidence');
     expect(screen.getByTestId('where')).not.toHaveTextContent('mode=types');
   });
   it('restores queue filters without selecting or focusing an old row on explicit view navigation', () => {
@@ -194,7 +195,7 @@ describe('review view URLs', () => {
     render(<MemoryRouter initialEntries={['/review/to-review?reason=missed&area=lr&show=60&selected=lr%3Aanswer#queue']}>
       <ReviewViewMemoryProvider><Routes><Route path="/review/*" element={<StudentDestination destination="review" />} /></Routes><Where /></ReviewViewMemoryProvider>
     </MemoryRouter>);
-    fireEvent.click(screen.getByRole('link', {name:'Progress'}));
+    fireEvent.click(screen.getByRole('link', {name:'Strengths & weaknesses'}));
     fireEvent.click(screen.getByRole('link', {name:'To review'}));
     expect(screen.getByTestId('where')).toHaveTextContent('/review/to-review?reason=missed&area=lr&show=60#queue');
     expect(screen.getByTestId('where')).not.toHaveTextContent('selected=');
@@ -213,13 +214,13 @@ describe('review view URLs', () => {
   });
   it('keeps queue filters across a hub unmount for exact detail and clears prior-view memory on actor switch', () => {
     permissions.has_analytics_access = true;
-    const returnTo = '/review/progress?window=all&progressType=Main+Conclusion&progressAnswer=lr%3Aanswer';
+    const returnTo = '/review/strengths?window=all&progressType=Main+Conclusion&progressAnswer=lr%3Aanswer';
     const tree = () => <MemoryRouter initialEntries={['/review/to-review?reason=missed&area=lr#queue']}>
       <ReviewViewMemoryProvider>
         <Routes>
           <Route path="/review" element={<StudentDestination destination="review" />}>
             <Route path="to-review" element={<p>Queue content</p>} />
-            <Route path="progress" element={<Link to={`/journal/q?returnTo=${encodeURIComponent(returnTo)}`}>Open exact detail</Link>} />
+            <Route path="strengths" element={<Link to={`/journal/q?returnTo=${encodeURIComponent(returnTo)}`}>Open exact detail</Link>} />
           </Route>
           <Route path="/journal/:qid" element={<><p>Exact journal detail</p><ReviewReturnLink /></>} />
         </Routes>
@@ -227,9 +228,9 @@ describe('review view URLs', () => {
       </ReviewViewMemoryProvider>
     </MemoryRouter>;
     const rendered = render(tree());
-    fireEvent.click(screen.getByRole('link', {name: 'Progress'}));
+    fireEvent.click(screen.getByRole('link', {name: 'Strengths & weaknesses'}));
     fireEvent.click(screen.getByRole('link', {name: 'Open exact detail'}));
-    expect(screen.queryByRole('heading', {name: 'Review'})).toBeNull();
+    expect(screen.queryByRole('heading', {name: 'Strengths & weaknesses'})).toBeNull();
     fireEvent.click(screen.getByRole('link', {name: /Back to Review/}));
     expect(screen.getByTestId('where')).toHaveTextContent(returnTo);
     expect(screen.getByRole('link', {name: 'To review'})).toHaveAttribute('href', '/review/to-review?reason=missed&area=lr#queue');
@@ -242,15 +243,15 @@ describe('review view URLs', () => {
   });
   it('restores each view independently and resets remembered contexts when actor changes', () => {
     permissions.has_analytics_access = true;
-    const tree = () => <MemoryRouter initialEntries={['/review/progress?window=14&progressType=Flaw']}><Routes><Route path="/review/*" element={<StudentDestination destination="review" />} /></Routes><Where /></MemoryRouter>;
+    const tree = () => <MemoryRouter initialEntries={['/review/strengths?window=14&progressType=Flaw']}><Routes><Route path="/review/*" element={<StudentDestination destination="review" />} /></Routes><Where /></MemoryRouter>;
     const rendered = render(tree());
     expect(screen.getByRole('link', {name: 'History'})).toHaveAttribute('href', '/review/history');
     fireEvent.click(screen.getByRole('link', {name: 'History'}));
-    expect(screen.getByRole('link', {name: 'Progress'})).toHaveAttribute('href', '/review/progress?window=14&progressType=Flaw');
+    expect(screen.getByRole('link', {name: 'Strengths & weaknesses'})).toHaveAttribute('href', '/review/strengths?window=14&progressType=Flaw');
     expect(screen.getByRole('link', {name: 'To review'})).toHaveAttribute('href', '/review/to-review');
     auth.user = {id: 'other'};
     rendered.rerender(tree());
-    expect(screen.getByRole('link', {name: 'Progress'})).toHaveAttribute('href', '/review/progress');
+    expect(screen.getByRole('link', {name: 'Strengths & weaknesses'})).toHaveAttribute('href', '/review/strengths');
   });
   it.each([0,1,2,3,4,5,6,7])('gates all eight analytics/journal/flag combinations %s', (mask) => {
     permissions.has_analytics_access = !!(mask & 4);
@@ -258,7 +259,7 @@ describe('review view URLs', () => {
     permissions.has_flagged_access = !!(mask & 1);
     render(<MemoryRouter initialEntries={['/review/to-review']}><StudentDestination destination="review" /></MemoryRouter>);
     expect(screen.getByRole('link', {name: 'To review'})).toHaveAttribute('href', '/review/to-review');
-    expect(!!screen.queryByRole('link', {name: 'Progress'})).toBe(!!(mask & 4));
+    expect(!!screen.queryByRole('link', {name: 'Strengths & weaknesses'})).toBe(!!(mask & 4));
     expect(!!screen.queryByRole('link', {name: 'History'})).toBe(!!(mask & 4));
     expect(!!screen.queryByRole('link', {name: 'Wrong-answer journal'})).toBe(!!(mask & 2));
     expect(!!screen.queryByRole('link', {name: 'Flagged'})).toBe(!!(mask & 1));

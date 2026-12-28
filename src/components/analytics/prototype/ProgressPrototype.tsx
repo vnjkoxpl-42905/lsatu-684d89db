@@ -12,6 +12,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type ReactNode,
 } from "react";
 import {
   Link,
@@ -41,7 +42,9 @@ import {
   type ProgressReviewAccess,
 } from "@/lib/progressReviewCapability";
 import { safeReviewHubReturn } from "@/lib/reviewHubReturn";
-import { questionBank } from "@/lib/questionLoader";
+import AnswerMarks from "@/components/analytics/AnswerMarks";
+import StrengthsWeaknessesPage from "@/components/analytics/StrengthsWeaknessesPage";
+import { PRACTICE_COUNT, practiceTypePath, summarizeModel } from "@/lib/strengthsWeaknesses";
 import ProgressDeeperAnalysis from "./ProgressDeeperAnalysis";
 import type {
   GradedQuestionAnswer,
@@ -105,6 +108,8 @@ export interface PrototypeProps {
   /** A failed refresh while earlier answers are still shown. */
   refreshError?: string | null;
   onRefresh?: () => void;
+  /** Shown under the results, once there are results. */
+  footer?: ReactNode;
 }
 interface WorkspaceProps {
   model: PrototypeModel;
@@ -175,56 +180,25 @@ function ReviewSavedAction({ answer }: { answer: GradedQuestionAnswer }) {
 }
 function PractiseTypeAction({ topic }: { topic: string | null }) {
   const { reviewAccess, production } = useContext(PresenterContext);
-  const navigate = useNavigate();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(false);
   if (
     !production ||
     !topic ||
     topicLabel(topic) !== topic ||
     topic === "Unclassified" ||
-    !reviewAccess?.resolved ||
-    !(reviewAccess.isAdmin || reviewAccess.drill)
+    !canPractise(reviewAccess)
   )
     return null;
   return (
     <div className="pp-practise-action">
-      <button
-        type="button"
-        className="pp-text-action"
-        disabled={busy}
-        onClick={async () => {
-          setBusy(true);
-          setError(false);
-          try {
-            await questionBank.load();
-            const pts = Object.keys(questionBank.getManifest().byPT).map(
-              Number,
-            );
-            navigate("/drill", {
-              state: {
-                mode: "type-drill",
-                config: { qtypes: [topic], difficulties: [], pts, count: 6 },
-              },
-            });
-          } catch {
-            setError(true);
-            setBusy(false);
-          }
-        }}
-      >
-        {busy ? "Preparing practice…" : "Practise this question type"}
+      <Link className="pp-practise-link" to={practiceTypePath(topic, "/review/strengths")}>
+        Practise {PRACTICE_COUNT} questions of this type
         <ArrowUpRight size={15} aria-hidden="true" />
-      </button>
-      <small>Start new practice, separate from these saved answers.</small>
-      {error && (
-        <p role="alert" className="pp-footnote">
-          Practice could not be prepared. Try again.
-        </p>
-      )}
+      </Link>
     </div>
   );
 }
+const canPractise = (access?: ProgressReviewAccess) =>
+  !!access?.resolved && !!(access.isAdmin || access.drill);
 
 function Segments<T extends string>({
   label,
@@ -309,11 +283,14 @@ function EvidenceRows({
   answers,
   openQuestion,
   limit = 6,
+  dated = true,
 }: {
   model: PrototypeModel;
   answers: HistoryAnswer[];
   openQuestion: WorkspaceProps["openQuestion"];
   limit?: number;
+  /** Off inside a day, where the heading already says when. */
+  dated?: boolean;
 }) {
   const [expanded, setExpanded] = useState(false);
   // Identity follows the records, not the array reference, so a re-render keeps an opened list open.
@@ -335,7 +312,8 @@ function EvidenceRows({
               <span>
                 <strong>{questionLabel(answer.questionKey)}</strong>
                 <small>
-                  {torontoDayKey(answer.gradedAt)} ·{" "}
+                  {dated && `${torontoMediumDate(answer.gradedAt)} · `}
+                  {answer.area === "LR" && !dated && topicLabel(answer.topic) !== "Unclassified" && `${topicLabel(answer.topic)} · `}
                   {answerLabel(model, answer)}
                 </small>
               </span>
@@ -544,7 +522,8 @@ function EvidenceReview({
       (filter === "correct" ? answer.correct : !answer.correct),
   );
   return (
-    <>
+    <div className="pp-evidence-split">
+      <div>
       <div className="pp-evidence-summary">
         <strong>
           {row.percent === null
@@ -555,15 +534,15 @@ function EvidenceReview({
           {row.correct} correct · {missed} missed
           <br />
           <span>
-            {row.denominator} distinct first answers.{" "}
+            {row.denominator} first {row.denominator === 1 ? "answer" : "answers"}.{" "}
             {sampleText(row.denominator)}
           </span>
         </p>
       </div>
       {row.topic === "Unclassified" && (
         <p className="pp-footnote">
-          These records have no recognized question-type label. They remain part
-          of LR accuracy.
+          These questions have no question type yet. They still count toward
+          your LR accuracy.
         </p>
       )}
       <div
@@ -598,9 +577,12 @@ function EvidenceReview({
       </div>
       <p className="pp-footnote">
         {evidence.length > 24
-          ? "Latest 24 first answers, oldest to newest. All records are listed below."
-          : "First answers, oldest to newest. Select a tile to inspect it."}
+          ? "Your latest 24, oldest to newest. Every one is listed beside this."
+          : "Oldest to newest. Select one to open the question."}
       </p>
+      <PractiseTypeAction topic={row.topic} />
+      </div>
+      <div>
       <div className="pp-evidence-filters">
         <Segments<ResultFilter>
           label={resultLabel}
@@ -623,8 +605,8 @@ function EvidenceReview({
         answers={filtered}
         openQuestion={openQuestion}
       />
-      <PractiseTypeAction topic={row.topic} />
-    </>
+      </div>
+    </div>
   );
 }
 
@@ -638,7 +620,9 @@ function PracticeVolume(
       aria-label="First-answer volume"
     >
       {props.setArea && (
-        <SubjectControl area={props.area} setArea={props.setArea} />
+        <div className="pp-chart-subject">
+          <SubjectControl area={props.area} setArea={props.setArea} />
+        </div>
       )}
       <PracticeVolumeChart
         key={`${props.model.window}-${props.area}-${props.model.asOf}`}
@@ -646,6 +630,15 @@ function PracticeVolume(
       />
     </section>
   );
+}
+
+/** How much was answered and when, above the day by day list. It opens on the subject the list is filtered to. */
+function HistoryVolume(props: Pick<WorkspaceProps, "model" | "openQuestion">) {
+  const [params] = useSearchParams();
+  const [area, setArea] = useState<ProgressArea>(
+    params.get("historyArea") === "RC" ? "RC" : "LR",
+  );
+  return <PracticeVolume {...props} area={area} setArea={setArea} />;
 }
 
 function PracticeVolumeChart({
@@ -665,11 +658,9 @@ function PracticeVolumeChart({
     <>
       <div className="pp-panel-heading">
         <div>
-          <span className="pp-kicker">Your practice record · {area}</span>
-          <h3>First answers over time</h3>
+          <h3>How much you have answered</h3>
           <p>
-            Question counts, not an improvement score. Select an interval to
-            inspect its answers.
+            New {area} questions only. Select a bar to see the answers in it.
           </p>
         </div>
       </div>
@@ -727,14 +718,15 @@ function PracticeVolumeChart({
             {model.window === "all"
               ? "Earliest first answer to "
               : "Period ends "}
-            {torontoDayKey(model.asOf)}. Intervals have equal duration and can
-            share a calendar date. Select a bar for exact Toronto times.{" "}
+            {torontoMediumDate(model.asOf)}. Every bar covers the same length of
+            time.{" "}
             {sampleText(model.progress[area].denominator)}
           </p>
           {selected && (
             <div className="pp-bucket-detail">
               <h3>
-                {torontoDayKey(selected.start)} to {torontoDayKey(selected.end)}
+                {torontoMediumDate(selected.start)} to{" "}
+                {torontoMediumDate(selected.end)}
               </h3>
               <p className="pp-footnote">
                 {torontoExactTimeYear(selected.start)} to{" "}
@@ -784,8 +776,7 @@ function SubjectSummary({
         </strong>
         {!unavailable && (
           <p>
-            <b>{result.correct} correct</b>
-            <br />
+            <b>{result.correct} correct</b> <br />
             of {result.denominator} first answers
           </p>
         )}
@@ -963,7 +954,7 @@ function RcEvidence({
         <div>
           <span className="pp-kicker">The questions behind the result</span>
           <h3>Reading Comprehension</h3>
-          <p>Saved RC first answers. Repeats are in History.</p>
+          <p>Your first answer to each RC question. Repeats are in History.</p>
         </div>
         <Layers3 size={22} aria-hidden="true" />
       </div>
@@ -1272,11 +1263,10 @@ function PracticeHistory({
     >
       <div className="pp-panel-heading">
         <div>
-          <span className="pp-kicker">Your saved practice · Toronto time</span>
-          <h2>{notebook ? "Every answer has a story." : "Answer history"}</h2>
+          <h2>{notebook ? "Every answer has a story." : "Day by day"}</h2>
           <p>
-            First answers and repeats, clearly separated. Repeats do not change
-            first-answer accuracy.
+            Your first answer to a question is the one that counts. Later ones
+            are marked as repeats.
           </p>
         </div>
         <span className="pp-count" role="status">
@@ -1381,8 +1371,11 @@ function PracticeHistory({
               className="pp-day-group"
             >
               <summary>
-                <span className="pp-day-mark" aria-hidden="true" />
-                <strong>{day}</strong>
+                <strong>{torontoLongDate(answers[0].gradedAt)}</strong>
+                <AnswerMarks
+                  correct={answers.filter((answer) => isReleasedAnswer(answer) && answer.correct).length}
+                  denominator={answers.filter(isReleasedAnswer).length}
+                />
                 <span>
                   {answers.length} {answers.length === 1 ? "answer" : "answers"}
                 </span>
@@ -1393,6 +1386,7 @@ function PracticeHistory({
                   model={model}
                   answers={answers}
                   openQuestion={openQuestion}
+                  dated={false}
                 />
               </div>
             </details>
@@ -1600,9 +1594,7 @@ export default function ProgressPrototype(props: PrototypeProps) {
   );
   const [localView, setLocalView] = useState<ProgressView>("overview");
   const view = production
-    ? props.view === "overview" && params.get("mode") === "types"
-      ? "types"
-      : (props.view ?? "overview")
+    ? (props.view ?? "overview")
     : localView;
   const inspectorRef = useRef<HTMLElement>(null);
   const openerRef = useRef<HTMLElement | null>(null);
@@ -1656,7 +1648,9 @@ export default function ProgressPrototype(props: PrototypeProps) {
     if (!production)
       rootRef.current?.closest("main")?.scrollTo({ top: 0, behavior: "auto" });
   }, [production, variant, view]);
+  const strengths = production && view !== "history";
   const defaultTopic =
+    (strengths ? summarizeModel(model).recommended : null)?.topic ??
     recommendedTopic(model)?.topic ??
     model.topics.find((row) => row.topic !== "Unclassified")?.topic ??
     model.topics[0]?.topic ??
@@ -1725,6 +1719,13 @@ export default function ProgressPrototype(props: PrototypeProps) {
           behavior: reduceMotion ? "auto" : "smooth",
         });
   }, [evidenceRequest, reduceMotion]);
+  // A link that names a type is asking for the questions behind it.
+  const asked = useRef(strengths && !!topic);
+  useEffect(() => {
+    if (props.loading || !asked.current) return;
+    asked.current = false;
+    setEvidenceRequest((count) => count + 1);
+  }, [props.loading]);
   const selectTopic = (value: string) => {
     if (production)
       updateProgress({
@@ -1788,12 +1789,12 @@ export default function ProgressPrototype(props: PrototypeProps) {
           </div>
         )}
         <div className="pp-page-toolbar">
-          {production ? (
-            <p className="pp-purpose">
-              First answers count once. Inspect a saved answer to review its
-              source.
-            </p>
-          ) : (
+          {strengths ? (
+            <div className="pp-subject-line">
+              <SubjectControl area={area} setArea={setArea} />
+              {!props.loading && !props.error && (model.progress[area].denominator > 0 || model.areaPartial[area] || model.areaUnavailable[area]) && <SubjectSummary model={model} area={area} />}
+            </div>
+          ) : production ? null : (
             <Segments<ProgressView>
               label="Progress view"
               value={localView}
@@ -1873,10 +1874,23 @@ export default function ProgressPrototype(props: PrototypeProps) {
                 suggestions are withheld.
               </p>
             )}
-            {view === "types" ? (
+            {strengths ? (
+              <StrengthsWeaknessesPage
+                model={model}
+                area={area}
+                selected={selectedTopic}
+                onSelect={selectTopic}
+                onShowEvidence={workspace.requestEvidence}
+                canPractise={canPractise(props.reviewAccess)}
+                evidence={area === "RC" ? <RcEvidence {...workspace} /> : <TopicEvidence {...workspace} />}
+              />
+            ) : view === "types" ? (
               <TypeExplorer {...workspace} />
             ) : view === "history" ? (
-              <PracticeHistory model={model} openQuestion={openQuestion} />
+              <>
+                {production && <HistoryVolume model={model} openQuestion={openQuestion} />}
+                <PracticeHistory model={model} openQuestion={openQuestion} />
+              </>
             ) : variant === "desk" ? (
               <StudyDesk {...workspace} />
             ) : variant === "explorer" ? (
@@ -1884,12 +1898,13 @@ export default function ProgressPrototype(props: PrototypeProps) {
             ) : (
               <PracticeTimeline {...workspace} />
             )}
-            {view !== "history" && (
+            {view !== "history" && !strengths && (
               <ProgressDeeperAnalysis
                 model={model}
                 openQuestion={openQuestion}
               />
             )}
+            {props.footer}
             {question && (
               <section
                 className="pp-question-inspector pp-panel"
@@ -1935,19 +1950,16 @@ export default function ProgressPrototype(props: PrototypeProps) {
                 <ChevronDown size={15} aria-hidden="true" />
               </summary>
               <p>
-                Each question counts once, from its first saved graded answer
-                across your history. The date filter applies to that first
-                answer. Repeats appear in History but do not change first-answer
-                accuracy. Unrevealed results reserve their original first-answer
-                place but do not enter accuracy or correct/missed displays until
-                released. Lessons and assignment completion are separate from
-                these practice results. Questions with fewer than three first
-                answers in a group show counts without a percentage.
+                Each question counts once, from the first time you answered it.
+                The period above goes by the date of that first answer. Answering
+                a question again adds it to History as a repeat and leaves your
+                accuracy alone. A result you have not revealed yet is left out
+                until you reveal it. A group with fewer than three answers shows
+                its count without a percentage. Lessons are not included.
               </p>
               <p>
                 Period ends {torontoLongDate(props.asOf)}. All dates and times
-                are Toronto time. Results use the same answer ledger throughout
-                this page.
+                are Toronto time.
               </p>
             </details>
           </>

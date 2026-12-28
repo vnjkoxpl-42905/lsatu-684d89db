@@ -63,3 +63,20 @@ it("offers only server days in local date order and confirms the selected studen
   view.unmount();
   expect(lock).toHaveBeenLastCalledWith(false);
 });
+
+it.each([
+  ["the time that was asked for", new Date(2026, 9, 1, 15).toISOString(), /3:00/],
+  ["the first time on a day that was asked for", "2026-10-01", /1:00/],
+])("opens on %s", async (_, startAt, time) => {
+  const pass = { credits_remaining: 2, session_length_minutes: 60, status: "active" };
+  const slot = (month: number, day: number, hour: number) => ({ start_at: new Date(2026, month, day, hour).toISOString(), end_at: new Date(2026, month, day, hour + 1).toISOString() });
+  const api: BookingApi = {
+    loadInfo: vi.fn().mockResolvedValue({ pass, bookings: [] }),
+    loadSlots: vi.fn().mockResolvedValue({ pass, slots: [slot(8, 29, 13), slot(9, 1, 13), slot(9, 1, 15)] }),
+    book: vi.fn(),
+  };
+  render(<CalendlyBookingCard api={api} startAt={startAt} />);
+  await waitFor(() => expect(screen.getByRole("button", { name: "Thursday, October 1, 2026" })).toHaveAttribute("aria-pressed", "true"));
+  expect(screen.getByRole("button", { name: time })).toBeInTheDocument();
+  expect(api.book).not.toHaveBeenCalled();
+});

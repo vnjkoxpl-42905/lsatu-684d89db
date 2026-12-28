@@ -1,12 +1,14 @@
 [data-student693].classroom-root>.classroom-messages-stage{padding:16px 0 0!important;max-width:1200px;margin:0 auto;width:94%!important;background:none}
-[data-student693] .classroom-messages-stage .msgs-scope{--msg-page:var(--paper693);--msg-panel:var(--panel693);--msg-ink:var(--ink693);--msg-meta:var(--muted693);--msg-line:var(--line693);background:var(--paper693);font-family:var(--ui693)}
-.s-tutor{flex:none;background:var(--panel693);border-radius:18px 18px 0 0;z-index:5}
+[data-student693] .classroom-messages-stage .msgs-scope{--msg-page:var(--paper693);--msg-panel:var(--panel693);--msg-ink:var(--ink693);--msg-meta:var(--muted693);--msg-line:var(--line693);font-family:var(--ui693)}
+[data-student693] .classroom-messages-stage .msg-stage{border-radius:22px 22px 0 0;box-shadow:0 0 0 1px #1014171f,0 30px 60px -30px #10141766;overflow:hidden}
+[data-student693] .msg-stage>.s-tutor{border-radius:0;box-shadow:0 1px 0 #0c0e10,0 8px 18px -8px #10141780}
+[data-student693] .classroom-messages-stage .msg-dock .msgs-scope{padding-top:0}
+.s-tutor{position:relative;flex:none;background:var(--panel693);z-index:5}
 .s-tutor header,.s-tutor button,.s-find{display:flex;align-items:center;gap:9px}
-.s-tutor header{position:relative;isolation:isolate;overflow:hidden;min-height:78px;gap:16px;padding:13px 22px;background:linear-gradient(104deg,#383634,#191818 60%,#252423);color:#fff9ef;border-radius:18px;box-shadow:0 3px 12px #120d0614}
-.s-tutor header:after{content:"";position:absolute;inset:-130% 18% 12% 23%;z-index:-1;background:repeating-radial-gradient(ellipse at 15% 5%,transparent 0 4px,#dba76338 4px 4.6px);transform:rotate(-17deg);mask-image:linear-gradient(90deg,transparent,black,transparent)}
-.s-tutor h1{font:465 27px/1.04 var(--serif693);letter-spacing:-.02em;color:#fff9f1;margin:0}
+.s-tutor header{position:relative;isolation:isolate;overflow:hidden;min-height:78px;gap:16px;padding:13px 22px;background:radial-gradient(90% 190% at 16% -80%,#6b7479 0,#3a4145 40%,#1f2427 82%);color:#fff;box-shadow:inset 0 1px #ffffff47}
+.s-tutor h1{font:465 27px/1.04 var(--serif693);letter-spacing:-.02em;color:#fff;margin:0}
 .s-tutor p{font-size:14px;margin:4px 0 0}
-.s-tutor header p{color:#efe8de}
+.s-tutor header p{color:#d3d7d8}
 .s-tutor header div{margin-right:auto}
 .s-tutor button{min-height:44px;padding:0 12px;justify-content:center;border-radius:12px;font-weight:550}
 .s-tutor header button:last-child{border:1px solid #ffffff42}
@@ -20,7 +22,7 @@
 .s-shared button:hover{background:var(--paper693)}
 @media(max-width:600px){
  [data-student693].classroom-root>.classroom-messages-stage{padding-top:6px!important;width:calc(100% - 14px)!important}
- .s-tutor header{gap:6px;padding:10px 12px;min-height:72px;border-radius:13px}
+ .s-tutor header{gap:6px;padding:10px 12px;min-height:72px}
  .s-tutor header .s-initial{width:36px;height:36px;font-size:16px}
  .s-tutor header h1{font-size:22px}
  .s-tutor header p{font-size:12px}

@@ -142,5 +142,5 @@ export function projectReviewRailPrefs(raw: RailPrefs): RailPrefs {
 
 export function reviewRailLanding(prefs: RailPrefs, analyticsAllowed: boolean): string {
   return !prefs.reviewHub && prefs.hidden.includes('review') && !prefs.hidden.includes('progress') && analyticsAllowed
-    ? '/review/progress' : '/review/to-review';
+    ? '/review/strengths' : '/review/to-review';
 }

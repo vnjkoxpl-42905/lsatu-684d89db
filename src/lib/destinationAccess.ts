@@ -13,6 +13,8 @@ export type Destination = "my-work" | "practice" | "review" | "progress" | "libr
 export interface DestinationTab {
   label: string;
   path: string;
+  /** What this page answers, in one line. The page is then headed by its own name instead of the destination's. */
+  lead?: string;
   /** Any one of these opens the tab. */
   flags?: PermissionFlag[];
   /** The route is `ProtectedRoute allowSignedIn`: any signed-in account. */
@@ -53,26 +55,24 @@ export const DESTINATIONS: Record<Destination, DestinationConfig> = {
     ],
   },
   review: {
-    title: "Review",
-    introduction: "Return to questions that deserve another look.",
+    title: "Analytics",
+    introduction: "See where you stand and what to work on next.",
     path: "/review",
     tabs: [
-      { label: "To review", path: "/review/to-review", allowSignedIn: true },
-      { label: "Progress", path: "/review/progress", flags: ["has_analytics_access"] },
-      { label: "History", path: "/review/history", flags: ["has_analytics_access"] },
-      { label: "Strengths & weaknesses", path: "/review/strengths", flags: ["has_analytics_access"] },
-      { label: "Analytics", path: "/review/analytics", flags: ["has_analytics_access"] },
+      { label: "Overview", path: "/review/analytics", lead: "How you are doing overall.", flags: ["has_analytics_access"] },
+      { label: "Strengths & weaknesses", path: "/review/strengths", lead: "Every question type, sorted by how often you get it right the first time.", flags: ["has_analytics_access"] },
+      { label: "To review", path: "/review/to-review", lead: "Questions you missed, flagged or skipped, ready for another look.", allowSignedIn: true },
+      { label: "History", path: "/review/history", lead: "Everything you have answered, day by day.", flags: ["has_analytics_access"] },
     ],
   },
   progress: {
     title: "Progress",
     introduction: "See your practice record and where to focus next.",
-    path: "/review/progress",
+    path: "/review/strengths",
     tabs: [
-      { label: "Progress", path: "/review/progress", flags: ["has_analytics_access"] },
-      { label: "History", path: "/review/history", flags: ["has_analytics_access"] },
-      { label: "Strengths & weaknesses", path: "/review/strengths", flags: ["has_analytics_access"] },
-      { label: "Analytics", path: "/review/analytics", flags: ["has_analytics_access"] },
+      { label: "Strengths & weaknesses", path: "/review/strengths", lead: "Every question type, sorted by how often you get it right the first time.", flags: ["has_analytics_access"] },
+      { label: "History", path: "/review/history", lead: "Everything you have answered, day by day.", flags: ["has_analytics_access"] },
+      { label: "Overview", path: "/review/analytics", lead: "How you are doing overall.", flags: ["has_analytics_access"] },
     ],
   },
   library: {

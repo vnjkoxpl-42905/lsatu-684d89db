@@ -11,6 +11,7 @@ const schedule = vi.hoisted(() => ({ value: {} as Record<string, unknown> }));
 vi.mock("@/lib/journalService", () => ({ createPage: vi.fn(), listPages: vi.fn() }));
 vi.mock("@/components/inbox/TeacherConversation", () => ({ TeacherConversation: ({actorId}: {actorId:string}) => <p>Thread for {actorId}</p> }));
 vi.mock("@/hooks/useStudentSchedule", () => ({ useStudentSchedule: () => schedule.value }));
+vi.mock("@/hooks/useStudentBooking", () => ({ useStudentBooking: () => ({}), useOpenTimes: () => ({}) }));
 const go = vi.fn();
 function toolbar({path="/classroom", chat=true, unread=0, actorId="a", scheduleOn=true} = {}) {
   return render(<QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false}}})}>
