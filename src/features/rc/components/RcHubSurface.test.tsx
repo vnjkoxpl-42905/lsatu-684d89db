@@ -922,10 +922,11 @@ describe('RcHubSurface autostart', () => {
     profileTiming.status = 'loading';
     const surface = () => <MemoryRouter initialEntries={['/classroom/drill?start=1']} future={{ v7_relativeSplatPath: true, v7_startTransition: true }}><RcHubSurface embedded showHistory={false} /></MemoryRouter>;
     const view = render(surface());
+    // The builder does the work out of sight; the student sees one loading screen.
+    expect(screen.getByRole('status')).toHaveTextContent('Opening your drill');
     await act(async () => {});
-    expect(screen.queryByRole('combobox', { name: 'Timing' })).not.toBeInTheDocument();
-    expect(screen.getByText('Checking profile timing…')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Review passages' })).toBeDisabled();
+    expect(screen.getByRole('status')).toHaveTextContent('Opening your drill');
+    expect(document.querySelector('.rc-final-builder')).toBeNull();
     expect(createSession).not.toHaveBeenCalled();
     expect(loadPassages).not.toHaveBeenCalled();
     profileTiming.mode = '70'; profileTiming.savedMode = '70'; profileTiming.status = null;
@@ -1246,11 +1247,23 @@ describe('RcHubSurface autostart', () => {
     expect(navigate).toHaveBeenCalledWith(expect.stringContaining('/rc/drill?sessionId='), { replace: true });
   });
 
+  it('shows the builder, not an endless wait, when Smart Drill still needs a filter confirmed', async () => {
+    mount('/classroom/drill?section=rc', 'section=rc&count=1&start=1&smart=1&reveal=per_question');
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Review passages' })).toBeEnabled());
+    selectStatus('No recorded exposure');
+    commitDrawerIfOpen();
+    fireEvent.click(screen.getByRole('button', { name: 'next link' }));
+    await screen.findByText(/Review unknown earlier exposure/);
+    expect(screen.queryByText('Opening your drill')).not.toBeInTheDocument();
+    expect(createSession).not.toHaveBeenCalled();
+  });
+
   it('leaves a failed history autostart at configuration after Retry', async () => {
     const progress = await import('../api/rcProgress');
     vi.mocked(progress.getQuestionHistory).mockRejectedValueOnce(new Error('offline'));
     mount('/classroom/drill?section=rc&count=1&start=1');
     await screen.findByText(/answer history could not be loaded/);
+    expect(screen.queryByText('Opening your drill')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Review passages' })).toBeDisabled();
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     await waitFor(() => expect(screen.getByRole('button', { name: 'Review passages' })).toBeEnabled());

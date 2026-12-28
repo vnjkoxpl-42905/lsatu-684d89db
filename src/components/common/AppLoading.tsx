@@ -14,19 +14,24 @@ function Mark() {
 // watching, so a copy that follows another carries on from where it was instead of starting again.
 let began = 0
 let left = performance.now()
+let showing = 0
 const sameWait = 700
 const slowAfter = 8000
 
 function useWait() {
   const [elapsed] = useState(() => {
     const now = performance.now()
-    if (now - left > sameWait) began = now
+    if (!showing && now - left > sameWait) began = now
     return now - began
   })
   const [slow, setSlow] = useState(elapsed >= slowAfter)
   useEffect(() => {
+    showing++
+    return () => { showing--; left = performance.now() }
+  }, [])
+  useEffect(() => {
     const timer = window.setTimeout(() => setSlow(true), Math.max(0, slowAfter - elapsed))
-    return () => { window.clearTimeout(timer); left = performance.now() }
+    return () => window.clearTimeout(timer)
   }, [elapsed])
   return { elapsed, slow }
 }

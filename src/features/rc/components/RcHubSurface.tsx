@@ -5,6 +5,7 @@ import * as React from 'react';
 import { Sheet, SheetContent, SheetTitle, SheetDescription } from '@/components/ui/sheet';
 import { useAuth } from '@/contexts/AuthContext';
 import { useUserSettings } from '@/contexts/UserSettingsContext';
+import OpeningDrill from '@/components/common/OpeningDrill';
 import { ProfileTimingPreference } from '@/components/classroom/account/ProfileTimingPreference';
 import { profilePassageSeconds } from '@/lib/studySettings';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
@@ -290,7 +291,8 @@ function ActorRcHubSurface({ student, embedded = false, showHistory = true, onCa
   const [pickerSort, setPickerSort] = React.useState<'address' | 'difficulty' | 'title'>('address');
   const [timingDefaultNotice, setTimingDefaultNotice] = React.useState<string | null>(null);
   const [starting, setStarting] = React.useState(false);
-  const [autoStart, setAutoStart] = React.useState(false);
+  // True from the first paint of a link that starts by itself, so the builder never shows on the way in.
+  const [autoStart, setAutoStart] = React.useState(() => params.get('start') === '1');
   const [inspecting, setInspecting] = React.useState(false);
   const [restoredSavedQuery, setRestoredSavedQuery] = React.useState<string | null>(null);
   const [savedSnapshot, setSavedSnapshot] = React.useState<RcSavedPayload | null>(null);
@@ -1026,6 +1028,12 @@ function ActorRcHubSurface({ student, embedded = false, showHistory = true, onCa
             </details>}
             <details className="rc-drawer-options rc-profile-options"><summary>Accommodations</summary><ProfileTimingPreference compact /></details>
   </>;
+
+  // A failure clears both flags, and the builder returns with the reason. It also returns when
+  // everything has loaded and only the student can settle what is left, such as a filter to confirm.
+  const stillReading = indexStatus === 'loading' || historyStatus === 'loading' || profileTimingPending || selectionQuery !== drillQueryKey
+    || filters.status === 'strict_no_exposure' && exposureStatus === 'loading';
+  if (params.get('start') === '1' && (starting || autoStart && (builderReady || stillReading))) return <OpeningDrill />;
 
   return (
     /* Keeps `rc-page` when embedded: that class is where the observatory token

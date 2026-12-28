@@ -23,13 +23,14 @@ vi.mock('../lib/rcBank', () => ({ loadPassages: async () => loadedPassages, load
 vi.mock('../hooks/useRcA11y', () => ({ RC_FONT_SIZES: [100], RC_LINE_HEIGHTS: [], useRcA11y: () => ({ settings: {}, fontScale: 1, update: vi.fn() }) }));
 vi.mock('../hooks/useRcHighlights', () => ({ useRcHighlights: () => ({ forPassage: () => [], loaded: true, loadError: null, statusForPassage: () => 'idle' }) }));
 vi.mock('@/components/drill/question/QuestionTopBar', () => ({
-  default: ({ crumbs, clock, pause, finish, passageOnly, extraTools }: { crumbs: { label: string }[]; clock?: { value: string }; pause?: { label: string; onToggle: () => void }; finish?: { label: string; onClick: () => void }; passageOnly: { on: boolean; onToggle: () => void }; extraTools: ReactNode }) => <div>
+  default: ({ crumbs, clock, pause, finish, passageOnly, extraTools, more }: { crumbs: { label: string }[]; clock?: { value: string }; pause?: { label: string; onToggle: () => void }; finish?: { label: string; onClick: () => void }; passageOnly: { on: boolean; onToggle: () => void }; extraTools: ReactNode; more: { label: string; onSelect: () => void; disabled?: boolean }[] }) => <div>
     <p data-testid="source-breadcrumb">{crumbs.map((entry) => entry.label).join(' / ')}</p>
     <output data-testid="clock">{clock?.value}</output>
     {finish && <button onClick={finish.onClick}>{finish.label}</button>}
     {pause && <button onClick={pause.onToggle}>{pause.label}</button>}
     <button aria-pressed={passageOnly.on} onClick={passageOnly.onToggle}>Passage only</button>
     {extraTools}
+    {more.map((entry) => <button key={entry.label} disabled={entry.disabled} onClick={entry.onSelect}>{entry.label}</button>)}
   </div>,
 }));
 vi.mock('../components/RcExamPane', () => ({

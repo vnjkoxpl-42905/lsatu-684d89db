@@ -1,5 +1,5 @@
 import * as React from "react";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { ThemeProvider } from "@/contexts/ThemeContext";
 import type { QuestionPaneProps } from "@/components/drill/official/useQuestionPane";
@@ -81,6 +81,33 @@ describe("question bar and screen", () => {
     view.rerender(<QuestionTopBar {...bar} mode="yellow" setMode={setMode} />);
     fireEvent.click(screen.getByRole("button", { name: "Yellow highlighter" }));
     expect(setMode).toHaveBeenLastCalledWith("none");
+  });
+
+  it("keeps every tool on the short bar, the lesser ones named in one menu", async () => {
+    const passageOnly = { on: false, onToggle: vi.fn() };
+    const details = vi.fn();
+    const short = (on: boolean) => (
+      <QuestionTopBar {...bar} crumbs={[{ label: "Reading Comprehension", onClick: vi.fn() }, { label: "PrepTest 106 · Section 4 · Question 6", short: "PT106.S4.Q6" }]}
+        passageOnly={{ ...passageOnly, on }} onOpenHelp={vi.fn()} more={[{ label: "Question details", onSelect: details }]} />
+    );
+    const view = render(short(false));
+    expect(screen.getByRole("heading", { name: "PrepTest 106 · Section 4 · Question 6" })).toHaveTextContent("PT106.S4.Q6");
+    expect(screen.getByRole("button", { name: "Reading Comprehension" })).toBeEnabled();
+    expect(screen.queryByRole("button", { name: "Directions" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "More" }));
+    const menu = screen.getByRole("dialog", { name: "More" });
+    expect(within(menu).getAllByRole("button").map((item) => item.textContent)).toEqual(["Passage only", "Question details", "Directions", "Get help from Joshua"]);
+    fireEvent.click(within(menu).getByRole("button", { name: "Question details" }));
+    expect(details).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("dialog", { name: "More" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "More" }));
+    fireEvent.click(screen.getByRole("button", { name: "Directions" }));
+    fireEvent.keyDown(screen.getByRole("dialog", { name: /Directions/ }), { key: "Escape" });
+    await waitFor(() => expect(screen.getByRole("button", { name: "More" })).toHaveFocus());
+    // Hiding the questions must never hide the way back to them.
+    view.rerender(short(true));
+    fireEvent.click(screen.getByRole("button", { name: "Show questions" }));
+    expect(passageOnly.onToggle).toHaveBeenCalledTimes(1);
   });
 
   it("puts the question out of reach while paused, and leaves the way back", () => {

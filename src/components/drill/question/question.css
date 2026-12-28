@@ -177,6 +177,8 @@ button.q-back:hover:not(:disabled){color:var(--ink);text-decoration:underline;te
 .q-menu{padding:6px}
 .q-menu button{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:44px;padding:0 12px;border-radius:8px;text-align:left}
 .q-menu button:hover{background:var(--soft)}
+.q-menu button:disabled{opacity:.45;cursor:not-allowed}
+.q-menu button:disabled:hover{background:none}
 .q-menu button[aria-pressed=true]{font-weight:650;box-shadow:inset 0 0 0 1.5px var(--ink)}
 .q-menu button:focus-visible{outline:2px solid var(--ink);outline-offset:-2px}
 .q-dialog{padding:32px;font-size:17px;line-height:1.55}
@@ -227,7 +229,7 @@ button.q-back:hover:not(:disabled){color:var(--ink);text-decoration:underline;te
 @media (max-width:1599px){.q-official{display:none}}
 @media (max-width:1439px){.q-top{gap:3px;padding-inline:16px}.q-find{width:132px}.q-top .q-rule{margin:0 3px}}
 /* One column already fills the page, so there is nothing for this to widen. */
-@media (max-width:899px){.q-passage-only:not([aria-pressed=true]){display:none}}
+@media (max-width:899px){.q-passage-only:not([aria-pressed=true]),.q-menu .q-wide-only{display:none}}
 @media (max-width:1199px){
   .q-top{flex-wrap:wrap;padding-block:8px;row-gap:4px}
   .q-crumbs{flex:1 1 0}
@@ -262,5 +264,30 @@ button.q-back:hover:not(:disabled){color:var(--ink);text-decoration:underline;te
   .q-foot{padding-inline:14px}.q-nums{gap:6px;justify-content:safe center}.q-nums button{width:44px;height:44px}
   .q-foot .q-pill{height:44px}.q-foot:has(.q-reveal){column-gap:6px}.q-foot:has(.q-reveal) .q-pill{padding-inline:15px}.q-foot:has(.q-reveal) .q-moves{gap:6px}
   .q-notice{padding-inline:14px}
+}
+/* The short bar (`more`): one line from 768px up, and Find is an icon until it is used. */
+.q-show-questions,.q-show-questions:hover:not(:disabled){background:var(--ink);color:var(--on-ink);border-color:var(--ink)}
+.q-top[data-short=true] .q-back{flex:none;justify-content:center;width:36px;margin-left:-10px;padding:0;border-radius:9px;color:var(--ink)}
+.q-top[data-short=true] .q-back:hover:not(:disabled){background:var(--soft)}
+.q-top[data-short=true] .q-crumbs{gap:4px}
+@media (min-width:640px){
+  .q-top[data-short=true] .q-find{transition:width .18s ease,border-color .15s,background-color .15s}
+  .q-top[data-short=true] .q-find>svg{width:18px;height:18px}
+  .q-top[data-short=true] .q-find:not(:focus-within):has(input:placeholder-shown){position:relative;width:36px;padding:0 8px;border-color:transparent;background:transparent}
+  .q-top[data-short=true] .q-find:not(:focus-within):has(input:placeholder-shown):hover{background:var(--soft)}
+  .q-top[data-short=true] .q-find:not(:focus-within) input:placeholder-shown{position:absolute;inset:0;opacity:0;cursor:pointer}
+}
+@media (min-width:768px) and (max-width:1199px){
+  .q-top[data-short=true]{flex-wrap:nowrap;padding-block:0}
+  .q-top[data-short=true] .q-crumbs{flex:0 1 auto}
+  .q-top[data-short=true] .q-tools-row{order:0;flex-basis:auto;margin-left:auto}
+}
+@media (min-width:768px) and (max-width:899px){
+  .q-top[data-short=true] .q-marks{display:none}.q-top[data-short=true] .q-marks-menu{display:inline-flex}
+}
+@media (max-width:639px){
+  .q-top[data-short=true] .q-back{width:44px}
+  .q-top[data-short=true] .q-tools-row{flex:1 1 220px;justify-content:flex-start}
+  .q-top[data-short=true] .q-finish{order:10;padding:0 10px;font-size:13px}
 }
 @media (prefers-reduced-motion:reduce){.q-screen *{transition:none!important;animation:none!important}}
