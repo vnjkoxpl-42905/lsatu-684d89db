@@ -37,6 +37,7 @@ function Tour({ actorId, access, ready }: { actorId: string; access: Access; rea
   const card = useRef<HTMLElement>(null)
   const next = useRef<HTMLButtonElement>(null)
   const closed = useRef(true)
+  const tapped = useRef(false)
   /** The visit whose request was already answered, while its address is still being tidied. */
   const answered = useRef('')
   const latest = useRef(access)
@@ -53,7 +54,7 @@ function Tour({ actorId, access, ready }: { actorId: string; access: Access; rea
       if (answered.current === visit) return
       // Never interrupt something the student has already opened.
       if (!asked && document.querySelector('dialog[open],[role=dialog][data-state=open],[role=menu],.s-tool-panel')) return
-      closed.current = false
+      closed.current = tapped.current = false
       setIndex(0)
       setStops(readStops(latest.current))
     }, asked ? 80 : 700)
@@ -101,8 +102,10 @@ function Tour({ actorId, access, ready }: { actorId: string; access: Access; rea
     closed.current = true
     answered.current = visit
     dialog.current?.close()
-    // Back to the page the student is on. The account button would open its own tip over it.
-    document.querySelector<HTMLElement>('.s-mast nav [data-id="home"]')?.focus()
+    // The account button would open its own tip if it kept the focus, so the keyboard goes back to the page the student
+    // is on. After a tap nothing keeps it, because the ring would sit on Home with no reason a student can see.
+    if (tapped.current) (document.activeElement as HTMLElement | null)?.blur()
+    else document.querySelector<HTMLElement>('.s-mast nav [data-id="home"]')?.focus()
     setStops([]); setSpot(undefined)
     if (asked) setParams(now => { now.delete('tour'); return now }, { replace: true })
     if (skipped) toast('You can take the tour any time from your account menu.')
@@ -133,7 +136,8 @@ function Tour({ actorId, access, ready }: { actorId: string; access: Access; rea
 
   if (!open) return null
   return <dialog ref={dialog} className="s-tour" aria-labelledby="s-tour-title" aria-describedby="s-tour-body"
-    onCancel={e => { e.preventDefault(); finish(true) }} onClose={() => finish(true)} onKeyDown={key} onClick={press}>
+    onCancel={e => { e.preventDefault(); finish(true) }} onClose={() => finish(true)} onClick={press}
+    onPointerDown={() => { tapped.current = true }} onKeyDown={e => { tapped.current = false; key(e) }}>
     <i className="s-tour-light" data-round={!stop.tall} style={spot?.light} aria-hidden="true"/>
     <section ref={card} className="s-tour-card" data-side={spot?.card.side} data-placed={!!spot}
       style={spot && { left: spot.card.left, top: spot.card.top, width: spot.card.width, maxHeight: spot.card.room, '--point': spot.card.point + 'px' } as CSSProperties}>

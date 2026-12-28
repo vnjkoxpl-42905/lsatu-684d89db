@@ -92,6 +92,11 @@ describe('first sign-in tour', () => {
     render(app()); await wait(); press('Skip'); press('Account menu'); await wait()
     expect(title()).toBe('Welcome to LSAT U')
   })
+  it('leaves no focus ring behind after a tap', async () => {
+    render(app()); await wait(); walk()
+    fireEvent.pointerDown(screen.getByRole('button', { name: 'Done' })); press('Done')
+    expect(screen.queryByRole('dialog')).toBeNull(); expect(document.body).toHaveFocus()
+  })
   it('goes back, by button and by arrow key, without losing focus', async () => {
     render(app()); await wait()
     fireEvent.keyDown(screen.getByRole('dialog'), { key: 'ArrowRight' }); expect(title()).toBe('My Work')
