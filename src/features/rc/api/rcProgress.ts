@@ -152,8 +152,12 @@ async function insertSession(
 }
 
 export async function getSession(id: string, expectedActorId?: string): Promise<RcDrillSession | null> {
-  if (expectedActorId && await requireUserId() !== expectedActorId) throw new Error('The signed-in account changed.');
-  const { data, error } = await rcDb.from(RC_SESSIONS_TABLE).select().eq('id', id).maybeSingle();
+  // Asked together to save a round trip. Nothing is returned unless the owner check passes.
+  const [owner, { data, error }] = await Promise.all([
+    expectedActorId ? requireUserId() : undefined,
+    rcDb.from(RC_SESSIONS_TABLE).select().eq('id', id).maybeSingle(),
+  ]);
+  if (owner !== expectedActorId) throw new Error('The signed-in account changed.');
   raise(error);
   if (expectedActorId && await requireUserId() !== expectedActorId) throw new Error('The signed-in account changed.');
   return data ? toSession(data as RcDrillSessionRow) : null;
