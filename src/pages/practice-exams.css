@@ -1,0 +1,231 @@
+/**
+ * Practice Exams: one charcoal stage, then ink on white with thin lines.
+ *
+ * The stage is dark in both themes, so it carries its own tokens and re-declares the shared control tokens for the
+ * forms that open inside it. The glass sheets stand wherever the [data-sheet-slot] boxes are: move a box and the
+ * object follows.
+ */
+.classroom-root .classroom-title.exam-title{margin:0 0 22px;font:450 clamp(31px,3vw,46px)/1.06 var(--serif693);letter-spacing:-.025em;color:var(--ink693)}
+
+.exam-stage{
+  --cream:#fffaf0;--soft:#c9c7c0;--hair:#ffffff26;--edge:#ffffff70;--night:#0b0c0d;
+  --classroom-ink:var(--cream);--classroom-ink-body:var(--cream);--classroom-meta-text:var(--soft);--classroom-line:var(--hair);
+  --background:200 5% 9%;--foreground:40 100% 97%;--card:200 5% 9%;--card-foreground:40 100% 97%;--popover:200 5% 12%;--popover-foreground:40 100% 97%;
+  --primary:40 100% 97%;--primary-foreground:200 9% 11%;--secondary:200 4% 16%;--secondary-foreground:40 100% 97%;
+  --muted:200 4% 16%;--muted-foreground:47 8% 77%;--accent:200 4% 18%;--accent-foreground:40 100% 97%;
+  --border:200 4% 26%;--input:200 3% 44%;--ring:40 100% 97%;
+  position:relative;isolation:isolate;display:grid;overflow:hidden;min-height:460px;scroll-margin-top:124px;border-radius:22px;color:var(--cream);
+  grid-template-columns:minmax(0,.55fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;
+  background:linear-gradient(115deg,#303234 0%,#121415 52%,#0b0c0d 100%);
+}
+.dark .exam-stage{box-shadow:inset 0 0 0 1px #ffffff1f}
+.exam-stage-canvas{position:absolute;inset:0 auto auto 0;z-index:-1;opacity:0;transition:opacity .9s ease;-webkit-mask:linear-gradient(#000 calc(100% - 28px),#0000);mask:linear-gradient(#000 calc(100% - 28px),#0000)}
+.exam-stage-canvas[data-ready]{opacity:1}
+.exam-stage-canvas[data-still]{display:none}
+/* No WebGL: stills of the same sheets, made from the same scene, stand in the same places. */
+.exam-stage:has([data-still]) [data-sheet-slot]{background:center bottom/contain no-repeat;mix-blend-mode:screen;-webkit-mask:linear-gradient(90deg,#0000,#000 9% 91%,#0000);mask:linear-gradient(90deg,#0000,#000 9% 91%,#0000)}
+.exam-stage:has([data-still]) :is([data-sheet-slot=section],[data-object=section]){background-image:url(../components/testing/sheet-stage/still-section.webp)}
+.exam-stage:has([data-still]) :is([data-sheet-slot=test],[data-object=test]){background-image:url(../components/testing/sheet-stage/still-test.webp)}
+
+[data-sheet-slot]{pointer-events:none;margin:32px 0 2px;min-width:0}
+[data-sheet-slot=section]{grid-area:1/1;margin-inline:44px 0;justify-self:start;width:min(230px,calc(100% - 44px))}
+[data-sheet-slot=test]{grid-area:1/2;margin-inline:0 44px;justify-self:start;width:min(740px,calc(100% - 44px))}
+[data-sheet-slot=open]{display:none;grid-area:1/1;margin-inline:44px 20px}
+.exam-stage[data-only]{grid-template-columns:minmax(0,1fr)}
+.exam-stage[data-only]:not([data-open]) [data-sheet-slot=test]{grid-area:1/1;margin-inline:44px}
+
+/* Each button covers its whole half: the object in the first row, its words in the second. */
+.exam-zone{display:grid;grid-template-rows:subgrid;min-width:0;padding:0 24px 34px 44px;text-align:left;border-radius:22px}
+.exam-zone[data-zone=section]{grid-area:1/1/3/2}
+.exam-zone[data-zone=test]{grid-area:1/2/3/3;padding-inline-start:0}
+.exam-stage[data-only] .exam-zone[data-zone=test]{grid-area:1/1/3/2;padding-inline-start:44px}
+.exam-zone-text{grid-row:2;align-self:start;display:grid;justify-items:start;gap:7px;padding-top:22px}
+.exam-zone-title{display:flex;align-items:center;gap:14px;min-height:40px;font:400 clamp(27px,2.35vw,35px)/1.1 var(--serif693);letter-spacing:-.028em;color:var(--cream)}
+.exam-zone-title i{display:grid;flex:none;place-items:center;width:38px;height:38px;border-radius:50%;color:var(--cream);box-shadow:inset 0 0 0 1px var(--edge);transition:background-color .2s ease,color .2s ease,transform .2s ease}
+.exam-zone:is(:hover,:focus-visible) i{background:var(--cream);color:#191c1e;transform:translateX(3px)}
+.exam-zone-line{max-width:46ch;font:450 14.5px/1.45 var(--ui693);color:var(--soft);text-wrap:balance}
+.exam-zone:focus-visible{outline:2px solid var(--cream);outline-offset:-7px}
+
+/* Setting one up: the chosen sheets stay on the left, the form stands on the same stage beside them. */
+.exam-stage[data-open]{grid-template-columns:minmax(0,.78fr) minmax(0,1fr);min-height:500px}
+.exam-stage[data-open] :is(.exam-zone,[data-sheet-slot=section],[data-sheet-slot=test]){display:none}
+.exam-stage[data-open] [data-sheet-slot=open]{display:block}
+[data-sheet-slot=open][data-object=section]{justify-self:start;width:min(300px,calc(100% - 56px))}
+.exam-now{grid-area:2/1;display:grid;gap:7px;margin:0;padding:24px 24px 36px 44px}
+.exam-now b{font:400 clamp(27px,2.35vw,35px)/1.1 var(--serif693);letter-spacing:-.028em;color:var(--cream)}
+.exam-now span{font:450 14.5px/1.45 var(--ui693);color:var(--soft);font-variant-numeric:tabular-nums;text-wrap:balance}
+.exam-setup{grid-area:1/2/3/3;position:relative;display:grid;grid-template-columns:minmax(0,1fr);align-content:center;min-width:0;padding:44px 84px 40px 40px;outline:none}
+.exam-setup>h2:not(.sr-only){margin:0 0 18px;font:400 30px/1.15 var(--serif693);letter-spacing:-.028em;color:var(--cream)}
+.exam-setup-close{position:absolute;top:20px;right:20px;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;color:var(--cream);transition:background-color .16s ease}
+.exam-setup-close:hover{background:#ffffff1c}
+.exam-setup :is(button,a):focus-visible{outline:2px solid var(--cream);outline-offset:3px;box-shadow:none}
+
+.exam-choices{display:grid;max-width:600px;border-bottom:1px solid var(--hair)}
+.exam-choices button{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:3px 20px;min-height:92px;margin-inline:-18px;padding:18px;border-radius:14px;text-align:left;color:var(--cream);transition:background-color .16s ease}
+.exam-choices button::before{content:'';position:absolute;inset:0 18px auto;height:1px;background:var(--hair)}
+.exam-choices button:hover{background:#ffffff0d}
+.exam-setup .exam-choices button:focus-visible{outline-offset:-3px}
+.exam-choices strong{grid-column:1;font:500 19px/1.3 var(--ui693);letter-spacing:-.02em}
+.exam-choices span{grid-column:1;font:450 14.5px/1.45 var(--ui693);color:var(--soft)}
+.exam-choices svg{grid-area:1/2/-1/3;color:var(--soft);transition:transform .2s ease,color .2s ease}
+.exam-choices button:has(span) svg{grid-row:1/3}
+.exam-choices button:hover svg{transform:translateX(5px);color:var(--cream)}
+
+/* The two setup forms, on the dark stage. */
+.classroom-root .exam-stage .testing-panel{--muted-foreground:47 8% 77%;--input:200 3% 44%;--testing-measure:none;padding:0;border:0;background:none;max-width:640px}
+.exam-setup .testing-panel :is(label,#section-kind-label,#training-label){letter-spacing:0;text-transform:none;font:550 13px/1.4 var(--ui693);color:var(--soft)}
+.exam-setup [role=combobox]{min-height:48px;border-radius:12px;background:#ffffff0d;font:500 15px/1.3 var(--ui693);color:var(--cream)}
+.exam-setup [role=combobox]:hover:not(:disabled){background:#ffffff17}
+.exam-setup .testing-note{margin:0;color:var(--soft);font:450 13.5px/1.5 var(--ui693)}
+.exam-setup .testing-note a{color:var(--cream);text-underline-offset:3px}
+.exam-setup .testing-shape{grid-template-columns:repeat(3,minmax(0,1fr));margin:4px 0 14px;border:0;border-block:1px solid var(--hair);border-radius:0}
+.classroom-root .exam-setup .testing-shape-row{display:grid;gap:3px;align-content:start;padding:14px 12px 14px 0}
+.classroom-root .exam-setup .testing-shape-row+.testing-shape-row{border:0}
+.classroom-root .exam-setup .testing-shape-row b{min-width:0;font:400 22px/1.1 var(--serif693);letter-spacing:-.02em;text-transform:none;color:var(--cream)}
+.classroom-root .exam-setup .testing-shape-row span{font:500 14px/1.35 var(--ui693)}
+.classroom-root .exam-setup .testing-shape-row em{margin:0;font:450 13px/1.4 var(--ui693);font-variant-numeric:tabular-nums}
+.exam-test-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:16px 18px}
+.exam-setup [role=combobox]{min-width:0}
+.exam-setup [role=combobox]>span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.classroom-root .exam-test-form>.testing-field{margin:0;align-content:start;max-width:none}
+.exam-test-form>:not(.testing-field){grid-column:1/-1}
+.classroom-root .exam-stage .exam-test-form>.testing-note{max-width:62ch}
+.classroom-root .exam-setup .testing-actions{align-items:center;gap:16px;margin-top:8px}
+.exam-setup .testing-actions>button{min-height:48px;padding:0 26px;border-radius:30px;font:600 15px/1 var(--ui693)}
+
+/* A section: what kind, then its three fields in one line. */
+.classroom-root .exam-setup .testing-section-launcher{max-width:none}
+.exam-setup .testing-section-fields{margin:-4px;padding:4px;max-height:none;overflow:visible}
+.exam-setup .testing-section-fields>fieldset{display:grid;grid-template-columns:repeat(auto-fit,minmax(172px,1fr));gap:18px 14px;align-items:start}
+.classroom-root .exam-stage .exam-setup .testing-section-fields>fieldset>*{margin:0}
+.exam-setup fieldset>:is(:first-child,[role=group],[aria-labelledby=training-label]){grid-column:1/-1}
+.exam-setup .testing-section-pair{display:contents}
+.classroom-root .exam-stage .exam-setup .testing-section-pair>*{margin:0}
+.exam-setup [aria-labelledby=section-kind-label]{padding:4px;border-radius:14px;background:#ffffff0d;box-shadow:inset 0 0 0 1px var(--hair)}
+.exam-setup [aria-labelledby=section-kind-label] button{border-radius:10px;font:550 15px/1.3 var(--ui693);color:var(--soft)}
+.exam-setup [aria-labelledby=section-kind-label] button:hover{background:#ffffff12;color:var(--cream)}
+.exam-setup [aria-labelledby=section-kind-label] button[aria-pressed=true]{background:#ffffff29;box-shadow:inset 0 0 0 1px var(--edge);color:var(--cream)}
+.exam-setup :is(#preptest-select,#section-select){justify-content:flex-start;padding-inline:14px 34px;text-align:left}
+.exam-setup :is(#preptest-select,#section-select)>svg{position:absolute;right:13px}
+/* The timing button carries its own label; here it sits above the field like its neighbours. */
+.exam-setup [role=combobox][aria-haspopup=dialog]{position:relative;grid-template-columns:minmax(0,1fr) 1rem;margin-top:25px;padding:0 13px;text-align:left}
+.exam-setup [role=combobox][aria-haspopup=dialog]>span{grid-column:1}
+.exam-setup [role=combobox][aria-haspopup=dialog]>span>span{justify-content:flex-start;margin:0}
+.exam-setup [role=combobox][aria-haspopup=dialog]>span>span:first-child{position:absolute;top:-25px;left:0;letter-spacing:0;text-transform:none;font:550 13px/1.4 var(--ui693);color:var(--soft)}
+.exam-setup [role=combobox][aria-haspopup=dialog]>span>span>span{font:500 15px/1.3 var(--ui693)}
+.exam-setup .testing-section-fields p[role=status]{color:var(--soft);font:450 13.5px/1.5 var(--ui693)}
+.exam-setup .testing-section-actions{margin-top:14px;padding-top:0;border:0}
+.exam-setup .testing-section-actions>div{flex-direction:row-reverse;justify-content:flex-end;gap:14px}
+.exam-setup .testing-section-actions button{min-height:48px;border-radius:30px;font:600 15px/1 var(--ui693)}
+.exam-setup .testing-section-actions button:first-child{padding-inline:12px;font-weight:500;color:var(--soft)}
+.exam-setup .testing-section-actions button:first-child:hover{color:var(--cream)}
+
+/* Menus open on the body, so they are told about the dark stage from up there. */
+body:has(.exam-stage[data-open]) .testing-menu{
+  --background:200 5% 13%;--foreground:40 100% 97%;--popover:200 5% 13%;--popover-foreground:40 100% 97%;--accent:200 4% 22%;--accent-foreground:40 100% 97%;
+  --muted:200 4% 18%;--muted-foreground:47 8% 77%;--border:200 4% 28%;--input:200 3% 44%;--ring:40 100% 97%;color-scheme:dark
+}
+
+/* Carry on, or look back. */
+.exam-lists{display:grid;gap:40px clamp(32px,4.4vw,68px);align-items:start;margin:40px 0 48px;color:var(--ink693)}
+.classroom-root .exam-list h2{margin:0 0 12px;font:450 25px/1.2 var(--serif693);letter-spacing:-.03em}
+.exam-list h2 span{margin-left:5px;font:500 14px/1 var(--ui693);letter-spacing:0;color:var(--muted693);font-variant-numeric:tabular-nums}
+.exam-list{min-width:0;container-type:inline-size}
+.exam-list ul{list-style:none;margin:0;padding:0;border-top:1px solid var(--line693)}
+.exam-list ul>li{border-bottom:1px solid var(--line693)}
+.exam-row{display:grid;grid-template-columns:84px minmax(0,1fr) auto;align-items:center;gap:6px 18px;min-height:104px;padding:18px 0;color:var(--ink693)}
+.exam-row-pt{display:grid;gap:5px}
+.exam-row-pt small{font:500 12.5px/1.3 var(--ui693);color:var(--muted693)}
+.exam-row-pt b{font:400 40px/.95 var(--serif693);letter-spacing:-.045em;font-variant-numeric:lining-nums}
+.exam-row-what{display:grid;gap:2px;min-width:0}
+.exam-row-what strong{font:600 16px/1.35 var(--ui693);letter-spacing:-.015em}
+.exam-row-what em{margin-left:8px;padding:2px 7px;border:1px solid var(--line693);border-radius:20px;font:550 12px/1.3 var(--ui693);letter-spacing:0;color:var(--muted693);vertical-align:1px}
+.exam-row-what small{font:450 14px/1.45 var(--ui693);color:var(--muted693);font-variant-numeric:tabular-nums}
+.exam-ticks-row{--mark:2px;--pitch:7px;list-style:none;display:flex;gap:16px;margin:10px 0 0;padding:0}
+ol.exam-ticks-row{--pitch:5px}
+.exam-ticks-row>*{flex:0 1 auto;min-width:0}
+.exam-ticks{width:calc(var(--ticks)*var(--pitch));max-width:100%;height:15px;
+  background:linear-gradient(90deg,var(--ink693) var(--inked),color-mix(in srgb,var(--ink693) 26%,transparent) var(--inked));
+  -webkit-mask:repeating-linear-gradient(90deg,#000 0 var(--mark),#0000 var(--mark) calc(100%/var(--ticks)));mask:repeating-linear-gradient(90deg,#000 0 var(--mark),#0000 var(--mark) calc(100%/var(--ticks)))}
+.exam-ticks-row li{width:fit-content}
+.exam-ticks-row li .exam-ticks{width:min(calc(var(--ticks)*var(--pitch)),100cqw)}
+@media(resolution:1.25dppx) and (min-width:700px){.exam-ticks-row{--pitch:7.2px}ol.exam-ticks-row{--pitch:4.8px}}
+@media(resolution:1.5dppx) and (min-width:700px){.exam-ticks-row{--pitch:7.3333px}ol.exam-ticks-row{--pitch:4.6667px}}
+.exam-row-actions{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:6px 8px}
+.exam-row-actions>span{font:500 14px/1.4 var(--ui693)}
+.exam-pill,.exam-quiet{min-height:44px;padding:0 20px;border-radius:30px;font:600 14px/1 var(--ui693);transition:background-color .16s ease,color .16s ease,border-color .16s ease}
+.exam-pill{border:1px solid color-mix(in srgb,var(--ink693) 55%,transparent);color:var(--ink693)}
+.exam-pill:hover,.exam-open li:first-child .exam-pill{background:var(--ink693);border-color:var(--ink693);color:var(--panel693)}
+.exam-quiet{padding-inline:12px;font-weight:500;color:var(--muted693)}
+.exam-quiet:hover{color:var(--ink693);text-decoration:underline;text-underline-offset:4px}
+.exam-list :is(a,button):focus-visible{outline:2px solid var(--ink693);outline-offset:3px;border-radius:30px}
+a.exam-row{grid-template-columns:84px minmax(0,1fr) auto 17px;transition:background-color .16s ease}
+a.exam-row>svg{grid-column:-2;grid-row:1;color:var(--muted693);transition:transform .16s ease,color .16s ease}
+a.exam-row:hover>svg{transform:translateX(3px);color:var(--ink693)}
+.exam-list a.exam-row:focus-visible{outline-offset:-2px;border-radius:10px}
+.exam-done .exam-row{min-height:88px;padding-block:14px}
+.exam-done .exam-row-pt b{font-size:30px}
+.exam-done a.exam-row{grid-template-columns:66px minmax(0,1fr) auto 17px}
+.exam-row-score{display:grid;justify-items:end;font-variant-numeric:tabular-nums}
+.exam-row-score b{font:450 27px/1 var(--serif693);letter-spacing:-.03em}
+.exam-row-score small{font:450 13px/1.4 var(--ui693);color:var(--muted693)}
+.exam-more{display:inline-flex;align-items:center;min-height:44px;margin-top:6px;font:550 14px/1.4 var(--ui693);color:var(--muted693);text-underline-offset:4px}
+.exam-more:hover{color:var(--ink693);text-decoration:underline}
+@media(min-width:1080px){.exam-lists:has(.exam-open):has(.exam-done){grid-template-columns:minmax(0,1fr) minmax(360px,430px)}}
+@container(max-width:560px){
+  .exam-row{grid-template-columns:70px minmax(0,1fr)}
+  .exam-row-pt b{font-size:33px}
+  a.exam-row,.exam-done a.exam-row{grid-template-columns:62px minmax(0,1fr) auto 17px}
+  /* The marks take the full width under the number, so three sections still fit on a phone. */
+  .exam-open .exam-row{padding-bottom:14px}
+  .exam-open .exam-row-pt{grid-row:1/3}
+  .exam-open .exam-row-what{display:contents}
+  .exam-open .exam-row-what>:not(.exam-ticks-row){grid-column:2}
+  .exam-open .exam-row-what>strong{align-self:end}
+  .exam-open .exam-row-what>small{align-self:start}
+  .exam-ticks-row{--mark:1.5px;--pitch:min(7px,calc((100cqw - 112px)/27));grid-column:1/-1;margin-top:8px}
+  ol.exam-ticks-row{--pitch:min(5px,calc((100cqw - 22px)/80));gap:11px}
+  .exam-row-actions{grid-column:1/-1}
+  .exam-row:has(div.exam-ticks-row) .exam-row-actions{grid-row:3;justify-self:end}
+  .exam-row:has(div.exam-ticks-row) .exam-ticks-row{grid-row:3;margin:0;align-self:center}
+}
+
+/* Narrow laptops and docked panels: the words give way before the picture does. */
+@media(max-width:1180px){
+  .exam-setup{padding:36px 64px 32px 20px}
+  .exam-setup-close{top:12px;right:12px}
+}
+
+/* Phone and docked widths: one picture of both objects, then the two choices as full rows. */
+@media(max-width:820px){
+  .exam-stage,.exam-stage[data-only]{min-height:0;grid-template-columns:minmax(0,.4fr) minmax(0,1fr);grid-template-rows:158px auto auto;border-radius:18px}
+  [data-sheet-slot]{margin:24px 0 0}
+  [data-sheet-slot=section]{margin-inline:20px 0;width:calc(100% - 20px)}
+  [data-sheet-slot=test]{margin-inline:16px;width:calc(100% - 32px)}
+  .exam-stage[data-only]:not([data-open]) [data-sheet-slot=test]{grid-area:1/1/2/3}
+  .exam-zone,.exam-zone[data-zone=test],.exam-stage[data-only] .exam-zone[data-zone=test]{grid-template-rows:auto;padding:16px 20px;border-radius:0}
+  .exam-zone-text{grid-row:auto;justify-items:stretch;padding:0}
+  .exam-zone[data-zone=section]{grid-area:2/1/3/3;padding-top:30px}
+  .exam-zone[data-zone=test],.exam-stage[data-only] .exam-zone[data-zone=test]{grid-area:3/1/4/3;padding-bottom:24px}
+  .exam-zone[data-zone=section]+.exam-zone::before{content:'';justify-self:stretch;height:1px;margin-bottom:12px;background:var(--hair)}
+  .exam-zone-title{justify-self:stretch;justify-content:space-between;font-size:27px}
+  .exam-zone-title i{background:var(--cream);color:#191c1e;box-shadow:none}
+  .exam-stage[data-open],.exam-stage[data-only][data-open]{min-height:0;grid-template-columns:minmax(0,1fr);grid-template-rows:190px auto auto}
+  .exam-stage[data-open] [data-sheet-slot=open]{grid-area:1/1;margin-inline:20px;width:auto;justify-self:stretch}
+  .exam-now{grid-area:2/1;padding:24px 20px 4px}
+  .exam-now b{font-size:27px}
+  .exam-setup{grid-area:3/1;position:static;padding:16px 20px 26px}
+  .exam-setup>h2:not(.sr-only){margin-bottom:12px;font-size:22px}
+  .exam-setup-close{top:10px;right:10px;background:#0b0c0db3}
+  .exam-lists{margin-top:32px}
+}
+@media(max-width:520px){
+  .exam-setup .testing-shape{grid-template-columns:minmax(0,1fr)}
+  .classroom-root .exam-setup .testing-shape-row{grid-template-columns:auto 1fr;padding:10px 0}
+  .classroom-root .exam-setup .testing-shape-row b{grid-row:1/3;padding-right:14px;align-self:center}
+}
+@media(prefers-reduced-motion:no-preference){
+  .exam-setup,.exam-now{animation:exam-arrive .5s .08s cubic-bezier(.2,.7,.2,1) backwards}
+  @keyframes exam-arrive{from{opacity:0;transform:translateX(14px)}}
+}
+@media(prefers-reduced-motion:reduce){.exam-stage *,.exam-lists *,.exam-stage-canvas{transition:none!important}}
