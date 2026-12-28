@@ -36,8 +36,6 @@ export interface RcTimedReaderProps {
   onFindCount?: (count: number) => void;
   /** Changes when a match should be on screen; on a phone it turns to the passage. */
   findFocusKey?: string;
-  /** Which passage this is and which questions it carries. */
-  heading?: string;
   marker: HighlightMode;
   color: RcHighlightColor;
   onColorChange: (color: RcHighlightColor) => void;
@@ -53,7 +51,7 @@ export interface RcTimedReaderProps {
 }
 
 export function RcTimedReader({
-  item, answer, reviewReason, blocked, annotationsDisabled = false, fontScale, extraLeading = 0, schemeClassName = '', paragraphFocus = false, find, findIndex = 0, onFindCount = () => undefined, findFocusKey, heading, marker, color, onColorChange, passageOnly, marks, onMarksChange,
+  item, answer, reviewReason, blocked, annotationsDisabled = false, fontScale, extraLeading = 0, schemeClassName = '', paragraphFocus = false, find, findIndex = 0, onFindCount = () => undefined, findFocusKey, marker, color, onColorChange, passageOnly, marks, onMarksChange,
   scrollTop, onScrollTop, onSelect, onToggleElimination, onToggleFlag,
 }: RcTimedReaderProps) {
   const onScreen = useOnQuestionScreen();
@@ -62,7 +60,7 @@ export function RcTimedReader({
   const addMark = (target: RcHighlight['target'], start: number, end: number, c: RcHighlightColor, annotation: 'highlight' | 'underline') =>
     !marksBlocked && onMarksChange(addRcTimedMark(marks, { target, start, end, color: c, kind: annotation }));
   const passage = <RcPassagePane annotationsDisabled={marksBlocked} paragraphFocus={paragraphFocus} passage={item.passage} highlights={marks} color={color} onColorChange={onColorChange} highlightMode={marker as RcHighlightMode}
-      findQuery={find} findIndex={findIndex} onFindCount={onFindCount} heading={heading} scrollTop={scrollTop} onScroll={onScrollTop} textStyle={type.passage} passageOnly={passageOnly}
+      findQuery={find} findIndex={findIndex} onFindCount={onFindCount} scrollTop={scrollTop} onScroll={onScrollTop} textStyle={type.passage} passageOnly={passageOnly}
       onAddHighlight={(start, end, c, annotation) => addMark('passage', start, end, c, annotation)}
       onRemoveHighlight={offset => !marksBlocked && onMarksChange(marks.filter(value => value.target !== 'passage' || offset < value.start || offset >= value.end))}
       onRemoveRange={(start, end) => !marksBlocked && onMarksChange(marks.filter(value => value.target !== 'passage' || value.end <= start || value.start >= end))} />;

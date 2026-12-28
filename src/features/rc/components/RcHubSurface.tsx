@@ -209,7 +209,6 @@ function ActorRcHubSurface({ student, embedded = false, showHistory = true, onCa
   const [customText, setCustomText] = React.useState(() => mmss(RC_STANDARD_SECONDS_PER_PASSAGE));
   const [reveal, setReveal] = React.useState<RcRevealMode>('per_passage');
   const [training, setTraining] = React.useState<RcTrainingModes>({ anticipation: false, lineByLine: false });
-  const [trainingDraft, setTrainingDraft] = React.useState<RcTrainingModes>({ anticipation: false, lineByLine: false });
   const [handPickOpen, setHandPickOpen] = React.useState(false);
   const [filterDrafts, setFilterDrafts] = React.useState({ automatic: DEFAULT_FILTERS, manual: DEFAULT_FILTERS });
   const filters = filterDrafts[handPickOpen ? 'manual' : 'automatic'];
@@ -262,7 +261,6 @@ function ActorRcHubSurface({ student, embedded = false, showHistory = true, onCa
   const openDrawer = (kind: BuilderDrawer['kind'], opener: HTMLElement) => {
     // Any intentional open consumes entry intent, including before the route changes.
     entryPickerOpened.current = true;
-    setTrainingDraft({ ...training });
     const mode = kind === 'pick' || handPickOpen ? 'manual' : 'automatic';
     drawerOpener.current = opener;
     announcedIds.current = [...handPicked];
@@ -946,7 +944,6 @@ function ActorRcHubSurface({ student, embedded = false, showHistory = true, onCa
   });
   const applyDrawer = () => {
     if (!drawerState || drawerRangeInvalid) return;
-    setTraining(presentationTrainingAllowed ? { ...trainingDraft } : { anticipation: false, lineByLine: false });
     if (drawerState.kind === 'practice') { setDrawer(null); return; }
     setLookupAddress({ pt: '', section: '', passage: '' }); lookupSnapshot.current = undefined;
     setFilterDrafts(previous => ({ ...previous, [drawerState.mode]: cloneFilters(drawerState.filters) }));
@@ -1019,15 +1016,7 @@ function ActorRcHubSurface({ student, embedded = false, showHistory = true, onCa
               {historyStatus === 'ready' && drawer.mode === 'automatic' && <details className="rc-filter-details"><summary>How adaptive selection works</summary><RcAdaptiveSummary summary={buildRcAdaptiveSummary({ history, displayHistory, hasHiddenGradedResults: hiddenResults })} /></details>}
               </>;
 
-  const practiceOptions = <>
-            {presentationTrainingAllowed && <details className="rc-drawer-options rc-training-options"><summary>Training modes{(trainingDraft.anticipation || trainingDraft.lineByLine) && <span>{[trainingDraft.anticipation, trainingDraft.lineByLine].filter(Boolean).length} on</span>}</summary>
-              <div className="rc-training-switches">
-                <label><span><strong>Anticipation</strong><small>Keep choices hidden until you reveal them.</small></span><input type="checkbox" checked={trainingDraft.anticipation} onChange={event => setTrainingDraft(previous => ({ ...previous, anticipation: event.target.checked }))} /></label>
-                <label><span><strong>Line-by-line</strong><small>Read one sentence at a time, at your own pace.</small></span><input type="checkbox" checked={trainingDraft.lineByLine} onChange={event => setTrainingDraft(previous => ({ ...previous, lineByLine: event.target.checked }))} /></label>
-              </div>
-            </details>}
-            <details className="rc-drawer-options rc-profile-options"><summary>Accommodations</summary><ProfileTimingPreference compact /></details>
-  </>;
+  const practiceOptions = <details className="rc-drawer-options rc-profile-options"><summary>Accommodations</summary><ProfileTimingPreference compact /></details>;
 
   // A failure clears both flags, and the builder returns with the reason. It also returns when
   // everything has loaded and only the student can settle what is left, such as a filter to confirm.
@@ -1161,7 +1150,13 @@ function ActorRcHubSurface({ student, embedded = false, showHistory = true, onCa
                 <div className="rc-folio-count"><dt>Passages</dt><dd>{activeSet.ids.length}</dd></div><div className="rc-folio-count"><dt>Questions</dt><dd>{summary.inspectedQuestions}</dd></div>
                 <div className="rc-folio-answer-policy"><dt>Show answers</dt><dd>{REVEAL_OPTIONS.find(option => option.id === reveal)?.label}</dd></div>
               </dl>
-              {presentationTrainingAllowed && (training.anticipation || training.lineByLine) && <p className="rc-folio-training">Training: {[training.anticipation && 'Anticipation', training.lineByLine && 'Line-by-line'].filter(Boolean).join(' · ')}</p>}
+              {presentationTrainingAllowed && <div className="rc-folio-training" role="group" aria-labelledby="rc-folio-training-label">
+                <p id="rc-folio-training-label">Training</p>
+                {([['anticipation', 'Predict first', 'Choices stay hidden until you ask for them.'], ['lineByLine', 'One sentence at a time', 'The passage opens a sentence at a time.']] as const).map(([key, label, hint]) => <label key={key}>
+                  <span><strong>{label}</strong><small>{hint}</small></span>
+                  <input type="checkbox" role="switch" checked={training[key]} disabled={starting} onChange={event => setTraining(previous => ({ ...previous, [key]: event.target.checked }))} />
+                </label>)}
+              </div>}
               {filters.status === 'strict_no_exposure' && <p className="rc-folio-requirement">Launch requirement: No recorded exposure</p>}
               {summary.shortfall > 0 && <label className="rc-folio-shortfall"><input type="checkbox" checked={shortfallAccepted} onChange={event => setAcceptedShortfall(event.target.checked ? activeSetKey : null)} /><span>Only {plural(summary.plannedPassages, 'passage')} of the {summary.requestedPassages} you asked for {summary.plannedPassages === 1 ? 'matches' : 'match'} these filters. Start with {plural(summary.plannedPassages, 'passage')}.</span></label>}
               <div className="rc-folio-launch" data-ready={!startUnavailable ? 'true' : undefined} role="region" aria-label="Launch summary">

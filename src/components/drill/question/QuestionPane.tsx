@@ -1,9 +1,10 @@
 import * as React from "react";
-import { Check, Flag, Strikethrough, Undo2, X } from "lucide-react";
+import { Check, Flag, Undo2, X } from "lucide-react";
 import { HighlightedText } from "@/components/drill/HighlightedText";
 import InlineChoiceExplanation, { ChoiceNoteToggle } from "@/components/drill/official/InlineChoiceExplanation";
 import { useQuestionPane, type QuestionPaneProps } from "@/components/drill/official/useQuestionPane";
 import { SentenceRevealBar } from "@/components/drill/TrainingReveal";
+import CrossOutMark from "./CrossOutMark";
 import MoreBelow from "./MoreBelow";
 
 type Props = Omit<QuestionPaneProps, "stackedScroll" | "stimulusSurfaceClassName" | "choiceNotesHiddenUntilOpen">;
@@ -102,7 +103,7 @@ export default function QuestionPane(props: Props) {
                       <span aria-hidden />
                     ) : c.isEliminated && !c.revealLocks ? restore : (
                       <button type="button" className="q-btn q-cross" onClick={(event) => { event.stopPropagation(); onEliminate(key); }} disabled={c.revealLocks || interactionLocked} aria-label={`Cross out choice ${key}`} title="Cross out">
-                        <Strikethrough size={16} aria-hidden />
+                        <CrossOutMark />
                       </button>
                     )}
                     <span className="q-extra">

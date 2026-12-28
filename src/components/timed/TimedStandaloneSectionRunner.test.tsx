@@ -354,6 +354,7 @@ describe('standalone account section runner', () => {
     const read = vi.spyOn(localStorage, 'getItem').mockImplementation(() => { throw new Error('Storage denied'); });
     const write = vi.spyOn(localStorage, 'setItem');
     controller.load.mockResolvedValue(rcState()); mount(); await screen.findByTestId('rc-reader');
+    expect(document.querySelector('.q-screen')).toHaveAttribute('data-subject', 'rc');
     expect(await screen.findByRole('alert')).toHaveTextContent('could not be restored');
     fireEvent.click(screen.getByRole('button', { name: 'Mark text' }));
     expect(screen.getByTestId('mark-count')).toHaveTextContent('0');

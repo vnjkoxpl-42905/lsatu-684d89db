@@ -23,14 +23,13 @@ interface Props {
   questionFocusKey?: string;
   /** The question being worked, and the passage it belongs to. On a narrow screen a new passage opens on its text, and any other move opens on the question. */
   step?: { passageId: number; questionId: number };
-  onPaneMode?: (mode: 'passage' | 'question' | 'shared') => void;
   /** Passage Only View: the passage takes the full width and reflows. */
   passageOnly: boolean;
   passage: React.ReactNode;
   question: React.ReactNode;
 }
 
-export function RcExamPane({ schemeClassName, passageOnly, passage, question, responsive = false, passageFocusKey = '', questionFocusKey = '', step, onPaneMode }: Props) {
+export function RcExamPane({ schemeClassName, passageOnly, passage, question, responsive = false, passageFocusKey = '', questionFocusKey = '', step }: Props) {
   const onScreen = useOnQuestionScreen();
   const container = React.useRef<HTMLDivElement>(null);
   const [compact, setCompact] = React.useState(() => typeof window !== 'undefined' && window.innerWidth < 900);
@@ -53,7 +52,6 @@ export function RcExamPane({ schemeClassName, passageOnly, passage, question, re
   }, [step]);
   const paneButton = cn('min-h-11 rounded border px-3', questionFocusKey && 'flex-1 text-sm font-semibold aria-pressed:border-[var(--rc-fg)] aria-pressed:bg-[var(--rc-fg)] aria-pressed:text-[var(--rc-bg)]');
   const compactLayout = responsive && compact && !passageOnly;
-  React.useEffect(() => { onPaneMode?.(passageOnly ? 'passage' : compactLayout ? focusedPane : 'shared'); }, [passageOnly, compactLayout, focusedPane, onPaneMode]);
   if (onScreen) {
     const single = passageOnly || compactLayout;
     return (

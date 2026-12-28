@@ -539,20 +539,7 @@ html.dark .rc-practice-workspace .drill-observatory-tools button { color: #babcb
 .rc-final-drawer .rc-drawer-options[open] > summary::after { content: '−'; }
 .rc-final-drawer .rc-drawer-options > summary > span { color: #babcb5; font-size: 12px; font-weight: 400; }
 .rc-final-drawer .rc-drawer-options > summary:focus-visible { outline: 2px solid var(--lsatu-action-on-dark, #eeebe2); outline-offset: 3px; border-radius: 4px; }
-.rc-final-drawer .rc-training-switches { display: grid; gap: 0; padding-bottom: 4px; }
-.rc-final-drawer .rc-training-switches > label { display: flex; align-items: center; justify-content: space-between; gap: 20px; min-height: 76px; padding: 14px 0; cursor: pointer; }
-.rc-final-drawer .rc-training-switches > label + label { border-top: 1px solid #3c433e; }
-.rc-final-drawer .rc-training-switches strong { display: block; color: var(--lsatu-text-on-dark, #efede6); font-size: 15px; font-weight: 500; line-height: 1.5; }
-.rc-final-drawer .rc-training-switches small { display: block; margin-top: 3px; color: #babcb5; font-size: 13px; line-height: 1.5; }
-.rc-final-drawer .rc-training-switches input[type=checkbox] { appearance: none; flex: 0 0 40px; width: 40px; height: 24px; margin: 0; border: 1px solid var(--lsatu-field-border, #747773); border-radius: 999px; background: var(--lsatu-field-dark, #282b2c); position: relative; cursor: pointer; }
-.rc-final-drawer .rc-training-switches input[type=checkbox]::before { content: ''; position: absolute; width: 16px; height: 16px; border-radius: 50%; top: 3px; left: 3px; background: #babcb5; transition: transform 150ms ease; }
-.rc-final-drawer .rc-training-switches input[type=checkbox]:checked { background: var(--lsatu-action-on-dark, #eeebe2); }
-.rc-final-drawer .rc-training-switches input[type=checkbox]:checked::before { background: var(--lsatu-action-ink, #161d18); transform: translateX(16px); }
-.rc-final-drawer .rc-training-switches input[type=checkbox]:focus-visible { outline: 2px solid var(--lsatu-action-on-dark, #eeebe2); outline-offset: 4px; }
 .rc-final-drawer .profile-timing-preference { padding: 0 0 8px; color: var(--lsatu-text-on-dark, #efede6); }
 .rc-final-drawer .profile-timing-preference p { color: #babcb5 !important; opacity: 1 !important; }
 .rc-final-drawer .profile-timing-save { color: var(--lsatu-text-on-dark, #efede6) !important; }
 .rc-final-drawer .profile-timing-save:disabled { opacity: .55; cursor: default; }
-.rc-final-builder .rc-training-applied { flex-basis: 100%; margin: 8px 0 0; font-size: 13px; line-height: 1.5; color: #babcb5; }
-.rc-final-builder .rc-review-training { color: var(--rc-paper-muted); font-size: 14px; line-height: 1.6; }
-@media(prefers-reduced-motion:reduce) { .rc-final-drawer .rc-training-switches input[type=checkbox]::before { transition: none; } }
