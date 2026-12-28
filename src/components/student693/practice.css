@@ -1,5 +1,7 @@
 /* The page scrolls inside its frame like every other page, so the top bar stays and the window behind never shows. */
 :is([data-student693],[data-teacher693]).classroom-root.classroom-root-drill>main{align-self:stretch!important}
+/* A short page starts at the top too. The column centres itself, which now shows because its frame is full height. */
+:is([data-student693],[data-teacher693]).classroom-root.classroom-root-drill>main>.classroom-column{margin-block:0 auto}
 :is([data-student693],[data-teacher693]) .student-destination:has(.drill-observatory-root) .student-destination-heading{display:none}
 :is([data-student693],[data-teacher693]) .drill-observatory-root{
   --surface:var(--panel693);color:var(--ink693);padding:0;background:transparent;
@@ -14,6 +16,17 @@
   .drill-observatory-section-toggle-indicator{background:transparent}
   .s-exams{display:flex;gap:22px;font-size:14px}
   .s-exams button{min-height:44px}
+  /* An unfinished drill, above the card. */
+  .rc-practice-resume{min-height:64px;padding:12px 24px;color:var(--ink693);background:var(--panel693);border:1px solid var(--line693);border-radius:20px;transition:background .14s}
+  .rc-practice-resume:hover{background:color-mix(in srgb,var(--ink693) 5%,var(--panel693))}
+  .rc-practice-resume:focus-visible{outline:2px solid var(--ink693);outline-offset:2px}
+  .rc-practice-resume-label,.rc-practice-resume small{margin:0;font:450 14px/1.45 var(--ui693);letter-spacing:-.01em;text-transform:none;color:var(--muted693)}
+  .rc-practice-resume strong{font:560 16px/1.4 var(--ui693);letter-spacing:-.01em;color:var(--ink693)}
+  /* In progress, Completed and Saved sets follow the theme. */
+  .drill-history-workspace{--history-paper:var(--panel693);--history-ink:var(--ink693);--history-muted:var(--muted693);--history-hair:var(--line693);color:var(--ink693);border-radius:20px;box-shadow:none}
+  .drill-history-workspace :is(h1,label){color:var(--ink693)}
+  .drill-history-filters select{background:var(--panel693);&:hover{border-color:var(--muted693)}}
+  .drill-history-workspace button:not(.bg-primary):not(.bg-destructive){color:var(--ink693);&:hover{background-color:color-mix(in srgb,var(--ink693) 5%,var(--panel693));border-color:var(--muted693)}}
   /* Work he set, and how practice is going: light panels, so the drill card stays the one dark thing on the page. */
   .drill-observatory-today-inner{gap:0;padding:20px 24px 8px;overflow:visible;color:var(--ink693);background:var(--panel693);border:1px solid var(--line693);border-radius:20px;box-shadow:none}
   .drill-observatory-today h2.drill-observatory-label{font:460 24px/1.2 var(--serif693);letter-spacing:-.018em;text-transform:none;color:var(--ink693)}
