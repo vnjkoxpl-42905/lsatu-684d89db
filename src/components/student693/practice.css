@@ -1,3 +1,5 @@
+/* The page scrolls inside its frame like every other page, so the top bar stays and the window behind never shows. */
+:is([data-student693],[data-teacher693]).classroom-root.classroom-root-drill>main{align-self:stretch!important}
 :is([data-student693],[data-teacher693]) .student-destination:has(.drill-observatory-root) .student-destination-heading{display:none}
 :is([data-student693],[data-teacher693]) .drill-observatory-root{
   --surface:var(--panel693);color:var(--ink693);padding:0;background:transparent;
@@ -12,7 +14,23 @@
   .drill-observatory-section-toggle-indicator{background:transparent}
   .s-exams{display:flex;gap:22px;font-size:14px}
   .s-exams button{min-height:44px}
-  .s-insights summary{padding:16px 0;cursor:pointer}
+  /* Work he set, and how practice is going: light panels, so the drill card stays the one dark thing on the page. */
+  .drill-observatory-today-inner{gap:0;padding:20px 24px 8px;overflow:visible;color:var(--ink693);background:var(--panel693);border:1px solid var(--line693);border-radius:20px;box-shadow:none}
+  .drill-observatory-today h2.drill-observatory-label{font:460 24px/1.2 var(--serif693);letter-spacing:-.018em;text-transform:none;color:var(--ink693)}
+  .drill-observatory-today .drill-observatory-insight-link{min-height:44px;font:560 14px/1.4 var(--ui693);letter-spacing:-.01em;text-decoration:none;color:var(--ink693);&:hover{text-decoration:underline;text-underline-offset:4px}}
+  .drill-observatory-today ol{margin-top:6px;gap:0}
+  .drill-observatory-today li+li{border-top:1px solid var(--line693)}
+  .drill-observatory-today .drill-observatory-today-rail.drill-observatory-today-rail{min-height:64px;padding:10px 12px!important;margin-inline:-12px;width:calc(100% + 24px);background:none;border-radius:12px;box-shadow:none;transition:background .14s}
+  .drill-observatory-today-rail:hover{background:color-mix(in srgb,var(--ink693) 5%,var(--panel693));transform:none;box-shadow:none}
+  .drill-observatory-today-rail:focus-visible{outline:2px solid var(--ink693);outline-offset:-2px}
+  .drill-observatory-today-rail svg{width:18px;height:18px;color:var(--muted693)}
+  .drill-observatory-today-rail>span>span:first-child{font:560 15px/1.4 var(--ui693);color:var(--ink693)}
+  .drill-observatory-today-rail>span:last-child,.drill-observatory-today-rail>span>span+span{font:450 14px/1.4 var(--ui693);color:var(--muted693)}
+  .drill-observatory-today-quiet{padding:4px 0 14px;font:450 14px/1.5 var(--ui693);color:var(--muted693);background:none;box-shadow:none}
+  .s-insights{border:1px solid var(--line693);border-radius:20px;background:var(--panel693)}
+  .s-insights>summary{display:flex;align-items:center;justify-content:space-between;min-height:64px;padding:8px 24px;cursor:pointer;list-style:none;font:460 24px/1.2 var(--serif693);letter-spacing:-.018em;&::-webkit-details-marker{display:none}&::after{content:'';width:9px;height:9px;margin:0 4px 5px;border:solid var(--muted693);border-width:0 1.7px 1.7px 0;rotate:45deg;transition:rotate .2s}&:focus-visible{outline:2px solid var(--ink693);outline-offset:-3px;border-radius:20px}}
+  .s-insights[open]>summary::after{rotate:225deg}
+  .s-insights>:not(summary){margin:0 24px 24px}
   .drill-observatory-tools{margin:0;min-height:0}
   .drill-observatory-tools:has(> :only-child:empty){display:none}
   .drill-observatory-practice-bay,.drill-observatory-launcher,.drill-observatory-launcher-panel,.rc-create-workspace,.rc-final-builder{padding:0!important;border:0!important;box-shadow:none;background:none;max-width:100%;overflow:visible}
@@ -23,8 +41,6 @@
     .lr-builder-layout>*{position:static;margin-bottom:14px}
     &[data-options=false] .lr-builder-filters,&[data-selection=false] .lr-builder-specific{display:none}
   }
-  .s-build+.rc-split-setup{margin-top:18px}
-  .s-build+.rc-split-setup .rc-setup-heading>div,.s-build+.rc-split-setup .rc-setup-description{display:none}
 }
 .s-build{display:grid;grid-template-columns:1.32fr 1fr;gap:20px;isolation:isolate;position:relative;overflow:hidden;border-radius:22px;color:#faf6ec;background:linear-gradient(115deg,#363839 0%,#111314 56%);box-shadow:0 14px 22px #090a0d0d;font:500 14px/1.35 var(--ui693)}
 .s-build .s-setup{padding:clamp(24px,2.65vw,40px) 0 clamp(24px,2.65vw,40px) clamp(24px,2.65vw,40px);min-width:0;align-self:center;container-type:inline-size}
@@ -57,31 +73,10 @@
  .s-build .s-setup :is(button,label,span,strong,input,select,h3){font-family:var(--ui693)!important}
  .s-build .s-setup button{font-weight:570}
 
- .s-build+.rc-split-setup .rc-setup-workspace{background:transparent!important;color:var(--ink693)!important;box-shadow:none!important}
- .s-build+.rc-split-setup .rc-setup-workspace :is(button,p){color:var(--ink693)!important}
- .s-build+.rc-split-setup .rc-final-filter-strip button{background:var(--panel693);border-color:var(--line693)}
  .lr-builder[data-custom] .lr-builder-filters{scroll-margin:20px}
 }
 
 
-.drill-fields{
- display:grid;
- grid-template-columns:minmax(0,1.52fr) minmax(0,1fr) minmax(0,.87fr);
- background:#ffffff06;
- border:1px solid #ffffff30;
- border-radius:14px;
- overflow:hidden;
-}
-.s-build .drill-field{
- display:grid;grid-template-columns:minmax(0,1fr) 16px;gap:6px;
- justify-items:start;text-align:left;min-width:0;padding:16px;
-}
-.drill-field+.drill-field{border-left:1px solid #ffffff26}
-.drill-field span{font-size:13px;color:#c7c9ca}
-.drill-field strong{grid-row:2;font-weight:560;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
-.drill-field svg{grid-area:1/2/3/3;align-self:center}
-.s-build button.drill-field:is(:hover,:focus-visible,[aria-expanded=true]){background:#ffffff12;box-shadow:none}
-.s-build .drill-field:focus-visible{outline:2px solid white;outline-offset:-3px}
 .drill-pace{gap:6px;color:#d4d4d4;margin-left:auto;font-size:13px}
 .drill-choices[role=dialog]{
  font:500 14px/1.45 Inter693,Arial,sans-serif;
@@ -99,28 +94,8 @@
 .drill-choices input{width:68px;padding:6px;color-scheme:dark}
 .drill-choices button[aria-pressed=true],.drill-choices form button{background:#faf6ec;color:#191c1e}
 .drill-choices button:disabled{opacity:.45}
-@container(max-width:540px){
- .s-build .drill-field{padding:13px 10px}
- .drill-field strong{font-size:14px}
- .drill-pace{display:none}
-}
-@container(max-width:425px){
- .drill-fields{grid-template-columns:1fr 1fr}
- .drill-field:first-child{grid-column:1/-1;border-bottom:1px solid #ffffff26}
- .drill-field:first-child+.drill-field{border-left:none}
- .s-build .s-setup footer{gap:8px;justify-content:space-between}
- .s-build .s-setup header{margin-bottom:14px}
-}
-
-.drill-settings .rc-field{display:grid;gap:7px}
-.drill-settings .rc-field+.rc-field{margin-top:12px}
-.drill-settings .rc-field-label{color:#f8f5f0;font-size:14px}
-.drill-settings .rc-field :is(select,input){width:100%;min-width:0;border:1px solid #ffffff40;background:#303437;color:white;color-scheme:dark;border-radius:9px;padding:0 10px;min-height:44px}
+@container(max-width:425px){.s-build .s-setup footer{justify-content:space-between}.s-build .s-setup header{margin-bottom:14px}}
 .drill-choices[role=dialog]{max-height:var(--radix-popover-content-available-height);overflow:auto}
-.s-build .s-setup .drill-conditions{color:#e4e4e1;font-size:13px;min-width:0;text-align:left}
-@container(max-width:550px){
- .s-build .s-setup header:has(.drill-conditions){gap:0;align-items:flex-start;flex-direction:column;margin-bottom:6px}
-}
 @container(max-width:620px){
  .drill-edit-panel .lr-builder .lr-builder-specific-content table{display:block;min-width:0!important}
  .drill-edit-panel table :is(colgroup,thead th:not(:first-child)){display:none}
@@ -152,7 +127,6 @@
 .drill-edit-panel .lr-builder :is(.lr-builder-disclosure[aria-controls="lr-specific-questions"],[aria-labelledby=lr-difficulty-label]){display:none}
 .drill-edit-panel .lr-builder .lr-builder-specific{border:none}
 .drill-edit-panel .lr-builder{container-type:inline-size}
-.s-build .drill-fields button.drill-field{border-radius:0}
 .drill-edit-panel .lr-builder .lr-builder-specific-content .flex.justify-between{flex-wrap:wrap}
 .drill-edit-panel .lr-builder .lr-builder-specific-content table{min-width:560px}
 .drill-edit-panel .lr-builder .lr-builder-specific-content button[role=checkbox]{border:1px solid #aaa;background:#333;color:white}

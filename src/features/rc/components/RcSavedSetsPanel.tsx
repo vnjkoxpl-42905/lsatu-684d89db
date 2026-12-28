@@ -89,14 +89,14 @@ function ActorRcSavedSetsPanel({ owner, recipe, fixed, variant, saveSuccessMessa
         <button type="button" className="rc-chip" disabled={busy || pendingVisible || !name.trim() || !recipe} aria-describedby={variant === 'contextual' ? saveHelpId : undefined} onClick={() => recipe && void save(recipe, name)}>Save these settings</button>
       </div>
     </div>}
-    {variant === 'contextual' && owner && <p id={saveHelpId} className="rc-field-hint">{!fixed ? 'Review your selection to save these exact passages. ' : ''}{!recipe ? "Reusable settings are available with Tutor's choice. " : ''}Enter a name to save. Manage saved work in Saved sets.</p>}
-    {pendingVisible && <div role="status"><p>A previous RC save still needs account confirmation. Retry that original name and selection before saving another item.</p>
+    {variant === 'contextual' && owner && <p id={saveHelpId} className="rc-field-hint">{!fixed ? 'Review your selection to save these exact passages. ' : ''}{!recipe ? "You can save settings when we choose the passages for you. " : ''}Enter a name to save. Manage saved work in Saved sets.</p>}
+    {pendingVisible && <div role="status"><p>Your last save hasn't gone through yet. Try it again before saving anything else.</p>
       <button type="button" className="rc-chip" disabled={busy} onClick={() => {
         if (!pending.current) return;
         const command = JSON.parse(pending.current.key) as { name: string; payload: unknown };
         const decoded = decodeRcSavedSet(command.payload);
         if (decoded.status === 'ok') void save(decoded.value, command.name);
-      }}>Retry original RC save</button></div>}
+      }}>Try saving again</button></div>}
     {variant !== 'contextual' && loading && <p role="status">Loading saved RC sets…</p>}
     {(error || recoveryError) && <div role="alert"><p>{recoveryError ?? error}</p>{variant !== 'contextual' && <button type="button" className="rc-chip" disabled={busy} onClick={retry}>Retry loading RC sets</button>}</div>}
     {notice && <p role="status">{notice}</p>}
