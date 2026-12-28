@@ -30,7 +30,7 @@ describe('saved RC controls', () => {
     expect(screen.getByRole('button', { name: 'Save these passages' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Save these settings' })).toBeDisabled();
     expect(screen.getByText(/Review your selection to save these exact passages/)).toBeInTheDocument();
-    expect(screen.getByText(/Reusable settings are available with Tutor's choice/)).toBeInTheDocument();
+    expect(screen.getByText(/You can save settings when we choose the passages for you/)).toBeInTheDocument();
     expect(m.list).not.toHaveBeenCalled();
   });
   it('reports explicit demo success only after the adapter completes', async () => {

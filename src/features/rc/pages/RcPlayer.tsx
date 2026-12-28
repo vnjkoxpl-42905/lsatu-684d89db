@@ -1440,7 +1440,7 @@ function RcPlayerRunner() {
         {marksUnsaved && <div role="alert" className="q-notice"><p>Passage marks: {marksStatus === 'recovered' ? 'Recovered, not saved' : 'Not saved'}</p><button type="button" className="q-pill" onClick={() => highlights.retrySave(item.passage.passageId)}>Retry saving marks</button></div>}
         {flagUnsaved && <div role="alert" className="q-notice"><p>Flag: Not saved</p><button type="button" className="q-pill" onClick={() => flagPersistence.retry(questionId)}>Retry saving flag</button></div>}
         {flagPersistence.recoveryError && <p role="alert" className="q-notice">{flagPersistence.recoveryError}</p>}
-        {playerExposure.error && <div role="alert" className="q-notice"><p>This passage is shown, but its exposure has not reached your account. Freshness is unknown.</p><button type="button" className="q-pill" onClick={playerExposure.retry}>Retry exposure save</button></div>}
+        {playerExposure.error && <div role="alert" className="q-notice"><p>This passage didn't save as seen to your account.</p><button type="button" className="q-pill" onClick={playerExposure.retry}>Try again</button></div>}
         <RcLearningStatus training={training} />
         {reviewOnly && !protectedReview && (priorReviewAttempts.get(questionId)?.length ?? 0) > 0 && <div className="q-notice">
           <details className="mr-auto"><summary className="cursor-pointer text-sm">Saved review answers</summary>

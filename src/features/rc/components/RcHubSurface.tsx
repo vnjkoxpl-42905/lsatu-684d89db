@@ -997,7 +997,7 @@ function ActorRcHubSurface({ student, embedded = false, showHistory = true, onCa
     if (cardBuilder || !pickButton.current) return;
     entryPickerOpened.current = true;
     openDrawer('pick', pickButton.current);
-  }, [openPickerOnEntry, indexStatus, selectionQuery, drillQueryKey, savedQuery, restoredSavedQuery]);
+  }, [cardBuilder, openPickerOnEntry, indexStatus, selectionQuery, drillQueryKey, savedQuery, restoredSavedQuery]);
   const drawerFilterControls = drawer && <>
 
               <>

@@ -1893,7 +1893,7 @@ describe('RcHubSurface launch truth (#171)', () => {
     fireEvent.click(primary());
     await screen.findByRole('region', { name: 'Selected reading set' });
     fireEvent.click(primary());
-    await screen.findByText(/Press Start again to retry this exact launch/);
+    await screen.findByText(/Press Start again; it won't open twice/);
     const [config, passageIds, request] = createSession.mock.calls[0];
     commitDrawerIfOpen(); editSetup(); fireEvent.change(screen.getByRole('combobox', { name: 'Show answers' }), { target: { value: 'end_of_set' } });
     getSession.mockResolvedValueOnce({ id: request!.id, userId: request!.actorId, config, passageIds, status: 'in_progress' } as RcDrillSession);
@@ -1909,7 +1909,7 @@ describe('RcHubSurface launch truth (#171)', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Review passages' }));
     await screen.findByRole('region', { name: 'Selected reading set' });
     fireEvent.click(primary());
-    await screen.findByText(/Press Start again to retry this exact launch/);
+    await screen.findByText(/Press Start again; it won't open twice/);
     const original = createSession.mock.calls[0];
     editSetup(); fireEvent.click(screen.getByRole('button', { name: /^More passages/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
@@ -1921,7 +1921,7 @@ describe('RcHubSurface launch truth (#171)', () => {
     mount('/classroom/drill?section=rc&stage=type-drill&passages=1188');
     await screen.findByText('1 selected'); fireEvent.click(primary());
     await screen.findByRole('region', { name: 'Selected reading set' }); fireEvent.click(primary());
-    await screen.findByText(/Press Start again to retry this exact launch/);
+    await screen.findByText(/Press Start again; it won't open twice/);
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     await waitFor(() => expect(getSession).toHaveBeenCalledTimes(2));
     expect(getSession.mock.calls[0]).toEqual(getSession.mock.calls[1]);
@@ -1948,7 +1948,7 @@ describe('RcHubSurface launch truth (#171)', () => {
     const first = mount('/classroom/drill?section=rc&stage=type-drill&passages=1188');
     await screen.findByText('1 selected'); fireEvent.click(primary());
     await screen.findByRole('region', { name: 'Selected reading set' }); fireEvent.click(primary());
-    await screen.findByText(/Press Start again to retry this exact launch/);
+    await screen.findByText(/Press Start again; it won't open twice/);
     const [config, passageIds, request] = createSession.mock.calls[0];
     first.unmount();
     adoption.sessions = [{ id: 'unrelated-previous-run', config, passageIds, status: 'in_progress', startedAt: new Date().toISOString() }];

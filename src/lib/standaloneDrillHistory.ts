@@ -9,7 +9,7 @@ import { firstRcAttempts } from '@/features/rc/lib/rcRetrySelection';
 export type RcHistoryTiming = 'timed' | 'untimed' | 'unknown';
 export type RcHistoryTake = 'first-recorded' | 'repeat' | 'mixed' | 'unknown';
 export const RC_TAKE_LABELS: Record<RcHistoryTake, string> = {
-  'first-recorded': 'No recorded exposure at start', repeat: 'Repeated passages', mixed: 'Some passages repeated', unknown: 'Exposure before take unknown',
+  'first-recorded': 'New passages', repeat: 'Repeated passages', mixed: 'Some passages repeated', unknown: 'Unknown if seen before',
 };
 
 export type StandaloneDrillHistoryItem = {
