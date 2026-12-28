@@ -41,6 +41,13 @@ export type StandaloneDrillRun = z.infer<typeof StandaloneDrillRunSchema>;
 export type StandaloneDrillRunMeta = { mode?: string; label?: string; provenance?: LrRunProvenance };
 
 const runWriteChains = new Map<string, Promise<unknown>>();
+let creating = 0;
+let landed = 0;
+
+/** Lets an early read of these rows be checked against saves it may have missed. */
+export function drillRunWrites(): { inFlight: number; landed: number } {
+  return { inFlight: runWriteChains.size + creating, landed };
+}
 
 function withRun<T>(runId: string, write: () => Promise<T>): Promise<T> {
   const previous = runWriteChains.get(runId) ?? Promise.resolve();
@@ -115,12 +122,25 @@ async function writeRun(row: StandaloneDrillRun): Promise<StandaloneDrillRun> {
     record_id: row.id,
     data: row,
   }, { onConflict: 'user_id,table_name,record_id' });
+  // A failed reply does not prove the row was not written, so it counts too.
+  landed += 1;
   if (error) throw error;
   return row;
 }
 
 /** Create a new sitting only after its first snapshot is acknowledged by the account. */
 export async function createStandaloneDrillRun(
+  ...args: Parameters<typeof createRun>
+): Promise<StandaloneDrillRun> {
+  creating += 1;
+  try {
+    return await createRun(...args);
+  } finally {
+    creating -= 1;
+  }
+}
+
+async function createRun(
   userId: string,
   sourceKey: string,
   snapshot: PracticeSessionSnapshot,
@@ -167,7 +187,12 @@ export async function loadStandaloneDrillRun(userId: string, runId: string): Pro
 
 /** Page through account rows so older sittings do not disappear at the API limit. */
 export async function listStandaloneDrillRuns(userId: string): Promise<StandaloneDrillRun[]> {
-  await assertOwner(userId);
+  // Asked together to save a round trip. Nothing is returned unless the owner check passes.
+  const [, runs] = await Promise.all([assertOwner(userId), readRuns(userId)]);
+  return runs;
+}
+
+async function readRuns(userId: string): Promise<StandaloneDrillRun[]> {
   const runs: StandaloneDrillRun[] = [];
   const pageSize = 500;
   for (let offset = 0; ; offset += pageSize) {
