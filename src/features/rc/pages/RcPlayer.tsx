@@ -17,8 +17,7 @@ import { RcQuestionPane } from '../components/RcQuestionPane';
 import { useRcPlayerExposure } from '../hooks/useRcPlayerExposure';
 import { useRcTraining } from '../hooks/useRcTraining';
 import { useRcPresentationTraining } from '../hooks/useRcPresentationTraining';
-import { useRcPaneObservation } from '../hooks/useRcPaneObservation';
-import { RcTrainingPanel, RcLearningStatus, RcParagraphTrainingControls, RcEvidenceNotes, RcPaneObservationControl } from '../components/RcTraining';
+import { RcLearningStatus, RcSavedNotes } from '../components/RcTraining';
 import { RcPassageSummary } from '../components/RcPassageSummary';
 import { RcBookmarks, RcQuestionDetails, RcSubmitConfirm } from '../components/RcModals';
 import { RC_DIRECTIONS } from '../lib/rcDirections';
@@ -54,7 +53,6 @@ import {
   itemsForPassage,
   pagerEntries,
   passageComplete,
-  passageHeading,
   rcSessionReducer,
   totalBudgetSeconds,
   unansweredCount,
@@ -546,14 +544,13 @@ function RcPlayerRunner() {
   const canPredict = !reviewOnly && !!item && !state.recorded.has(item.question.questionId) && !state.answers.has(item.question.questionId);
   const training = useRcTraining({ actorId: user?.id, sessionId, passageId: item?.passage.passageId, questionId: item?.question.questionId,
     enabled: studyAidsEnabled && !config.assignmentOrigin && ['manual', 'adaptive'].includes(config.source) && !loadingAnswers && !answerLoadError && sessionOwnerId === user?.id,
-    canPredict });
+    review: reviewOnly });
   const trainingCommandRef = training.pendingRequest;
   const presentation = useRcPresentationTraining({ config, reviewOnly,
     enabled: !loadingAnswers && !answerLoadError && !!user?.id && sessionOwnerId === user.id,
     scope: `${user?.id ?? ''}:${sessionId ?? ''}`, passageId: item?.passage.passageId,
     questionId: item?.question.questionId, canPredict });
-  const choicesHidden = training.choicesHidden || presentation.choicesHidden;
-  const paneObservation = useRcPaneObservation(`${user?.id ?? ''}:${sessionId ?? ''}:${item?.question.questionId ?? ''}`, training.enabled && !reviewOnly, state.paused);
+  const choicesHidden = presentation.choicesHidden;
   const playerExposure = useRcPlayerExposure(user?.id, sessionId, !!sessionId && sessionOwnerId === user?.id && !loadingAnswers && !answerLoadError);
   React.useEffect(() => {
     if (!reviewOnly || protectedReview || loadingAnswers || !sessionId || sessionOwnerId !== user?.id || pendingReviewRef.current) return;
@@ -1168,7 +1165,7 @@ function RcPlayerRunner() {
 
   if (error) {
     return (
-      <QuestionScreen top={WAITING_BAR}>
+      <QuestionScreen subject="rc" top={WAITING_BAR}>
         <div className="q-wait">
           <p>{error}</p>
           <button type="button" className="q-pill" data-main="true" onClick={() => navigate(error.includes('another device') ? '/testing' : exitPath)}>
@@ -1181,7 +1178,7 @@ function RcPlayerRunner() {
 
   if (answerLoadError) {
     return (
-      <QuestionScreen top={WAITING_BAR}>
+      <QuestionScreen subject="rc" top={WAITING_BAR}>
         <div className="q-wait">
           <p role="alert">Your saved answers could not be loaded. The clock and questions are paused.</p>
           <button type="button" className="q-pill" data-main="true" onClick={retryAnswerLoad}>Retry loading answers</button>
@@ -1279,11 +1276,12 @@ function RcPlayerRunner() {
     try { await primary.onClick(); } finally { setChecking((current) => (current === checks ? null : current)); }
   };
 
+  // The passage, not the question's number on the real test: a "Q7" up here beside a question numbered 1 reads as a mistake.
   const crumbs = [
     { label: 'Reading Comprehension', onClick: () => navigate(exitPath) },
     {
-      label: `PrepTest ${item.passage.preptest} · Section ${item.passage.section} · Question ${item.question.position}`,
-      short: `PT${item.passage.preptest}.S${item.passage.section}.Q${item.question.position}`,
+      label: `PrepTest ${item.passage.preptest} · Section ${item.passage.section} · Passage ${item.passage.setNumber}`,
+      short: `PT${item.passage.preptest} · Section ${item.passage.section} · Passage ${item.passage.setNumber}`,
     },
   ];
 
@@ -1317,6 +1315,7 @@ function RcPlayerRunner() {
   return (
     <>
       <QuestionScreen
+        subject="rc"
         isPaused={state.paused}
         onResume={saveError ? () => { void retryAccountSave(); } : () => dispatch({ type: 'setPaused', paused: false })}
         pauseNoun="Drill"
@@ -1446,7 +1445,6 @@ function RcPlayerRunner() {
           }}>{awaitingReattempt(questionId) ? 'Use latest saved review answer' : 'Answer again blind'}</button>
         </div>}
         <RcExamPane
-          onPaneMode={paneObservation.setPane}
           passageFocusKey={find.focusKey}
           step={{ passageId: item.passage.passageId, questionId }}
           responsive
@@ -1455,16 +1453,13 @@ function RcPlayerRunner() {
           passage={
             <RcPassagePane
               onContentShown={playerExposure.onShown}
-              heading={passageHeading(state.items, item)}
-              paragraphLimit={!presentation.lineByLine && training.enabled && training.segmented ? training.paragraphLimit : undefined}
               sentenceLimit={presentation.lineByLine ? presentation.sentenceLimit : undefined}
               onSentenceCount={presentation.setSentenceCount}
-              onParagraphCount={training.setParagraphCount}
-              readingControls={<>{presentation.lineByLine && <div className="mb-4 flex flex-wrap items-center gap-2 rounded border border-slate-300 p-2 text-sm" aria-label="Line-by-line reading">
+              readingControls={presentation.lineByLine && <div className="q-reading" role="group" aria-label="One sentence at a time">
                 <span role="status">Sentence {Math.min(presentation.sentenceLimit, presentation.sentenceCount || 1)} of {presentation.sentenceCount || '…'}</span>
-                <button type="button" className="min-h-11 rounded border px-3" disabled={state.paused || presentation.sentenceLimit >= presentation.sentenceCount} onClick={presentation.nextSentence}>Next sentence</button>
-                {presentation.sentenceLimit < presentation.sentenceCount && <button type="button" className="min-h-11 px-2 underline" disabled={state.paused} onClick={presentation.showPassage}>Show full passage</button>}
-              </div>}{!presentation.lineByLine && <RcParagraphTrainingControls training={training} findActive={findQuery.trim().length >= 2} />}<RcEvidenceNotes key={`${user?.id}:${sessionId}:${item.passage.passageId}:${questionId}`} training={training} source={item.passage.text} /></>}
+                <button type="button" className="q-pill" disabled={state.paused || presentation.sentenceLimit >= presentation.sentenceCount} onClick={presentation.nextSentence}>Next sentence</button>
+                {presentation.sentenceLimit < presentation.sentenceCount && <button type="button" className="q-pill q-quiet" disabled={state.paused} onClick={presentation.showPassage}>Show full passage</button>}
+              </div>}
               paragraphFocus={a11y.settings.paragraphFocus}
               annotationsDisabled={!highlights.loaded}
               passage={item.passage}
@@ -1507,8 +1502,9 @@ function RcPlayerRunner() {
             <RcQuestionPane
               actorId={user?.id}
               choicesHidden={choicesHidden}
-              choicesHiddenMessage={presentation.choicesHidden ? 'Anticipate the answer, then reveal the choices when you are ready.' : undefined}
-              trainingControls={<>{presentation.choicesHidden && <button type="button" className="my-3 min-h-11 rounded border border-slate-400 px-4 text-sm font-medium" disabled={state.paused || savingNavigation || submitting || reviewSaving} onClick={presentation.showChoices}>Show answer choices</button>}<RcTrainingPanel training={training} questionId={questionId} canPredict={canPredict} allowReflection={revealed && !reattemptMode} />{!reviewOnly && <RcPaneObservationControl training={training} snapshot={paneObservation.snapshot} />}</>}
+              trainingControls={presentation.choicesHidden
+                ? <button type="button" className="q-pill" disabled={state.paused || savingNavigation || submitting || reviewSaving} onClick={presentation.showChoices}>Show answer choices</button>
+                : reviewOnly && revealed && !reattemptMode && <RcSavedNotes training={training} />}
               annotationsDisabled={!highlights.loaded}
               item={item}
               selected={selected}

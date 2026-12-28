@@ -48,14 +48,10 @@ interface Props {
   passageOnly?: boolean;
   paragraphFocus?: boolean;
   children?: React.ReactNode;
-  paragraphLimit?: number;
   sentenceLimit?: number;
   onSentenceCount?: (count: number) => void;
-  onParagraphCount?: (count: number) => void;
   readingControls?: React.ReactNode;
   onContentShown?: (passageId: number) => void;
-  /** Question screen: which passage this is and which questions it carries. */
-  heading?: string;
 }
 
 export function RcPassagePane({
@@ -77,13 +73,10 @@ export function RcPassagePane({
   passageOnly,
   paragraphFocus = false,
   children,
-  paragraphLimit,
   sentenceLimit,
   onSentenceCount,
-  onParagraphCount,
   readingControls,
   onContentShown,
-  heading,
 }: Props) {
   const onScreen = useOnQuestionScreen();
   const paneRef = React.useRef<HTMLDivElement>(null);
@@ -94,24 +87,18 @@ export function RcPassagePane({
   const sourceHeaders = React.useMemo(() => [...passage.text.matchAll(/^\s*\*{0,4}Passage ([AB])\*{0,4}\s*$/gm)].map(match => match[1]), [passage.text]);
   const comparative = sourceHeaders.length > 0 || /comparative/i.test(passage.format ?? '') && !/non-comparative/i.test(passage.format ?? '');
   React.useEffect(() => { setComparativeView('both'); }, [passage.passageId]);
-  const effectiveView = findQuery.trim().length >= 2 || paragraphLimit !== undefined || sentenceLimit !== undefined ? 'both' : comparativeView;
+  const effectiveView = findQuery.trim().length >= 2 || sentenceLimit !== undefined ? 'both' : comparativeView;
   React.useLayoutEffect(() => {
     const elements = Array.from(textRef.current?.firstElementChild?.children ?? []) as HTMLElement[];
     const headers = elements.map((element, index) => ({ index, label: element.textContent?.trim().replace(/^\*+|\*+$/g, '') })).filter(entry => /^Passage [AB]$/.test(entry.label ?? ''));
     const reliable = sourceHeaders.join(',') === 'A,B' && headers.length === 2 && headers[0].label === 'Passage A' && headers[1].label === 'Passage B';
     setCanSeparate(reliable);
-    const isHeader = (element: HTMLElement) => /^Passage [AB]$/.test(element.textContent?.trim().replace(/^\*+|\*+$/g, '') ?? '');
-    onParagraphCount?.(elements.filter(element => !isHeader(element)).length);
-    let paragraphIndex = -1;
     for (let index = 0; index < elements.length; index++) {
-      if (!isHeader(elements[index])) paragraphIndex++;
-      const segmentIndex = isHeader(elements[index]) ? paragraphIndex + 1 : paragraphIndex;
       const part = reliable && index >= headers[0].index ? index >= headers[1].index ? 'B' : 'A' : null;
       // Keep every original text node mounted so stored annotation offsets do not change.
-      elements[index].hidden = Boolean(part && effectiveView !== 'both' && effectiveView !== part)
-        || paragraphLimit !== undefined && findQuery.trim().length < 2 && segmentIndex >= paragraphLimit;
+      elements[index].hidden = Boolean(part && effectiveView !== 'both' && effectiveView !== part);
     }
-  }, [passage.passageId, passage.text, sourceHeaders, effectiveView, paragraphLimit, sentenceLimit, findQuery, onParagraphCount]);
+  }, [passage.passageId, passage.text, sourceHeaders, effectiveView]);
   const [anchor, setAnchor] = React.useState<RcSelectionAnchor | null>(null);
 
   // The passage's own marks, kept as the same array while they are the same
@@ -197,7 +184,7 @@ export function RcPassagePane({
       onDismiss={() => setAnchor(null)}
     />
   );
-  const viewLocked = !canSeparate || findQuery.trim().length >= 2 || paragraphLimit !== undefined || sentenceLimit !== undefined;
+  const viewLocked = !canSeparate || findQuery.trim().length >= 2 || sentenceLimit !== undefined;
   const showView = (view: 'both' | 'A' | 'B') => { setComparativeView(view); if (paneRef.current) paneRef.current.scrollTop = 0; };
 
   if (onScreen) {
@@ -210,13 +197,10 @@ export function RcPassagePane({
         onScroll={(e) => onScroll((e.target as HTMLDivElement).scrollTop)}
       >
         <div className="q-passage">
-          <div className="q-passage-head">
-            {heading && <p>{heading}</p>}
-            {comparative && <div className="q-segments" role="group" aria-label="Comparative passage view">
-              {(['both', 'A', 'B'] as const).map(view => <button type="button" key={view} aria-pressed={effectiveView === view}
-                disabled={view !== 'both' && viewLocked} onClick={() => showView(view)}>{view === 'both' ? 'Both' : `Passage ${view}`}</button>)}
-            </div>}
-          </div>
+          {comparative && <div className="q-segments" role="group" aria-label="Comparative passage view">
+            {(['both', 'A', 'B'] as const).map(view => <button type="button" key={view} aria-pressed={effectiveView === view}
+              disabled={view !== 'both' && viewLocked} onClick={() => showView(view)}>{view === 'both' ? 'Both' : `Passage ${view}`}</button>)}
+          </div>}
           {comparative && !canSeparate && <p className="q-hint">This passage is available in Both view only because its separate parts could not be verified.</p>}
           {comparative && findQuery.trim().length >= 2 && <p className="q-hint">Find searches both passages. Clear Find to view one passage.</p>}
           {readingControls}

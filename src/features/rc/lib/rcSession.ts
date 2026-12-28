@@ -176,16 +176,6 @@ export function passageGroups(items: readonly RcSessionItem[]): { label: string;
   return groups.map(({ label, size }) => ({ label, size }));
 }
 
-/** The line above a passage: "Passage 2 of 4 · Questions 8 to 13". */
-export function passageHeading(items: readonly RcSessionItem[], item: RcSessionItem): string {
-  const own = items.filter((entry) => entry.passage.passageId === item.passage.passageId).map((entry) => entry.number);
-  const passages = passageGroups(items).length;
-  const first = Math.min(...own);
-  const last = Math.max(...own);
-  const range = first === last ? `Question ${first}` : `Questions ${first} to ${last}`;
-  return passages > 1 ? `Passage ${item.passageIndex + 1} of ${passages} · ${range}` : range;
-}
-
 /* ---------------------------------------------------------------- reduction */
 
 export type RcSessionAction =

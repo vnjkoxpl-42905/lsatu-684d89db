@@ -82,7 +82,7 @@ export function RcQuestionPane({
   actorId,
   showTutorPrompt,
   choicesHidden = false,
-  choicesHiddenMessage = 'Choices are hidden while you make a prediction. Open Training options to continue.',
+  choicesHiddenMessage = 'Decide what the answer should say. Then show the choices.',
   trainingControls,
   item,
   reviewReason,

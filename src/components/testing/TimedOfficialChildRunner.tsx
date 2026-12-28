@@ -15,7 +15,7 @@ import { RcTimedReader } from '@/components/timed/RcTimedReader';
 import { validateRcTimedMarks } from '@/components/timed/rcTimedReaderStorage';
 import { useRcFind } from '@/features/rc/hooks/useRcFind';
 import { RC_DIRECTIONS_TIMED } from '@/features/rc/lib/rcDirections';
-import { passageGroups, passageHeading } from '@/features/rc/lib/rcSession';
+import { passageGroups } from '@/features/rc/lib/rcSession';
 import type { RcHighlight, RcHighlightColor } from '@/features/rc/lib/rcTypes';
 import '@/features/rc/rc.css';
 import '@/features/rc/player.css';
@@ -224,7 +224,7 @@ export default function TimedOfficialChildRunner({ kind, controllerFactory = def
   const budgetMs = (state.snapshot.parent.section_seconds ?? 0) * 1000;
   // Reading Comprehension closes at time. Logical Reasoning keeps going and counts the overtime.
   const overtime = lr && clock?.remainingMs === 0 && regulationAcknowledged.current;
-  return <QuestionScreen isPaused={paused} onResume={() => void perform('resume')}
+  return <QuestionScreen subject={lr ? 'lr' : 'rc'} isPaused={paused} onResume={() => void perform('resume')}
     top={<QuestionTopBar
       crumbs={[{ label: `PrepTest ${state.snapshot.parent.pt}`, onClick: () => void perform('exit'), disabled: busy }, { label: lr ? 'Logical Reasoning' : 'Reading Comprehension' }]}
       mode={marker} setMode={setMarker} search={find} setSearch={setFind} fontScale={fontScale} setFontScale={setFontScale} fontScaleOptions={TIMED_FONT_SCALES}
@@ -255,7 +255,7 @@ export default function TimedOfficialChildRunner({ kind, controllerFactory = def
           ? eraseRange(marks, value.section, value.start, value.end)
           : replaceOverlappingHighlights(marks, { ...value, id: crypto.randomUUID(), color: marker }), previous[question.qid] ?? []) })); window.getSelection()?.removeAllRanges(); return true; }}
       onHighlightClick={id => { if (!blocked && !busyRef.current && markersReady === markerKey && marker === 'erase') setHighlights(previous => ({ ...previous, [question.qid]: (previous[question.qid] ?? []).filter(value => value.id !== id) })); }} />}
-    {rcView && rcItem && answer && <RcTimedReader item={rcItem} heading={passageHeading(rcView.state.items, rcItem)} answer={answer} blocked={blocked} annotationsDisabled={markersReady !== markerKey} fontScale={fontScale}
+    {rcView && rcItem && answer && <RcTimedReader item={rcItem} answer={answer} blocked={blocked} annotationsDisabled={markersReady !== markerKey} fontScale={fontScale}
       find={find} findIndex={rcFind.findIndex} onFindCount={rcFind.onFindCount} findFocusKey={rcFind.focusKey} marker={marker}
       color={color} onColorChange={setColor} passageOnly={passageOnly} marks={rcMarks} onMarksChange={updateRcMarks}
       scrollTop={scrollTops[rcItem.passage.passageId] ?? 0} onScrollTop={top => setScrollTops(previous => ({ ...previous, [rcItem.passage.passageId]: top }))}

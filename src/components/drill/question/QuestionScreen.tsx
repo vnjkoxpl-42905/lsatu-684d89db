@@ -16,6 +16,8 @@ interface Props {
   /** `QuestionFoot`. */
   foot?: React.ReactNode;
   children: React.ReactNode;
+  /** Which section this is. Each has its own colour (question.css). */
+  subject?: "lr" | "rc";
   isPaused?: boolean;
   onResume?: () => void;
   /** "Section", "Question" or "Drill". */
@@ -29,11 +31,11 @@ interface Props {
  * Comprehension: one bar, the question, the question numbers. Follows the
  * student's light or dark setting. Review screens keep `OfficialDrillFrame`.
  */
-export default function QuestionScreen({ top, foot, children, isPaused, onResume, pauseNoun = "Section", notes }: Props) {
+export default function QuestionScreen({ top, foot, children, subject = "lr", isPaused, onResume, pauseNoun = "Section", notes }: Props) {
   const dark = useTheme().theme === "dark";
   return (
     <QuestionSurfaceContext.Provider value={true}>
-    <div className={cn("q-screen", dark && "dark")}>
+    <div className={cn("q-screen", dark && "dark")} data-subject={subject}>
       {top}
       <main className="q-main">
         {/* `inert` because the question must not be readable behind the pause screen, by eye or by screen reader. */}

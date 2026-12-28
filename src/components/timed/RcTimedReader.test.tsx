@@ -115,22 +115,6 @@ describe('RcTimedReader', () => {
     } finally { vi.unstubAllGlobals(); }
   });
 
-  it('reveals paragraph blocks reversibly while retaining the original mounted text and offsets', () => {
-    HTMLElement.prototype.scrollIntoView = vi.fn();
-    const onParagraphCount = vi.fn();
-    const pane = (limit: number | undefined, findQuery = '') => <RcPassagePane passage={passage} highlights={[]} color="yellow" onColorChange={vi.fn()}
-      highlightMode="none" findQuery={findQuery} findIndex={0} onFindCount={vi.fn()} scrollTop={0} onScroll={vi.fn()} textStyle={{}}
-      onAddHighlight={vi.fn()} onRemoveHighlight={vi.fn()} onRemoveRange={vi.fn()} paragraphLimit={limit} onParagraphCount={onParagraphCount} />;
-    const view = render(pane(1));
-    const text = view.container.querySelector('.rc-passage-text')!;
-    const original = text.textContent; const paragraphs = [...text.querySelectorAll('p')];
-    expect(onParagraphCount).toHaveBeenCalledWith(2);
-    expect(paragraphs[0]).toBeVisible(); expect(paragraphs[1]).not.toBeVisible();
-    view.rerender(pane(2)); expect(paragraphs[1]).toBeVisible(); expect(text.textContent).toBe(original);
-    view.rerender(pane(1, 'trust')); expect(paragraphs[1]).toBeVisible();
-    view.rerender(pane(undefined)); expect(paragraphs[1]).toBeVisible(); expect(text.textContent).toBe(original);
-  });
-
   it('hides the question column in passage-only mode', () => {
     render(<RcTimedReader {...props({ passageOnly: true })} />);
     expect(screen.getByText(/First paragraph about risk/)).toBeInTheDocument();
