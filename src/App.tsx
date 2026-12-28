@@ -29,7 +29,7 @@ function PresenceHeartbeatMount() {
 import SavedSets from "./pages/SavedSets";
 // Shared with the rail's hover prefetch (src/lib/routePreload.ts) so both
 // resolve the same module id and pull the same chunk.
-import { loadDrillHub, loadTestingCentre } from "@/lib/routePreload";
+import { loadDrillHub, loadRcPlayer, loadTestingCentre } from "@/lib/routePreload";
 import { safeLazy } from "@/lib/safeLazy";
 const AcademyMainhub = safeLazy(loadDrillHub);
 const DrillSetupPreview = React.lazy(() => import('./dev/DrillSetupPreview'));
@@ -57,7 +57,7 @@ const ProgressPage = safeLazy(() => import("./components/analytics/ProgressPage"
 const StrengthsWeaknessesPage = safeLazy(() => import("./components/analytics/StrengthsWeaknessesPage"));
 const RcRedirect = safeLazy(() => import("./features/rc/pages/RcRedirect"));
 const RcQuestionPreview = safeLazy(() => import("./features/rc/pages/RcQuestionPreview"));
-const RcPlayer = safeLazy(() => import("./features/rc/pages/RcPlayer"));
+const RcPlayer = safeLazy(loadRcPlayer);
 const RcResults = safeLazy(() => import("./features/rc/pages/RcResults"));
 const RcAssignedBlindReview = safeLazy(() => import("./features/rc/pages/RcAssignedBlindReview"));
 const RcSearch = safeLazy(() => import("./features/rc/pages/RcSearch"));

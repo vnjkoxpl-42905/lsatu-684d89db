@@ -8,7 +8,7 @@ import { AlertDialog, AlertDialogContent, AlertDialogDescription, AlertDialogFoo
 import { timedSectionResumeHref } from '@/lib/timedSectionAdoption';
 import { useAuth } from '@/contexts/AuthContext';
 import HelpSheet from '@/components/help/HelpSheet';
-import { Info } from 'lucide-react';
+import AppLoading from '@/components/common/AppLoading';
 import { RcPager, formatClock } from '../components/RcChrome';
 import { RcDisplayMenu } from '../components/RcDisplayMenu';
 import { RcExamPane, rcScreenTypeStyles } from '../components/RcExamPane';
@@ -20,7 +20,7 @@ import { useRcPresentationTraining } from '../hooks/useRcPresentationTraining';
 import { useRcPaneObservation } from '../hooks/useRcPaneObservation';
 import { RcTrainingPanel, RcLearningStatus, RcParagraphTrainingControls, RcEvidenceNotes, RcPaneObservationControl } from '../components/RcTraining';
 import { RcPassageSummary } from '../components/RcPassageSummary';
-import { RcQuestionDetails, RcSubmitConfirm } from '../components/RcModals';
+import { RcBookmarks, RcQuestionDetails, RcSubmitConfirm } from '../components/RcModals';
 import { RC_DIRECTIONS } from '../lib/rcDirections';
 import { readActiveRcAnswerBackups, readRcAnswerBackups, writeRcAnswerBackup, requestRcAnswerBackupSave, clearRcAnswerBackup } from '../lib/rcAnswerBackup';
 import { completedRcDestination, rcReviewRedirect } from '../lib/rcSessionDestination';
@@ -81,7 +81,7 @@ const DEFAULT_CONFIG: RcDrillConfig = {
   timing: { mode: 'unlimited' },
   source: 'manual',
 };
-/** What stands above the page until there is a question to stand beside. */
+/** What stands above the message when a drill could not open. */
 const WAITING_BAR = <header className="q-top"><h1 className="q-title">Reading Comprehension</h1></header>;
 const TEXT_SIZES = RC_FONT_SIZES.map((size) => ({ value: size, label: `${size}%` }));
 const isHandoffError = (err: unknown) =>
@@ -505,7 +505,7 @@ function RcPlayerRunner() {
   const [passageOnly, setPassageOnly] = React.useState(false);
   const [findQuery, setFindQuery] = React.useState('');
   const [highlightMode, setHighlightMode] = React.useState<RcHighlightMode>('none');
-  const [modal, setModal] = React.useState<'details' | 'submit' | null>(null);
+  const [modal, setModal] = React.useState<'details' | 'bookmarks' | 'submit' | null>(null);
   // Full-width reflow may clamp scrollTop. Keep the split position separately.
   const [scrollTops, setScrollTops] = React.useState<Map<string, number>>(new Map());
   const [priorReviewAttempts, setPriorReviewAttempts] = React.useState<Map<number, RcAttempt[]>>(new Map());
@@ -1191,11 +1191,7 @@ function RcPlayerRunner() {
   }
 
   if (!passages || !item || loadingAnswers) {
-    return (
-      <QuestionScreen top={WAITING_BAR}>
-        <div className="q-wait"><p role="status">{passages ? 'Loading your saved answers…' : 'Loading the passage…'}</p></div>
-      </QuestionScreen>
-    );
+    return <AppLoading label={passages ? 'Loading your saved answers…' : 'Loading the passage…'} />;
   }
 
   // `revealed`, `reattemptMode` and `awaitingReattempt` are declared above the
@@ -1285,8 +1281,32 @@ function RcPlayerRunner() {
 
   const crumbs = [
     { label: 'Reading Comprehension', onClick: () => navigate(exitPath) },
-    { label: `PrepTest ${item.passage.preptest} · Section ${item.passage.section} · Question ${item.question.position}` },
+    {
+      label: `PrepTest ${item.passage.preptest} · Section ${item.passage.section} · Question ${item.question.position}`,
+      short: `PT${item.passage.preptest}.S${item.passage.section}.Q${item.question.position}`,
+    },
   ];
+
+  const hasCrossOuts = (state.eliminations.get(questionId)?.length ?? 0) > 0;
+  const clearCrossOuts = () => {
+    if (navigationInFlightRef.current || submitting || state.paused) return;
+    changedCrossOuts.current.add(questionId);
+    for (const letter of state.eliminations.get(questionId) ?? []) dispatch({ type: 'toggleElimination', questionId, letter });
+  };
+  const bookmarkList = {
+    bookmarks: listBookmarks(studyTools.state, 'rc').map((b) => ({
+      key: studyQuestionKey(b),
+      label: b.label,
+      href: bookmarkHref(b, () => ''),
+      isCurrent: b.id === String(questionId),
+    })),
+    onRemoveBookmark: (key: string) => {
+      const b = studyTools.state.bookmarks[key];
+      if (b) studyTools.update((s) => removeBookmark(s, b));
+    },
+    deviceSaved: studyTools.deviceSaved,
+    notice: studyTools.notice,
+  };
 
   const marksStatus = highlights.statusForPassage(item.passage.passageId);
   const marksUnsaved = marksStatus === 'error' || marksStatus === 'recovered';
@@ -1343,48 +1363,31 @@ function RcPlayerRunner() {
             }}
             finish={reviewOnly ? undefined : { label: 'Complete Drill', onClick: () => setModal('submit') }}
             onOpenHelp={() => setHelpOpen(true)}
-            extraTools={
-              <>
-                {studyAidsEnabled && (
-                  <StudyAidsControls
-                    bookmarked={isStudyBookmarked(studyTools.state, { family: 'rc', id: String(questionId) })}
-                    onToggleBookmark={() =>
-                      studyTools.update((s) =>
-                        toggleBookmark(s, {
-                          family: 'rc',
-                          id: String(questionId),
-                          passageId: item.passage.passageId,
-                          label: `PT${item.passage.preptest} · S${item.passage.section} · P${item.passage.setNumber} · Q${item.question.position}`,
-                        }),
-                      )
-                    }
-                    bookmarks={listBookmarks(studyTools.state, 'rc').map((b) => ({
-                      key: studyQuestionKey(b),
-                      label: b.label,
-                      href: bookmarkHref(b, () => ''),
-                      isCurrent: b.id === String(questionId),
-                    }))}
-                    onRemoveBookmark={(key) => {
-                      const b = studyTools.state.bookmarks[key];
-                      if (b) studyTools.update((s) => removeBookmark(s, b));
-                    }}
-                    onClearMarks={!reviewOnly && !state.recorded.has(questionId) ? () => {
-                      if (navigationInFlightRef.current || submitting || state.paused) return;
-                      changedCrossOuts.current.add(questionId);
-                      for (const letter of state.eliminations.get(questionId) ?? []) dispatch({ type: 'toggleElimination', questionId, letter });
-                    } : undefined}
-                    clearMarksLabel="Clear cross-outs on this question"
-                    bookmarkNavigationNotice="Bookmarks open a new practice session in another tab."
-                    hasMarks={(state.eliminations.get(questionId)?.length ?? 0) > 0}
-                    deviceSaved={studyTools.deviceSaved}
-                    notice={studyTools.notice}
-                  />
-                )}
-                <button type="button" className="q-btn" onClick={() => setModal('details')} disabled={state.paused || submitting} aria-label="Question details" title="Question details">
-                  <Info size={18} strokeWidth={1.8} aria-hidden />
-                </button>
-              </>
-            }
+            extraTools={studyAidsEnabled && (
+              <StudyAidsControls
+                menu={false}
+                bookmarked={isStudyBookmarked(studyTools.state, { family: 'rc', id: String(questionId) })}
+                onToggleBookmark={() =>
+                  studyTools.update((s) =>
+                    toggleBookmark(s, {
+                      family: 'rc',
+                      id: String(questionId),
+                      passageId: item.passage.passageId,
+                      label: `PT${item.passage.preptest} · S${item.passage.section} · P${item.passage.setNumber} · Q${item.question.position}`,
+                    }),
+                  )
+                }
+                {...bookmarkList}
+                hasMarks={hasCrossOuts}
+              />
+            )}
+            more={[
+              ...(studyAidsEnabled && !reviewOnly && !state.recorded.has(questionId) ? [{
+                label: 'Clear cross-outs on this question', disabled: !hasCrossOuts || state.paused || submitting, onSelect: clearCrossOuts,
+              }] : []),
+              ...(studyAidsEnabled ? [{ label: 'Bookmarks', disabled: state.paused || submitting, onSelect: () => setModal('bookmarks') }] : []),
+              { label: 'Question details', disabled: state.paused || submitting, onSelect: () => setModal('details') },
+            ]}
           />
         }
         foot={
@@ -1597,6 +1600,8 @@ function RcPlayerRunner() {
           onClose={() => setModal(null)}
         />
       )}
+
+      {modal === 'bookmarks' && <RcBookmarks {...bookmarkList} onClose={() => setModal(null)} />}
 
       {modal === 'submit' && (
         <RcSubmitConfirm
