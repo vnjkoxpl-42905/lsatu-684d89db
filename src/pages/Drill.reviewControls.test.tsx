@@ -56,14 +56,18 @@ vi.mock('@/contexts/AdaptiveEngineContext', () => ({
   useAdaptiveEngine: () => ({
     recordAttempt: vi.fn(),
     ensureHydratedFromDB: vi.fn(async () => {}),
-    getHydrationStatus: () => 'hydrated',
+    getHydrationStatus: () => 'ready',
     getRecentAttempts: () => [],
     buildStudentProfile: () => ({}),
-    selectSmartDrillQuestion: (questions: LRQuestion[]) => ({ question: questions[0] }),
+    selectSmartDrillQuestion: (questions: LRQuestion[]) => {
+      smartPicks.count += 1;
+      return { question: questions[0] };
+    },
   }),
 }));
 vi.mock('@/hooks/useHomeworkSets', () => ({ useHomeworkSet: () => ({ set: null }) }));
 const exposureReads = vi.hoisted(() => ({ count: 0 }));
+const smartPicks = vi.hoisted(() => ({ count: 0 }));
 vi.mock('@/lib/questionExposure', () => ({
   getRecentExposureSet: async () => { exposureReads.count += 1; return new Set<string>(); },
   recordExposures: vi.fn(async () => {}),
@@ -683,6 +687,18 @@ describe('Drill review controls — Smart Drill (adaptive)', () => {
         correct_answer: 'B',
       }),
     );
+  });
+
+  it('chooses the first question once, however fast the account answers', async () => {
+    smartPicks.count = 0;
+    renderDrill(adaptiveSpec);
+    await waitForQuestion(18);
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 50)); });
+    expect(smartPicks.count).toBe(1);
+
+    // Skip still brings exactly one more.
+    fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
+    await waitFor(() => expect(smartPicks.count).toBe(2));
   });
 
   it('checks which questions were just shown again before choosing the next one', async () => {
