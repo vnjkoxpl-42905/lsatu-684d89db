@@ -188,4 +188,3 @@
 .rc-finder-sheet[data-skin=card] .rc-finder-glyph{color:#c3c6c8}
 
 @media(prefers-reduced-motion:reduce){.drill-own,.drill-passages li{animation:none}.drill-sheets i,.drill-levels i{transition:none}}
-@media(max-width:480px){.s-build>.s-setup.s-setup{padding:22px 16px 10px}}

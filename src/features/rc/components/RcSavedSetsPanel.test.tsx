@@ -49,7 +49,7 @@ describe('saved RC controls', () => {
     const id = 'original-save-id';
     localStorage.setItem('lsatu:rc-saved-definition:v1:owner', JSON.stringify({ id, key: JSON.stringify({ name: saved.name, payload: recipe }) }));
     render(<MemoryRouter><RcSavedSetsPanel variant="contextual" /></MemoryRouter>);
-    fireEvent.click(await screen.findByRole('button', { name: 'Retry original RC save' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Try saving again' }));
     await screen.findByText('Saved to your account. Find it in Saved sets.');
     expect(m.save).toHaveBeenCalledWith('owner', saved.name, recipe, id);
     expect(localStorage.getItem('lsatu:rc-saved-definition:v1:owner')).toBeNull();
@@ -63,7 +63,7 @@ describe('saved RC controls', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Reply lost');
     const firstId = m.save.mock.calls[0][3];
     expect(screen.getByRole('button', { name: 'Save these settings' })).toBeDisabled();
-    fireEvent.click(screen.getByRole('button', { name: 'Retry original RC save' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Try saving again' }));
     await screen.findByText(/Saved to your account/);
     expect(m.save.mock.calls[1][3]).toBe(firstId);
   });
@@ -102,7 +102,7 @@ describe('saved RC controls', () => {
     fireEvent.change(screen.getByRole('textbox', { name: 'Saved RC name' }), { target: { value: 'Science practice' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save these settings' }));
     await screen.findByRole('alert'); const id = m.save.mock.calls[0][3]; view.unmount();
-    mount(); fireEvent.click(await screen.findByRole('button', { name: 'Retry original RC save' }));
+    mount(); fireEvent.click(await screen.findByRole('button', { name: 'Try saving again' }));
     await screen.findByText(/Saved to your account/);
     expect(m.save.mock.calls[1]).toEqual(['owner', 'Science practice', recipe, id]);
   });
@@ -117,7 +117,7 @@ describe('saved RC controls', () => {
     expect(rename).toBeDisabled(); expect(screen.getByRole('button', { name: 'Duplicate Science practice' })).toBeDisabled();
     fireEvent.click(rename); expect(screen.queryByRole('textbox', { name: 'New name for Science practice' })).toBeNull();
     expect(m.rename).not.toHaveBeenCalled();
-    expect(screen.getByRole('button', { name: 'Retry original RC save' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Try saving again' })).toBeEnabled();
   });
 
 });

@@ -15,8 +15,12 @@ import { RcPassageFinder } from './RcPassageFinder';
 import { RcAdaptiveSummary } from './RcAdaptiveSummary';
 import { buildRcAdaptiveSummary } from '../lib/rcAdaptiveSummary';
 import { getRcExposureHistory } from '../api/rcExposure';
+import { openingRcExposures, openingRcHistory, openingRcSeed, openRcDrillBeforeSaved, startRcSmartDrillReads, startsRcSmartDrill } from '../lib/rcSmartDrillOpen';
+import { clearPending, readPending, safeReturnTo, storePending, verifyLaunch, type PendingLaunch } from '../lib/rcPendingLaunch';
+import { isRcDrillSaving } from '../lib/rcUnsavedDrills';
 import {
   RC_ADAPTIVE_LABEL,
+  RC_DEFAULT_FILTERS,
   formatPassageStatusLabel,
   passageStatus,
   selectPassages,
@@ -35,7 +39,6 @@ import {
 import {
   RC_FORMATS,
   RC_FRAMEWORKS,
-  RC_PREPTEST_DEFAULT_MAX,
   RC_PREPTEST_MAX,
   RC_PREPTEST_MIN,
   RC_STANDARD_SECONDS_PER_PASSAGE,
@@ -88,17 +91,6 @@ const STATUS_OPTIONS: { id: RcStatusFilter; label: string }[] = [
   { id: 'incorrect_last', label: 'Missed last time' },
 ];
 
-const DEFAULT_FILTERS: RcSelectionFilters = {
-  topics: [],
-  formats: [],
-  frameworks: [],
-  families: [],
-  difficulties: [],
-  status: 'fresh',
-  preptestMin: RC_PREPTEST_MIN,
-  preptestMax: RC_PREPTEST_DEFAULT_MAX,
-};
-
 export interface RcHubSurfaceProps {
   student?: boolean;
   /**
@@ -116,41 +108,8 @@ export interface RcHubSurfaceProps {
   openPickerOnEntry?: boolean;
 }
 
-interface PendingLaunch { id: string; actorId: string; ids: number[]; config: RcDrillConfig; back?: string; replace?: boolean }
 /** Passages the manual picker draws at once; the rest load on request. */
 const RC_PICKER_PAGE = 12;
-
-function pendingKey(actorId: string) { return `lsatu:rc-pending-launch:v1:${actorId}`; }
-function readPending(actorId: string | null): PendingLaunch | null {
-  if (!actorId) return null;
-  const raw = sessionStorage.getItem(pendingKey(actorId));
-  if (!raw) return null;
-  const value = JSON.parse(raw) as PendingLaunch;
-  if (!value || value.actorId !== actorId || typeof value.id !== 'string' || !/^[0-9a-f-]{36}$/i.test(value.id)
-    || !Array.isArray(value.ids) || value.ids.length === 0 || !value.ids.every(id => Number.isSafeInteger(id) && id > 0)
-    || new Set(value.ids).size !== value.ids.length
-    || !value.config || !['manual', 'adaptive', 'assignment'].includes(value.config.source)
-    || value.config.assignmentOrigin !== undefined && typeof value.config.assignmentOrigin !== 'boolean'
-    || !['per_passage', 'per_question', 'end_of_set'].includes(value.config.reveal)
-    || !value.config.timing || !['unlimited', 'per_passage_budget'].includes(value.config.timing.mode)
-    || value.config.timing.mode === 'per_passage_budget' && (!Number.isFinite(value.config.timing.secondsPerPassage) || value.config.timing.secondsPerPassage <= 0)
-    || value.config.practiceTestRunId !== undefined && typeof value.config.practiceTestRunId !== 'string'
-    || value.config.practiceTestLegIndex !== undefined && (!Number.isSafeInteger(value.config.practiceTestLegIndex) || value.config.practiceTestLegIndex < 0)
-    || value.back !== undefined && safeReturnTo(value.back) !== value.back || value.replace !== undefined && typeof value.replace !== 'boolean') {
-    throw new Error('The pending reading drill could not be verified.');
-  }
-  return value;
-}
-
-/**
- * Only same-origin paths are honoured as a return target. A `returnTo` comes
- * off the query string, so an absolute or protocol-relative one would turn an
- * assignment link into an open redirect.
- */
-function safeReturnTo(value: string | null | undefined): string | undefined {
-  if (!value || !value.startsWith('/') || value.startsWith('//')) return undefined;
-  return value;
-}
 
 /**
  * The Reading Comprehension builder: passages, timing, reveal, filters,
@@ -216,7 +175,7 @@ function ActorRcHubSurface({ student, embedded = false, showHistory = true, onCa
   const [reveal, setReveal] = React.useState<RcRevealMode>('per_passage');
   const [training, setTraining] = React.useState<RcTrainingModes>({ anticipation: false, lineByLine: false });
   const [handPickOpen, setHandPickOpen] = React.useState(false);
-  const [filterDrafts, setFilterDrafts] = React.useState({ automatic: DEFAULT_FILTERS, manual: DEFAULT_FILTERS });
+  const [filterDrafts, setFilterDrafts] = React.useState({ automatic: RC_DEFAULT_FILTERS, manual: RC_DEFAULT_FILTERS });
   const filters = filterDrafts[handPickOpen ? 'manual' : 'automatic'];
   type RangeDraft = { min: string; max: string } | null;
   const [rangeDrafts, setRangeDrafts] = React.useState<{ automatic: RangeDraft; manual: RangeDraft }>({ automatic: null, manual: null });
@@ -262,7 +221,7 @@ function ActorRcHubSurface({ student, embedded = false, showHistory = true, onCa
   const drawer = drawerState ?? lastDrawer.current;
   const drawerOpener = React.useRef<HTMLElement | null>(null);
   const announcedIds = React.useRef<number[]>([]);
-  const fixedSelectionFilters = (value: RcSelectionFilters): RcSelectionFilters => ({ ...DEFAULT_FILTERS, status: value.status === 'strict_no_exposure' ? 'strict_no_exposure' : 'any', includeUnknownExposure: value.includeUnknownExposure });
+  const fixedSelectionFilters = (value: RcSelectionFilters): RcSelectionFilters => ({ ...RC_DEFAULT_FILTERS, status: value.status === 'strict_no_exposure' ? 'strict_no_exposure' : 'any', includeUnknownExposure: value.includeUnknownExposure });
   const cloneFilters = (value: RcSelectionFilters): RcSelectionFilters => ({ ...value, topics: [...value.topics], formats: [...value.formats], frameworks: [...value.frameworks], families: [...value.families], difficulties: [...value.difficulties] });
   const openDrawer = (kind: BuilderDrawer['kind'], opener: HTMLElement) => {
     // Any intentional open consumes entry intent, including before the route changes.
@@ -315,7 +274,7 @@ function ActorRcHubSurface({ student, embedded = false, showHistory = true, onCa
    * The next Start reads the account's sessions first, so one click can never
    * become two drills.
    */
-  const [pendingLoad] = React.useState(() => { try { return { request: readPending(actorId), error: null }; } catch { return { request: null, error: 'The pending reading drill could not be verified. Reload before starting another drill.' }; } });
+  const [pendingLoad] = React.useState(() => { try { const request = readPending(actorId); return { request: request && isRcDrillSaving(request.id) ? null : request, error: null }; } catch { return { request: null, error: 'The pending reading drill could not be verified. Reload before starting another drill.' }; } });
   const uncertainStart = React.useRef<PendingLaunch | null>(pendingLoad.request);
   const [recoveryPending, setRecoveryPending] = React.useState<PendingLaunch | null>(pendingLoad.request);
   /** The inspected-set key whose smaller-than-requested size was accepted. */
@@ -327,6 +286,20 @@ function ActorRcHubSurface({ student, embedded = false, showHistory = true, onCa
     setHistoryStatus('loading');
     setExposureStatus('loading');
     setIndexStatus('loading');
+    // An RC Smart Drill's reads went out on the press. From anywhere else they go out here.
+    const smartOpening = actorId !== null && startsRcSmartDrill(params);
+    if (smartOpening) startRcSmartDrillReads(actorId);
+    /* Question history drives the adaptive filters and is always needed.
+       The session list is only for the history block, which the embedded
+       builder does not draw — and the RC practice bay mounts
+       RcSessionHistory for it anyway, so loading it here would fetch the
+       same rows twice plus one attempts query per completed drill. */
+    const accountReads = Promise.allSettled([
+      smartOpening ? openingRcHistory(actorId) : getRcHistorySnapshot(actorId ?? undefined),
+      showHistory ? listSessions() : Promise.resolve([] as RcDrillSession[]),
+      smartOpening ? openingRcExposures(actorId)
+        : actorId ? getRcExposureHistory(actorId) : Promise.reject(new Error("Sign in to see which passages you've read.")),
+    ]);
     (async () => {
       try {
         const all = await loadAllIndexPassages();
@@ -343,16 +316,7 @@ function ActorRcHubSurface({ student, embedded = false, showHistory = true, onCa
           setIndexStatus('failed');
         }
       }
-      /* Question history drives the adaptive filters and is always needed.
-         The session list is only for the history block, which the embedded
-         builder does not draw — and the RC practice bay mounts
-         RcSessionHistory for it anyway, so loading it here would fetch the
-         same rows twice plus one attempts query per completed drill. */
-      const [historyRead, sessionsRead, exposuresRead] = await Promise.allSettled([
-        getRcHistorySnapshot(actorId ?? undefined),
-        showHistory ? listSessions() : Promise.resolve([] as RcDrillSession[]),
-        actorId ? getRcExposureHistory(actorId) : Promise.reject(new Error("Sign in to see which passages you've read.")),
-      ]);
+      const [historyRead, sessionsRead, exposuresRead] = await accountReads;
       if (cancelled) return;
       if (historyRead.status === 'fulfilled') {
         setHistory(historyRead.value.history);
@@ -637,7 +601,7 @@ function ActorRcHubSurface({ student, embedded = false, showHistory = true, onCa
   const previewIdentity = activeSet ? `${activeSet.key}:${activeSet.previewId}` : null;
   const shortfallAccepted = activeSetKey !== null && acceptedShortfall === activeSetKey;
   const needsShortfallAck = activeSet !== null && summary.shortfall > 0 && !shortfallAccepted;
-  const inspectSet = async (options?: { retainingReviewedSelection?: boolean }) => {
+  const inspectSet = async (options?: { retainingReviewedSelection?: boolean; seed?: number }) => {
     if (!builderReady || (exactMode && exactIds.length === 0)) return;
     const request = ++inspectRequest.current;
     const key = selectionKey;
@@ -654,7 +618,7 @@ function ActorRcHubSurface({ student, embedded = false, showHistory = true, onCa
             filters,
             history: selectionHistory,
             count,
-            seed: Date.now() % 2147483647,
+            seed: options?.seed ?? Date.now() % 2147483647,
           }).selected.map((p) => p.passageId);
       if (ids.length === 0) {
         reportFailure('No passages match those filters. Loosen one and try again.');
@@ -695,6 +659,11 @@ function ActorRcHubSurface({ student, embedded = false, showHistory = true, onCa
    * SECOND session. Replacing the entry takes that URL off the stack.
    */
   const start = async (options?: { replace?: boolean }) => {
+    const openDrill = (request: PendingLaunch) => {
+      const testLeg = request.config.practiceTestRunId && request.config.practiceTestLegIndex !== undefined
+        ? '&ptRun=' + encodeURIComponent(request.config.practiceTestRunId) + '&ptLeg=' + request.config.practiceTestLegIndex : '';
+      navigate('/rc/drill?sessionId=' + request.id + testLeg + (request.back ? '&returnTo=' + encodeURIComponent(request.back) : ''), { replace: request.replace });
+    };
     if (startingRef.current) return;
     if (pendingLoad.error) { setNotice(pendingLoad.error); return; }
     if (!uncertainStart.current && !builderReady) return;
@@ -705,7 +674,7 @@ function ActorRcHubSurface({ student, embedded = false, showHistory = true, onCa
     try {
       // Autostart inspects through the same content checks as a manual Review.
       // An uncertain launch already owns its validated, immutable request.
-      const inspected = uncertainStart.current ? null : activeSet ?? (options?.replace ? await inspectSet() : null);
+      const inspected = uncertainStart.current ? null : activeSet ?? (options?.replace ? await inspectSet(config.smartDrill ? { seed: openingRcSeed(actorId) } : undefined) : null);
       if (!mounted.current) return;
       if (!uncertainStart.current && !inspected) {
         startingRef.current = false;
@@ -735,6 +704,9 @@ function ActorRcHubSurface({ student, embedded = false, showHistory = true, onCa
         return;
       }
       if (!actorId || !mounted.current) throw new Error('You need to be signed in to drill.');
+      // Only the Smart Drill that opens by itself. Every other launch reads as it goes.
+      const smartLaunch = !uncertainStart.current && options?.replace === true && config.smartDrill === true
+        && filters.status !== 'strict_no_exposure';
       let launchExposures: Set<number> | null = null;
       if (!uncertainStart.current && filters.status === 'strict_no_exposure') {
         let latestHistory: Awaited<ReturnType<typeof getRcHistorySnapshot>>;
@@ -749,7 +721,7 @@ function ActorRcHubSurface({ student, embedded = false, showHistory = true, onCa
         }
       }
       if (!uncertainStart.current) {
-        try { launchExposures = await getRcExposureHistory(actorId); }
+        try { launchExposures = await (smartLaunch ? openingRcExposures(actorId) : getRcExposureHistory(actorId)); }
         catch { if (filters.status === 'strict_no_exposure') throw new Error("We couldn't check which passages you've seen. Nothing started. Try again."); }
         if (!mounted.current || (inspected!.key !== selectionKeyRef.current || startingKey !== launchKeyRef.current)) throw new Error('Your settings changed. Review the selection again before starting.');
         if (filters.status === 'strict_no_exposure' && chosen.some(id => launchExposures?.has(id))) {
@@ -766,26 +738,25 @@ function ActorRcHubSurface({ student, embedded = false, showHistory = true, onCa
       };
       uncertainStart.current = request;
       // Persist before the write; storage failure prevents an unrepeatable launch.
-      sessionStorage.setItem(pendingKey(request.actorId), JSON.stringify(request));
-      const verify = (saved: RcDrillSession) => {
-        if (saved.id !== request.id || saved.userId !== request.actorId || saved.passageIds.join(',') !== request.ids.join(',')
-          || Object.entries(request.config).some(([key, value]) => JSON.stringify(saved.config[key as keyof RcDrillConfig]) !== JSON.stringify(value))) {
-          throw new Error('The saved drill does not match this launch. Retry before creating another drill.');
-        }
-        return saved;
-      };
+      if (smartLaunch) {
+        openRcDrillBeforeSaved(request);
+        uncertainStart.current = null;
+        openDrill(request);
+        return;
+      }
+      storePending(request);
       let saved: RcDrillSession | null;
       try { saved = await getSession(request.id, request.actorId); }
-      catch { throw new Error('We could not confirm whether the drill was created. Press Start again to retry this exact launch.'); }
+      catch { throw new Error("We couldn't tell whether your drill opened. Press Start again; it won't open twice."); }
       if (!mounted.current) return;
       if (!saved) {
         try { saved = await createSession(request.config, request.ids, { id: request.id, actorId: request.actorId }); }
         catch (err) {
           if (!mounted.current) return;
           try { saved = await getSession(request.id, request.actorId); }
-          catch { throw new Error('We could not confirm whether the drill was created. Press Start again to retry this exact launch.'); }
+          catch { throw new Error("We couldn't tell whether your drill opened. Press Start again; it won't open twice."); }
           if (!saved) {
-            sessionStorage.removeItem(pendingKey(request.actorId));
+            clearPending(request);
             uncertainStart.current = null;
             setRecoveryPending(null);
             throw err;
@@ -793,13 +764,11 @@ function ActorRcHubSurface({ student, embedded = false, showHistory = true, onCa
         }
       }
       if (!mounted.current) return;
-      verify(saved);
-      sessionStorage.removeItem(pendingKey(request.actorId));
+      verifyLaunch(saved, request);
+      clearPending(request);
       uncertainStart.current = null;
       setRecoveryPending(null);
-      const testLeg = request.config.practiceTestRunId && request.config.practiceTestLegIndex !== undefined
-        ? '&ptRun=' + encodeURIComponent(request.config.practiceTestRunId) + '&ptLeg=' + request.config.practiceTestLegIndex : '';
-      navigate('/rc/drill?sessionId=' + saved.id + testLeg + (request.back ? '&returnTo=' + encodeURIComponent(request.back) : ''), { replace: request.replace });
+      openDrill(request);
     } catch (err) {
       if (!mounted.current) return;
       setRecoveryPending(uncertainStart.current);
@@ -976,9 +945,9 @@ function ActorRcHubSurface({ student, embedded = false, showHistory = true, onCa
   });
   const filterSummary = [
     filters.topics.length ? filters.topics.join(', ') : 'All topics',
-    filters.status === DEFAULT_FILTERS.status ? '' : STATUS_OPTIONS.find(option => option.id === filters.status)?.label,
+    filters.status === RC_DEFAULT_FILTERS.status ? '' : STATUS_OPTIONS.find(option => option.id === filters.status)?.label,
     ...filters.formats, ...filters.frameworks, ...filters.families,
-    filters.preptestMin !== DEFAULT_FILTERS.preptestMin || filters.preptestMax !== DEFAULT_FILTERS.preptestMax
+    filters.preptestMin !== RC_DEFAULT_FILTERS.preptestMin || filters.preptestMax !== RC_DEFAULT_FILTERS.preptestMax
       ? `PT ${filters.preptestMin}–${filters.preptestMax}` : '',
   ].filter(Boolean).join(' · ');
   const selectionSummary = [filters.topics.length ? filters.topics.join(', ') : 'All topics', filters.difficulties.length ? `Difficulty ${filters.difficulties.join(', ')}` : exactMode ? 'Any difficulty' : 'Adaptive difficulty', STATUS_OPTIONS.find(option => option.id === filters.status)?.label, ...filters.formats, ...filters.frameworks, ...filters.families, `PT ${filters.preptestMin}–${filters.preptestMax}`].filter(Boolean).join(' · ');
@@ -1044,7 +1013,7 @@ function ActorRcHubSurface({ student, embedded = false, showHistory = true, onCa
                 <FilterGroup label="Format" values={[...RC_FORMATS]} active={drawer.filters.formats} onToggle={value => toggleDrawer('formats', value)} />
                 <FilterGroup label="Framework" values={[...RC_FRAMEWORKS]} active={drawer.filters.frameworks} onToggle={value => toggleDrawer('frameworks', value)} />
                 {drawer.filters.families.length > 0 && <div className="rc-chip-row">{drawer.filters.families.map(value => <button key={value} className="rc-chip rc-active" onClick={() => updateDrawerFilters(previous => ({ ...previous, families: previous.families.filter(item => item !== value) }))}>Remove family: {value}</button>)}</div>}
-{!(cardBuilder && drawer.kind === 'filters') && <button type="button" aria-label="Clear passage filters" className="rc-chip" onClick={() => { updateDrawerFilters(() => ({ ...cloneFilters(DEFAULT_FILTERS), status: 'any', preptestMax: RC_PREPTEST_MAX })); setDrawer(previous => previous ? { ...previous, range: null } : null); }}>Clear all filters</button>}{!cardBuilder && <button type="button" className="rc-chip" onClick={() => navigate('/rc/search')}>Open question search ↗</button>}
+{!(cardBuilder && drawer.kind === 'filters') && <button type="button" aria-label="Clear passage filters" className="rc-chip" onClick={() => { updateDrawerFilters(() => ({ ...cloneFilters(RC_DEFAULT_FILTERS), status: 'any', preptestMax: RC_PREPTEST_MAX })); setDrawer(previous => previous ? { ...previous, range: null } : null); }}>Clear all filters</button>}{!cardBuilder && <button type="button" className="rc-chip" onClick={() => navigate('/rc/search')}>Open question search ↗</button>}
               </details>
               <details className="rc-filter-details"><summary>{cardBuilder ? 'How practice history works' : 'How passage status works'}</summary><p className="rc-field-hint">New means you have no saved answers for the passage. Not seen yet also leaves out any passage whose text you've opened on LSAT U. Some older previews weren't tracked, so a passage can count as not seen even if you've read it.</p></details>
               {drawer.filters.status === 'strict_no_exposure' && <div className="rc-builder-alert"><p>Some older previews weren't tracked, so a passage you read long ago can still count as not seen.</p><label><input type="checkbox" checked={drawer.filters.includeUnknownExposure === true} disabled={exposureStatus !== 'ready'} onChange={event => updateDrawerFilters(previous => ({ ...previous, includeUnknownExposure: event.target.checked }))} /> Include them anyway</label></div>}
@@ -1237,7 +1206,7 @@ function ActorRcHubSurface({ student, embedded = false, showHistory = true, onCa
             </>}
             {drawer?.kind === 'pick' && !cardBuilder && practiceOptions}
           </div>
-          <div className="rc-final-drawer-footer">{drawer?.kind === 'pick' && <span className="rc-picker-footer-count">{plural(drawer.ids.length, 'passage')} selected</span>}{drawer?.kind !== 'practice' && <button type="button" aria-label={drawer?.kind === 'pick' ? 'Clear selection' : 'Reset filters'} className="rc-chip" onClick={() => setDrawer(previous => previous ? previous.kind === 'pick' ? { ...previous, ids: [] } : { ...previous, filters: { ...cloneFilters(DEFAULT_FILTERS), ...(cardBuilder ? { difficulties: previous.filters.difficulties } : {}) }, range: null } : null)}>{drawer?.kind === 'pick' ? 'Clear' : cardBuilder ? 'Reset' : 'Reset to defaults'}</button>}<div><button type="button" className="rc-chip" onClick={() => setDrawer(null)}>Cancel</button><button type="button" className="rc-button rc-button-primary" aria-label="Apply" disabled={drawerRangeInvalid} onClick={applyDrawer}>{drawer?.kind === 'pick' ? drawer.ids.length ? `Apply ${plural(drawer.ids.length, 'passage')}` : 'Apply selection' : 'Apply changes'}</button></div></div>
+          <div className="rc-final-drawer-footer">{drawer?.kind === 'pick' && <span className="rc-picker-footer-count">{plural(drawer.ids.length, 'passage')} selected</span>}{drawer?.kind !== 'practice' && <button type="button" aria-label={drawer?.kind === 'pick' ? 'Clear selection' : 'Reset filters'} className="rc-chip" onClick={() => setDrawer(previous => previous ? previous.kind === 'pick' ? { ...previous, ids: [] } : { ...previous, filters: { ...cloneFilters(RC_DEFAULT_FILTERS), ...(cardBuilder ? { difficulties: previous.filters.difficulties } : {}) }, range: null } : null)}>{drawer?.kind === 'pick' ? 'Clear' : cardBuilder ? 'Reset' : 'Reset to defaults'}</button>}<div><button type="button" className="rc-chip" onClick={() => setDrawer(null)}>Cancel</button><button type="button" className="rc-button rc-button-primary" aria-label="Apply" disabled={drawerRangeInvalid} onClick={applyDrawer}>{drawer?.kind === 'pick' ? drawer.ids.length ? `Apply ${plural(drawer.ids.length, 'passage')}` : 'Apply selection' : 'Apply changes'}</button></div></div>
         </SheetContent>
       </Sheet>
 

@@ -1,3 +1,4 @@
+import { countRcWrite } from '../lib/rcAccountWrites';
 import { rcDb } from './rcSupabase.types';
 
 export type RcExposureSource = 'preview' | 'builder-preview' | 'player' | 'timed-reader';
@@ -20,7 +21,10 @@ async function verifyActor(actorId: string) {
   if (error || !actorId || data?.user?.id !== actorId) throw new Error('The signed-in account changed.');
 }
 /** An exact retry is acknowledged from its UUID; a lost reply cannot insert twice. */
-export async function recordRcPassageExposure(request: RcExposureRequest): Promise<void> {
+export function recordRcPassageExposure(request: RcExposureRequest): Promise<void> {
+  return countRcWrite(() => writeExposure(request));
+}
+async function writeExposure(request: RcExposureRequest): Promise<void> {
   if (!isRcExposureRequest(request)) throw new Error("We couldn't confirm this passage was marked as seen.");
   await verifyActor(request.actorId);
   const expected = { id: request.id, user_id: request.actorId, question_id: keyFor(request) };
@@ -48,7 +52,13 @@ export async function recordRcPassageExposure(request: RcExposureRequest): Promi
 export async function getRcExposureHistory(expectedActorId?: string): Promise<Set<number>> {
   const actorId = expectedActorId ?? (await rcDb.auth.getUser()).data?.user?.id;
   if (!actorId) throw new Error("Sign in to see which passages you've read.");
+  // Asked together to save a round trip. Nothing is returned unless the owner check passes.
+  const [, seen] = await Promise.all([verifyActor(actorId), readExposures(actorId)]);
   await verifyActor(actorId);
+  return seen;
+}
+
+async function readExposures(actorId: string): Promise<Set<number>> {
   const result = new Set<number>();
   for (let offset = 0; ; offset += 1000) {
     const { data, error } = await rcDb.from('question_exposures').select('id,user_id,question_id')
@@ -63,6 +73,5 @@ export async function getRcExposureHistory(expectedActorId?: string): Promise<Se
     }
     if ((data?.length ?? 0) < 1000) break;
   }
-  await verifyActor(actorId);
   return result;
 }

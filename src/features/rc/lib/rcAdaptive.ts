@@ -6,6 +6,7 @@
  * student's own recent accuracy puts them at. Nothing else, and it is never
  * described to the student as anything more than that.
  */
+import { RC_PREPTEST_DEFAULT_MAX, RC_PREPTEST_MIN } from './rcTypes';
 import type {
   RcIndexPassage,
   RcPassageState,
@@ -30,6 +31,18 @@ export interface RcSelectionFilters {
   preptestMin: number;
   preptestMax: number;
 }
+
+/** What the builder starts from, and what an RC Smart Drill always uses. */
+export const RC_DEFAULT_FILTERS: RcSelectionFilters = {
+  topics: [],
+  formats: [],
+  frameworks: [],
+  families: [],
+  difficulties: [],
+  status: 'fresh',
+  preptestMin: RC_PREPTEST_MIN,
+  preptestMax: RC_PREPTEST_DEFAULT_MAX,
+};
 
 export type RcIndexPassageWithPt = RcIndexPassage & { preptest: number };
 

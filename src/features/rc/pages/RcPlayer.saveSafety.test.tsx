@@ -8,7 +8,7 @@ import type { RcPagerEntry } from '../lib/rcSession';
 const api = vi.hoisted(() => ({
   getSession: vi.fn(), getSessionAttempts: vi.fn(), recordAttempt: vi.fn(),
   saveSessionClock: vi.fn(), completeSession: vi.fn(),
-  setAttemptFlag: vi.fn(),
+  setAttemptFlag: vi.fn(), createSession: vi.fn(),
 }));
 const parentRelease = vi.hoisted(() => ({ check: vi.fn() }));
 const loadReviewSeal = vi.hoisted(() => vi.fn(async () => ({ assigned: false, selfChosen: false, review: null })));
@@ -17,7 +17,7 @@ vi.mock('../api/rcAssignedReview', async importOriginal => ({
   loadAssignedRcSeal: loadReviewSeal,
 }));
 vi.mock('../api/rcProtectedRelease', () => ({ assertRcParentReleased: parentRelease.check }));
-vi.mock('../api/rcProgress', () => ({ ...api, createSession: vi.fn() }));
+vi.mock('../api/rcProgress', () => ({ ...api }));
 vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: { id: 'student-one' } }) }));
 vi.mock('../lib/rcBank', () => ({ loadPassages: async () => loadedPassages, loadPassage: vi.fn() }));
 vi.mock('../hooks/useRcA11y', () => ({ RC_FONT_SIZES: [100], RC_LINE_HEIGHTS: [], useRcA11y: () => ({ settings: {}, fontScale: 1, update: vi.fn() }) }));
@@ -65,6 +65,8 @@ vi.mock('../components/RcModals', () => ({
 }));
 vi.mock('@/components/help/HelpSheet', () => ({ default: () => null }));
 
+import { forgetRcSmartDrillReads, openRcDrillBeforeSaved } from '../lib/rcSmartDrillOpen';
+import { forgetUnsavedRcDrills } from '../lib/rcUnsavedDrills';
 import RcPlayer from './RcPlayer';
 
 const passage: RcPassage = {
@@ -99,6 +101,9 @@ function LocationProbe() {
 }
 beforeEach(() => {
   localStorage.clear();
+  forgetRcSmartDrillReads();
+  forgetUnsavedRcDrills();
+  sessionStorage.clear();
   vi.clearAllMocks();
   parentRelease.check.mockReset().mockImplementation(async (value: RcDrillSession) => {
     if (value.config.practiceTestRunId) throw new Error('Parent release must be supplied by this test.');
@@ -817,6 +822,47 @@ describe('RC account save safety', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Retry loading answers' }));
     expect(await screen.findByText('Question 2: blank')).toBeInTheDocument();
     expect(api.getSessionAttempts).toHaveBeenCalledTimes(2);
+  });
+
+  describe('a drill that opened before its save', () => {
+    const open = () => openRcDrillBeforeSaved({ id: 'session-one', actorId: 'student-one', ids: [10], config: session().config });
+
+    it('shows its questions while the save is still on its way', async () => {
+      api.createSession.mockReturnValue(new Promise(() => {}));
+      open();
+      mount();
+      expect(await screen.findByText('Question 1: blank')).toBeInTheDocument();
+      expect(api.getSession).not.toHaveBeenCalled();
+      expect(api.getSessionAttempts).not.toHaveBeenCalled();
+      expect(screen.queryByText(/has not reached your account/)).toBeNull();
+    });
+
+    it('stops and says so when the save fails, then carries on with the same drill once Retry works', async () => {
+      api.createSession.mockRejectedValue(new Error('offline'));
+      api.getSession.mockResolvedValue(null);
+      open();
+      mount();
+      expect((await screen.findAllByText(/This drill has not reached your account yet\./)).length).toBeGreaterThan(0);
+      expect(JSON.parse(sessionStorage.getItem('lsatu:rc-pending-launch:v1:student-one')!).id).toBe('session-one');
+
+      api.createSession.mockResolvedValue(session());
+      // The real clock save waits for the drill's own save, as rcUnsavedDrills.wiring.test.ts shows.
+      const { rcDrillSaved } = await import('../lib/rcUnsavedDrills');
+      api.saveSessionClock.mockImplementation(async () => { await rcDrillSaved('session-one'); });
+      fireEvent.click(screen.getByRole('button', { name: 'Retry save' }));
+      await waitFor(() => expect(screen.queryByText(/has not reached your account/)).toBeNull());
+      expect(api.createSession.mock.calls.every(([, , request]) => request.id === 'session-one')).toBe(true);
+      expect(sessionStorage.getItem('lsatu:rc-pending-launch:v1:student-one')).toBeNull();
+      expect(screen.getByText('Question 1: blank')).toBeInTheDocument();
+    });
+
+    it('is still refused to another account', async () => {
+      api.createSession.mockReturnValue(new Promise(() => {}));
+      openRcDrillBeforeSaved({ id: 'session-one', actorId: 'student-two', ids: [10], config: session().config });
+      api.getSession.mockResolvedValue({ ...session(), userId: 'student-two' });
+      mount();
+      expect(await screen.findByText('This drill belongs to another account.')).toBeInTheDocument();
+    });
   });
 
   it.each(['Next question', 'Jump to question 2'])('pauses blank navigation through %s until position is acknowledged', async (control) => {

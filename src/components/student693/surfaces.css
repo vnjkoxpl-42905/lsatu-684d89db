@@ -105,7 +105,7 @@
    .drill-view-tabs .drill-observatory-section-toggle-option{flex:1 1 50%!important;padding:4px!important;font-size:12px!important;min-width:0!important}
    .drill-view-tabs .s-exams{margin:auto;justify-content:center;font-size:13px}
    .drill-observatory-root .drill-view-tabs{gap:3px!important}
-   .drill-observatory-root .s-build .s-setup{gap:10px;padding-block:12px 4px}
+   .drill-observatory-root .s-build .s-setup{gap:10px;padding:20px 16px 8px}
    .drill-observatory-root .s-build .s-sky{min-height:228px}
    .drill-view-tabs .drill-destination-tabs{justify-content:space-between;gap:5px!important}
    .drill-destination-tabs button{font-size:12px!important}

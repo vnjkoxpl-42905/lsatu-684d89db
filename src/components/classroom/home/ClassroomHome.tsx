@@ -48,7 +48,7 @@ function StudentHome({permissionsResolved}: {permissionsResolved:boolean}) {
   const { openSection } = useClassroomLayout();
   const { model, loading, markDone, completingKey, retryWork } = useClassroomHome();
   const { refresh, refreshing } = useHomeFreshness(user?.id);
-  const startReads = useSmartDrillOpen(user?.id, permissionsResolved && model.access.drill);
+  const openDrill = useSmartDrillOpen(user?.id, permissionsResolved && model.access.drill);
 
   return (
     <ClassroomHomeView
@@ -56,7 +56,7 @@ function StudentHome({permissionsResolved}: {permissionsResolved:boolean}) {
       loading={loading}
       actorId={user?.id}
       permissionsResolved={permissionsResolved}
-      onOpen={(route) => { startReads(route); navigate(route); }}
+      onOpen={(route) => { const page = openDrill(route); if (page) navigate(page); }}
       onSeeAllWork={() => openSection("work")}
       onMarkDone={markDone}
       completingKey={completingKey}

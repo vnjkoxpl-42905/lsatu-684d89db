@@ -46,6 +46,8 @@ import {
 } from '@/lib/questionStudyTools';
 import { loadPassage, loadPassages } from '../lib/rcBank';
 import { hydrateFromAttempts } from '../lib/rcHydration';
+import { openingRcAttempts, openingRcSession } from '../lib/rcSmartDrillOpen';
+import { rcDrillSaved } from '../lib/rcUnsavedDrills';
 import {
   currentItem as getCurrentItem,
   initialState,
@@ -63,7 +65,6 @@ import {
   completeSession,
   createSession,
   getSession,
-  getSessionAttempts,
   recordAttempt,
   saveSessionClock,
 } from '../api/rcProgress';
@@ -254,7 +255,7 @@ function RcPlayerRunner() {
         }
 
         if (existingId) {
-          const session = await getSession(existingId);
+          const session = await openingRcSession(existingId, user?.id);
           if (!session) throw new Error('That drill could not be found.');
           if (session.status === 'abandoned') throw new Error('This drill was discarded. Start a new drill from Practice.');
           if (!user || session.userId !== user.id) throw new Error('This drill belongs to another account.');
@@ -407,7 +408,7 @@ function RcPlayerRunner() {
     // land after the player has already moved to a different drill. Without the
     // guard, session A's answers get restored into session B.
     let cancelled = false;
-    getSessionAttempts(sessionId)
+    openingRcAttempts(sessionId, sessionOwnerId)
       .then((attempts) => {
         if (cancelled) return;
         const hydrated = hydrateFromAttempts({
@@ -532,6 +533,13 @@ function RcPlayerRunner() {
     setSaveError(message);
     dispatch({ type: 'setPaused', paused: true });
   }, []);
+  // A drill just opened may still be saving. If that fails, say so before the student goes on.
+  React.useEffect(() => {
+    if (!sessionId || loadingAnswers) return;
+    let current = true;
+    rcDrillSaved(sessionId)?.catch(() => { if (current) failAccountSave('This drill has not reached your account yet.'); });
+    return () => { current = false; };
+  }, [sessionId, loadingAnswers, failAccountSave]);
   /**
    * LR carries a help circle on every question and RC carried none, in either
    * mode — so a student stuck on a passage had no route to Joshua from where
