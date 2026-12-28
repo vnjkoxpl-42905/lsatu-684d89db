@@ -6,7 +6,7 @@ const id = '00000000-0000-4000-9000-00000000693'+(name==='Alex'?'1':name==='Morg
 export const user={id,email:'student@example.invalid',user_metadata:{display_name:name},app_metadata:{student_design:name==='Alex'}}
 export const useAuth=()=>({user,authReady:true,session:null,signOut:async()=>({error:null})})
 export const authStub={getUser:async()=>({data:{user}}),getSession:async()=>({data:{session:{access_token:'sample'}}}),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}})}
-const classroom={display_name:name,test_date:null}
+const classroom={display_name:name,test_date:null,has_seen_tour:!params.has('newstudent')}
 const dbKey='sample.notes.'+id
 const pages=()=>JSON.parse(localStorage.getItem(dbKey)??'[]')
 // Sample RC sessions and answers live only in this preview tab.

@@ -6,6 +6,7 @@ import LockedModule from "@/components/LockedModule";
 import { useUserPermissions } from "@/hooks/useUserPermissions";
 import { useReadingCenterAccess } from '@/hooks/useReadingCenterAccess';
 import AssignedReadingCenterLink from '@/components/classroom/AssignedReadingCenterLink';
+import { StudentTour } from '@/components/student693/StudentTour';
 
 /**
  * The classroom home: the student dashboard.
@@ -63,6 +64,7 @@ export default function Classroom() {
     <>
       <AnnouncementBanner />
       <ClassroomHome />
+      <StudentTour ready={!readingCenter.isPending} access={{ ...permissions, readingCenterAssigned: readingCenter.allowed }} />
     </>
   );
 }
