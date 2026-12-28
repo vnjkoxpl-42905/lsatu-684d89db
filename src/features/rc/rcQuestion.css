@@ -2,7 +2,8 @@
    questions on the right, in Logical Reasoning's ink and type (question.css).
    Marks, find and paragraph rules stay in player.css, which these panes share
    with blind review. */
-.q-screen{
+/* Named again on a colour scheme, so the result box is repainted with the page. */
+.q-screen,.q-screen .rc-exam[class*='rc-scheme-']{
   --rc-correct:var(--right);--rc-correct-soft:var(--right-wash);--rc-correct-ink:var(--right);
   --rc-wrong:var(--wrong);--rc-wrong-soft:var(--wrong-wash);
   --rc-surface-quiet:var(--soft);--rc-line:var(--line);--rc-ink:var(--ink);
