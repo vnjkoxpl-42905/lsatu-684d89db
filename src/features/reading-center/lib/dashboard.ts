@@ -14,6 +14,9 @@ export interface RecentReadingActivity {
   to: string;
 }
 
+/** Books shown on one activity's shelf. */
+export const SHELF_SIZE = 5;
+
 const positive = (value: number) => Number.isFinite(value) ? Math.max(0, value) : 0;
 const timestamp = (value: string | null | undefined) => value ? Date.parse(value) || 0 : 0;
 
@@ -61,12 +64,19 @@ export function readingDashboard(
     recent.push({ id: `speed-${row.passage_id}`, title: passage.title, activity: "Speed Reading",
       date: row.last_opened_at, action: row.completed_at ? "Read again" : "Resume", to: rcReaderPath(passage.slug) });
   }
+  const speedSeconds = uniqueSessions.reduce((n, s) => n + positive(s.active_ms) / 1000, 0);
+  const lrSeconds = runs.reduce((n, r) => n + positive(r.section?.total_seconds), 0);
+  recent.sort((a, b) => timestamp(b.date) - timestamp(a.date));
   return {
     completedLr: ownSections.filter(a => a.status === "completed").length,
     completedPassages: new Set(progress.filter(p => p.completed_at).map(p => p.passage_id)).size,
-    practiceSeconds: runs.reduce((n, r) => n + positive(r.section?.total_seconds), 0)
-      + uniqueSessions.reduce((n, s) => n + positive(s.active_ms) / 1000, 0),
-    recent: recent.sort((a, b) => timestamp(b.date) - timestamp(a.date)).slice(0, 6),
+    practiceSeconds: lrSeconds + speedSeconds,
+    lr: { runs: runs.length, best: runs.reduce<number | null>((best, r) => { const value = recallCoverage(r); return value === null ? best : Math.max(best ?? 0, value); }, null), seconds: lrSeconds },
+    speed: { sessions: uniqueSessions.length, words: uniqueSessions.reduce((n, s) => n + positive(s.words_read), 0), seconds: speedSeconds },
+    recent: recent.slice(0, 6),
+    /** The newest work in each activity, so one busy activity cannot push another off the page. */
+    lrRecent: recent.filter(r => r.activity === "LR Training").slice(0, SHELF_SIZE),
+    speedRecent: recent.filter(r => r.activity === "Speed Reading").slice(0, SHELF_SIZE),
     recallTrend: runs.filter(r => recallCoverage(r) !== null).slice(-10).map(r => ({
       label: r.source_section || "Section", date: r.graded_at, value: recallCoverage(r)!,
     })),
