@@ -6,7 +6,10 @@ vi.mock('./rcSupabase.types', async (original) => ({
   ...await original<typeof import('./rcSupabase.types')>(),
   rcDb: {
     auth: { getUser: async () => ({ data: { user: null }, error: null }) },
-    from: () => ({ delete: () => ({ eq: async () => ({ error: { message: 'signed out' } }) }) }),
+    from: () => ({
+      delete: () => ({ eq: async () => ({ error: { message: 'signed out' } }) }),
+      select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: null, error: null }) }) }),
+    }),
   },
 }));
 
@@ -30,7 +33,7 @@ it.each<[string, () => Promise<unknown>]>([
 ])('%s marks earlier reads out of date', async (_name, save) => {
   const before = rcAccountWrites().landed;
   const saving = save();
-  await vi.waitFor(() => expect(rcAccountWrites().inFlight + rcAccountWrites().landed).toBeGreaterThan(before));
+  expect(rcAccountWrites()).toEqual({ inFlight: 1, landed: before });
   await expect(saving).rejects.toThrow();
   expect(rcAccountWrites()).toEqual({ inFlight: 0, landed: before + 1 });
 });
