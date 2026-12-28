@@ -6,12 +6,9 @@
 .q-screen,.q-pop{
   --ink:#191c1e;--paper:#fafafa;--panel:#fff;--muted:#565b60;--line:#171b1f23;--soft:#f3f4f4;--edge:#878d92;
   --on-ink:#fff;--right:#1f6a43;--wrong:#a5352b;--right-wash:#f2f8f4;--wrong-wash:#fcf4f3;
-  /* One colour a section: Logical Reasoning is blue, Reading Comprehension is plum,
-     far enough from red that a picked answer never looks like a wrong one. It only marks
-     where you are and what you chose; the bar, the reading, the tools and every button stay ink on white. */
-  --tone:#3a5199;--tone-soft:#f5f7fb;--on-tone:#fff;
-  /* Each section's mark: "therefore" for arguments, an opening quote for passages. */
-  --mark:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='5.8' r='3.3'/%3E%3Ccircle cx='5' cy='18' r='3.3'/%3E%3Ccircle cx='19' cy='18' r='3.3'/%3E%3C/svg%3E");
+  /* One colour a section, a shade off ink: Logical Reasoning leans blue, Reading Comprehension leans plum.
+     It only marks where you are and what you chose; the bar, the reading, the tools and every button stay ink on white. */
+  --tone:#34436b;--tone-soft:#f8f9fb;--on-tone:#fff;
   --serif:News693,Georgia,serif;--ui:Inter693,Arial,sans-serif;
   color:var(--ink);font:450 14px/1.45 var(--ui);letter-spacing:-.012em;
 }
@@ -20,10 +17,9 @@
   --ink:#f1f2f1;--paper:#141719;--panel:#1d2124;--muted:#bdc0c3;--line:#ffffff29;--soft:#282d31;--edge:#868c91;
   --on-ink:#141719;--right:#8fd0a9;--wrong:#f0a59d;--right-wash:#1d2b24;--wrong-wash:#32211f;color-scheme:dark;
 }
-[data-subject=rc]{--tone:#6b4577;--tone-soft:#f8f5f9;
-  --mark:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M10.4 4.2C5.2 5.9 1.8 9.8 1.8 14.8c0 3.1 1.9 5 4.4 5 2.4 0 4.2-1.8 4.2-4.1 0-2.2-1.6-3.9-3.9-3.9-.4 0-.8 0-1.1.2.5-2.6 2.6-4.9 5.7-6.2zM22 4.2c-5.2 1.7-8.6 5.6-8.6 10.6 0 3.1 1.9 5 4.4 5 2.4 0 4.2-1.8 4.2-4.1 0-2.2-1.6-3.9-3.9-3.9-.4 0-.8 0-1.1.2.5-2.6 2.6-4.9 5.7-6.2z'/%3E%3C/svg%3E")}
-.q-screen.dark{--tone:#b7c3e8;--tone-soft:#262b36;--on-tone:#151b2e}
-.q-screen.dark[data-subject=rc]{--tone:#d3c0db;--tone-soft:#2b2830;--on-tone:#241829}
+[data-subject=rc]{--tone:#543f5c;--tone-soft:#faf8fa}
+.q-screen.dark{--tone:#c0c8de;--tone-soft:#23272e;--on-tone:#151b2e}
+.q-screen.dark[data-subject=rc]{--tone:#d1c5d6;--tone-soft:#282629;--on-tone:#241829}
 /* Menus and dialogs open outside the screen, so they cannot know the section. They stay ink. */
 .q-pop{--tone:var(--ink);--tone-soft:var(--soft);--on-tone:var(--on-ink)}
 :where(.q-screen) :where(button,input){font:inherit;color:inherit;letter-spacing:inherit}
@@ -32,9 +28,6 @@
 
 /* One bar: where you are, the tools, the clock. */
 .q-top{display:flex;align-items:center;gap:6px;min-height:56px;padding:0 20px;background:var(--panel);border-bottom:1px solid var(--line);flex:none}
-/* The section's mark, once, beside the title. */
-.q-crumbs>:last-child::before{content:"";background:var(--tone);-webkit-mask:var(--mark) center/contain no-repeat;mask:var(--mark) center/contain no-repeat}
-.q-crumbs>:last-child::before{display:inline-block;width:15px;height:15px;margin-right:9px;vertical-align:-1px}
 .q-crumbs{display:flex;align-items:center;gap:10px;min-width:0;flex:0 1 auto;margin-right:6px}
 .q-title{font:480 20px/1.25 var(--serif);letter-spacing:-.02em;margin:0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .q-back{display:inline-flex;align-items:center;gap:2px;min-height:36px;color:var(--muted);font-weight:550;white-space:nowrap;flex:0 6 auto;min-width:26px}
@@ -95,6 +88,10 @@ button.q-back:hover:not(:disabled){color:var(--ink);text-decoration:underline;te
 .q-left,.q-right{min-width:0;min-height:0;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column}
 .q-left{border-right:1px solid var(--line);background:var(--paper)}
 .q-right{background:var(--panel)}
+/* The LSAT U mark, signed small in the corner of the page. It only takes room nothing else wants: with less than
+   its full 54px left it shrinks, and the steep mask position then slides the whole mark out of sight, never half of it. */
+.q-right::after{content:"";flex:0 1 54px;min-height:0;margin-top:auto;margin-right:32px;background:var(--ink);opacity:.3;pointer-events:none;
+  -webkit-mask:url('../../student693/assets/lu-mark.svg') right calc(10000% - 2790px)/26px no-repeat;mask:url('../../student693/assets/lu-mark.svg') right calc(10000% - 2790px)/26px no-repeat}
 .q-stim{width:100%;max-width:35.5em;margin-left:auto;padding:22px 44px 22px 32px;font-family:var(--serif);line-height:1.56;letter-spacing:-.003em;font-weight:430;white-space:pre-wrap;flex:none}
 .q-stim p{margin:0 0 .85em}.q-stim p:last-child{margin:0}
 .q-under{width:100%;max-width:580px;margin-left:auto;padding:0 44px 24px 32px;flex:none}
@@ -124,7 +121,7 @@ button.q-back:hover:not(:disabled){color:var(--ink);text-decoration:underline;te
 /* My answer: the section's colour spreads out from the letter. A ring and a filled letter say it without the colour. */
 .q-row::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:10px;background:var(--tone-soft);clip-path:circle(0 at 25px 23px);opacity:0}
 .q-row[data-state=picked]{border-radius:10px;border-color:transparent}
-.q-row[data-state=picked]::before{box-shadow:inset 0 0 0 1.5px var(--tone)}
+.q-row[data-state=picked]::before{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--tone) 38%,var(--panel))}
 .q-row[data-state=picked]::before,.q-row[data-state=right]::before{clip-path:circle(150% at 25px 23px);opacity:1;transition:clip-path .42s cubic-bezier(.22,.8,.3,1)}
 .q-row[data-state=right]::before{background:var(--right-wash);box-shadow:inset 0 0 0 1.5px var(--right);animation:q-bloom .5s cubic-bezier(.22,.8,.3,1)}
 @keyframes q-bloom{from{clip-path:circle(0 at 25px 23px)}}
@@ -170,7 +167,7 @@ button.q-back:hover:not(:disabled){color:var(--ink);text-decoration:underline;te
 .q-nums button{position:relative;width:34px;height:34px;border-radius:9px;border:1px solid var(--edge);background:var(--panel);font-weight:560;font-variant-numeric:tabular-nums;font-size:13.5px}
 .q-nums button:disabled{opacity:.55}
 .q-nums button:hover:not([aria-current]):not(:disabled){border-color:var(--ink)}
-.q-nums button[data-done=true]{background:var(--soft);border-color:transparent;box-shadow:inset 0 -3px 0 var(--tone);border-radius:9px 9px 5px 5px}
+.q-nums button[data-done=true]{background:var(--soft);border-color:transparent;box-shadow:inset 0 -2px 0 var(--tone);border-radius:9px 9px 5px 5px}
 .q-nums button[aria-current]{background:var(--tone);border-color:var(--tone);color:var(--on-tone);box-shadow:none}
 .q-nums svg{position:absolute;top:-4px;right:-3px;fill:var(--ink);stroke:var(--panel)}
 .q-nums [aria-current] svg{fill:var(--panel);stroke:var(--tone)}
@@ -194,6 +191,7 @@ button.q-back:hover:not(:disabled){color:var(--ink);text-decoration:underline;te
 .q-paused{position:absolute;inset:0;z-index:20;background:var(--paper);display:grid;place-content:center;justify-items:center;gap:10px;text-align:center}
 .q-paused h2{font:470 34px/1.1 var(--serif);letter-spacing:-.025em;margin:0}
 .q-paused p{margin:0 0 12px;color:var(--muted);font-size:15px}
+.q-paused::after{content:"LSAT University";position:absolute;inset:auto 0 28px;font:450 15px/1.4 var(--serif);letter-spacing:.01em;color:var(--muted)}
 
 /* Menus and the directions dialog. */
 .q-pop{background:var(--panel)!important;color:var(--ink)!important;border:1px solid var(--line)!important;border-radius:12px}
