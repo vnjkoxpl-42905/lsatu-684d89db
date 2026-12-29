@@ -6,6 +6,8 @@ import { assignmentDetail } from "@/components/student693/searchGroups";
 import { navPeeks } from "@/components/student693/navPeeks";
 import "@/components/student693/student.css";
 import "@/components/student693/surfaces.css";
+import "@/components/student693/material.css";
+import "@/components/student693/analytics.css";
 import { reviewRailLanding } from '@/lib/railCatalog';
 import { notesArchiveOrigin, notesDetailRoute, validateNotesReturnTo } from "@/lib/myWorkNotesNavigation";
 import * as React from "react";

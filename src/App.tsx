@@ -54,7 +54,6 @@ const IntroLrReviewDetail = safeLazy(() => import("./pages/IntroLrReviewDetail")
 const HardSentencesReviewDetail = safeLazy(() => import("./pages/HardSentencesReviewDetail"));
 const NativeLabReviewDetail = safeLazy(() => import("./pages/NativeLabReviewDetail"));
 const ProgressPage = safeLazy(() => import("./components/analytics/ProgressPage"));
-const StrengthsWeaknessesPage = safeLazy(() => import("./components/analytics/StrengthsWeaknessesPage"));
 const RcRedirect = safeLazy(() => import("./features/rc/pages/RcRedirect"));
 const RcQuestionPreview = safeLazy(() => import("./features/rc/pages/RcQuestionPreview"));
 const RcPlayer = safeLazy(loadRcPlayer);
@@ -247,7 +246,7 @@ function RedirectLegacyExamDetail() {
 function RedirectLegacyDrill() {
   const { search } = useLocation();
   const stage = new URLSearchParams(search).get("stage");
-  return <RedirectWithSearch to={stage === "full-section" ? "/practice/exams" : stage === "analytics" ? "/review/progress" : "/practice/drills"} />;
+  return <RedirectWithSearch to={stage === "full-section" ? "/practice/exams" : stage === "analytics" ? "/review/strengths" : "/practice/drills"} />;
 }
 
 function RedirectSmartboardToWhiteboard() {
@@ -682,9 +681,8 @@ const App = () => {
                     <Route path={REVIEW_HUB_ROUTES.root.path} element={<ProtectedRoute allowSignedIn={REVIEW_HUB_ROUTES.root.allowSignedIn}><StudentDestination destination="review" /></ProtectedRoute>}>
                       <Route index element={<DestinationIndex destination="review" />} />
                       <Route element={<ProtectedRoute flag={REVIEW_HUB_ROUTES.analyticsFlag}><ReviewProgressSnapshotBoundary /></ProtectedRoute>}>
-                        <Route path={REVIEW_HUB_ROUTES.progress.path} element={<ProgressPage view="overview" />} />
                         <Route path={REVIEW_HUB_ROUTES.history.path} element={<ProgressPage view="history" />} />
-                        <Route path={REVIEW_HUB_ROUTES.strengths.path} element={<StrengthsWeaknessesPage />} />
+                        <Route path={REVIEW_HUB_ROUTES.strengths.path} element={<ProgressPage view="overview" />} />
                         <Route path={REVIEW_HUB_ROUTES.analytics.path} element={<MyAnalytics />} />
                       </Route>
                       <Route path={REVIEW_HUB_ROUTES.imported.path} element={<ProtectedRoute flag={[...REVIEW_HUB_ROUTES.imported.flags]}><ImportedWorkPage /></ProtectedRoute>} />

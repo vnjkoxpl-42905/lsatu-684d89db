@@ -29,8 +29,9 @@ export default function AnalyticsInsights({ id, studentId, self, rangeLabel, sin
   include: Record<SittingKind, boolean>;
 }) {
   const { ledger, loading, error, refresh, refreshError } = useFirstAnswerProgress("all", self ? undefined : studentId);
-  const [explore, setExplore] = useState(false);
-  const [dimension, setDimension] = useState<InsightDimension>("qtype");
+  // The student already has their question types sorted above this, so for them it opens on the breakdowns.
+  const [explore, setExplore] = useState(self);
+  const [dimension, setDimension] = useState<InsightDimension>(self ? "difficulty" : "qtype");
   const [area, setArea] = useState<"all" | "LR" | "RC">("all");
   const [selection, setSelection] = useState<{ label: string; ids: string[] } | null>(null);
   const evidenceHeading = useRef<HTMLHeadingElement>(null);
@@ -77,12 +78,12 @@ export default function AnalyticsInsights({ id, studentId, self, rangeLabel, sin
     <section id={id} aria-labelledby={`${id}-title`} className="mb-4 overflow-hidden rounded-[20px] border border-slate-300 bg-white text-slate-900">
       <header className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-[var(--lsatu-canvas,#f7f4ee)] px-4 py-3 sm:px-5">
         <div>
-          <h4 id={`${id}-title`} className="font-serif text-xl font-semibold">Insights</h4>
+          <h4 id={`${id}-title`} className="font-serif text-xl font-semibold">{self ? "Break it down another way" : "Insights"}</h4>
           <p className="text-sm text-slate-600">{rangeLabel} · First try per question{includedLabels.length < 3 ? ` · ${includedLabels.join(", ") || "No practice types selected"}` : ""}</p>
         </div>
-        <button type="button" aria-expanded={explore} className={control} onClick={() => setExplore(!explore)}>
+        {!self && <button type="button" aria-expanded={explore} className={control} onClick={() => setExplore(!explore)}>
           Explore breakdowns <ChevronDown aria-hidden className={`h-4 w-4 ${explore ? "rotate-180" : ""}`} />
-        </button>
+        </button>}
       </header>
 
       {loading ? <p role="status" className="p-4 text-sm">Loading first answers…</p>
@@ -92,13 +93,13 @@ export default function AnalyticsInsights({ id, studentId, self, rangeLabel, sin
             <p role="status" className="border-b border-slate-200 px-4 py-3 text-sm text-slate-600">Some practice records could not load. Counts reflect the records available. <button type="button" className={control} onClick={() => void refresh()}>Try again</button></p>
           )}
           {needsRc && rc.isError && <p className="px-4 pt-3 text-sm text-slate-600">Reading Comprehension labels could not load. <button type="button" className={control} onClick={() => void rc.refetch()}>Try again</button></p>}
-          {priorities.length ? (
+          {self && answers.length ? null : priorities.length ? (
             <ul className="divide-y divide-slate-200 px-4 sm:px-5">
               {priorities.map((row) => (
                 <li key={row.label} className="flex flex-wrap items-center justify-between gap-x-4 py-2">
                   <div className="py-1">
                     <p className="font-semibold">{row.label}</p>
-                    <p className="text-sm text-slate-600">{self ? "You missed" : "Missed"} {row.misses.length} of {row.answers.length} questions on the first try{row.answers.length < 10 ? " · Small sample" : ""}</p>
+                    <p className="text-sm text-slate-600">Missed {row.misses.length} of {row.answers.length} questions on the first try{row.answers.length < 10 ? " · Small sample" : ""}</p>
                   </div>
                   <button type="button" className={control} aria-controls={evidenceId} onClick={(event) => showEvidence(event.currentTarget, row.label, row.misses)}>
                     Review {row.misses.length} misses <ArrowDownRight aria-hidden className="h-4 w-4" />
@@ -108,7 +109,7 @@ export default function AnalyticsInsights({ id, studentId, self, rangeLabel, sin
             </ul>
           ) : (
             <p className="px-4 py-4 text-sm text-slate-600 sm:px-5">
-              {answers.length ? "No question type has enough repeated misses to highlight in this range. Explore the breakdowns to see individual results." : "No first answers match these filters. Try a longer date range or include more practice types."}
+              {answers.length ? "No question type has enough repeated misses to highlight in this range. Explore the breakdowns to see individual results." : self ? "Your first answers will be broken down here." : "No first answers match these filters. Try a longer date range or include more practice types."}
             </p>
           )}
 

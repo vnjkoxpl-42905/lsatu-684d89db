@@ -25,7 +25,6 @@
    .pen{transform:translateZ(26px) rotate(1deg);left:80%}
  }
  .student-destination .student-destination-heading h1{font:450 clamp(34px,3.2vw,48px)/1.1 var(--serif693)!important;letter-spacing:-.026em!important}
- .student-destination:has([aria-label="Student analytics"]) .student-destination-heading{display:none}
  .student-destination [aria-label="Student analytics"]{background:#fafafa;color:#181a1d;border-radius:16px;padding-inline:clamp(12px,2.3vw,34px);color-scheme:light}
  [aria-label="Student analytics"] :is(h2,h3){font-family:var(--serif693);font-weight:485;letter-spacing:-.02em}
  [aria-label="Analytics sections"] button{min-height:42px;color:#53565c}
@@ -157,7 +156,7 @@
 }
 /* Joshua, by his initial. The LSAT U mark is the product, not the person. */
 .s-initial{flex:none;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:var(--ink693,#191c1e);color:var(--panel693,#fff);font:600 18px/1 var(--ui693,Inter693,Arial,sans-serif);letter-spacing:0}
-.s-tutor header .s-initial{background:#fffaf1;color:#191c1e}
+.s-tutor header .s-initial{font:500 22px/1 var(--serif693);color:#fff;background:radial-gradient(circle at 34% 20%,#7d868b,#3b4246 42%,#171b1d 84%);box-shadow:0 0 0 1px #ffffff2e,0 3px 8px -1px #0009,inset 0 -4px 7px #0006,inset 0 1px 1px #ffffff73}
 @keyframes s-menu-in{from{opacity:0;transform:translateY(-4px) scale(.98)}}
 @media(prefers-reduced-motion:reduce){.s-pager button,.s-pager button svg{transition:none;transform:none!important}}
 

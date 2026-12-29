@@ -1,10 +1,12 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom';
 import ProgressPrototype from './ProgressPrototype';
 import type { GradedQuestionAnswer } from '@/lib/firstAnswerProgress';
 import { DEMO_AS_OF, demoAnswers, demoCoverage } from './fixture';
 import { buildPrototypeModel, recommendedTopic } from './model';
+import { summarizeModel } from '@/lib/strengthsWeaknesses';
+import { torontoLongDate } from '@/lib/torontoTime';
 
 afterEach(cleanup);
 
@@ -36,6 +38,15 @@ function openRecentAnswer() {
   return opener;
 }
 
+/** The live page has no recent-answer tiles, so its saved answers open from the evidence list. */
+function openEvidenceAnswer() {
+  const panel = screen.getByRole('region', { name: 'Question-type evidence' });
+  const opener = within(panel).getAllByRole('button', { name: /First answer/ })[0];
+  opener.focus();
+  fireEvent.click(opener);
+  expect(screen.getByRole('region', { name: 'Saved answer detail' })).toHaveFocus();
+}
+
 describe('interactive Progress preview', () => {
   it.each(['subject', 'view', 'design'] as const)('clears saved-answer detail when changing %s', (change) => {
     renderPreview();
@@ -60,7 +71,7 @@ describe('interactive Progress preview', () => {
   it('reveals older practice dates instead of silently truncating history', () => {
     renderPreview('?variant=timeline&window=30');
     const history = screen.getByRole('region', { name: 'Practice history' });
-    const oldestDay = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Toronto', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(demoAnswers[0].gradedAt));
+    const oldestDay = torontoLongDate(demoAnswers[0].gradedAt);
     expect(within(history).queryByText(oldestDay, { exact: true })).not.toBeInTheDocument();
     fireEvent.click(within(history).getByRole('button', { name: 'Show older practice dates' }));
     const oldest = within(history).getByText(oldestDay, { exact: true });
@@ -113,7 +124,7 @@ describe('actionable evidence refinement', () => {
     render(<MemoryRouter initialEntries={['/?variant=desk&window=all']}><ProgressPrototype answers={answers} coverage={demoCoverage} asOf={DEMO_AS_OF} /></MemoryRouter>);
     const panel = screen.getByRole('region', { name: 'Question-type evidence' });
     expect(within(panel).getByRole('button', { name: 'All 3' })).toHaveAttribute('aria-pressed', 'true');
-    expect(within(panel).getByText(/no recognized question-type/)).toBeInTheDocument();
+    expect(within(panel).getByText(/have no question type yet/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Inspect missed answers' })).not.toBeInTheDocument();
   });
 
@@ -185,7 +196,7 @@ describe('review regression cases', () => {
     renderPreview('?variant=timeline&window=30');
     fireEvent.click(screen.getByRole('button', { name: 'Reading Comp.' }));
     const chart = screen.getByRole('region', { name: 'First-answer volume' });
-    expect(within(chart).getByText('Your practice record · RC')).toBeInTheDocument();
+    expect(within(chart).getByRole('heading', { name: 'How much you have answered' })).toBeInTheDocument();
     expect(within(chart).getByText('15 first answers')).toBeInTheDocument();
   });
 });
@@ -224,6 +235,8 @@ describe('final inspection fixes', () => {
 });
 
 describe('production presenter', () => {
+  // jsdom has no layout, so it has no scrollIntoView either.
+  beforeAll(() => { Element.prototype.scrollIntoView = vi.fn(); });
   const renderProduction = (view: 'overview' | 'types' | 'history' = 'overview', search = '', extra: Partial<React.ComponentProps<typeof ProgressPrototype>> = {}) => render(
     <MemoryRouter initialEntries={[`/progress/${view}${search}`]}>
       <ProgressPrototype production view={view} window={30} onWindowChange={vi.fn()} answers={demoAnswers} coverage={demoCoverage} asOf={DEMO_AS_OF} checkedAt={Date.parse(DEMO_AS_OF)} {...extra} />
@@ -249,14 +262,13 @@ describe('production presenter', () => {
     expect(document.querySelector('.pp-big-number')!.textContent).toBe(productionTotals);
   });
 
-  it('keeps the full accuracy denominator while limiting recent production tiles to twelve', () => {
+  it('keeps the full accuracy denominator beside the sorted types', () => {
     renderProduction();
-    const mosaic = screen.getByRole('region', { name: 'Recent first answers' });
-    expect(within(mosaic).getAllByRole('button')).toHaveLength(12);
-    expect(within(mosaic).getByText('Latest 12 in this period')).toBeInTheDocument();
     const model = buildPrototypeModel(demoAnswers, demoCoverage, 30, DEMO_AS_OF);
     expect(document.querySelector('.pp-big-number')).toHaveTextContent(`${model.progress.LR.percent}%`);
-    expect(document.querySelector('.pp-summary-line')).toHaveTextContent(`${model.progress.LR.correct} correctof ${model.progress.LR.denominator} first answers`);
+    expect(document.querySelector('.pp-summary-line')).toHaveTextContent(new RegExp(`${model.progress.LR.correct} correct\\s*of ${model.progress.LR.denominator} first answers`));
+    expect(screen.queryByRole('region', { name: 'Recent first answers' })).not.toBeInTheDocument();
+    expect(screen.queryByText('Look closer at Logical Reasoning')).not.toBeInTheDocument();
   });
 
   it('preserves a valid selected answer when a successful snapshot advances', () => {
@@ -264,7 +276,7 @@ describe('production presenter', () => {
       <ProgressPrototype production view="overview" window={30} onWindowChange={vi.fn()} answers={demoAnswers} coverage={demoCoverage} asOf={asOf} />
     </MemoryRouter>;
     const rendered = render(tree(DEMO_AS_OF));
-    openRecentAnswer();
+    openEvidenceAnswer();
     const detail = screen.getByRole('region', { name: 'Saved answer detail' });
     rendered.rerender(tree('2026-10-28T04:00:00Z'));
     expect(detail).toBeInTheDocument();
@@ -277,7 +289,7 @@ describe('production presenter', () => {
       { ...demoAnswers[0], attemptId: 'year-2024', questionKey: 'LR:PT101-S2-Q1', gradedAt: '2024-01-02T15:00:00Z' },
       { ...demoAnswers[1], attemptId: 'year-2026', questionKey: 'LR:PT101-S2-Q2', gradedAt: '2026-10-26T15:00:00Z' },
     ];
-    renderProduction('overview', '', { answers, window: 'all' });
+    renderProduction('history', '', { answers, window: 'all' });
     const chart = screen.getByRole('region', { name: 'First-answer volume' });
     const intervals = within(chart).getByRole('group', { name: 'Practice intervals' });
     const bars = within(intervals).getAllByRole('button');
@@ -288,15 +300,17 @@ describe('production presenter', () => {
     expect(within(chart).getByText(/Jan 2, 2024, .* to .*2024, .*end time belongs/)).toBeInTheDocument();
   });
 
-  it('uses the route view and leads with the recommended type', () => {
-    renderProduction('types');
-    const topic = selectedTopicCounts().topic;
-    expect(within(screen.getByRole('region', { name: 'Question-type evidence' })).getByRole('heading', { name: topic })).toBeInTheDocument();
-    expect(screen.getByText('Look here first')).toBeInTheDocument();
+  it('leads with the type to work on and opens the questions behind it', () => {
+    renderProduction();
+    const lead = summarizeModel(buildPrototypeModel(demoAnswers, demoCoverage, 30, DEMO_AS_OF)).recommended!;
+    const next = screen.getByRole('region', { name: 'Work on this next' });
+    expect(within(next).getByRole('heading', { name: lead.topic })).toBeInTheDocument();
+    expect(next).toHaveTextContent(`${lead.correct} of ${lead.denominator} first answers right`);
+    expect(within(screen.getByRole('region', { name: 'Question-type evidence' })).getByRole('heading', { name: lead.topic })).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'First-answer volume' })).not.toBeInTheDocument();
   });
 
-  it('switches Overview evidence and the suggested inspection to the selected subject', () => {
+  it('switches the summary and the evidence to the selected subject', () => {
     renderProduction();
     const model = buildPrototypeModel(demoAnswers, demoCoverage, 30, DEMO_AS_OF);
     const { correct, denominator } = model.progress.RC;
@@ -304,19 +318,13 @@ describe('production presenter', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Reading Comp.' }));
     const evidence = screen.getByRole('region', { name: 'RC answer evidence' });
     expect(within(evidence).getByRole('img')).toHaveAccessibleName(`${correct} correct and ${missed} missed of ${denominator} first answers`);
-    const rows = within(evidence).getAllByRole('button', { name: /^Passage .*First answer/ });
-    expect(rows.length).toBeGreaterThan(0);
+    expect(within(evidence).getAllByRole('button', { name: /^Passage .*First answer/ }).length).toBeGreaterThan(0);
     expect(within(evidence).queryByRole('button', { name: /^PT / })).not.toBeInTheDocument();
-    const focus = screen.getByRole('complementary', { name: 'Where to look first' });
-    expect(focus).toHaveTextContent('Where to look first · RC');
-    expect(focus).toHaveTextContent(`${missed} of ${denominator} first answers missed`);
-    expect(within(focus).getByRole('heading', { name: 'Your missed RC answers' })).toBeInTheDocument();
+    expect(within(screen.getByRole('region', { name: 'Reading Comprehension' })).getByRole('heading', { name: `${missed} missed of ${denominator}` })).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Question-type evidence' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: 'Question types' })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Logical Reasoning' }));
     expect(screen.getByRole('region', { name: 'Question-type evidence' })).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'RC answer evidence' })).not.toBeInTheDocument();
-    expect(screen.getByRole('complementary', { name: 'Where to look first' })).toHaveTextContent('Where to look first · LR');
   });
 
   it('keeps complete RC evidence available when an LR source is missing', () => {
@@ -326,7 +334,7 @@ describe('production presenter', () => {
     const evidence = screen.getByRole('region', { name: 'RC answer evidence' });
     expect(within(evidence).getByRole('img')).toBeInTheDocument();
     expect(within(evidence).getAllByRole('button', { name: /^Passage .*First answer/ }).length).toBeGreaterThan(0);
-    expect(screen.getByRole('complementary', { name: 'Where to look first' })).not.toHaveTextContent('history is incomplete');
+    expect(screen.getByRole('region', { name: 'Reading Comprehension' })).toBeInTheDocument();
   });
 
   it('withholds RC accuracy and recommendations when RC history is incomplete', () => {
@@ -337,26 +345,22 @@ describe('production presenter', () => {
     expect(within(evidence).getByText('Complete RC history is needed before showing accuracy.')).toBeInTheDocument();
     expect(within(evidence).queryByRole('img')).not.toBeInTheDocument();
     expect(document.querySelector('.pp-big-number')).toHaveTextContent('Unavailable');
-    const focus = screen.getByRole('complementary', { name: 'Where to look first' });
-    expect(within(focus).getByRole('heading', { name: 'RC history is incomplete' })).toBeInTheDocument();
-    expect(within(focus).queryByRole('button', { name: 'Inspect missed answers' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Reading Comprehension' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'See these questions' })).not.toBeInTheDocument();
   });
 
-  it('keeps the question-types route explicitly LR only', () => {
-    renderProduction('types');
-    expect(screen.queryByRole('group', { name: 'Subject' })).not.toBeInTheDocument();
-    expect(screen.getByText('First-answer accuracy · LR')).toBeInTheDocument();
-    expect(screen.queryByText('First-answer accuracy · RC')).not.toBeInTheDocument();
-    expect(screen.getByRole('region', { name: 'Question-type evidence' })).toBeInTheDocument();
-    expect(screen.queryByRole('region', { name: 'RC answer evidence' })).not.toBeInTheDocument();
-    expect(screen.getByText(/RC answers are included in Overview and History/)).toBeInTheDocument();
+  it('sorts nothing while an LR source is missing', () => {
+    renderProduction('overview', '', { coverage: { ...demoCoverage, missingSources: [{ source: 'lr_section_history' as const, reason: 'Unavailable' }] } });
+    expect(screen.getByText(/nothing is sorted right now/)).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Work on this next' })).not.toBeInTheDocument();
+    expect(document.querySelector('.pp-big-number')).toHaveTextContent('Unavailable');
   });
 
-  it('lists the evidence before the volume chart on Overview', () => {
-    renderProduction();
-    const evidence = screen.getByRole('region', { name: 'Question-type evidence' });
+  it('shows how much was answered on History, above the days', () => {
+    renderProduction('history');
     const chart = screen.getByRole('region', { name: 'First-answer volume' });
-    expect(evidence.compareDocumentPosition(chart) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const days = screen.getByRole('region', { name: 'Practice history' });
+    expect(chart.compareDocumentPosition(days) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it('sends the period change to the container and states a failed refresh', () => {
@@ -372,7 +376,7 @@ describe('production presenter', () => {
 
   it('explains unavailable review access instead of sending the selected answer to a generic queue', () => {
     renderProduction();
-    openRecentAnswer();
+    openEvidenceAnswer();
     const detail = screen.getByRole('region', { name: 'Saved answer detail' });
     expect(within(detail).getByRole('status')).toHaveTextContent('Checking review access.');
     expect(within(detail).queryByRole('link', {name:'Review'})).not.toBeInTheDocument();
@@ -467,20 +471,20 @@ describe('Unified Review evidence actions', () => {
   const historyId='00000000-0000-4000-8000-000000000003';
   const answer:GradedQuestionAnswer={attemptId:'section-evidence',questionKey:'LR:PT104-S2-Q17',area:'LR',source:'lr_section_history',mode:'timed-section',correct:false,gradedAt:DEMO_AS_OF,topic:'Necessary Assumption',provenance:{kind:'lr-section',ownerId:owner,historyId,qid:'PT104-S2-Q17'}};
   it('opens the exact permitted saved section with a validated selected-answer return', () => {
-    render(<MemoryRouter initialEntries={['/review/progress?window=30&progressArea=LR&progressType=Necessary+Assumption']}><ProgressPrototype production answers={[answer]} coverage={demoCoverage} asOf={DEMO_AS_OF} reviewAccess={{actorId:owner,ownerId:owner,resolved:true,analytics:true}} /></MemoryRouter>);
-    openRecentAnswer();
+    render(<MemoryRouter initialEntries={['/review/strengths?window=30&progressArea=LR&progressType=Necessary+Assumption']}><ProgressPrototype production answers={[answer]} coverage={demoCoverage} asOf={DEMO_AS_OF} reviewAccess={{actorId:owner,ownerId:owner,resolved:true,analytics:true}} /></MemoryRouter>);
+    openEvidenceAnswer();
     const detail=screen.getByRole('region',{name:'Saved answer detail'});
     const href=within(detail).getByRole('link',{name:'Review saved work'}).getAttribute('href')!;
     const url=new URL(href,'https://example.test');
     expect(url.pathname).toBe(`/review/section/${historyId}/PT104-S2-Q17`);
     const back=new URL(url.searchParams.get('returnTo')!,'https://example.test');
-    expect(back.pathname).toBe('/review/progress');
+    expect(back.pathname).toBe('/review/strengths');
     expect(back.searchParams.get('progressAnswer')).toBe('section-evidence');
     expect(back.searchParams.get('progressType')).toBe('Necessary Assumption');
     expect(within(detail).getByText(/Opening this does not mark it reviewed/)).toBeInTheDocument();
   });
   it('restores the selected answer from a production URL on first mount', () => {
-    render(<MemoryRouter initialEntries={['/review/progress?window=30&progressAnswer=section-evidence']}><ProgressPrototype production answers={[answer]} coverage={demoCoverage} asOf={DEMO_AS_OF} reviewAccess={{actorId:owner,ownerId:owner,resolved:true,analytics:true}} /></MemoryRouter>);
+    render(<MemoryRouter initialEntries={['/review/strengths?window=30&progressAnswer=section-evidence']}><ProgressPrototype production answers={[answer]} coverage={demoCoverage} asOf={DEMO_AS_OF} reviewAccess={{actorId:owner,ownerId:owner,resolved:true,analytics:true}} /></MemoryRouter>);
     expect(screen.getByRole('region',{name:'Saved answer detail'})).toHaveFocus();
   });
   it('keeps an unrevealed original neutral in History and never turns it into a miss', () => {
@@ -496,7 +500,7 @@ describe('Review route owns its selected view', () => {
   it('keeps History active when an unrelated legacy types-mode parameter is present', () => {
     render(<MemoryRouter initialEntries={['/review/history?mode=types&window=all']}><ProgressPrototype production view="history" answers={demoAnswers.slice(0,3)} coverage={demoCoverage} asOf={DEMO_AS_OF} /></MemoryRouter>);
     expect(screen.getByRole('region',{name:'Practice history'})).toBeInTheDocument();
-    expect(screen.getByRole('heading',{name:'Answer history'})).toBeInTheDocument();
+    expect(screen.getByRole('heading',{name:'Day by day'})).toBeInTheDocument();
     expect(screen.queryByRole('region',{name:'Question-type evidence'})).not.toBeInTheDocument();
   });
 });

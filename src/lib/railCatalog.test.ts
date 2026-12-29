@@ -26,7 +26,7 @@ describe("seven destination rail", () => {
     for (const path of [
       "/my-work/to-do", "/my-work/completed", "/my-work/notes",
       "/practice/drills", "/practice/exams", "/practice/exams/all", "/practice/exams/attempts",
-      "/review/to-review", "/review/progress", "/review/history",
+      "/review/to-review", "/review/strengths", "/review/history",
       "/library/lessons", "/library/activities", "/library/bootcamps", "/library/admissions",
     ]) expect(tabs).toContain(path);
     expect(app).toContain('path="drills/saved" element={<ProtectedRoute flag="has_drill_access"><SavedSets />');

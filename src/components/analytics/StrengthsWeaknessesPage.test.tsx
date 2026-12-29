@@ -1,62 +1,80 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import type { ComponentProps } from "react";
 import { MemoryRouter } from "react-router-dom";
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { classifyTypes } from "@/lib/strengthsWeaknesses";
-import type { StrengthsResult } from "@/hooks/useStrengthsWeaknesses";
-
-const hook = vi.hoisted(() => ({ value: null as unknown as StrengthsResult }));
-const nav = vi.hoisted(() => vi.fn());
-vi.mock("@/hooks/useStrengthsWeaknesses", () => ({ useStrengthsWeaknesses: () => hook.value }));
-vi.mock("@/components/review/ReviewProgressSnapshotBoundary", () => ({ useReviewProgressSnapshot: () => null }));
-vi.mock("react-router-dom", async (orig) => ({ ...(await orig<typeof import("react-router-dom")>()), useNavigate: () => nav }));
-
+import { describe, expect, it, vi } from "vitest";
+import type { PrototypeModel } from "./prototype/model";
 import StrengthsWeaknessesPage from "./StrengthsWeaknessesPage";
 
 const row = (topic: string, correct: number, denominator: number) => ({
-  topic, correct, denominator, percent: null, evidenceAttemptIds: [],
+  topic, correct, denominator, percent: null, evidenceAttemptIds: [], attemptCount: denominator,
 });
-const ready = (rows: ReturnType<typeof row>[], withheld = false): StrengthsResult => {
-  const denominator = rows.reduce((n, r) => n + r.denominator, 0);
-  const correct = rows.reduce((n, r) => n + r.correct, 0);
-  return {
-    status: "ready", summary: classifyTypes(rows, withheld), asOf: "2026-11-06T00:00:00.000Z", refresh: vi.fn(),
-    overall: { correct, denominator, percent: denominator >= 3 ? Math.round((100 * correct) / denominator) : null },
-  };
-};
-const renderPage = () => render(<MemoryRouter><StrengthsWeaknessesPage /></MemoryRouter>);
+type Row = ReturnType<typeof row>;
+const modelOf = (rows: Row[], rc = { correct: 0, denominator: 0 }, partial = false) => ({
+  topics: rows,
+  progress: {
+    LR: { correct: rows.reduce((n, r) => n + r.correct, 0), denominator: rows.reduce((n, r) => n + r.denominator, 0) },
+    RC: rc,
+  },
+  areaPartial: { LR: partial, RC: false },
+  areaUnavailable: { LR: false, RC: false },
+}) as unknown as PrototypeModel;
+
+function page(model: PrototypeModel, props: Partial<ComponentProps<typeof StrengthsWeaknessesPage>> = {}) {
+  const onSelect = vi.fn();
+  const onShowEvidence = vi.fn();
+  render(
+    <MemoryRouter>
+      <StrengthsWeaknessesPage model={model} area="LR" selected={null} onSelect={onSelect} onShowEvidence={onShowEvidence} canPractise evidence={<p>The questions</p>} {...props} />
+    </MemoryRouter>,
+  );
+  return { onSelect, onShowEvidence };
+}
 
 describe("StrengthsWeaknessesPage", () => {
-  beforeEach(() => { nav.mockClear(); });
-
-  it("labels strengths, weaknesses and what is still building", () => {
-    hook.value = ready([row("Main Conclusion", 9, 10), row("Flaw", 2, 10), row("Role", 1, 2)]);
-    renderPage();
+  it("puts each question type in one tray, and too few answers in none", () => {
+    page(modelOf([row("Main Conclusion", 9, 10), row("Weaken", 6, 10), row("Flaw", 2, 10), row("Role", 1, 2)]));
     expect(screen.getByRole("region", { name: "Strengths" })).toHaveTextContent("Main Conclusion");
-    expect(screen.getByRole("region", { name: "Weaknesses" })).toHaveTextContent("Flaw");
-    expect(screen.getByRole("region", { name: "Still building" })).toHaveTextContent("Role");
+    expect(screen.getByRole("region", { name: "In between" })).toHaveTextContent("Weaken");
+    expect(screen.getByRole("region", { name: "Work on these" })).toHaveTextContent("Flaw");
+    expect(screen.getByRole("region", { name: "Not sorted yet" })).toHaveTextContent("Role1 of 2 right");
     expect(screen.getByRole("region", { name: "Strengths" })).not.toHaveTextContent("Role");
+    expect(screen.getByText("The questions")).toBeInTheDocument();
   });
 
-  it("opens the questions behind a type and starts practice on the weakest", () => {
-    hook.value = ready([row("Flaw", 2, 10)]);
-    renderPage();
-    fireEvent.click(screen.getByRole("button", { name: /^Flaw, 20 percent/ }));
-    expect(nav).toHaveBeenCalledWith("/review/progress?mode=types&progressType=Flaw");
-    fireEvent.click(screen.getByRole("button", { name: /Practise 6 Flaw questions/ }));
-    expect(String(nav.mock.calls.at(-1)![0]).startsWith("/drill?")).toBe(true);
+  it("names the one type to work on next, practises it, and comes back here", () => {
+    const { onSelect } = page(modelOf([row("Main Conclusion", 9, 10), row("Flaw", 2, 10)]));
+    const lead = within(screen.getByRole("region", { name: "Work on this next" }));
+    expect(lead.getByRole("heading", { name: "Flaw" })).toBeInTheDocument();
+    const href = lead.getByRole("link", { name: "Practise 6 questions" }).getAttribute("href")!;
+    expect(href.startsWith("/drill?")).toBe(true);
+    expect(new URLSearchParams(href.split("?")[1]).get("returnTo")).toMatch(/^\/review\/strengths/);
+    fireEvent.click(lead.getByRole("button", { name: "See the ones you missed" }));
+    expect(onSelect).toHaveBeenCalledWith("Flaw");
+    fireEvent.click(screen.getByRole("button", { name: "Main Conclusion, 90% right, 9 of 10 first answers" }));
+    expect(onSelect).toHaveBeenLastCalledWith("Main Conclusion");
   });
 
-  it("explains an empty record instead of showing empty lists", () => {
-    hook.value = ready([]);
-    renderPage();
-    expect(screen.getByText(/You have no saved first answers yet/)).toBeInTheDocument();
-    expect(screen.queryByRole("region", { name: "Strengths" })).toBeNull();
+  it("offers no practice to a student who cannot start a drill", () => {
+    page(modelOf([row("Flaw", 2, 10)]), { canPractise: false });
+    expect(screen.queryByRole("link")).toBeNull();
   });
 
-  it("sorts nothing when a source is missing", () => {
-    hook.value = ready([row("Flaw", 2, 10)], true);
-    renderPage();
-    expect(screen.getByText(/nothing is sorted right now/)).toBeInTheDocument();
-    expect(screen.queryByRole("region", { name: "Weaknesses" })).toBeNull();
+  it("says what to do first when nothing has been answered", () => {
+    page(modelOf([]));
+    expect(screen.getByRole("heading", { name: "Answer a few more questions" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Create a drill" })).toHaveAttribute("href", "/practice/drills");
+  });
+
+  it("sorts nothing while part of the record is missing", () => {
+    page(modelOf([row("Flaw", 2, 10)], undefined, true));
+    expect(screen.getByRole("status")).toHaveTextContent("nothing is sorted right now");
+    expect(screen.queryByRole("region", { name: "Work on these" })).toBeNull();
+  });
+
+  it("keeps RC as one group and opens its questions", () => {
+    const { onShowEvidence } = page(modelOf([], { correct: 12, denominator: 18 }), { area: "RC" });
+    expect(screen.getByRole("heading", { name: "6 missed of 18" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "See these questions" }));
+    expect(onShowEvidence).toHaveBeenCalled();
   });
 });

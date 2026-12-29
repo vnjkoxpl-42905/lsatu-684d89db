@@ -25,6 +25,8 @@ import Work from '@/pages/MyWorkPage'
 import Notes from '@/pages/MyWorkNotesPage'
 import Schedule from '@/pages/Schedule'
 import Analytics from '@/pages/MyAnalytics'
+import ReviewQueuePage from '@/pages/ReviewQueuePage'
+import ProgressPage from '@/components/analytics/ProgressPage'
 import Account from '@/components/classroom/AccountView'
 import {model,SampleDockChat} from './sample'
 import '@/index.css'
@@ -60,7 +62,7 @@ createRoot(document.getElementById('root')!).render(
     </Route>
     {staff&&<Route path="/student-analytics/:studentId?" element={<StudentAnalyticsPage/>}/>}
     <Route path="/inbox/*" element={staff?<Inbox/>:<ConversationView conversation={thread} layout="stage"/>}/>
-    <Route path="/review" element={<StudentDestination destination="review"/>}><Route path="analytics" element={<Analytics/>}/></Route>
+    <Route path="/review" element={<StudentDestination destination="review"/>}><Route path="analytics" element={<Analytics/>}/><Route path="to-review" element={<ReviewQueuePage/>}/><Route path="progress" element={<Navigate to="/review/strengths" replace/>}/><Route path="strengths" element={<ProgressPage view="overview"/>}/><Route path="history" element={<ProgressPage view="history"/>}/></Route>
     <Route path="/schedule" element={<Schedule/>}/>
     <Route path="/classroom/account" element={<Account/>}/>
     </Route>
