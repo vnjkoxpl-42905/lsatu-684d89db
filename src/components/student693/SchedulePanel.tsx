@@ -181,7 +181,7 @@ export function SchedulePanel({ go }: { go: (path: string) => void }) {
             <span>Next session</span>
             <strong>Not booked yet</strong>
             {firstOpen ? <>
-              <p>The first open time is {dayName(new Date(firstOpen))} at {clock(firstOpen)}.</p>
+              <p>The first open time is {dayName(new Date(firstOpen)).replace(/^To/, 'to')} at {clock(firstOpen)}.</p>
               <div><button type="button" data-main onClick={() => go(bookAt(firstOpen))}>Book that time</button></div>
             </> : <p>Pick a time and it will show on this calendar.</p>}
           </div>}

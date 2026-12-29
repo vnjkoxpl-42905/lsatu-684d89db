@@ -69,7 +69,7 @@ describe("SchedulePanel", () => {
     fireEvent.click(dayButton(3));
     fireEvent.click(screen.getByRole("button", { name: "2:00 PM" }));
     expect(go).toHaveBeenLastCalledWith("/booking?at=" + encodeURIComponent(at(3, 14)));
-    expect(screen.getByText("3").parentElement).toHaveTextContent("3 of 5 sessions left");
+    expect(screen.getByText((_, node) => node?.tagName === "SPAN" && /3 of 5 sessions left/.test(node.textContent ?? ""))).toBeInTheDocument();
   });
 
   it("asks for no open times without a session left to use", () => {

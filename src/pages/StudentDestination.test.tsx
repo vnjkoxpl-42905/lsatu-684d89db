@@ -1,5 +1,5 @@
 import React from "react";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { Link, MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 const BASE = { loading: false, is_admin: false, has_classroom_access: false, has_analytics_access: false, has_drill_access: false, has_practice_access: false, has_journal_access: false, has_flagged_access: false, has_activity_access: false, has_bootcamp_access: false, has_chat_access: false };
@@ -83,8 +83,8 @@ describe("visible locked destination sections", () => {
   it("distinguishes checking access from a confirmed lock", () => {
     permissions.loading = true;
     render(<MemoryRouter initialEntries={["/review/strengths"]}><StudentDestination destination="review" /></MemoryRouter>);
-    expect(screen.getByRole("navigation", {name: "Review sections"})).toHaveAttribute("aria-busy", "true");
-    expect(screen.getByText("Strengths & weaknesses")).toHaveAttribute("title", "Checking access");
+    expect(screen.getByRole("navigation", {name: "Analytics sections"})).toHaveAttribute("aria-busy", "true");
+    expect(within(screen.getByRole("navigation", {name: "Analytics sections"})).getByText("Strengths & weaknesses")).toHaveAttribute("title", "Checking access");
     // Unknown is not denied: no padlock and no plan explanation yet.
     expect(screen.queryByText(/Sections with a lock aren't available/)).toBeNull();
     expect(screen.queryByText("(locked)")).toBeNull();
@@ -114,9 +114,9 @@ describe("visible locked destination sections", () => {
     render(<MemoryRouter initialEntries={["/review/strengths"]}><StudentDestination destination="review" /></MemoryRouter>);
     const note = screen.getByText(/Sections with a lock aren't available/);
     expect(note).toHaveTextContent("message Joshua");
-    expect(screen.getByText("History")).toHaveAttribute("aria-describedby", note.id);
+    expect(within(screen.getByRole("navigation", {name: "Analytics sections"})).getByText("History")).toHaveAttribute("aria-describedby", note.id);
     // The open-but-locked current tab still reads as the current page.
-    expect(screen.getByText("Strengths & weaknesses")).toHaveAttribute("aria-current", "page");
+    expect(within(screen.getByRole("navigation", {name: "Analytics sections"})).getByText("Strengths & weaknesses")).toHaveAttribute("aria-current", "page");
   });
   it("does not suggest an inaccessible messaging shortcut or infer a plan cause", () => {
     render(<MemoryRouter initialEntries={["/review/strengths"]}><StudentDestination destination="review" /></MemoryRouter>);

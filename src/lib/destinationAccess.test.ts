@@ -148,7 +148,7 @@ describe("destination landing", () => {
     ["my-work", { ...NONE, readingCenterChecking: true }, "/my-work/to-do"],
     ["my-work", { ...NONE, readingCenterAssigned: true }, "/my-work/to-do"],
     ["my-work", NONE, "/my-work/to-do"],
-    ["progress", TIER_3, "/review/analytics"],
+    ["progress", TIER_3, "/review/strengths"],
     ["library", ADMIN, "/library/lessons"],
   ] as const)("%s lands a matching account on its first open tab", (destination, permissions, path) => {
     expect(destinationLandingPath(destination, permissions)).toBe(path);

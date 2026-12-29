@@ -2476,6 +2476,9 @@
 .is-production :is(.pp-panel-heading p, .pp-footnote, .pp-evidence-count, .pp-chart-key, .pp-empty, .pp-evidence-row small, .pp-text-action, .pp-select-label, .pp-checked, .pp-outcome, .pp-count, .pp-method, .pp-subject-line p) {
   font-size: 14px;
 }
+.is-production .pp-evidence-row {
+  border-radius: 0;
+}
 .is-production .pp-evidence-row strong {
   font-size: 15.5px;
 }

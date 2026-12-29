@@ -65,9 +65,9 @@ it("offers only server days in local date order and confirms the selected studen
 });
 
 it.each([
-  ["the time that was asked for", new Date(2026, 9, 1, 15).toISOString(), /3:00/],
-  ["the first time on a day that was asked for", "2026-10-01", /1:00/],
-])("opens on %s", async (_, startAt, time) => {
+  ["the time that was asked for", new Date(2026, 9, 1, 15).toISOString(), /3:00/, true],
+  ["a day that was asked for, with no time chosen yet", "2026-10-01", /1:00/, false],
+])("opens on %s", async (_, startAt, time, chosen) => {
   const pass = { credits_remaining: 2, session_length_minutes: 60, status: "active" };
   const slot = (month: number, day: number, hour: number) => ({ start_at: new Date(2026, month, day, hour).toISOString(), end_at: new Date(2026, month, day, hour + 1).toISOString() });
   const api: BookingApi = {
@@ -77,6 +77,7 @@ it.each([
   };
   render(<CalendlyBookingCard api={api} startAt={startAt} />);
   await waitFor(() => expect(screen.getByRole("button", { name: "Thursday, October 1, 2026" })).toHaveAttribute("aria-pressed", "true"));
-  expect(screen.getByRole("button", { name: time })).toBeInTheDocument();
+  // The time itself, and the button that confirms it.
+  expect(screen.getAllByRole("button", { name: time }).some((button) => button.getAttribute("aria-pressed") === "true")).toBe(chosen);
   expect(api.book).not.toHaveBeenCalled();
 });

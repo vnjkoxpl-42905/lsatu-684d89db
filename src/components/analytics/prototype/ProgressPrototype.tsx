@@ -17,7 +17,6 @@ import {
 import {
   Link,
   useLocation,
-  useNavigate,
   useSearchParams,
 } from "react-router-dom";
 import { LayoutGroup, motion, useReducedMotion } from "framer-motion";
