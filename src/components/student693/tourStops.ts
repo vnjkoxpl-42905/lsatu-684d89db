@@ -22,7 +22,7 @@ export function tourPages(access: Access): TourPage[] {
     .some(tab => tab.path === path && tabAccess(tab, access) === 'open')
   const drills = can('/practice/drills'), exams = access.is_admin || !!access.has_practice_access
   return [
-    { id: 'my-work', title: 'My Work', body: 'What Joshua assigns you, your session notes, and the work you have finished.' },
+    { id: 'my-work', title: 'My Work', body: 'What Joshua assigns you, courses included, your session notes, and the work you have finished.' },
     ...(access.readingCenterAssigned ? [{ id: 'reading', title: 'Reading Center', body: 'Articles to read, with reading modes and goals.' }] : []),
     { id: 'practice', title: 'Practice', body: drills && exams ? 'Create a drill, take one full section, or take a whole practice test.'
       : drills ? 'Create a drill. Practice tests Joshua assigns you open here too.'
@@ -31,7 +31,6 @@ export function tourPages(access: Access): TourPage[] {
     ...(exams ? [{ id: 'testing', title: 'Testing Centre', body: 'Take one full section or a whole practice test.' }] : []),
     ...(can('/review/analytics') ? [{ id: 'analytics', title: 'Analytics', body: 'Your practice rating, what you miss most, and the questions to go over again.' }] : []),
     { id: 'review', title: 'Review', body: 'The questions you missed or flagged, ready to go over again.' },
-    { id: 'library', title: 'Library', body: can('/library/lessons') ? 'Lessons to read, and the activities and bootcamps assigned to you.' : 'The activities and bootcamps assigned to you.' },
     ...(access.is_admin || access.has_schedule_access ? [{ id: 'schedule', title: 'Schedule', body: 'Your sessions and due dates. Book your next session here.' }] : []),
   ]
 }

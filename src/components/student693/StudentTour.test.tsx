@@ -17,7 +17,7 @@ const narrow = (...ids: string[]) => { sheet.textContent = '.s-mast .s-more{disp
 function Page(props: Partial<Parameters<typeof StudentTour>[0]>) {
   const { search } = useLocation(), navigate = useNavigate()
   return <>
-    <header className="s-mast"><nav>{['home', 'my-work', 'practice', 'analytics', 'library', 'schedule'].map(id => <button key={id} data-id={id}>{id}</button>)}<button className="s-more">Menu</button></nav>
+    <header className="s-mast"><nav>{['home', 'my-work', 'practice', 'analytics', 'schedule'].map(id => <button key={id} data-id={id}>{id}</button>)}<button className="s-more">Menu</button></nav>
       <button className="s-account" onClick={() => navigate(tourPath)}>Account menu</button></header>
     <div className="s-tools"/><output data-testid="search">{search}</output>
     <StudentTour access={access} {...props}/>
@@ -43,9 +43,9 @@ describe('first sign-in tour', () => {
   it('starts by itself for a new student, visits every page, and is saved to their own profile once', async () => {
     render(app()); expect(title()).toBeUndefined()
     await wait()
-    expect(screen.getByText('1 of 8')).toBeInTheDocument()
+    expect(screen.getByText('1 of 7')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Next' })).toHaveFocus()
-    expect(walk()).toEqual(['Welcome to LSAT U', 'My Work', 'Practice', 'Analytics', 'Library', 'Schedule', 'Message Joshua or write a note', 'Your account'])
+    expect(walk()).toEqual(['Welcome to LSAT U', 'My Work', 'Practice', 'Analytics', 'Schedule', 'Message Joshua or write a note', 'Your account'])
     expect(h.update).not.toHaveBeenCalled()
     press('Done')
     expect(screen.queryByRole('dialog')).toBeNull()
@@ -106,10 +106,10 @@ describe('first sign-in tour', () => {
   })
   it('follows a page into the Menu when the window narrows, and back out', async () => {
     render(app()); await wait(); for (let n = 0; n < 4; n += 1) press('Next')
-    expect(title()).toBe('Library')
-    narrow('library', 'schedule'); act(() => { window.dispatchEvent(new Event('resize')) })
-    expect(title()).toBe('Menu'); expect(screen.getByText('5 of 7')).toBeInTheDocument()
-    expect(screen.getByText('Library').tagName).toBe('DT')
+    expect(title()).toBe('Schedule')
+    narrow('analytics', 'schedule'); act(() => { window.dispatchEvent(new Event('resize')) })
+    expect(title()).toBe('Menu'); expect(screen.getByText('4 of 6')).toBeInTheDocument()
+    expect(screen.getByText('Schedule').tagName).toBe('DT')
     narrow(); act(() => { window.dispatchEvent(new Event('resize')) })
     expect(screen.queryByRole('dialog')).toBeInTheDocument()
   })
