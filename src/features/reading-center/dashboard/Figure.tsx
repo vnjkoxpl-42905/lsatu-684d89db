@@ -35,36 +35,36 @@ export function Figure({ kind, points, noun, unit, format = String, fixedTop, no
   const usual = Math.round(median(points.filter((p) => !p.outline).map((p) => p.value)));
   const spoken = `${point.label}, ${dateLabel(point.date)}: ${format(point.value)} ${unit}`;
 
-  return <div className="rd-figure">
-    <p className="rd-reading"><strong>{format(point.value)}</strong>{" "}<span>{unit}</span></p>
-    <p className="rd-when">{picked === null ? `Latest ${noun}` : `${point.label} · ${dateLabel(point.date)}`}{picked === null && points.length >= 5 ? `. Usually around ${format(usual)}.` : ""}</p>
-    <div ref={box} className="rd-plot" onPointerLeave={(event) => { if (event.pointerType === "mouse") setPicked(null); }}
+  return <div className="rcd-figure">
+    <p className="rcd-reading"><strong>{format(point.value)}</strong>{" "}<span>{unit}</span></p>
+    <p className="rcd-when">{picked === null ? `Latest ${noun}` : `${point.label} · ${dateLabel(point.date)}`}{picked === null && points.length >= 5 ? `. Usually around ${format(usual)}.` : ""}</p>
+    <div ref={box} className="rcd-plot" onPointerLeave={(event) => { if (event.pointerType === "mouse") setPicked(null); }}
       onPointerMove={(event) => {
         if (event.pointerType !== "mouse") return;
         const bounds = event.currentTarget.getBoundingClientRect();
         setPicked(Math.max(0, Math.min(last, Math.floor((event.clientX - bounds.left) / slot))));
       }}>
       <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} aria-hidden="true">
-        {[0, 0.5, 1].map((t) => <g key={t}><line className="rd-grid" x1={0} x2={inner} y1={y(most * t)} y2={y(most * t)} /><text className="rd-tick" x={width} y={y(most * t) + 4} textAnchor="end">{format(most * t)}</text></g>)}
-        {kind === "line" && inScale.length > 1 && <path className="rd-area" d={`M${x(inScale[0])} ${bottom}${inScale.map((i) => `L${x(i)} ${y(points[i].value)}`).join("")}L${x(inScale[inScale.length - 1])} ${bottom}Z`} />}
-        <line className="rd-cursor" x1={x(at)} x2={x(at)} y1={top - 8} y2={bottom} data-on={picked !== null || undefined} />
-        {kind === "line" && segments.map(([a, b]) => { const from = place(a), to = place(b); return <line key={a} className="rd-line" data-broken={above.includes(a) || above.includes(b) || undefined} x1={from.x} y1={from.y} x2={to.x} y2={to.y} />; })}
+        {[0, 0.5, 1].map((t) => <g key={t}><line className="rcd-grid" x1={0} x2={inner} y1={y(most * t)} y2={y(most * t)} /><text className="rcd-tick" x={width} y={y(most * t) + 4} textAnchor="end">{format(most * t)}</text></g>)}
+        {kind === "line" && inScale.length > 1 && <path className="rcd-area" d={`M${x(inScale[0])} ${bottom}${inScale.map((i) => `L${x(i)} ${y(points[i].value)}`).join("")}L${x(inScale[inScale.length - 1])} ${bottom}Z`} />}
+        <line className="rcd-cursor" x1={x(at)} x2={x(at)} y1={top - 8} y2={bottom} data-on={picked !== null || undefined} />
+        {kind === "line" && segments.map(([a, b]) => { const from = place(a), to = place(b); return <line key={a} className="rcd-line" data-broken={above.includes(a) || above.includes(b) || undefined} x1={from.x} y1={from.y} x2={to.x} y2={to.y} />; })}
         {points.map((p, i) => {
           const spot = place(i);
           if (kind === "bars") {
             const tall = Math.max(3, bottom - y(p.value)), r = Math.min(4, tall / 2, bar / 2), left = spot.x - bar / 2;
-            return <path key={i} className="rd-bar" data-on={i === at || undefined} data-outline={p.outline || undefined}
+            return <path key={i} className="rcd-bar" data-on={i === at || undefined} data-outline={p.outline || undefined}
               d={`M${left} ${bottom}V${bottom - tall + r}q0 ${-r} ${r} ${-r}H${left + bar - r}q${r} 0 ${r} ${r}V${bottom}Z`} />;
           }
           return above.includes(i)
-            ? <g key={i}><path className="rd-above" data-on={i === at || undefined} d={`M${spot.x - 5} ${spot.y + 5}L${spot.x} ${spot.y - 3}L${spot.x + 5} ${spot.y + 5}Z`} /><text className="rd-tick" x={spot.x + 10} y={spot.y + 6}>{format(p.value)}</text></g>
-            : <circle key={i} className="rd-dot" data-on={i === at || undefined} cx={spot.x} cy={spot.y} r={i === at ? 5.5 : 3.5} />;
+            ? <g key={i}><path className="rcd-above" data-on={i === at || undefined} d={`M${spot.x - 5} ${spot.y + 5}L${spot.x} ${spot.y - 3}L${spot.x + 5} ${spot.y + 5}Z`} /><text className="rcd-tick" x={spot.x + 10} y={spot.y + 6}>{format(p.value)}</text></g>
+            : <circle key={i} className="rcd-dot" data-on={i === at || undefined} cx={spot.x} cy={spot.y} r={i === at ? 5.5 : 3.5} />;
         })}
       </svg>
       {last > 0 && <input type="range" min={0} max={last} step={1} value={at} aria-label={`Look through your latest ${points.length} ${noun}s`} aria-valuetext={spoken}
         style={{ width: inner }} onChange={(event) => setPicked(Number(event.target.value))} onBlur={() => setPicked(null)} />}
     </div>
-    {(note || above.length > 0) && <p className="rd-note">{note}{above.length > 0 && `${note ? " " : ""}${above.length === 1 ? "The arrow marks a session" : "Arrows mark sessions"} above this scale.`}</p>}
+    {(note || above.length > 0) && <p className="rcd-note">{note}{above.length > 0 && `${note ? " " : ""}${above.length === 1 ? "The arrow marks a session" : "Arrows mark sessions"} above this scale.`}</p>}
     <div className="sr-only"><table><caption>{`Latest ${points.length} ${noun}s, oldest to newest`}</caption><tbody>
       {points.map((p, i) => <tr key={i}><th scope="row">{p.label}, {dateLabel(p.date)}</th><td>{format(p.value)} {unit}{p.outline ? ", ended early" : ""}</td></tr>)}
     </tbody></table></div>
@@ -73,5 +73,5 @@ export function Figure({ kind, points, noun, unit, format = String, fixedTop, no
 
 /** A few recorded totals under a chart. */
 export function Counts({ rows }: { rows: [string, string | number][] }) {
-  return <dl className="rd-counts">{rows.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>;
+  return <dl className="rcd-counts">{rows.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>;
 }
