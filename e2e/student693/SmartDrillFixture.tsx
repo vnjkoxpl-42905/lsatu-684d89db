@@ -40,12 +40,12 @@ export default function SmartDrillFixture() {
   if (params.get('drill') !== 'smart-drill') return null
   function submit() {
     if (!pick || saved) return
-    scoreSmartAnswer(user.id, crypto.randomUUID(), pick === q.answer)
+    scoreSmartAnswer(user.id, 'LR', crypto.randomUUID(), pick === q.answer)
     setAttempts(new Map(attempts).set(q.qid, {selectedAnswer:pick, correct:pick===q.answer, timeMs:0, timestamp:Date.now()}))
   }
   return <QuestionScreen
     top={<div className="px-5 py-3 font-semibold">Smart Drill · Sample questions</div>}
-    foot={<QuestionFoot end={{ label: 'End', onClick: end }} progress={<SmartDrillProgress />}
+    foot={<QuestionFoot end={{ label: 'End', onClick: end }} progress={<SmartDrillProgress area="LR" />}
       actions={saved ? [{label: index === items.length - 1 ? 'Finish' : 'Next', main:true, onClick:next}] : [
         {label:'Skip', onClick:next}, {label:'Submit', main:true, disabled:!pick, onClick:submit},
       ]} />}

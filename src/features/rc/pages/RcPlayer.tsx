@@ -737,7 +737,7 @@ function RcPlayerRunner() {
         if (answerWriteGenerationRef.current !== answerWriteGeneration) return false;
         dispatch({ type: 'markRecorded', questionIds: [questionId] });
         if (selected && sessionOwnerId && isSmartPassage(config)) {
-          scoreSmartAnswer(sessionOwnerId, 'rc:' + sessionId + ':' + questionId, selected === target.question.correctAnswer);
+          scoreSmartAnswer(sessionOwnerId, 'RC', 'rc:' + sessionId + ':' + questionId, selected === target.question.correctAnswer);
         }
         flagPersistence.acknowledgeRecordedFlag(questionId, state.flagged.has(questionId));
         if (sessionOwnerId) clearRcAnswerBackup(sessionOwnerId, sessionId, questionId, attemptId);
@@ -1409,7 +1409,7 @@ function RcPlayerRunner() {
                 canNext={state.currentIndex < state.items.length - 1}
               />
             }
-            progress={!reviewOnly && isSmartPassage(config) ? <SmartDrillProgress key={sessionId} /> : undefined}
+            progress={!reviewOnly && isSmartPassage(config) ? <SmartDrillProgress key={sessionId} area="RC" /> : undefined}
             // Black only when it can be pressed, so the bar shows when a passage is ready to check.
             actions={primary ? [{
               label: isChecking ? 'Checking…' : primary.label,
