@@ -79,9 +79,10 @@
 .exam-setup .testing-panel :is(label,#section-kind-label,#training-label){letter-spacing:0;text-transform:none;font:550 13px/1.4 var(--ui693);color:var(--soft)}
 .exam-setup [role=combobox]{min-height:48px;border-radius:12px;background:#ffffff0d;font:500 15px/1.3 var(--ui693);color:var(--cream)}
 .exam-setup [role=combobox]:hover:not(:disabled){background:#ffffff17}
-.exam-setup .testing-note{margin:0;color:var(--soft);font:450 13.5px/1.5 var(--ui693)}
-.exam-setup .testing-note a{color:var(--cream);text-underline-offset:3px}
-.exam-setup .testing-shape{grid-template-columns:repeat(3,minmax(0,1fr));margin:4px 0 14px;border:0;border-block:1px solid var(--hair);border-radius:0}
+/* testing-centre.css is shared, so on the live site it loads after this file. Rules it also sets need the extra class. */
+.exam-stage .exam-setup .testing-note{margin:0;color:var(--soft);font:450 13.5px/1.5 var(--ui693)}
+.exam-stage .exam-setup .testing-note a{color:var(--cream);text-underline-offset:3px}
+.exam-stage .exam-setup .testing-shape{grid-template-columns:repeat(3,minmax(0,1fr));margin:4px 0 14px;border:0;border-block:1px solid var(--hair);border-radius:0}
 .classroom-root .exam-setup .testing-shape-row{display:grid;gap:3px;align-content:start;padding:14px 12px 14px 0}
 .classroom-root .exam-setup .testing-shape-row+.testing-shape-row{border:0}
 .classroom-root .exam-setup .testing-shape-row b{min-width:0;font:400 22px/1.1 var(--serif693);letter-spacing:-.02em;text-transform:none;color:var(--cream)}
@@ -231,7 +232,7 @@ a.exam-row:hover>svg{transform:translateX(3px);color:var(--ink693)}
   .exam-lists{margin-top:32px}
 }
 @media(max-width:520px){
-  .exam-setup .testing-shape{grid-template-columns:minmax(0,1fr)}
+  .exam-stage .exam-setup .testing-shape{grid-template-columns:minmax(0,1fr)}
   /* One line a section, so Begin stays in reach. The clock is already named under Timing. */
   .classroom-root .exam-setup .testing-shape-row{grid-template-columns:auto 1fr auto;align-items:baseline;gap:8px;padding:5px 0}
   .classroom-root .exam-setup .testing-shape-row b{font-size:16px}
