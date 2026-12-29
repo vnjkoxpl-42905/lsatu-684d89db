@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import * as Menu from '@radix-ui/react-dropdown-menu'
-import { ArrowUpRight, Menu as MenuIcon, Moon, Settings, Sun, UserRound } from 'lucide-react'
+import { ArrowUpRight, Compass, Menu as MenuIcon, Moon, Settings, Sun, UserRound } from 'lucide-react'
 import type { Entry } from './StudentHeader'
 import { Tip } from './Tip'
 
@@ -38,8 +38,8 @@ function Surface({children}:{children:ReactNode}) {
 }
 
 /** The avatar: who is signed in, and what belongs to their account. Pages never go here. */
-export function ProfileMenu({name,email,dark,onTheme,onAccount,onLayout,onSignOut,open,onOpenChange,children}:OpenState&{
-  name:string; email?:string; dark:boolean; onTheme:()=>void; onAccount:()=>void; onLayout:()=>void; onSignOut:()=>void; children:ReactNode
+export function ProfileMenu({name,email,dark,onTheme,onAccount,onLayout,onTour,onSignOut,open,onOpenChange,children}:OpenState&{
+  name:string; email?:string; dark:boolean; onTheme:()=>void; onAccount:()=>void; onLayout:()=>void; onTour?:()=>void; onSignOut:()=>void; children:ReactNode
 }) {
   // Closing the menu gives focus back to the avatar, which would open its tip over the page just chosen.
   const [used,setUsed]=useState(false)
@@ -52,6 +52,7 @@ export function ProfileMenu({name,email,dark,onTheme,onAccount,onLayout,onSignOu
       <Menu.Separator className="s-menu-rule"/>
       <Menu.Item className="s-menu-item" onSelect={onAccount}><UserRound size={18} aria-hidden="true"/><span>Account</span></Menu.Item>
       <Menu.Item className="s-menu-item" onSelect={onLayout}><Settings size={18} aria-hidden="true"/><span>Customize layout</span></Menu.Item>
+      {onTour&&<Menu.Item className="s-menu-item" onSelect={onTour}><Compass size={18} aria-hidden="true"/><span>Take the tour</span></Menu.Item>}
       <Menu.RadioGroup className="s-menu-theme" aria-label="Appearance" value={dark?'dark':'light'} onValueChange={next=>{ if((next==='dark')!==dark)onTheme() }}>
         <Menu.RadioItem value="light" onSelect={e=>e.preventDefault()}><Sun size={16} aria-hidden="true"/>Light</Menu.RadioItem>
         <Menu.RadioItem value="dark" onSelect={e=>e.preventDefault()}><Moon size={16} aria-hidden="true"/>Dark</Menu.RadioItem>

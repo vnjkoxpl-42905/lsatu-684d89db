@@ -694,6 +694,12 @@ export default function ClassroomLayout() {
   const [displayName, setDisplayName] = React.useState("");
   const [testDate, setTestDate] = React.useState<string | null>(null);
   const [onboarded, setOnboarded] = React.useState(false);
+  // Kept with its owner, so a second account on this device never inherits the first one's answer.
+  const [tour, setTour] = React.useState<{ id: string; seen: boolean } | null>(null);
+  const userId = user?.id;
+  // The same answer keeps the same object, so reading the profile again redraws nothing.
+  const saveTour = React.useCallback((id: string, seen: boolean) => setTour((was) => was?.id === id && was.seen === seen ? was : { id, seen }), []);
+  const setTourSeen = React.useCallback((seen: boolean) => { if (userId) saveTour(userId, seen); }, [userId, saveTour]);
   const [selectedSection, setSelectedSection] =
     React.useState<ClassroomSection | null>(null);
   const [sectionOverlayOpen, setSectionOverlayOpen] = React.useState(false);
@@ -709,7 +715,7 @@ export default function ClassroomLayout() {
     if (!authReady || !user) return;
     let cancelled = false;
     void (async () => {
-      const { data: profile } = await supabase
+      const { data: profile, error } = await supabase
         .from("profiles")
         .select("*")
         .eq("class_id", user.id)
@@ -724,12 +730,14 @@ export default function ClassroomLayout() {
       setDisplayName(profile?.display_name ?? "");
       setTestDate(profileWithTestDate?.test_date ?? null);
       setOnboarded(!!profile?.onboarding_completed_at);
+      // A failed read says nothing about the tour, so it does not start one.
+      if (!error) saveTour(user.id, !!profile?.has_seen_tour);
       setProfileReady(true);
     })();
     return () => {
       cancelled = true;
     };
-  }, [authReady, user]);
+  }, [authReady, user, saveTour]);
 
   const pathSection = sectionFromPath(location.pathname);
   const drillHub = location.pathname === "/classroom/drill" || location.pathname === "/practice/drills";
@@ -836,6 +844,8 @@ export default function ClassroomLayout() {
     setTestDate,
     openSection,
     onboarded,
+    tourSeen: tour?.id === userId ? tour?.seen : undefined,
+    setTourSeen,
   };
   // Until the orientation card captures a name, the header shows the address
   // they signed up with rather than an empty row and a blank avatar.
