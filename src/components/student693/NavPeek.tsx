@@ -2,7 +2,7 @@ import './peek.css'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FocusEvent, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode, type RefObject } from 'react'
 import { useLocation } from 'react-router-dom'
 import { PeekArt } from './PeekArt'
-import type { Peek } from './navPeeks'
+import type { Peek, PeekLink } from './navPeeks'
 
 type Work = { id: string; label: string; detail?: string; onClick: () => void }
 type Shown = { id: string; x: number; way: number }
@@ -102,14 +102,18 @@ export function NavPeek({ peeks, names, work, nav, go, children }: {
 
   const peek = shown ? peeks[shown.id] : undefined
   const next = shown?.id === 'my-work' ? work.slice(0, 3) : []
+  const pair = peek?.links.filter(item => item.sheets) ?? []
+  const row = (item: PeekLink, sheets = 0) => <button type="button" key={item.path} tabIndex={open ? undefined : -1} onClick={() => go(item.path)}>
+    {sheets > 0 && <i aria-hidden="true">{Array.from({ length: sheets }, (_, i) => <b key={i}>{i + 1}</b>)}</i>}
+    <span>{item.label}<em>{item.detail}</em></span>{!!item.count && <span className="s-count">{item.count}</span>}</button>
   return <div className="s-peeks" data-open={open ? shown?.id : undefined} onPointerOver={hover} onPointerMove={move} onPointerLeave={leave} onKeyDown={keys} onClickCapture={pressed} onBlur={blurred}>
     {children}
     <div ref={panel} className="s-peek" data-open={open} data-fresh={!shown?.way} role="group" aria-label={shown ? `Inside ${names[shown.id]}` : undefined} aria-hidden={!open}
       style={{ transform: `translateX(${shown?.x ?? 0}px)`, height }}>
       {peek && shown && <div ref={body} key={shown.id} className="s-peek-body" style={{ '--way': shown.way } as CSSProperties}>
         <div className="s-peek-links">
-          {peek.links.map(item => <button type="button" key={item.path} tabIndex={open ? undefined : -1} onClick={() => go(item.path)}>
-            <span>{item.label}<em>{item.detail}</em></span>{!!item.count && <span className="s-count">{item.count}</span>}</button>)}
+          {peek.links.map(item => pair.length < 2 || !item.sheets ? row(item)
+            : item === pair[0] ? <div key="pair" className="s-peek-pair">{pair.map(one => row(one, one.sheets))}</div> : null)}
           {next.length > 0 && <div role="group" aria-label="Next up"><small aria-hidden="true">Next up</small>
             {next.map(item => <button type="button" key={item.id} tabIndex={open ? undefined : -1} onClick={item.onClick}><span>{item.label}{item.detail && <em>{item.detail}</em>}</span></button>)}</div>}
         </div>

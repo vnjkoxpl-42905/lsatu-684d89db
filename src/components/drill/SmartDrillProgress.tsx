@@ -4,26 +4,39 @@ import type { RcDrillConfig } from '@/features/rc/lib/rcTypes'
 
 const initialScore = 50
 const scoreEvent = 'lsatu:smart-score'
+/** LR and RC each keep their own score. */
+export type SmartArea = 'LR' | 'RC'
 type Score = { points: number; recent: string[] }
 const volatileScores = new Map<string, Score>()
-const scoreKey = (actor: string) => 'lsatu.smart-score.v1.' + actor
+const scoreKey = (actor: string, area: SmartArea) => `lsatu.smart-score.v2.${area}.${actor}`
+const sharedKey = (actor: string) => 'lsatu.smart-score.v1.' + actor
 
-function readScore(key: string): Score {
-  const fallback = volatileScores.get(key)
-  if (fallback) return fallback
+function savedScore(key: string): Score | null {
   try {
     const stored = JSON.parse(localStorage.getItem(key) ?? 'null')
     if (Number.isInteger(stored?.points) && stored.points >= 0 && stored.points <= 100 &&
       Array.isArray(stored.recent)) return stored
   } catch { /* Storage can be unavailable in private browsing. */ }
+  return null
+}
+
+function readScore(actor: string, area: SmartArea): Score {
+  const key = scoreKey(actor, area)
+  const own = volatileScores.get(key) ?? savedScore(key)
+  if (own) return own
+  // Both sections used to move one shared score. A section that helped move it starts from there, so no one loses
+  // points they earned. A section with no answers in it starts fresh. The shared score is read, never changed.
+  const shared = savedScore(sharedKey(actor))
+  const prefix = area.toLowerCase() + ':'
+  if (shared?.recent.some(attempt => String(attempt).startsWith(prefix))) return shared
   return { points: initialScore, recent: [] }
 }
 
 // Only a successful Smart Drill submission calls this. Rendering and resume never award points.
-export function scoreSmartAnswer(actor: string, attempt: string, correct: boolean) {
-  const key = scoreKey(actor)
+export function scoreSmartAnswer(actor: string, area: SmartArea, attempt: string, correct: boolean) {
+  const key = scoreKey(actor, area)
   const apply = () => {
-    const score = readScore(key)
+    const score = readScore(actor, area)
     if (score.recent.includes(attempt)) return
     const next = {
       points: Math.min(100, Math.max(0, score.points + (correct ? 10 : -10))),
@@ -48,9 +61,9 @@ function subscribe(update: () => void) {
   }
 }
 
-export function useSmartScore() {
+export function useSmartScore(area: SmartArea) {
   const { user } = useAuth()
-  return useSyncExternalStore(subscribe, () => user ? readScore(scoreKey(user.id)).points : initialScore)
+  return useSyncExternalStore(subscribe, () => user ? readScore(user.id, area).points : initialScore)
 }
 
 export function isSmartPassage(config: RcDrillConfig) {
@@ -58,8 +71,8 @@ export function isSmartPassage(config: RcDrillConfig) {
     && !config.assignmentOrigin && !config.timedSectionSittingId && !config.practiceTestRunId
 }
 
-export function SmartDrillProgress() {
-  const xp = useSmartScore()
+export function SmartDrillProgress({ area }: { area: SmartArea }) {
+  const xp = useSmartScore(area)
   const previous = useRef(xp)
   const [change, setChange] = useState(0)
   useEffect(() => {
@@ -74,7 +87,7 @@ export function SmartDrillProgress() {
   return (
     <div role="status" aria-live="polite" aria-atomic="true"
       className="flex items-center justify-center gap-2 self-center mx-auto h-8 text-sm tabular-nums text-slate-600">
-      <span>Smart score</span>
+      <span>{area} Smart score</span>
       <strong className="text-slate-950">{xp}/100</strong>
       {change !== 0 && <span key={xp} className={`rounded-full px-2 py-0.5 font-semibold motion-safe:animate-in motion-safe:slide-in-from-bottom-1 ${change > 0 ? 'bg-emerald-100 text-emerald-900' : 'bg-red-100 text-red-900'}`}>
         {change > 0 ? '+' : ''}{change}

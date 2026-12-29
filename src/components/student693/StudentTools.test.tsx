@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { createPage, listPages } from "@/lib/journalService";
 import { quickNoteSource } from "@/components/my-work/personalNotes";
 import { openStudentTool } from "./openTool";
@@ -11,7 +11,10 @@ const schedule = vi.hoisted(() => ({ value: {} as Record<string, unknown> }));
 vi.mock("@/lib/journalService", () => ({ createPage: vi.fn(), listPages: vi.fn() }));
 vi.mock("@/components/inbox/TeacherConversation", () => ({ TeacherConversation: ({actorId}: {actorId:string}) => <p>Thread for {actorId}</p> }));
 vi.mock("@/hooks/useStudentSchedule", () => ({ useStudentSchedule: () => schedule.value }));
+vi.mock("@/hooks/useStudentBooking", () => ({ useStudentBooking: () => ({}), useOpenTimes: () => ({}) }));
 const go = vi.fn();
+// The panel loads on first open. Load it once here, so no test is timing the import.
+beforeAll(async () => { await import("./SchedulePanel"); }, 60_000);
 function toolbar({path="/classroom", chat=true, unread=0, actorId="a", scheduleOn=true} = {}) {
   return render(<QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false}}})}>
     <MemoryRouter initialEntries={[path]}>

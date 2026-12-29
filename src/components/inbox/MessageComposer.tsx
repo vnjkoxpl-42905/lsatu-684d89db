@@ -652,7 +652,7 @@ export function MessageComposer({
                 setPolished(null);
               }}
               disabled={sending || polishing}
-              className="h-8 rounded-lg bg-[var(--msg-accent)] px-4 text-xs font-bold text-white hover:brightness-110"
+              className="h-8 rounded-lg bg-[var(--msg-accent)] px-4 text-xs font-bold text-[var(--msg-accent-ink)] hover:brightness-110"
             >
               Apply this
             </Button>
@@ -686,7 +686,7 @@ export function MessageComposer({
         onChange={(e) => pickFile(e.target.files?.[0] ?? null)}
       />
       <div
-        className="relative overflow-hidden rounded-[22px] border border-[var(--msg-line)] bg-[var(--msg-panel)] shadow-[var(--msg-shadow)] transition-all focus-within:border-[var(--msg-accent)] focus-within:shadow-[var(--msg-shadow-deep)] focus-within:ring-2 focus-within:ring-[var(--msg-accent-soft)]"
+        className="msg-composer relative overflow-hidden rounded-[22px] border border-[var(--msg-line)] bg-[var(--msg-panel)] shadow-[var(--msg-shadow)] transition-all focus-within:border-[var(--msg-accent)] focus-within:shadow-[var(--msg-shadow-deep)] focus-within:ring-2 focus-within:ring-[var(--msg-accent-soft)]"
       >
         <TemplateSuggestionPalette
           open={templatePaletteOpen}
@@ -709,7 +709,7 @@ export function MessageComposer({
           className="w-full resize-none border-0 bg-transparent px-5 py-3.5 text-[15px] font-medium text-[var(--msg-ink)] shadow-none placeholder:text-[var(--msg-meta-soft)] focus-visible:ring-0"
           style={{ height: '54px', overflowY: 'hidden', transition: 'height 160ms ease' }}
         />
-        <div className="flex items-center gap-1.5 border-t border-[var(--msg-line)] px-3 py-2">
+        <div className="msg-composer-tools flex items-center gap-1.5 border-t border-[var(--msg-line)] px-3 py-2">
           <ToolButton
             label="Attach a PDF or screenshot"
             onClick={() => fileRef.current?.click()}
@@ -776,7 +776,7 @@ export function MessageComposer({
             className={cn(
               'h-9 rounded-full px-4 text-[13px] font-bold transition-all active:scale-95',
               canSend
-                ? 'bg-[var(--msg-accent)] text-white shadow-[var(--msg-shadow)] hover:brightness-110'
+                ? 'bg-[var(--msg-accent)] text-[var(--msg-accent-ink)] shadow-[var(--msg-shadow)] hover:brightness-110'
                 : 'bg-[var(--msg-hover)] text-[var(--msg-meta-soft)] hover:bg-[var(--msg-hover)]',
             )}
           >

@@ -3,7 +3,9 @@ import { HomeProgressCardView } from '@/components/classroom/home/HomeProgressCa
 import { HomeOrbitRating } from '@/components/classroom/home/HomeRatingCard';
 import { StudentOrbit } from '@/components/classroom/home/StudentOrbit';
 import '@/components/classroom/home/student-home-prototype.css';
-import { StrengthsWeaknessesView } from '@/components/analytics/StrengthsWeaknessesPage';
+import StrengthsWeaknessesPage from '@/components/analytics/StrengthsWeaknessesPage';
+import type { PrototypeModel } from '@/components/analytics/prototype/model';
+import '@/components/analytics/prototype/progress-prototype.css';
 import '@/components/classroom/home/home.css';
 import { classifyTypes } from '@/lib/strengthsWeaknesses';
 import type { StrengthsResult } from '@/hooks/useStrengthsWeaknesses';
@@ -40,7 +42,16 @@ function resultFor(scenario: string): StrengthsResult {
   };
 }
 
+const modelFor = (scenario: string) => {
+  const data = SCENARIOS[scenario];
+  return {
+    topics: data === 'withheld' ? [] : data,
+    areaPartial: { LR: data === 'withheld', RC: false }, areaUnavailable: { LR: false, RC: false },
+  } as unknown as PrototypeModel;
+};
+
 export default function StudentInsightsPreview() {
+  const [picked, setPicked] = useState<string | null>(null);
   const [scenario, setScenario] = useState('Mixed');
   const [dark, setDark] = useState(false);
   const result = useMemo(() => resultFor(scenario), [scenario]);
@@ -75,7 +86,10 @@ export default function StudentInsightsPreview() {
               </div>
             </div>
           </div>
-          <StrengthsWeaknessesView result={result} />
+          <div className="progress-lab is-production">
+            <StrengthsWeaknessesPage model={modelFor(scenario)} area="LR" selected={picked} onSelect={setPicked}
+              onShowEvidence={() => undefined} canPractise evidence={null} />
+          </div>
         </div>
       </div>
     </>

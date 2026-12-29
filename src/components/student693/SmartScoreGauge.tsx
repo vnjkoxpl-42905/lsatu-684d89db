@@ -1,13 +1,52 @@
 import './score.css'
-import type { CSSProperties } from 'react'
+import { useEffect, useRef } from 'react'
 import { Tip } from './Tip'
-import { useSmartScore } from '@/components/drill/SmartDrillProgress'
+import { useAuth } from '@/contexts/AuthContext'
+import { useSmartScore, type SmartArea } from '@/components/drill/SmartDrillProgress'
+import { dialParts, drawDial } from './scoreDial'
 
-/** The student's Smart score: the number, and a moon that has gone that far round it. The name is spoken, not shown. */
-export function SmartScoreGauge() {
-  const score = useSmartScore()
-  return <Tip label="Smart score" detail="Starts at 50 and moves with each Smart Drill answer" side="right"><div className="s-score" role="img" aria-label={`Smart score: ${score} out of 100`} style={{ '--score': score } as CSSProperties}>
-    <i aria-hidden="true"/><i aria-hidden="true"/><i aria-hidden="true"/>
-    <strong aria-hidden="true">{score}</strong>
-  </div></Tip>
+/** Where each dial last stood, so a student coming back from a drill sees only the section they worked on move. */
+const lastShown = new Map<string, number>()
+
+/** One section's Smart score: the number, and a bead that has gone that far round its ring. */
+export function SmartScoreGauge({ area }: { area: SmartArea }) {
+  const score = useSmartScore(area)
+  const { user } = useAuth()
+  const place = `${area}:${user?.id ?? ''}`
+  const canvas = useRef<HTMLCanvasElement>(null)
+
+  useEffect(() => {
+    const dial = canvas.current
+    if (!dial) return
+    let frame = 0
+    let resize: ResizeObserver | undefined
+    let left = false
+    dialParts(area).then(parts => {
+      if (left) return
+      const from = lastShown.get(place) ?? 0
+      let shown = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? score : from
+      const draw = (value: number) => { shown = value; lastShown.set(place, value); drawDial(dial, area, parts, value) }
+      // The dial changes size with the layout. This also makes the first drawing.
+      resize = new ResizeObserver(() => draw(shown))
+      resize.observe(dial)
+      if (shown === score) return
+      let start = 0
+      const step = (now: number) => {
+        start ||= now
+        const t = Math.min(1, (now - start) / (from ? 1000 : 1400))
+        draw(from + (score - from) * (1 - (1 - t) ** 4))
+        if (t < 1) frame = requestAnimationFrame(step)
+      }
+      frame = requestAnimationFrame(step)
+    }).catch(() => { /* The number and its section still show without the ring. */ })
+    return () => { left = true; cancelAnimationFrame(frame); resize?.disconnect() }
+  }, [area, place, score])
+
+  return <Tip label={`${area} Smart score`} detail={`Moves up or down 10 with each ${area} Smart Drill answer`} side="bottom">
+    <div className="s-score" data-area={area} role="img" aria-label={`${area} Smart score: ${score} out of 100`}>
+      <canvas ref={canvas} aria-hidden="true"/>
+      <strong aria-hidden="true">{score}</strong>
+      <span aria-hidden="true">{area}</span>
+    </div>
+  </Tip>
 }

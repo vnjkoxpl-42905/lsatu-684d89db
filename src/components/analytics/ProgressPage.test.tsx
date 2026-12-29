@@ -37,7 +37,8 @@ describe('Progress container', () => {
     state.data = loaded();
     renderPage();
     expect(state.calls[0][2]).toEqual({ revalidateOnMount: true, enabled: true });
-    expect(state.calls[0][0]).toBe(30);
+    // Strengths read the whole record unless a period is asked for.
+    expect(state.calls[0][0]).toBe('all');
     expect(screen.queryByText(/Design preview/)).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Design comparison')).not.toBeInTheDocument();
     expect(screen.getByText('Checked Oct 28, 11:00 AM EDT')).toBeInTheDocument();
@@ -50,6 +51,9 @@ describe('Progress container', () => {
     expect(state.calls[0][0]).toBe(14);
     cleanup();
     renderPage('overview', '/progress/overview?window=banana');
+    expect(state.calls.at(-1)![0]).toBe('all');
+    cleanup();
+    renderPage('history', '/review/history?window=banana');
     expect(state.calls.at(-1)![0]).toBe(30);
   });
 

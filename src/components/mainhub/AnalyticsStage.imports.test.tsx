@@ -23,7 +23,7 @@ describe('Imported reports are independent of native analytics', () => {
     mount(); expect(screen.getByRole('region', { name: 'Existing imported reports' })).toBeInTheDocument();
   });
 });
-describe('Practice analytics Progress handoff', () => {
+describe('Practice analytics handoff to Strengths & weaknesses', () => {
   it.each([
     { name: 'analytics granted', grant: true, admin: false, resolved: true, loading: false, owner: 'student-a', visible: true },
     { name: 'admin granted', grant: false, admin: true, resolved: true, loading: false, owner: 'student-a', visible: true },
@@ -33,7 +33,7 @@ describe('Practice analytics Progress handoff', () => {
     { name: 'previous actor grant', grant: true, admin: false, resolved: true, loading: false, owner: 'student-before-switch', visible: false },
   ])('shows the action only for current resolved access: $name', testCase => {
     state.analytics = populatedAnalytics(); state.analyticsAccess = testCase.grant; state.admin = testCase.admin; state.resolved = testCase.resolved; state.permissionLoading = testCase.loading; state.permissionActor = testCase.owner;
-    mount(); const action = screen.queryByRole('button', { name: 'Open first-answer Progress' });
+    mount(); const action = screen.queryByRole('button', { name: 'Open strengths & weaknesses' });
     if (testCase.visible) expect(action).toBeVisible(); else expect(action).not.toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Existing imported reports' })).toBeInTheDocument();
   });

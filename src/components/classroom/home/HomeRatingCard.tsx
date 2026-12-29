@@ -11,7 +11,8 @@ type OrbitProps = { overall?: boolean; onOpen: (route: string) => void; children
 
 export function HomeRatingCard({ onOpen, children, overall }: OrbitProps) {
   return <>
-    <SmartScoreGauge />
+    <SmartScoreGauge area="LR" />
+    <SmartScoreGauge area="RC" />
     <OrbitLaunch overall={overall} onOpen={onOpen}>{children}</OrbitLaunch>
   </>;
 }

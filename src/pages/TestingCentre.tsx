@@ -1,10 +1,9 @@
-import { SectionProgressStepper } from "@/components/ui/section-progress-stepper";
 import { TimedWorkClient, type TimedObject } from "@/lib/timedWorkClient";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 /**
  * The Testing Centre.
  *
- * Two doors, and only two: sit one real section, or sit a full practice test.
+ * One stage with two choices, and only two: sit one real section, or sit a full practice test.
  * Both are things you do under a clock with nothing revealed until the end,
  * which is what separates this room from Drill next door — drilling is practice
  * you stop and think inside, and a sitting is not. Keeping them apart is the
@@ -18,7 +17,7 @@ import * as DialogPrimitive from "@radix-ui/react-dialog";
 import * as React from "react";
 import { parseWorkIdentity, withWorkIdentity } from '@/lib/studentWorkIdentity';
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
-import { ArrowUpRight, Dice5, Loader2, MousePointer2, X } from "lucide-react";
+import { ArrowRight, Loader2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Select,
@@ -33,9 +32,11 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useUserPermissions } from "@/hooks/useUserPermissions";
 import { supabase } from "@/integrations/supabase/client";
 import { useUserSettings } from "@/contexts/UserSettingsContext";
-import { SectionSelector } from "@/components/drill/SectionSelector";
+import { SectionSelector, type ChosenSection } from "@/components/drill/SectionSelector";
 import { AccommodationNote } from "@/components/drill/SectionTimingPicker";
 import { PrepTestCombobox } from "@/components/testing/PrepTestCombobox";
+import { SheetStage } from "@/components/testing/sheet-stage/SheetStage";
+import { examSheets, sectionLine, testLine, type PickedExam } from "@/components/testing/sheet-stage/examSheets";
 import { loadAllIndexPassages } from "@/features/rc/lib/rcBank";
 import { buildRcSections, type RcSection } from "@/features/rc/lib/rcSections";
 import {
@@ -61,17 +62,12 @@ import { listPracticeSectionAttempts, type PracticeSectionAttempt } from "@/lib/
 import { newSectionStartIntent } from "@/lib/timedSectionAdoption";
 import { readTrainingRetake } from "@/lib/trainingSittings";
 import "./testing-centre.css";
+import "./practice-exams.css";
 
 type Door = null | "section" | "test";
 
 /** The panel both doors open into. Named so a door can point at it. */
 const PANEL_ID = "testing-door-panel";
-
-/**
- * How much of the panel has to be on screen before opening a door is allowed to
- * move the page. Below this the panel is a sliver at the bottom edge and the
- * click reads as a no-op; above it the student can already see what happened.
- */
 
 /**
  * RC sections, loaded only once something needs them.
@@ -82,6 +78,7 @@ const PANEL_ID = "testing-door-panel";
  */
 function useRcSections(enabled: boolean) {
   const [sections, setSections] = React.useState<RcSection[] | null>(null);
+  const [counts, setCounts] = React.useState<ReadonlyMap<number, number>>(() => new Map());
   const [error, setError] = React.useState<string | null>(null);
 
   React.useEffect(() => {
@@ -89,7 +86,9 @@ function useRcSections(enabled: boolean) {
     let cancelled = false;
     loadAllIndexPassages()
       .then((passages) => {
-        if (!cancelled) setSections(buildRcSections(passages));
+        if (cancelled) return;
+        setSections(buildRcSections(passages));
+        setCounts(new Map(passages.map((p) => [p.passageId, p.questionCount])));
       })
       .catch(() => {
         if (!cancelled) setError("Reading Comprehension sections could not be loaded.");
@@ -99,7 +98,7 @@ function useRcSections(enabled: boolean) {
     };
   }, [enabled]);
 
-  return { sections, error };
+  return { sections, counts, error };
 }
 
 /**
@@ -127,10 +126,16 @@ function PracticeTestSelector({
   onBegin,
   assignedOnly = false,
   initialPt = null,
+  onChoose,
+  onBack,
 }: {
   tests: PracticeTestBlueprint[];
   assignedOnly?: boolean;
   initialPt?: number | null;
+  /** Told which PrepTest is chosen, so the page around the form can show it. */
+  onChoose?: (pt: number | null) => void;
+  /** Back to choosing how to pick, when there was such a step. */
+  onBack?: () => void;
   onBegin: (
     blueprint: PracticeTestBlueprint,
     pace: PracticeTestPaceId,
@@ -169,6 +174,8 @@ function PracticeTestSelector({
     [tests],
   );
   const chosen = tests.find((t) => t.pt === pt) ?? null;
+  const chosenPt = chosen?.pt ?? null;
+  React.useEffect(() => onChoose?.(chosenPt), [chosenPt, onChoose]);
   const clock = formatPracticeTestClock(sectionSeconds);
   const beginHintId = React.useId();
 
@@ -189,14 +196,14 @@ function PracticeTestSelector({
         <p className="testing-note">
           No PrepTest in the bank currently has the two full Logical Reasoning
           sections and the full Reading Comprehension section a sitting needs.
-          Single sections are still available through the other door.
+          You can still take a single section.
         </p>
       </div>
     );
   }
 
   return (
-    <div className="testing-panel">
+    <div className="testing-panel exam-test-form">
       <div className="testing-field">
         <label htmlFor="testing-pt" id="testing-pt-label">
           PrepTest
@@ -258,7 +265,7 @@ function PracticeTestSelector({
                 <span>{legLabel(leg as never)}</span>
                 <em>
                   {leg.questionCount} questions
-                  {!checkingProfileTiming && clock ? ` · ${clock}` : ""}
+                  {!checkingProfileTiming && clock ? <i>, {clock}</i> : ""}
                 </em>
               </div>
             ))}
@@ -310,11 +317,43 @@ function PracticeTestSelector({
         >
           Begin practice test
         </Button>
+        {onBack && <button type="button" className="exam-back" onClick={onBack}>Back</button>}
         {!checkingProfileTiming && <p className="testing-note testing-actions-hint" id={beginHintId} role="status">
           {chosen ? null : "Choose a PrepTest above to begin."}
         </p>}
       </div>
     </div>
+  );
+}
+
+const PrepTestNumber = ({ pt }: { pt: number }) => (
+  <span className="exam-row-pt"><small>PrepTest</small> <b>{pt}</b></span>
+);
+
+/** One mark per question, inked up to the number answered. The count is said in words beside it and to a screen reader. */
+function QuestionTicks({ label, answered, total, submitted = false, current = false }: {
+  label: string;
+  answered?: number;
+  total: number;
+  submitted?: boolean;
+  current?: boolean;
+}) {
+  const count = Math.max(1, total || 25);
+  const done = Math.min(count, Math.max(0, answered ?? 0));
+  const percent = submitted ? 100 : (done / count) * 100;
+  const detail = submitted ? "Submitted" : answered == null && current
+    ? "Saved answer count unavailable"
+    : `${done} of ${count} answered`;
+  return (
+    <div
+      className="exam-ticks"
+      role="progressbar"
+      aria-label={label}
+      aria-valuenow={Math.round(percent)}
+      aria-valuetext={detail}
+      title={detail}
+      style={{ "--ticks": count, "--inked": `${percent}%` } as React.CSSProperties}
+    />
   );
 }
 
@@ -359,41 +398,42 @@ export function ResumeList({
 
   if (runs.length === 0 && sections.length === 0) return null;
   return (
-    <div className="testing-resume">
-      <h2>Unfinished exams and sections</h2>
-      <div className="testing-shape">
+    <section className="exam-list exam-open" aria-labelledby="exams-unfinished">
+      <h2 id="exams-unfinished">Unfinished <span>{runs.length + sections.length}</span></h2>
+      <ul>
         {runs.map((run) => {
+          const leg = run.legs[run.currentLeg];
           return (
-            <div className="testing-shape-row" key={run.id}>
-              <div className="testing-resume-description">
-                <strong>PrepTest {run.pt} &middot; Full exam</strong>
-                <small>Section {Math.min(run.currentLeg + 1, run.legs.length)} of {run.legs.length}</small>
-                <SectionProgressStepper currentIndex={run.currentLeg} steps={run.legs.map((leg, index) => ({
-                  label: `Section ${index + 1}`,
-                  answered: leg.answered,
-                  total: leg.questionCount,
-                  submitted: Boolean(leg.completedAt),
-                }))} />
-                {run.legs[run.currentLeg]?.answered != null && !run.legs[run.currentLeg].completedAt && (
-                  <small>{run.legs[run.currentLeg].answered} of {run.legs[run.currentLeg].questionCount} answered in this section</small>
-                )}
+            <li className="exam-row" key={run.id}>
+              <PrepTestNumber pt={run.pt} />
+              <div className="exam-row-what">
+                <strong>Full exam</strong>
+                <small>
+                  Section {Math.min(run.currentLeg + 1, run.legs.length)} of {run.legs.length}
+                  {leg?.answered != null && !leg.completedAt && `, ${leg.answered} of ${leg.questionCount} answered`}
+                </small>
+                <ol className="exam-ticks-row" aria-label="Section progress">
+                  {run.legs.map((step, index) => (
+                    <li key={index} aria-current={index === run.currentLeg ? "step" : undefined}>
+                      <QuestionTicks
+                        label={`Section ${index + 1}`}
+                        answered={step.answered}
+                        total={step.questionCount}
+                        submitted={Boolean(step.completedAt)}
+                        current={index === run.currentLeg}
+                      />
+                    </li>
+                  ))}
+                </ol>
               </div>
-              {/* min-h-[44px] because Button's own sm size stops at 40px, and
-                  the 44px floor is a defect gate here, not a preference. Both
-                  carry a name saying which sitting they act on: two rows of
-                  "Resume / Discard" are indistinguishable to a screen reader
-                  reading the controls on their own. */}
+              {/* Each control names the sitting it acts on: rows of "Resume" and
+                  "Discard" are indistinguishable to a screen reader otherwise. */}
               {confirming === run.id ? (
-                <div
-                  className="testing-shape-actions"
-                  role="group"
-                  aria-label={`Discard the unfinished PrepTest ${run.pt} exam?`}
-                >
-                  <span className="testing-confirm">Discard this exam?</span>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    className="min-h-[44px]"
+                <div className="exam-row-actions" role="group" aria-label={`Discard the unfinished PrepTest ${run.pt} exam?`}>
+                  <span>Discard this exam?</span>
+                  <button
+                    type="button"
+                    className="exam-quiet"
                     onClick={() => {
                       onDiscard(run);
                       setConfirming(null);
@@ -401,68 +441,71 @@ export function ResumeList({
                     aria-label={`Yes, discard the unfinished PrepTest ${run.pt} exam`}
                   >
                     Discard
-                  </Button>
-                  <Button
+                  </button>
+                  <button
                     ref={keepRef}
-                    size="sm"
-                    variant="outline"
-                    className="min-h-[44px]"
+                    type="button"
+                    className="exam-pill"
                     onClick={() => setConfirming(null)}
                     aria-label={`Keep the unfinished PrepTest ${run.pt} exam`}
                   >
                     Keep
-                  </Button>
+                  </button>
                 </div>
               ) : (
-                <div className="testing-shape-actions">
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="min-h-[44px]"
-                    onClick={() => onResume(run)}
-                    aria-label={`Resume PrepTest ${run.pt}`}
-                  >
-                    Resume
-                  </Button>
+                <div className="exam-row-actions">
                   {run.timedContractVersion == null && (
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      className="min-h-[44px]"
+                    <button
+                      type="button"
+                      className="exam-quiet"
                       onClick={() => setConfirming(run.id)}
                       aria-label={`Discard the unfinished PrepTest ${run.pt} exam`}
                     >
                       Discard
-                    </Button>
+                    </button>
                   )}
+                  <button type="button" className="exam-pill" onClick={() => onResume(run)} aria-label={`Resume PrepTest ${run.pt}`}>
+                    Resume
+                  </button>
                 </div>
               )}
-            </div>
+            </li>
           );
         })}
         {sections.map((section) => (
-          <div className="testing-shape-row" key={`${section.kind}-${section.id}`}>
-            <div className="testing-resume-description">
-              <strong>Section {section.section} &middot; {section.kind === "lr-section" ? "Logical Reasoning" : "Reading Comprehension"}{section.training ? " · Training" : ""}</strong>
-              <small>PrepTest {section.preptest} &middot; {section.answered} of {section.total} answered</small>
-              {section.total > 0 && <progress aria-label={`PrepTest ${section.preptest} section ${section.section} questions answered`}
-                value={section.answered} max={section.total} />}
+          <li className="exam-row" key={`${section.kind}-${section.id}`}>
+            <PrepTestNumber pt={section.preptest} />
+            <div className="exam-row-what">
+              <strong>
+                {section.kind === "lr-section" ? "Logical Reasoning" : "Reading Comprehension"}
+                {section.training && <em>Training</em>}
+              </strong>
+              <small>Section {section.section}, {section.answered} of {section.total} answered</small>
+              {section.total > 0 && (
+                <div className="exam-ticks-row">
+                  <QuestionTicks
+                    label={`PrepTest ${section.preptest} section ${section.section} questions answered`}
+                    answered={section.answered}
+                    total={section.total}
+                    current
+                  />
+                </div>
+              )}
             </div>
-            <div className="testing-shape-actions">
-              <Button
-                size="sm"
-                variant="outline"
-                className="min-h-[44px]"
+            <div className="exam-row-actions">
+              <button
+                type="button"
+                className="exam-pill"
                 onClick={() => onResumeSection(section.href)}
                 aria-label={`Resume PrepTest ${section.preptest} section ${section.section}`}
               >
                 Resume
-              </Button>
+              </button>
             </div>
-          </div>
+          </li>
         ))}
-      </div>
-    </div>
+      </ul>
+    </section>
   );
 }
 
@@ -512,7 +555,9 @@ export default function TestingCentre() {
     setSelection(retake ? "specific" : null);
     setRandomPt(null);
   }, [requestedDoor, selectedPt, view, visit, retake]);
-  const { sections: rcSections, error: rcError } = useRcSections(door === "test");
+  const [chosenSection, setChosenSection] = React.useState<ChosenSection | null>(null);
+  const [chosenPt, setChosenPt] = React.useState<number | null>(null);
+  const { sections: rcSections, counts: passageCounts, error: rcError } = useRcSections(door === "test" || chosenSection?.kind === "rc");
   const [actionError, setActionError] = React.useState<string | null>(null);
   const runsQuery = useQuery({
     queryKey: ["practice-exam-runs", user?.id],
@@ -565,17 +610,23 @@ export default function TestingCentre() {
   const completed = [
     ...(runsQuery.data ?? []).filter((run) => run.status === "complete" && (!assignedOnly || assignedPts?.includes(run.pt))).map((run) => {
       const { correct, total } = practiceTestRaw(run);
-      const raw = `${correct} of ${total} correct`;
+      const scored = run.legs.every((leg) => leg.correct != null);
       return {
-        title: `PrepTest ${run.pt} | Full exam`,
-        score: run.legs.every((leg) => leg.correct != null) ? `${practiceTestScaled(run)} estimated | ${raw}` : "Score unavailable",
+        pt: run.pt,
+        name: "Full exam",
+        training: false,
+        detail: scored ? `${correct} of ${total} correct` : "Score unavailable",
+        score: scored ? { value: String(practiceTestScaled(run)), unit: "estimated" } : null,
         at: run.createdAt,
         href: practiceTestPath(run.id),
       };
     }),
     ...(sectionsQuery.data ?? []).filter((section) => section.status === "completed" && canResumeSection).map((section) => ({
-      title: `PrepTest ${section.preptest} | ${section.kind === "lr-section" ? "LR" : "RC"} section ${section.section}${section.training ? " | Training" : ""}`,
-      score: section.correct == null ? "Score unavailable" : `${section.correct} of ${section.total} correct`,
+      pt: section.preptest,
+      name: section.kind === "lr-section" ? "Logical Reasoning" : "Reading Comprehension",
+      training: Boolean(section.training),
+      detail: section.correct == null ? `Section ${section.section}, score unavailable` : `Section ${section.section}`,
+      score: section.correct == null ? null : { value: String(section.correct), unit: `of ${section.total}` },
       at: section.startedAt,
       href: section.href,
     })),
@@ -612,7 +663,6 @@ export default function TestingCentre() {
 
   const [selection, setSelection] = React.useState<"specific" | "random" | null>(() => (retake ? "specific" : null));
   const [randomPt, setRandomPt] = React.useState<number | null>(null);
-  const [dialogHost, setDialogHost] = React.useState<HTMLDivElement | null>(null);
   const launchButton = React.useRef<HTMLButtonElement | null>(null);
   const openSetup = (next: Door, button: HTMLButtonElement) => {
     launchButton.current = button;
@@ -622,115 +672,137 @@ export default function TestingCentre() {
     setDoor(next);
   };
   const setupSelected = Boolean(selection || selectedPt || assignedOnly);
+  const backToChoice = selectedPt || assignedOnly ? undefined : () => { setActionError(null); setSelection(null); setRandomPt(null); };
   const choosingSection = door === "section" && !setupSelected;
-  const eligibleTests = tests;
+  // The choice can be made before the list has loaded, so the pick waits for the list, never the student for the button.
+  React.useEffect(() => {
+    if (door === "test" && selection === "random" && randomPt === null && tests.length) setRandomPt(tests[Math.floor(Math.random() * tests.length)].pt);
+  }, [door, selection, randomPt, tests]);
+
+  // Focus follows the step. Choosing removes the button that was pressed, which would drop a keyboard user at the top of the page.
+  const setupRef = React.useRef<HTMLDivElement | null>(null);
+  const stageRef = React.useRef<HTMLElement | null>(null);
+  const lastStep = React.useRef(setupSelected);
+  React.useEffect(() => {
+    if (!door) return;
+    const stepped = lastStep.current !== setupSelected;
+    lastStep.current = setupSelected;
+    if (!setupSelected && stepped) setupRef.current?.querySelector<HTMLElement>(".exam-choices button")?.focus({ preventScroll: true });
+    else if (setupSelected && !setupRef.current?.contains(document.activeElement)) setupRef.current?.focus({ preventScroll: true });
+    // On a phone the lower choice can be pressed with the top of the stage already out of view.
+    if ((stageRef.current?.getBoundingClientRect().top ?? 0) < 0) stageRef.current?.scrollIntoView?.({ block: "start" });
+  }, [door, setupSelected]);
+  React.useEffect(() => { if (door !== "section" || !setupSelected) setChosenSection(null); }, [door, setupSelected]);
+  React.useEffect(() => { if (door !== "test" || !setupSelected) setChosenPt(null); }, [door, setupSelected]);
+
+  const { settings, profileTimingStatus } = useUserSettings();
+  const minutes = profileTimingStatus === "loading" ? undefined
+    : settings.defaultTimingMode === "unlimited" ? null : Number(settings.defaultTimingMode) || 35;
+  const chosenTest = tests.find((t) => t.pt === chosenPt) ?? null;
+  const [lit, setLit] = React.useState<Door>(null);
+  const picked = React.useMemo<PickedExam>(() => {
+    const groupsOf = (questionCount: number, passageIds?: number[]) => {
+      const each = passageIds?.map((id) => passageCounts.get(id) ?? 0) ?? [];
+      return each.length && each.every(Boolean) ? each : [questionCount];
+    };
+    if (chosenSection) return { kind: "section", pt: chosenSection.pt, section: chosenSection.section, groups: groupsOf(chosenSection.questionCount, chosenSection.passageIds) };
+    if (chosenTest) return { kind: "test", pt: chosenTest.pt, sections: chosenTest.legs.map((leg) => groupsOf(leg.questionCount, leg.passageIds)) };
+    return null;
+  }, [chosenSection, chosenTest, passageCounts]);
+  const sheets = React.useMemo(() => examSheets(minutes, picked), [minutes, picked]);
+  const zone = (name: "section" | "test") => ({
+    type: "button" as const,
+    className: "exam-zone",
+    "data-zone": name,
+    "aria-expanded": door === name,
+    "aria-controls": PANEL_ID,
+    "aria-haspopup": "dialog" as const,
+    onClick: (event: React.MouseEvent<HTMLButtonElement>) => { setLit(null); openSetup(name, event.currentTarget); },
+    onPointerEnter: (event: React.PointerEvent) => { if (event.pointerType === "mouse") setLit(name); },
+    onPointerLeave: () => setLit(null),
+    onFocus: (event: React.FocusEvent<HTMLButtonElement>) => { if (event.currentTarget.matches(":focus-visible")) setLit(name); },
+    onBlur: () => setLit(null),
+  });
 
   return (
     <>
       <PracticeExamsNav />
-      <h1 className="classroom-title">Practice Exams</h1>
+      <h1 className="classroom-title exam-title">Practice Exams</h1>
 
-      {/* The doors carry a title and two supporting lines, and those used to be
-          an h2 and a p. Neither is legal inside a button — its content model is
-          phrasing only — and the h2s put two headings in the outline that a
-          screen reader lands on as controls. They are spans that look the same.
+      {/* One stage. The glass sheets behind the words are decoration; the two buttons cover the halves they stand in.
+          Choosing keeps the object on the stage and brings its setup up beside it, so nothing covers the page. */}
+      <section
+        ref={stageRef}
+        className="exam-stage"
+        aria-label="Start an exam"
+        data-open={door ?? undefined}
+        data-step={door ? (setupSelected ? "form" : "choice") : undefined}
+        data-only={assignedOnly || undefined}
+      >
+        <SheetStage open={door} lit={lit} sheets={sheets} blank={picked !== null} />
+        {!assignedOnly && <span aria-hidden="true" data-sheet-slot="section" />}
+        <span aria-hidden="true" data-sheet-slot="test" />
+        <span aria-hidden="true" data-sheet-slot="open" data-object={door ?? undefined} />
 
-          aria-expanded, not aria-pressed: these are not toggle buttons, they
-          disclose a panel, and aria-controls is what says which panel. */}
-      <div className="testing-doors" data-motion-group>
         {!assignedOnly && (
-        <button
-          type="button"
-          className="testing-door"
-          data-motion-item
-          aria-expanded={door === "section"}
-          aria-controls={PANEL_ID}
-          aria-haspopup="dialog"
-          onClick={(event) => openSetup("section", event.currentTarget)}
-        >
-          <svg aria-hidden="true" className="testing-door-icon" viewBox="0 0 24 24" fill="none"
-            stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M12 6 4 10l8 4 8-4-8-4M4 14l8 4 8-4" />
-          </svg>
-          <span className="testing-door-title">Take a section</span>
-          <ArrowUpRight className="testing-door-arrow" size={18} aria-hidden="true" />
+          <button {...zone("section")}>
+            <span className="exam-zone-text">
+              <span className="exam-zone-title">Take a section <i><ArrowRight size={18} aria-hidden="true" /></i></span>
+              <span className="exam-zone-line">{sectionLine(minutes)}</span>
+            </span>
+          </button>
+        )}
+        <button {...zone("test")}>
+          <span className="exam-zone-text">
+            <span className="exam-zone-title">Take a practice test <i><ArrowRight size={18} aria-hidden="true" /></i></span>
+            <span className="exam-zone-line">{testLine(minutes)}</span>
+          </span>
         </button>
+
+        {/* What is on the stage, in words. The form says the same to a screen reader. */}
+        {door && (
+          <p className="exam-now" aria-hidden="true">
+            <b>{door === "section" ? "Take a section" : "Take a practice test"}</b>
+            <span>
+              {chosenSection ? `PrepTest ${chosenSection.pt}, section ${chosenSection.section}, ${chosenSection.questionCount} questions`
+                : chosenTest ? `PrepTest ${chosenTest.pt}, ${chosenTest.questionCount} questions`
+                  : door === "section" ? sectionLine(minutes) : testLine(minutes)}
+            </span>
+          </p>
         )}
 
-        <button
-          type="button"
-          className="testing-door"
-          data-motion-item
-          aria-expanded={door === "test"}
-          aria-controls={PANEL_ID}
-          aria-haspopup="dialog"
-          onClick={(event) => openSetup("test", event.currentTarget)}
-        >
-          <svg aria-hidden="true" className="testing-door-icon" viewBox="0 0 24 24" fill="none"
-            stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M12 4 4 8l8 4 8-4-8-4M4 12l8 4 8-4M4 16l8 4 8-4" />
-          </svg>
-          <span className="testing-door-title">Take a practice test</span>
-          <ArrowUpRight className="testing-door-arrow" size={18} aria-hidden="true" />
-        </button>
-      </div>
-
-      <div ref={setDialogHost} />
-      <DialogPrimitive.Root open={Boolean(door)} onOpenChange={(open) => { if (!open) setDoor(null); }}>
-        {dialogHost && <DialogPrimitive.Portal container={dialogHost}>
-          <DialogPrimitive.Overlay className="testing-setup-overlay" />
-          <DialogPrimitive.Content id={PANEL_ID} className="testing-setup-dialog"
-            data-section-choice={choosingSection ? "" : undefined}
-            data-section-form={door === "section" && setupSelected ? "" : undefined}
-            {...(choosingSection ? { "aria-describedby": undefined } : {})}
+        <DialogPrimitive.Root modal={false} open={Boolean(door)} onOpenChange={(open) => { if (!open) setDoor(null); }}>
+          <DialogPrimitive.Content ref={setupRef} id={PANEL_ID} className="exam-setup" key={door}
+            {...(setupSelected ? {} : { "aria-describedby": undefined })}
+            onInteractOutside={(event) => event.preventDefault()}
             onCloseAutoFocus={(event) => {
               if (!launchButton.current) return;
               event.preventDefault();
               launchButton.current.focus();
             }}>
-            <DialogPrimitive.Title className={door === "section" && setupSelected ? "sr-only" : undefined}>
-              {door === "section" ? "Choose a section" : "Full exam attempt"}
+            <DialogPrimitive.Title className={setupSelected ? "sr-only" : undefined}>
+              {door === "section" ? "Choose a section" : "Choose a practice test"}
             </DialogPrimitive.Title>
-            <DialogPrimitive.Close aria-label="Close setup" className="testing-setup-close"><X size={18} /></DialogPrimitive.Close>
-            {!choosingSection && (
-              <DialogPrimitive.Description className={setupSelected ? "sr-only" : "testing-setup-preference"}>
-                {setupSelected ? "Review your selection and timing before starting." : "Selection preference"}
+            {setupSelected && (
+              <DialogPrimitive.Description className="sr-only">
+                Review your selection and timing before starting.
               </DialogPrimitive.Description>
             )}
             {!setupSelected && (
-              <div className="testing-setup-choices">
+              <div className="exam-choices">
                 <button type="button" onClick={() => setSelection("specific")}>
-                  {choosingSection ? (
-                    <svg aria-hidden="true" className="testing-section-choice-icon" viewBox="0 0 24 24"
-                      fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M7 21H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h10l3 3v5m-4-8v4h4M7 8h4m-4 3h4" />
-                      <circle cx="14" cy="16" r="3.5" />
-                      <path d="m16.5 18.5 3 3" />
-                    </svg>
-                  ) : <MousePointer2 size={20} aria-hidden="true" />}
-                  <strong>{choosingSection ? "Pick a PrepTest and section" : "Choose specific"}</strong>
-                  {!choosingSection && <span>Pick a PrepTest.</span>}
+                  <strong>{choosingSection ? "Pick a PrepTest and section" : "Pick a PrepTest"}</strong>
+                  <ArrowRight size={20} aria-hidden="true" />
                 </button>
-                <button type="button" disabled={door === "test" && !eligibleTests.length}
-                  aria-labelledby={choosingSection ? "section-choice-random-label" : undefined}
-                  aria-describedby={choosingSection ? "section-choice-random-detail" : undefined}
-                  onClick={() => {
-                    if (door === "test") setRandomPt(eligibleTests[Math.floor(Math.random() * eligibleTests.length)].pt);
-                    setSelection("random");
-                  }}>
-                  {choosingSection ? (
-                    <svg aria-hidden="true" className="testing-section-choice-icon" viewBox="0 0 24 24"
-                      fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M10 21H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h10l3 3v4m-4-7v4h4M7 8h4m-4 3h4" />
-                      <path d="M12 14h1.5c2.5 0 2.5 6 5 6H22m-2-2 2 2-2 2m-8-2h1.5c2.5 0 2.5-6 5-6H22m-2-2 2 2-2 2" />
-                    </svg>
-                  ) : <Dice5 size={20} aria-hidden="true" />}
-                  <strong id={choosingSection ? "section-choice-random-label" : undefined}>
-                    {choosingSection ? "Let me choose for you" : "Random"}
-                  </strong>
-                  <span id={choosingSection ? "section-choice-random-detail" : undefined}>
-                    {choosingSection ? "Review a random Logical Reasoning section before you start." : "Randomly select a PrepTest."}
+                <button type="button"
+                  aria-labelledby="exam-choice-random-label"
+                  aria-describedby="exam-choice-random-detail"
+                  onClick={() => setSelection("random")}>
+                  <strong id="exam-choice-random-label">Let me choose for you</strong>
+                  <span id="exam-choice-random-detail">
+                    {choosingSection ? "Review a random Logical Reasoning section before you start." : "Review a random PrepTest before you start."}
                   </span>
+                  <ArrowRight size={20} aria-hidden="true" />
                 </button>
               </div>
             )}
@@ -757,7 +829,9 @@ export default function TestingCentre() {
                         })
                       }
                       onStartRcSection={(href, state) => navigate(href, { state })}
-                      onCancel={() => setDoor(null)}
+                      onCancel={backToChoice ?? (() => setDoor(null))}
+                      cancelLabel={backToChoice ? "Back" : undefined}
+                      onSectionChange={setChosenSection}
                     />
                   )}
                 </div>
@@ -773,44 +847,53 @@ export default function TestingCentre() {
                       <p className="testing-note">{error || rcError}</p>
                     </div>
                   )}
-                  {!isLoading && !error && !rcError && manifest && rcSections && (
-                    <PracticeTestSelector tests={tests} onBegin={beginTest} assignedOnly={assignedOnly} initialPt={randomPt ?? selectedPt} />
+                  {!isLoading && !error && !rcError && manifest && rcSections && (selection !== "random" || randomPt !== null || !tests.length) && (
+                    <PracticeTestSelector tests={tests} onBegin={beginTest} assignedOnly={assignedOnly} initialPt={randomPt ?? selectedPt} onChoose={setChosenPt} onBack={backToChoice} />
                   )}
                 </div>
               ) : null
             )}
             {actionError && <p className="testing-note" role="alert">{actionError}</p>}
+            <DialogPrimitive.Close aria-label="Close setup" className="exam-setup-close"><X size={20} aria-hidden="true" /></DialogPrimitive.Close>
           </DialogPrimitive.Content>
-        </DialogPrimitive.Portal>}
-      </DialogPrimitive.Root>
+        </DialogPrimitive.Root>
+      </section>
 
       {(runsQuery.isLoading || sectionsQuery.isLoading) && <Working>Loading your unfinished work…</Working>}
       {runsQuery.isError && <p className="testing-note" role="alert">Your saved exams could not be loaded. Refresh to try again.</p>}
       {sectionsQuery.isError && <p className="testing-note" role="alert">Your saved sections could not be loaded. Refresh to try again.</p>}
-      <ResumeList
-        runs={runs}
-        sections={sections}
-        onResume={(run) => navigate(practiceTestPath(run.id))}
-        onResumeSection={(href) => navigate(href)}
-        onDiscard={discard}
-      />
-      {completed.length > 0 && (
-        <section className="testing-resume" aria-label="Completed attempts">
-          <h2>Completed attempts</h2>
-          <div className="testing-shape">
-            {completed.slice(0, 3).map((entry) => (
-              <div className="testing-shape-row" key={entry.href}>
-                <div className="testing-resume-description">
-                  <strong>{entry.title}</strong>
-                  <small>{entry.score}</small>
-                </div>
-                <Link className="practice-exams-nav-link" to={entry.href} state={{ viewResults: true }}>View results</Link>
-              </div>
-            ))}
-          </div>
-          <Link className="practice-exams-nav-link" to="/practice/exams/attempts?status=completed">All completed attempts</Link>
-        </section>
-      )}
+      {!door && actionError && <p className="testing-note" role="alert">{actionError}</p>}
+      <div className="exam-lists">
+        <ResumeList
+          runs={runs}
+          sections={sections}
+          onResume={(run) => navigate(practiceTestPath(run.id))}
+          onResumeSection={(href) => navigate(href)}
+          onDiscard={discard}
+        />
+        {completed.length > 0 && (
+          <section className="exam-list exam-done" aria-labelledby="exams-completed">
+            <h2 id="exams-completed">Completed</h2>
+            <ul>
+              {completed.slice(0, 3).map((entry) => (
+                <li key={entry.href}>
+                  <Link className="exam-row" to={entry.href} state={{ viewResults: true }}>
+                    <PrepTestNumber pt={entry.pt} />
+                    <span className="exam-row-what">
+                      <strong>{entry.name}{entry.training && <em>Training</em>}</strong>
+                      <small>{entry.detail}</small>
+                    </span>
+                    {entry.score && <span className="exam-row-score"><b>{entry.score.value}</b> <small>{entry.score.unit}</small></span>}
+                    <ArrowRight size={17} aria-hidden="true" />
+                    <span className="sr-only">View results</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+            <Link className="exam-more" to="/practice/exams/attempts?status=completed">All completed attempts<ArrowRight size={16} aria-hidden="true" /></Link>
+          </section>
+        )}
+      </div>
     </>
   );
 }

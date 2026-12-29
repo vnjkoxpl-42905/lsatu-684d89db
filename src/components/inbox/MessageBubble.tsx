@@ -18,6 +18,8 @@ import { MessageReaction, type ShownReaction } from './MessageReaction';
 import { SwipeToReply } from './SwipeToReply';
 import { ReplyQuote } from './ReplyQuote';
 import type { ReplyQuoteData } from './replyUtils';
+import { WorkSlip } from './WorkSlip';
+import { readWorkMessage } from './workMessage';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -32,6 +34,8 @@ import {
 interface Props {
   studentStage?: boolean;
   bookmarks?: {saved: string[];toggle: (id:string)=>void};
+  /** Where sent work stands now, by the title it was sent under. */
+  workState?: (title: string) => { done: boolean; text: string } | null;
   cluster: MessageCluster;
   onPreviewAttachment?: (attachment: MessageAttachment) => void;
   canDeleteMessage?: (message: Message) => boolean;
@@ -96,7 +100,7 @@ function renderBody(text: string, alignRight: boolean) {
   const linkClass = cn(
     'underline underline-offset-2 break-all transition-colors',
     alignRight
-      ? 'text-[#ffd9ad] hover:text-white'
+      ? 'text-inherit hover:opacity-80'
       : 'text-[var(--msg-accent)] hover:opacity-80',
   );
 
@@ -150,6 +154,7 @@ function bubbleCorners(alignRight: boolean, index: number, count: number) {
 export function MessageBubble({
   studentStage = false,
   bookmarks,
+  workState,
   cluster,
   onPreviewAttachment,
   canDeleteMessage,
@@ -176,6 +181,7 @@ export function MessageBubble({
       className={cn(
         'flex w-full',
         alignRight ? 'justify-end' : 'justify-start',
+        studentStage && 'msg-cluster',
       )}
     >
       <div
@@ -184,6 +190,7 @@ export function MessageBubble({
           alignRight ? 'flex-row-reverse' : 'flex-row',
         )}
       >
+        {studentStage && cluster.isInstructor ? <span className="msg-bead" aria-hidden="true">J</span> : null}
         {cluster.showAvatar && !studentStage ? (
           <div className="pt-[22px] shrink-0">
             <div
@@ -218,6 +225,10 @@ export function MessageBubble({
             alignRight ? 'items-end' : 'items-start',
           )}
         >
+          {studentStage ? (
+            // Side, colour and the J already say who is speaking. A screen reader still hears the name.
+            <p className="msg-when"><span className="sr-only">{cluster.isOwn ? 'You' : cluster.speakerName}, </span>{format(new Date(cluster.createdAt), 'h:mm a')}</p>
+          ) : (
           <div
             className={cn(
               'mb-[6px] flex items-center gap-1.5',
@@ -230,7 +241,7 @@ export function MessageBubble({
                 alignRight ? 'text-[var(--msg-ink)]' : 'text-[var(--msg-accent)] brightness-90',
               )}
             >
-              {studentStage ? (cluster.isInstructor ? 'Joshua' : cluster.speakerName.split(' ')[0]) : cluster.speakerName}
+              {cluster.speakerName}
             </span>
             <span
               className={cn(
@@ -240,9 +251,10 @@ export function MessageBubble({
               aria-hidden="true"
             />
             <span className="text-[11px] font-medium leading-none text-[var(--msg-meta)]">
-              {!studentStage && <>{cluster.speakerRoleLabel} · </>}{headerTime}
+              {cluster.speakerRoleLabel} · {headerTime}
             </span>
           </div>
+          )}
 
           <div className={cn('flex flex-col gap-[3px]', alignRight ? 'items-end' : 'items-start')}>
             {cluster.messages.map((message, messageIndex) => {
@@ -260,8 +272,11 @@ export function MessageBubble({
               const hasBody = !!displayBodyText;
               const visibleAttachments = message.attachments.filter(isVisibleHelpAttachment);
               const hasAttachments = visibleAttachments.length > 0;
+              // Work the app announced reads as a card. A route inside an ordinary message keeps its button.
+              const work = hasBody && !isHelpScreenshot ? readWorkMessage(displayBodyText) : null;
               const routeAction =
-                hasBody && !isHelpScreenshot ? extractRouteAction(displayBodyText) : null;
+                hasBody && !isHelpScreenshot && !work ? extractRouteAction(displayBodyText) : null;
+              const isSaved = !!bookmarks?.saved.includes(message.id);
               const canDelete = canDeleteMessage?.(message) ?? false;
               const timeRevealed = revealedTimeId === message.id;
               const quote = resolveQuote?.(message) ?? null;
@@ -271,13 +286,39 @@ export function MessageBubble({
               const files = visibleAttachments.map((attachment) => (
                 <AttachmentCard key={attachment.id} attachment={attachment} onPreview={onPreviewAttachment} />
               ));
-              const reactable = (content: React.ReactNode, copyText?: string) => reactions && onReact && !isHelpScreenshot ? (
+              const mark = bookmarks && !isHelpScreenshot ? (
+                <button type="button" className="s-mark-message"
+                  aria-label="Save message" aria-pressed={isSaved}
+                  onClick={()=>bookmarks.toggle(message.id)}>
+                  <Bookmark size={16} fill={isSaved?'currentColor':'none'}/>
+                </button>
+              ) : null;
+              const replyButton = canReply ? (
+                <ReplyButton onClick={() => onReply?.(message)} label="Reply to this message" />
+              ) : null;
+              const deleteButton = canDelete && onDeleteMessage ? (
+                <button
+                  type="button"
+                  onClick={() => setPendingDelete(message.id)}
+                  className="shrink-0 rounded-full p-1.5 text-[var(--msg-meta-soft)] opacity-0 transition hover:bg-[var(--msg-hover)] hover:text-[var(--msg-ink)] focus:opacity-100 group-hover/msg:opacity-100 [@media(pointer:coarse)]:opacity-50"
+                  aria-label="Delete message"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
+              ) : null;
+              const canReact = !!reactions && !!onReact && !isHelpScreenshot;
+              const tools = studentStage && (replyButton || mark || deleteButton) ? <>{replyButton}{mark}{deleteButton}</> : undefined;
+              const reactable = (content: React.ReactNode, copyText?: string) => reactions && onReact && canReact ? (
                 <MessageReaction
                   side={alignRight ? 'right' : 'left'}
                   reactions={reactions(message)}
                   onReact={(emoji) => onReact(message, emoji)}
                   onReply={canReply ? () => onReply?.(message) : undefined}
                   copyText={copyText}
+                  tools={tools}
+                  saved={isSaved}
+                  onSave={studentStage && bookmarks ? () => bookmarks.toggle(message.id) : undefined}
+                  onDelete={studentStage && canDelete && onDeleteMessage ? () => setPendingDelete(message.id) : undefined}
                 >
                   {content}
                 </MessageReaction>
@@ -310,44 +351,32 @@ export function MessageBubble({
                         alignRight ? 'flex-row' : 'flex-row-reverse',
                       )}
                     >
-                      <span
-                        className={cn(
-                          'shrink-0 text-[10px] font-semibold tabular-nums text-[var(--msg-meta)] transition-opacity duration-150',
-                          timeRevealed ? 'opacity-100' : 'opacity-0 group-hover/msg:opacity-100',
-                        )}
-                        aria-hidden={!timeRevealed}
-                      >
-                        {format(new Date(message.created_at), 'h:mm a')}
-                      </span>
-                      {bookmarks && !isHelpScreenshot && <button type="button" className="s-mark-message"
-                        aria-label="Save message" aria-pressed={bookmarks.saved.includes(message.id)}
-                        onClick={()=>bookmarks.toggle(message.id)}>
-                        <Bookmark size={16} fill={bookmarks.saved.includes(message.id)?'currentColor':'none'}/>
-                      </button>}
-                      {canReply ? (
-                        <ReplyButton
-                          onClick={() => onReply?.(message)}
-                          label="Reply to this message"
-                        />
-                      ) : null}
-                      {canDelete && onDeleteMessage ? (
-                        <button
-                          type="button"
-                          onClick={() => setPendingDelete(message.id)}
-                          className="shrink-0 rounded-full p-1.5 text-[var(--msg-meta-soft)] opacity-0 transition hover:bg-[var(--msg-hover)] hover:text-[var(--msg-ink)] focus:opacity-100 group-hover/msg:opacity-100 [@media(pointer:coarse)]:opacity-50"
-                          aria-label="Delete message"
+                      {!studentStage && <>
+                        <span
+                          className={cn(
+                            'shrink-0 text-[10px] font-semibold tabular-nums text-[var(--msg-meta)] transition-opacity duration-150',
+                            timeRevealed ? 'opacity-100' : 'opacity-0 group-hover/msg:opacity-100',
+                          )}
+                          aria-hidden={!timeRevealed}
                         >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                      ) : null}
-                      {reactable(<div
+                          {format(new Date(message.created_at), 'h:mm a')}
+                        </span>
+                        {mark}
+                        {replyButton}
+                        {deleteButton}
+                      </>}
+                      {tools && !canReact ? <div className="msg-tools" data-side={alignRight ? 'right' : 'left'} data-alone>{tools}</div> : null}
+                      {work ? reactable(
+                        <div>
+                          {quote ? <ReplyQuote quote={quote} tone="paper" onJump={onJumpToMessage} /> : null}
+                          <WorkSlip work={work} state={workState?.(work.sentTitle)} onOpen={navigate} />
+                        </div>, displayBodyText) : reactable(<div
                         onClick={() => setRevealedTimeId(timeRevealed ? null : message.id)}
+                        data-tone={alignRight ? 'ink' : 'paper'}
                         className={cn(
-                          'relative break-words whitespace-pre-wrap px-[18px] py-[13px] text-[15px] leading-[1.6] transition-shadow',
+                          'msg-bubble relative break-words whitespace-pre-wrap px-[18px] py-[13px] text-[15px] leading-[1.6] transition-shadow',
                           bubbleCorners(alignRight, messageIndex, cluster.messages.length),
-                          alignRight
-                            ? 'max-w-[520px] bg-[var(--msg-bubble-ink)] text-[var(--msg-bubble-ink-text)] shadow-[var(--msg-shadow)]'
-                            : 'max-w-[620px] border border-[var(--msg-line)] bg-[var(--msg-bubble-paper)] text-[var(--msg-bubble-paper-text)] shadow-[var(--msg-shadow)]',
+                          alignRight ? 'max-w-[520px]' : 'max-w-[620px]',
                         )}
                       >
                         {quote ? (
@@ -366,10 +395,10 @@ export function MessageBubble({
                               navigate(routeAction.route);
                             }}
                             className={cn(
-                              'mt-3 inline-flex items-center rounded-full px-3.5 py-1.5 text-[12px] font-bold transition',
+                              'mt-3 flex min-h-[40px] items-center rounded-full px-4 text-[13px] font-semibold transition hover:opacity-90',
                               alignRight
-                                ? 'bg-[var(--msg-accent)] text-white hover:brightness-110'
-                                : 'bg-[var(--msg-accent)] text-white hover:brightness-110',
+                                ? 'bg-[var(--msg-bubble-ink-text)] text-[var(--msg-bubble-ink-solid)]'
+                                : 'bg-[var(--msg-accent)] text-[var(--msg-accent-ink)]',
                             )}
                           >
                             Open assignment
@@ -378,6 +407,8 @@ export function MessageBubble({
                       </div>, displayBodyText)}
                     </div>
                   ) : null}
+                  {studentStage && isSaved ? <p className="msg-when"><Bookmark size={12} fill="currentColor" aria-hidden="true" /> Saved</p> : null}
+                  {studentStage && timeRevealed && hasBody ? <p className="msg-when" role="status">{format(new Date(message.created_at), 'h:mm a')}</p> : null}
 
                   {isHelpScreenshot ? (
                     <div
@@ -407,12 +438,8 @@ export function MessageBubble({
                           />
                         </div>
                       ) : null}
-                      {!hasBody && canReply ? (
-                        <ReplyButton
-                          onClick={() => onReply?.(message)}
-                          label="Reply to this message"
-                        />
-                      ) : null}
+                      {!hasBody && !studentStage ? replyButton : null}
+                      {!hasBody && tools && !canReact ? <div className="msg-tools" data-side={alignRight ? 'right' : 'left'} data-alone>{tools}</div> : null}
                       {hasBody ? files : (
                         <div className={cn('flex max-w-full items-center gap-1.5', alignRight ? 'flex-row' : 'flex-row-reverse')}>
                           {reactable(<div className="flex min-w-0 flex-col gap-3">{files}</div>)}
@@ -428,7 +455,7 @@ export function MessageBubble({
               <motion.div
                 initial={reducedMotion ? false : { opacity: 0 }}
                 animate={{ opacity: 1 }}
-                className="mt-1.5 flex items-center justify-end gap-1 pr-1 text-[10px] font-semibold text-[var(--msg-meta)]"
+                className="mt-1.5 flex items-center justify-end gap-1 pr-1 text-[12px] font-medium text-[var(--msg-meta)]"
               >
                 <CheckCheck className="h-3 w-3 text-[var(--msg-accent)]" aria-hidden="true" />
                 Seen{otherLastReadAt ? ` · ${shortTime(new Date(otherLastReadAt))}` : ''}
