@@ -29,6 +29,8 @@ import Analytics from '@/pages/MyAnalytics'
 import ReviewQueuePage from '@/pages/ReviewQueuePage'
 import ProgressPage from '@/components/analytics/ProgressPage'
 import Account from '@/components/classroom/AccountView'
+import {StudentTour} from '@/components/student693/StudentTour'
+import {useUserPermissions} from '@/hooks/useUserPermissions'
 import {model,SampleDockChat} from './sample'
 import '@/index.css'
 import '@/components/classroom/home/home.css'
@@ -42,8 +44,10 @@ import TeacherWorkspaceShell from '@/pages/teacher/shell/TeacherWorkspaceShell'
 const staff=new URLSearchParams(location.search).get('fixture')==='staff'
 function Home(){
  const navigate=useNavigate()
+ const permissions=useUserPermissions()
  if(staff) return <TeacherHomePreview onOpen={navigate}/>
- return <ClassroomHomeView model={{...model,displayName:user.user_metadata.display_name}} loading={false} actorId={user.id} onOpen={navigate} previewChat={<SampleDockChat/>}/>
+ return <><ClassroomHomeView model={{...model,displayName:user.user_metadata.display_name}} loading={false} actorId={user.id} onOpen={navigate} previewChat={<SampleDockChat/>}/>
+  <StudentTour access={{...permissions,readingCenterAssigned:!new URLSearchParams(location.search).has('noreading')}}/></>
 }
 function Handoff(){
  const loc=useLocation()

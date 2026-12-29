@@ -1,0 +1,44 @@
+/* The first sign-in tour. The dialog covers the window; the light inside it leaves one control bright. */
+[data-student693].classroom-root .s-tour{
+  position:fixed;inset:0;width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;overflow:hidden;
+  background:none;color:var(--ink693);font:450 15px/1.5 var(--ui693);animation:s-tour-in .22s ease-out;
+  &::backdrop{background:none}
+  .s-tour-light{
+    position:fixed;border-radius:12px;pointer-events:none;box-shadow:0 0 0 2px #fffaf0,0 0 0 200vmax #0e10139e;
+    transition:left .3s,top .3s,width .3s,height .3s,border-radius .3s;transition-timing-function:cubic-bezier(.3,.8,.3,1);
+  }
+  .s-tour-light[data-round=true]{border-radius:36px}
+  .s-tour-card{
+    position:fixed;display:flex;flex-direction:column;width:min(332px,100vw - 24px);padding:20px 20px 14px;border-radius:16px;
+    background:var(--panel693);border:1px solid var(--line693);box-shadow:0 2px 4px #0e10131f,0 24px 60px -16px #0e101380;
+    transition:left .3s,top .3s;transition-timing-function:cubic-bezier(.3,.8,.3,1);
+    /* Hidden by opacity, so Next can take focus before the card is placed. */
+    &[data-placed=false]{opacity:0}
+    >div{min-height:0;overflow:auto}
+    &:before{content:"";position:absolute;width:12px;height:12px;background:inherit;border:inherit;border-right:0;border-bottom:0}
+    &[data-side=bottom]:before{top:-7px;left:calc(var(--point) - 6px);transform:rotate(45deg)}
+    &[data-side=top]:before{bottom:-7px;left:calc(var(--point) - 6px);transform:rotate(225deg)}
+    &[data-side=left]:before{right:-7px;top:calc(var(--point) - 6px);transform:rotate(135deg)}
+    &[data-side=right]:before{left:-7px;top:calc(var(--point) - 6px);transform:rotate(-45deg)}
+  }
+  h2{margin:0 0 6px;font:470 25px/1.15 var(--serif693);letter-spacing:-.02em;color:var(--ink693);text-wrap:balance}
+  p{margin:0;color:var(--muted693);text-wrap:pretty}
+  dl{display:grid;gap:10px;margin:14px 0 0;padding:14px 0 0;border-top:1px solid var(--line693)}
+  dt{font-weight:620;color:var(--ink693)}
+  dd{margin:0;font-size:14px;line-height:1.45;color:var(--muted693)}
+  /* A phone on its side has room for the names of the pages, not for a line about each. */
+  @media(max-height:430px){dl{gap:4px;margin-top:10px;padding-top:10px}dd{display:none}}
+  footer{flex:none;display:flex;align-items:center;gap:4px;margin-top:16px}
+  footer span{margin-right:auto;font-size:13px;color:var(--muted693);font-variant-numeric:tabular-nums}
+  footer button{min-height:44px;padding:0 12px;border-radius:22px;font:560 14px/1 var(--ui693);color:var(--ink693)}
+  footer .s-tour-skip{color:var(--muted693)}
+  footer .s-tour-next{min-width:76px;margin-left:4px;padding:0 20px;background:var(--ink693);color:var(--panel693)}
+  footer button:focus-visible{outline:2px solid var(--ink693);outline-offset:2px}
+  @media(hover:hover){footer button:not(.s-tour-next):hover{color:var(--ink693);background:var(--paper693)}}
+  @media(prefers-reduced-motion:reduce){animation:none;.s-tour-light,.s-tour-card{transition:none}}
+}
+.dark [data-student693].classroom-root .s-tour{
+  .s-tour-light{box-shadow:0 0 0 2px #fffaf0,0 0 0 200vmax #000000a6}
+  .s-tour-card{background:#24292c;border-color:#ffffff30}
+}
+@keyframes s-tour-in{from{opacity:0}}

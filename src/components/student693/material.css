@@ -1,4 +1,4 @@
-/* Ink, paper and wells under one light from above. Messages and Schedule are both cut from these. */
+/* Ink, paper and wells under one light from above, for Schedule and Analytics. Messages takes the same names, flat: see the end. */
 .msgs-scope, .s-material {
   --msg-page: var(--paper693, #fafafa);
   --msg-panel: var(--panel693, #fff);
@@ -55,4 +55,20 @@ html.dark .msgs-scope, html.dark .s-material {
   --msg-raise-paper: 0 0 0 1px #0007, 0 2px 4px #0006, 0 14px 22px -12px #000c, inset 0 1px #ffffff26;
   --msg-raise-ink: 0 2px 4px #0006, 0 14px 24px -12px #000c, inset 0 1px #fff;
   --msg-raise-float: 0 0 0 1px #0008, 0 2px 5px #0007, 0 18px 32px -12px #000d, inset 0 1px #ffffff2b;
+}
+
+/* Messages is one flat sheet in two tones. These follow the shared values because both files that import this one load it again. */
+.msgs-scope {
+  --msg-bubble-ink: #1c1f21;
+  --msg-bubble-ink-solid: #1c1f21;
+  --msg-bubble-paper: #f1f2f2;
+  --msg-raise-float: 0 0 0 1px #171b1f1f, 0 6px 16px -8px #10141740;
+  --msg-shadow: none;
+  --msg-shadow-deep: none;
+}
+html.dark .msgs-scope {
+  --msg-bubble-ink: #eceeed;
+  --msg-bubble-ink-solid: #eceeed;
+  --msg-bubble-paper: #2b3134;
+  --msg-raise-float: 0 0 0 1px #ffffff2e, 0 6px 16px -8px #000c;
 }
