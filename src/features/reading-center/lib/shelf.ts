@@ -104,6 +104,13 @@ export function openingBook(books: ShelfBook[]): ShelfBook | null {
   return newest.find((b) => b.unfinished) ?? newest[0] ?? null;
 }
 
+/** What to offer beside the open book: unfinished work first, then the newest of each activity, then the rest. */
+export function nextBooks(books: ShelfBook[], openId: string | null, count = 3): ShelfBook[] {
+  const newest = [...books].sort((a, b) => time(b.date) - time(a.date));
+  const first = newest.filter((b, i) => newest.findIndex((other) => other.activity === b.activity) === i);
+  return [...new Set([...newest.filter((b) => b.unfinished), ...first, ...newest])].filter((b) => b.id !== openId).slice(0, count);
+}
+
 export function median(values: number[]): number {
   if (!values.length) return 0;
   const sorted = [...values].sort((a, b) => a - b);
