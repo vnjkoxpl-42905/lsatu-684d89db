@@ -19,6 +19,8 @@
 .s-shared button:hover{background:var(--paper693)}
 @media(max-width:600px){
  [data-student693].classroom-root>.classroom-messages-stage{padding-top:6px!important;width:calc(100% - 14px)!important}
+ /* The sheet ends above the toolbar here, so it needs its own bottom edge. */
+ [data-student693] .classroom-messages-stage .msg-stage{border-width:1px;border-radius:18px}
  .s-tutor header{gap:2px;padding:8px 8px 8px 16px;min-height:62px}
  .s-tutor header h1{font-size:22px}
  .s-tutor header p{font-size:12px}
