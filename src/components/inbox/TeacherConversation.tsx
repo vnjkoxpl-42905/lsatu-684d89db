@@ -6,7 +6,7 @@ import { startJoshuaConversation } from "@/lib/joshuaThread";
 
 /** The student's own thread with Joshua, for a popup. Mount only one at a time: typing status is one channel per thread. */
 export function TeacherConversation({ actorId }: { actorId: string }) {
-  const { conversations, loading, error, refresh } = useInbox();
+  const { conversations, loading, error, refresh } = useInbox({ showLast: true });
   const [startedId, setStartedId] = useState<string | null>(null);
   const thread = conversations.find(({ id, participants }) =>
     id === startedId || participants.some((person) => person.user_id !== actorId && person.is_admin),
