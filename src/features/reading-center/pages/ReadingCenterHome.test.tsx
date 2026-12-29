@@ -10,16 +10,18 @@ import ReadingCenterHome from "./ReadingCenterHome";
 
 const state = vi.hoisted(() => ({ recall: { data: { assignments: [], grades: [] }, isLoading: false, isError: false, refetch: vi.fn() },
   sessions: { data: [], isLoading: false, isError: false, refetch: vi.fn() }, passages: { data: [], isLoading: false, isError: false, refetch: vi.fn() },
-  progress: { data: [], isLoading: false, isError: false, refetch: vi.fn() } }));
+  progress: { data: [], isLoading: false, isError: false, refetch: vi.fn() }, rc: { entries: [], isPending: false, isLoading: false, isError: false, refetch: vi.fn() } }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "me" } }) }));
 vi.mock("../hooks/useRecallDashboard", () => ({ useRecallDashboard: () => state.recall, useDashboardSessions: () => state.sessions, useDashboardProgress: () => state.progress, useDashboardPassages: () => state.passages }));
 vi.mock("../components/RcTrainingProgress", () => ({ RcTrainingProgress: ({ compact }: { compact?: boolean }) => <section aria-label="RC Training progress">{compact ? "RC summary" : "RC detail"}</section> }));
-vi.mock("recharts", () => ({ ResponsiveContainer: () => null, CartesianGrid: () => null, Line: () => null, LineChart: () => null, Tooltip: () => null, XAxis: () => null, YAxis: () => null }));
+vi.mock("../rc-recall/useRcHistory", () => ({ useRcHistory: () => state.rc }));
 
 let node: HTMLDivElement;
 let root: Root;
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(() => {
+  // jsdom has no canvas. The book is decorative, so these tests read only the text beside it.
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
   for (const query of Object.values(state)) { query.isLoading = false; query.isError = false; query.refetch.mockClear(); }
   state.recall.data = { assignments: [], grades: [] };
   state.sessions.data = []; state.passages.data = []; state.progress.data = [];
@@ -68,5 +70,37 @@ describe("Reading dashboard", () => {
     render();
     expect(node.querySelector('a[href="/reading-center/rrc/attempt/owned"]')?.textContent).toContain("Resume");
     expect(node.textContent).toContain("Some recent practice could not load");
+  });
+
+  it("opens a chosen book on the desk and moves along the shelf with the arrow keys", () => {
+    state.recall.data.assignments = ["one", "two"].map((id, i) => ({ id, student_id: "me", mode: "section", status: i ? "completed" : "in_progress", title: `PT10${i}.S2`, started_at: `2026-10-1${i}T10:00:00Z`, completed_at: i ? "2026-10-11T10:00:00Z" : null })) as never[];
+    render();
+    const desk = () => node.querySelector('[aria-label="Recent practice"]')!;
+    const spines = () => [...node.querySelectorAll<HTMLButtonElement>('[aria-label="Recent LR sections"] button')];
+    // Unfinished work opens first, even though the other book is newer.
+    expect(desk().querySelector("h2")?.textContent).toBe("PT100.S2");
+    expect(spines().map(s => s.getAttribute("aria-pressed"))).toEqual(["false", "true"]);
+    act(() => { spines()[1].focus(); spines()[1].dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true })); });
+    expect(document.activeElement).toBe(spines()[0]);
+    act(() => spines()[0].click());
+    expect(desk().querySelector("h2")?.textContent).toBe("PT101.S2");
+    expect(desk().querySelector("a")?.textContent).toContain("Open results");
+    expect(spines().map(s => s.getAttribute("aria-pressed"))).toEqual(["true", "false"]);
+  });
+
+  it("never tells a student to start when saved RC work could not load", () => {
+    state.rc.isError = true;
+    render();
+    const desk = node.querySelector('[aria-label="Recent practice"]')!;
+    expect(desk.textContent).toContain("Your work is still saved");
+    expect(desk.textContent).not.toContain("Choose where to start");
+  });
+
+  it("waits for every shelf before opening a book", () => {
+    state.recall.data.assignments = [{ id: "owned", student_id: "me", mode: "section", status: "in_progress", title: "PT101.S2", started_at: "2026-10-16T10:00:00Z" }] as never[];
+    state.sessions.isLoading = true;
+    render();
+    expect(node.querySelector('[aria-label="Recent practice"] [role="status"]')?.textContent).toContain("Loading your recent practice");
+    expect(node.querySelector('[aria-label="Recent practice"] h2')).toBeNull();
   });
 });

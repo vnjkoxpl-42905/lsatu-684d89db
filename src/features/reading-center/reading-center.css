@@ -43,10 +43,10 @@
     --rc-btn-disabled-fg: rgba(0, 0, 0, 0.26);
     --rc-field-line: var(--lsatu-field-border);
     --rc-empty-circle: var(--lsatu-ink-muted);
-    --rc-menu-hover: rgba(0, 0, 0, 0.04);
+    --rc-menu-hover: #e9eefc;
     --rc-sidenav: var(--lsatu-canvas); /* inferred */
     --rc-nav-text: var(--lsatu-ink);
-    --rc-nav-hover: var(--lsatu-action-on-dark);
+    --rc-nav-hover: #e9eefc;
     --rc-nav-active-bg: var(--lsatu-surface-dark);
     --rc-nav-active-fg: var(--lsatu-text-on-dark);
     --rc-searchbox: var(--lsatu-action-on-dark);
@@ -88,10 +88,10 @@
     --rc-btn-disabled-fg: #444444;
     --rc-field-line: #b3b3b3;
     --rc-empty-circle: #1f1f1f;
-    --rc-menu-hover: rgba(255, 255, 255, 0.08);
+    --rc-menu-hover: #2f3b68;
     --rc-sidenav: rgba(0, 0, 0, 0.85);
     --rc-nav-text: #ffffff;
-    --rc-nav-hover: #2c2c2c;
+    --rc-nav-hover: #2f3b68;
     --rc-nav-active-bg: #1a3b13;
     --rc-nav-active-fg: #3aab1f;
     --rc-searchbox: #252525;
@@ -128,10 +128,10 @@
     --rc-btn-disabled-fg: #444444;
     --rc-field-line: #b3b3b3;
     --rc-empty-circle: #1f1f1f;
-    --rc-menu-hover: rgba(255, 255, 255, 0.08);
+    --rc-menu-hover: #2f3b68;
     --rc-sidenav: #1a1a1a; /* inferred */
     --rc-nav-text: #ffffff;
-    --rc-nav-hover: #2c2c2c;
+    --rc-nav-hover: #2f3b68;
     --rc-nav-active-bg: #1a3b13;
     --rc-nav-active-fg: #3aab1f;
     --rc-searchbox: #242424;

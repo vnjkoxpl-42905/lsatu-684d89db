@@ -110,7 +110,7 @@ export function NavPeek({ peeks, names, work, nav, go, children }: {
     {children}
     <div ref={panel} className="s-peek" data-open={open} data-fresh={!shown?.way} role="group" aria-label={shown ? `Inside ${names[shown.id]}` : undefined} aria-hidden={!open}
       style={{ transform: `translateX(${shown?.x ?? 0}px)`, height }}>
-      {peek && shown && <div ref={body} key={shown.id} className="s-peek-body" style={{ '--way': shown.way } as CSSProperties}>
+      {peek && shown && <div ref={body} key={shown.id} className="s-peek-body" data-art={peek.art} style={{ '--way': shown.way } as CSSProperties}>
         <div className="s-peek-links">
           {peek.links.map(item => pair.length < 2 || !item.sheets ? row(item)
             : item === pair[0] ? <div key="pair" className="s-peek-pair">{pair.map(one => row(one, one.sheets))}</div> : null)}

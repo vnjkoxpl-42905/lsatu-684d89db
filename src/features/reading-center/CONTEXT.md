@@ -37,6 +37,14 @@ lib/tokenize.ts and must stay stable for a given passage body.
   All Dashboard inputs are paginated beyond the 1,000-row API cap. Passage labels
   load only ID, slug and title with the account's hidden/title overrides, never
   full passage bodies. Existing reader hooks retain their original behavior.
+- `dashboard/` draws the Dashboard. `StageBook` loads `bookScene` (three.js, already used by
+  Home) only on this page and renders only while something moves. Its canvas is decorative:
+  title, figures and action are always real text beside it, and without WebGL the same two
+  pages are shown flat. `Shelf` holds the latest five pieces of work for one activity; a
+  spine opens its book on the desk and never navigates. `lib/shelf.ts` turns saved work into
+  books and must not invent a score, a pace or a date that was not recorded.
+- `Figure` keeps one rare value above twice the median off the scale, marked and labelled,
+  so a single extreme session cannot flatten the rest. Every point stays in its table.
 - `lib/dashboard.ts` derives recent work, separate coverage/WPM trends and totals.
   LR completion counts completed section assignments, not library doors or abandoned
   work. Report attempts are deduplicated by assignment and attempt number.
