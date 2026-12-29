@@ -5,7 +5,7 @@ import {
   Image as ImageIcon,
   Paperclip,
   Reply,
-  Send,
+  ArrowUp,
   Smile,
   Sparkles,
   Wand2,
@@ -781,7 +781,7 @@ export function MessageComposer({
             )}
           >
             Send
-            <Send className="ml-1.5 w-4 h-4" />
+            <ArrowUp className="ml-1.5 w-4 h-4" />
           </Button>
         </div>
       </div>

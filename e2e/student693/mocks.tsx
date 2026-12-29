@@ -9,7 +9,7 @@ export const useAuth=()=>({user,authReady:true,session:null,signOut:async()=>({e
 export const authStub={getUser:async()=>({data:{user}}),getSession:async()=>({data:{session:{access_token:'sample'}}}),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}})}
 // ?scene=full fills the thread, the calendar and two months of answers.
 const scene=params.get('scene')==='full'?sceneTables(id):null
-const classroom={display_name:name,test_date:null}
+const classroom={display_name:name,test_date:null,has_seen_tour:!params.has('newstudent')}
 const dbKey='sample.notes.'+id
 const pages=()=>JSON.parse(localStorage.getItem(dbKey)??'[]')
 // Sample RC sessions and answers live only in this preview tab.

@@ -33,6 +33,9 @@ vi.mock("@/components/classroom/home/ClassroomHome", () => ({
 vi.mock("@/components/classroom/shell/classroomLayoutContext", () => ({
   useClassroomLayout: () => layout,
 }));
+vi.mock("@/components/student693/StudentTour", () => ({
+  StudentTour: () => <div>Tour</div>,
+}));
 vi.mock("@/components/LockedModule", () => ({
   default: () => <div>Not open yet</div>,
 }));
@@ -51,6 +54,8 @@ describe("Classroom", () => {
     // questions about their week was reading a week they had not built.
     expect(screen.queryByText("Your week")).toBeNull();
     expect(screen.queryByText("Announcement")).toBeNull();
+    // Setup comes first. The tour points at a page that is not there yet.
+    expect(screen.queryByText("Tour")).toBeNull();
   });
 
   it("draws the classroom once setup is done", () => {
@@ -58,6 +63,7 @@ describe("Classroom", () => {
     render(<Classroom />);
     expect(screen.getByText("Your week")).toBeTruthy();
     expect(screen.queryByText("Set up your classroom")).toBeNull();
+    expect(screen.getByText("Tour")).toBeTruthy();
   });
 
   it("shows the locked notice instead of coursework when classroom access is revoked", () => {

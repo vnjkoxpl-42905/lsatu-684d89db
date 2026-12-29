@@ -447,7 +447,6 @@ export function ConversationView({
     <div className={cn('msgs-scope flex h-full flex-col', studentStage ? 'msg-stage' : stageLayout ? 'msgs-stage-paper' : 'bg-[var(--msg-page)]')}>
       {studentStage && compact && hideHeader && (
         <div className="msg-cap">
-          <span className="msg-bead" aria-hidden="true">J</span>
           <p><strong>Joshua</strong><span data-online={participantOnline || undefined}>{participantOnline ? 'Online now' : 'Away'}</span></p>
           {workIds.size > 0 || fileCount > 0 ? (
             <div className="msg-lens" role="group" aria-label="Show in this conversation">
@@ -598,8 +597,7 @@ export function ConversationView({
           ) : messages.length === 0 && pending.length === 0 ? (
             studentFacing || !adminView ? (
               <div className={cn('mx-auto my-auto w-full max-w-md text-center', compact ? 'py-10' : 'py-16')}>
-                <span className="msg-bead mx-auto" data-large aria-hidden="true">J</span>
-                <div className="mt-5 text-[22px] leading-tight text-[var(--msg-ink)] [font-family:var(--serif693)]">
+                <div className="text-[22px] leading-tight text-[var(--msg-ink)] [font-family:var(--serif693)]">
                   Start the conversation with Joshua
                 </div>
                 <p className="mt-1.5 text-sm text-[var(--msg-meta)]">
@@ -636,7 +634,7 @@ export function ConversationView({
                       {section.label}
                     </span>
                   </div>
-                  {section.clusters.map((cluster) => (
+                  {section.clusters.map((cluster, index) => (
                     <Fragment key={`${section.key}-${cluster.senderId}-${cluster.createdAt}`}>
                     {cluster.startsNew ? <div className="msg-new" role="separator" aria-label="New messages">New</div> : null}
                     <MessageBubble
@@ -644,6 +642,7 @@ export function ConversationView({
                       bookmarks={newHeader?bookmarks:undefined}
                       workState={studentStage ? workState : undefined}
                       cluster={cluster}
+                      follows={section.clusters[index - 1]}
                       onPreviewAttachment={setPreviewAttachment}
                       canDeleteMessage={canDeleteMessage}
                       onDeleteMessage={handleDeleteMessage}
@@ -729,7 +728,7 @@ export function ConversationView({
               aria-label="Jump to latest messages"
             >
               <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
-              {newWhileAway > 0 ? `${newWhileAway} new` : 'Latest'}
+              {newWhileAway > 0 ? `${newWhileAway} new` : null}
             </motion.button>
           )}
         </AnimatePresence>

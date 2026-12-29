@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -16,9 +16,9 @@ const TEACHER=items([['workspace','Teacher Workspace'],['students','Students'],[
 let sheet:HTMLStyleElement
 /** Stands in for the stylesheet: what the bar drops at this window width. */
 function hide(...ids:string[]){ sheet.textContent=ids.map(id=>`nav ${id==='more'?'.s-more':`[data-id="${id}"]`}{display:none}`).join('') }
-function show(list=STUDENT,teacher=false,dark=false){
+function show(list=STUDENT,teacher=false,dark=false,classroom=false){
   render(<QueryClientProvider client={new QueryClient()}><MemoryRouter>
-    <StudentHeader items={list} teacher={teacher} index={[]} actorId="a" notesAllowed={false} name="Josh" email="josh@example.test" reading chat unread={0} bell={null} drill={false} dark={dark} go={go} onTheme={onTheme} onSignOut={onSignOut}/>
+    <StudentHeader items={list} teacher={teacher} index={[]} actorId="a" notesAllowed={classroom} name="Josh" email="josh@example.test" reading chat unread={0} bell={null} drill={false} dark={dark} go={go} onTheme={onTheme} onSignOut={onSignOut}/>
   </MemoryRouter></QueryClientProvider>)
 }
 const open=(name:string)=>{ fireEvent.keyDown(screen.getByRole('button',{name}),{key:'Enter'}); return screen.findByRole('menu') }
@@ -35,6 +35,16 @@ describe('header menus',()=>{
     const menu=await openProfile()
     expect(rows(menu)).toEqual(['Account','Customize layout','Light','Dark','Log out'])
     expect(menu).toHaveTextContent('Joshjosh@example.test')
+  })
+  it('offers the tour again to a classroom student, and never to a teacher',async()=>{
+    show(STUDENT,false,false,true)
+    const menu=await openProfile()
+    expect(rows(menu)).toEqual(['Account','Customize layout','Take the tour','Light','Dark','Log out'])
+    fireEvent.click(within(menu).getByRole('menuitem',{name:'Take the tour'}))
+    expect(go).toHaveBeenCalledWith('/classroom?tour=1')
+    cleanup()
+    show(TEACHER,true,false,true)
+    expect(rows(await openProfile())).not.toContain('Take the tour')
   })
   it('looks the same for a teacher and does not cover the page with its own tip after closing',async()=>{
     show(TEACHER,true)

@@ -12,10 +12,10 @@ interface Props {
  *  original; a deleted original is shown as plain, inert text. */
 export function ReplyQuote({ quote, tone, onJump }: Props) {
   const shell = cn(
-    'mb-2 block w-full min-w-0 rounded-[10px] border-l-[3px] px-2.5 py-1.5 text-left',
+    'mb-2 block w-full min-w-0 border-l-2 py-0.5 pl-2.5 text-left',
     tone === 'ink'
-      ? 'border-white/60 bg-white/[0.14] text-[var(--msg-bubble-ink-text)]'
-      : 'border-[var(--msg-accent)] bg-[var(--msg-accent-soft)] text-[var(--msg-ink)]',
+      ? 'border-current text-[var(--msg-bubble-ink-text)]'
+      : 'border-[var(--msg-meta)] text-[var(--msg-ink)]',
   );
 
   if (quote.deleted === true) {
@@ -38,10 +38,10 @@ export function ReplyQuote({ quote, tone, onJump }: Props) {
         'cursor-pointer transition hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--msg-accent)]',
       )}
     >
-      <span className="block truncate text-[11.5px] font-bold leading-tight opacity-90">
+      <span className="block truncate text-[12px] font-semibold leading-tight">
         {author}
       </span>
-      <span className="mt-0.5 line-clamp-2 block text-[12.5px] font-medium leading-snug opacity-85">
+      <span className="mt-0.5 line-clamp-2 block text-[13px] leading-snug opacity-80">
         {text}
       </span>
     </button>

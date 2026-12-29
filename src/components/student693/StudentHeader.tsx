@@ -13,6 +13,7 @@ import { PagesMenu, ProfileMenu } from './HeaderMenus'
 import { NavPeek } from './NavPeek'
 import type { Peek } from './navPeeks'
 import { Tip, TipGroup } from './Tip'
+import { tourPath } from './tourStops'
 
 export type Entry = { id:string; label:string; active?:boolean; onClick:()=>void; onPrefetch?:()=>void; count?:number
   /** What tells two results with the same name apart, such as a due date. */
@@ -131,6 +132,7 @@ export function StudentHeader({teacher=false, items, index, actorId, notesAllowe
         {chat&&<Tip label="Messages" detail={unread?unread+' unread':undefined}><button aria-label={unread?'Messages, '+unread+' unread':'Messages'} className="s-mail" onClick={inbox.onClick} aria-current={location.pathname.startsWith('/inbox')?'page':undefined}><MessagesSquare size={19}/>{unread>0&&<i/>}</button></Tip>}
         {bell}
         <ProfileMenu name={name} email={email} dark={dark} onTheme={onTheme} onAccount={openAccount} onLayout={openLayout} onSignOut={onSignOut}
+          onTour={!teacher&&notesAllowed?()=>go(tourPath):undefined}
           open={menu==='profile'} onOpenChange={toggle('profile')}>
           <button type="button" className="s-account" aria-label="Account menu"><UserRound size={19}/></button>
         </ProfileMenu>
