@@ -1,0 +1,13 @@
+import React from 'react'
+import {createRoot} from 'react-dom/client'
+import {BrowserRouter,Route,Routes,useLocation} from 'react-router-dom'
+import {QueryClient,QueryClientProvider} from '@tanstack/react-query'
+import {AppShell} from '@/features/reading-center/components/AppShell'
+import ReadingCenterHome from '@/features/reading-center/pages/ReadingCenterHome'
+import '@/index.css'
+import '@/features/reading-center/reading-center.css'
+const theme=new URLSearchParams(location.search).get('theme')??'light'
+const Opened=()=>{const at=useLocation();return <p data-opened style={{padding:40}}>Opened {at.pathname}{at.hash}</p>}
+createRoot(document.getElementById('root')!).render(<QueryClientProvider client={new QueryClient()}><BrowserRouter>
+  <div id="reading-center-root" className="rc-root" data-rc-theme={theme}><Routes><Route element={<AppShell/>}><Route path="/reading-center" element={<ReadingCenterHome/>}/><Route path="*" element={<Opened/>}/></Route></Routes></div>
+</BrowserRouter></QueryClientProvider>)
