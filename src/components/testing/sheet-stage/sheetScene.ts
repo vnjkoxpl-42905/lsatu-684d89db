@@ -129,7 +129,7 @@ precision highp float;
 in vec3 position; in vec3 normal;
 uniform mat4 modelMatrix, viewMatrix, projectionMatrix;
 uniform float uMirror;
-out vec3 vLocal, vWorld, vNormal, vLocalNormal;
+centroid out vec3 vLocal, vWorld, vNormal, vLocalNormal; // centroid: an edge one pixel wide is shaded on the glass, not beside it
 void main() {
   vLocal = position; vLocalNormal = normal;
   vec4 world = modelMatrix * vec4(position, 1.);
@@ -156,7 +156,7 @@ vec3 studio(vec3 d) {
 
 const GLASS = /* glsl */`
 precision highp float;
-in vec3 vLocal, vWorld, vNormal, vLocalNormal;
+centroid in vec3 vLocal, vWorld, vNormal, vLocalNormal;
 uniform vec3 uCamera; uniform mat4 modelMatrix; uniform sampler2D uEtch; uniform vec3 uSlots[32];
 uniform float uInner, uPower, uHead, uDim, uSoft; uniform vec3 uWarm;
 uniform vec4 uGridA, uGridB; uniform vec3 uSize;
@@ -165,6 +165,12 @@ ${STUDIO}
 vec3 tint(float climb) { return mix(vec3(1., .74, .44), vec3(.96, .97, 1.), smoothstep(0., .72, climb)); }
 float light(vec2 p) { // Light enters at the foot and thins as it climbs.
   return mix(1.25, .72, smoothstep(0., uSize.y, p.y));
+}
+/** A tall window across the room, caught slantwise in the polished face. It slides as the sheet turns. */
+float window(vec2 p, vec3 r) {
+  float s = dot(p - vec2(0., uSize.y * .5), vec2(.86, .51)) + r.x * .22 - .02;
+  float pane = smoothstep(0., .008, s) * smoothstep(.34, .10, s) + .55 * smoothstep(-.075, -.068, s) * smoothstep(-.028, -.036, s);
+  return pane * mix(.35, 1., smoothstep(.1, 1., p.y / uSize.y));
 }
 vec3 marks(vec2 p, float bias) {
   vec2 uv = vec2(p.x / uSize.x + .5, p.y / uSize.y);
@@ -207,14 +213,16 @@ void main() {
     vec3 t = transpose(mat3(modelMatrix)) * refract(-V, N, 1. / 1.5);
     vec2 slip = t.xy / max(abs(t.z), .2) * uSize.z;
     float front = step(.5, vLocalNormal.z);
-    vec3 m = marks(vLocal.xy, uSoft - .4) * front;
+    vec3 m = marks(vLocal.xy, uSoft - .9) * front;
     vec3 ghost = marks(vLocal.xy + slip, 2.4 + uSoft) * front;
     float halo = texture(uEtch, vec2(vLocal.x / uSize.x + .5, climb), 5.).b;
     c = spec + L * face * (T * (m.x * .85 + m.z * 1.05 + ghost.x * .07 + ghost.z * .08) + mix(vec3(1., .70, .38), H, clamp(m.y * 1.15, 0., 1.)) * m.y * 2.5 + H * ghost.y * .12);
     float shine = dot(studio(reflect(-V, N)), vec3(.33));
     c += T * L * cut * (.14 + .55 * min(shine, 1.6) + .5 * pow(1. - nv, 2.));
     c += T * L * wall * (.020 + .22 * pow(1. - climb, 3.) + .06 * smoothstep(.95, 1., climb));
-    c += L * face * (T * (.0035 + .050 * pow(1. - climb, 5.)) + H * .030 * halo * uSlots[6].y);
+    c += L * face * (T * (.0035 + .050 * pow(1. - climb, 5.)) + H * .020 * halo * uSlots[6].y);
+    c += vec3(.90, .96, 1.) * window(vLocal.xy, reflect(-V, N)) * face * front * .020;
+    c = mix(c, min(c, vec3(1.1)), cut); // an edge brighter than white would undo its own antialiasing
     a = mix(.50, .58, face) + clamp(m.y, 0., 1.) * .3; // smoked glass, so a sheet behind reads as behind
   }
   color = vec4(c * uDim, a * uDim);
@@ -222,7 +230,7 @@ void main() {
 
 const SLOT = /* glsl */`
 precision highp float;
-in vec3 vLocal, vWorld, vNormal, vLocalNormal;
+centroid in vec3 vLocal, vWorld, vNormal, vLocalNormal;
 uniform float uPower, uDim; uniform vec2 uSpan;
 out vec4 color;
 void main() { // The slit in the floor the light comes out of. The glass stands in it.
@@ -287,11 +295,11 @@ void main() {
   }
   r /= w;
   vec3 wide = textureLod(uMirrorMap, vUv, 5.).rgb;
-  float fade = exp(-away / 40.);
-  bg += (r * .42 * fade + wide * .12 * exp(-away / 110.)) * smoothstep(-2., 3., below);
+  float fade = exp(-away / 30.); // gone before it reaches the words under the glass
+  bg += (r * .38 * fade + wide * .12 * exp(-away / 110.)) * smoothstep(-2., 3., below);
   vec4 m = texture(uMain, vUv);
   vec3 c = m.rgb + bg * (1. - m.a);
-  c += texture(uBloom, vUv).rgb * .16;
+  c += texture(uBloom, vUv).rgb * .105;
   float vig = smoothstep(1.25, .35, length((vUv - .5) * vec2(1., .82)));
   c *= mix(.72, 1., vig);
   c = film(c * 1.05);

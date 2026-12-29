@@ -16,20 +16,25 @@ type Damped = Omit<GroupPose, 'fill' | 'pulse'>
 type Stance = Pick<GroupPose, 'angle' | 'spread' | 'pause' | 'depth'>
 const REST: Record<'section' | 'test', Stance> = {
   section: { angle: -0.36, spread: 0, pause: 0, depth: 0 },
-  test: { angle: -0.36, spread: -0.06, pause: 0.32, depth: -0.24 },
+  test: { angle: -0.36, spread: 0.03, pause: 0.3, depth: -0.24 },
 }
 /** Beside the form an object stands far left of the camera, so it turns to face it and a test closes up. */
 const ASIDE: typeof REST = {
   section: { angle: -0.24, spread: 0, pause: 0, depth: 0 },
-  test: { angle: -0.14, spread: -0.24, pause: 0.24, depth: -0.3 },
+  test: { angle: -0.14, spread: -0.12, pause: 0.16, depth: -0.24 },
 }
-/** Between the two, by how far off the camera's axis the object stands: 0 in the middle, 1 at the far left. */
-const stance = (name: 'section' | 'test', aside: number) => Object.fromEntries(
-  (Object.keys(REST[name]) as (keyof Stance)[]).map(key => [key, REST[name][key] + (ASIDE[name][key] - REST[name][key]) * aside]),
+/** With floor to spare a test opens out, so no edge crosses the next sheet's number. */
+const CLEAR = 0.08
+/** room: 0 when the sheets must stand close, 1 when there is floor to spare. aside: 0 in the middle of the picture, 1 at the far left. */
+const stance = (name: 'section' | 'test', room: number, aside: number) => Object.fromEntries(
+  (Object.keys(REST[name]) as (keyof Stance)[]).map(key => {
+    const rest = REST[name][key] + (name === 'test' && key === 'spread' ? CLEAR * room : 0)
+    return [key, rest + (ASIDE[name][key] - rest) * aside]
+  }),
 ) as Stance
 const NAMES = ['section', 'test'] as const
 /** How much floor each object needs, in scene units. */
-const SPAN = { section: 0.86, test: 2.42, aside: 1.98 }
+const SPAN = { section: 0.86, test: 2.58, aside: 2.36 }
 const FILL_SECONDS = { section: 1.1, test: 1.7 }
 
 export function startStage(canvas: HTMLCanvasElement, stage: HTMLElement, onLost: () => void) {
@@ -56,16 +61,19 @@ export function startStage(canvas: HTMLCanvasElement, stage: HTMLElement, onLost
     const present = NAMES.filter(name => at[name] && (!open || open === name))
     if (!present.length) return
     const aside = open && width ? Math.min(1, Math.max(0, (0.5 - at[open]!.x / width) / 0.2)) : 0
-    const span = (name: 'section' | 'test') => name === 'test' ? SPAN.test + (SPAN.aside - SPAN.test) * aside : SPAN[name]
+    const floor = at.test ? at.test.width * SHEET.h * 1.04 / at.test.height : 0
+    const room = Math.min(1, Math.max(0, (floor - SPAN.test) / (CLEAR * 2)))
+    const wide = SPAN.test + CLEAR * 2 * room
+    const span = (name: 'section' | 'test') => name === 'test' ? wide + (SPAN.aside - wide) * aside : SPAN[name]
     goal.unit = Math.max(...present.map(name => Math.max(SHEET.h * 1.04 / at[name]!.height, span(name) / at[name]!.width)))
     goal.ground = at[present[0]]!.bottom
     goal.eye = 0.6; goal.distance = 3.1
     NAMES.forEach((name, i) => {
       const here = present.includes(name), other = lit !== null && lit !== name
       const pose: Damped = {
-        ...stance(name, open === name ? aside : 0),
+        ...stance(name, room, open === name ? aside : 0),
         x: here ? at[name]!.x : cur[`${i}x`] ?? width / 2,
-        dim: here ? 1 : 0,
+        dim: here ? (other && !open ? 0.5 : 1) : 0,
         power: open ? 1 : other ? 0.3 : lit ? 1.12 : 0.92,
         ring: state!.blank && here ? 0.62 : 0.32,
         head: 0.85,

@@ -65,6 +65,8 @@ interface SectionSelectorProps {
   /** An LR section to open with already chosen, such as a training retake. */
   initialSection?: { pt: number; section: number };
   onCancel: () => void;
+  /** Says where the quiet button leads, when it is not simply away. */
+  cancelLabel?: string;
   /** Told which section is chosen, and null when none is, so the page around the form can show it. */
   onSectionChange?: (section: ChosenSection | null) => void;
 }
@@ -80,6 +82,7 @@ export function SectionSelector({
   initialTiming,
   initialSection,
   onCancel,
+  cancelLabel = 'Cancel',
   onSectionChange,
 }: SectionSelectorProps) {
   const { settings, profileTimingStatus } = useUserSettings();
@@ -623,7 +626,7 @@ export function SectionSelector({
             className="min-h-[44px] rounded-md"
             contentClassName="testing-menu min-w-0 max-w-[var(--radix-popover-content-available-width)]"
           />}
-          <p className="mt-1 min-h-5 text-sm text-muted-foreground" role="status">
+          <p className="testing-section-count mt-1 min-h-5 text-sm text-muted-foreground" role="status">
             {chosenQuestionCount ? `${chosenQuestionCount} questions` : null}
           </p>
         </div>
@@ -684,7 +687,7 @@ export function SectionSelector({
             onClick={onCancel}
             className="min-h-[44px] px-2 text-sm text-muted-foreground transition-colors duration-150 hover:text-foreground focus-visible:underline focus-visible:outline-none"
           >
-            Cancel
+            {cancelLabel}
           </button>
 
           <button

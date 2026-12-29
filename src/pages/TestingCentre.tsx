@@ -127,12 +127,15 @@ function PracticeTestSelector({
   assignedOnly = false,
   initialPt = null,
   onChoose,
+  onBack,
 }: {
   tests: PracticeTestBlueprint[];
   assignedOnly?: boolean;
   initialPt?: number | null;
   /** Told which PrepTest is chosen, so the page around the form can show it. */
   onChoose?: (pt: number | null) => void;
+  /** Back to choosing how to pick, when there was such a step. */
+  onBack?: () => void;
   onBegin: (
     blueprint: PracticeTestBlueprint,
     pace: PracticeTestPaceId,
@@ -262,7 +265,7 @@ function PracticeTestSelector({
                 <span>{legLabel(leg as never)}</span>
                 <em>
                   {leg.questionCount} questions
-                  {!checkingProfileTiming && clock ? ` · ${clock}` : ""}
+                  {!checkingProfileTiming && clock ? <i>, {clock}</i> : ""}
                 </em>
               </div>
             ))}
@@ -314,6 +317,7 @@ function PracticeTestSelector({
         >
           Begin practice test
         </Button>
+        {onBack && <button type="button" className="exam-back" onClick={onBack}>Back</button>}
         {!checkingProfileTiming && <p className="testing-note testing-actions-hint" id={beginHintId} role="status">
           {chosen ? null : "Choose a PrepTest above to begin."}
         </p>}
@@ -668,6 +672,7 @@ export default function TestingCentre() {
     setDoor(next);
   };
   const setupSelected = Boolean(selection || selectedPt || assignedOnly);
+  const backToChoice = selectedPt || assignedOnly ? undefined : () => { setActionError(null); setSelection(null); setRandomPt(null); };
   const choosingSection = door === "section" && !setupSelected;
   // The choice can be made before the list has loaded, so the pick waits for the list, never the student for the button.
   React.useEffect(() => {
@@ -677,9 +682,13 @@ export default function TestingCentre() {
   // Focus follows the step. Choosing removes the button that was pressed, which would drop a keyboard user at the top of the page.
   const setupRef = React.useRef<HTMLDivElement | null>(null);
   const stageRef = React.useRef<HTMLElement | null>(null);
+  const lastStep = React.useRef(setupSelected);
   React.useEffect(() => {
     if (!door) return;
-    if (setupSelected && !setupRef.current?.contains(document.activeElement)) setupRef.current?.focus({ preventScroll: true });
+    const stepped = lastStep.current !== setupSelected;
+    lastStep.current = setupSelected;
+    if (!setupSelected && stepped) setupRef.current?.querySelector<HTMLElement>(".exam-choices button")?.focus({ preventScroll: true });
+    else if (setupSelected && !setupRef.current?.contains(document.activeElement)) setupRef.current?.focus({ preventScroll: true });
     // On a phone the lower choice can be pressed with the top of the stage already out of view.
     if ((stageRef.current?.getBoundingClientRect().top ?? 0) < 0) stageRef.current?.scrollIntoView?.({ block: "start" });
   }, [door, setupSelected]);
@@ -755,7 +764,7 @@ export default function TestingCentre() {
           <p className="exam-now" aria-hidden="true">
             <b>{door === "section" ? "Take a section" : "Take a practice test"}</b>
             <span>
-              {chosenSection ? `PrepTest ${chosenSection.pt}, section ${chosenSection.section}`
+              {chosenSection ? `PrepTest ${chosenSection.pt}, section ${chosenSection.section}, ${chosenSection.questionCount} questions`
                 : chosenTest ? `PrepTest ${chosenTest.pt}, ${chosenTest.questionCount} questions`
                   : door === "section" ? sectionLine(minutes) : testLine(minutes)}
             </span>
@@ -820,7 +829,8 @@ export default function TestingCentre() {
                         })
                       }
                       onStartRcSection={(href, state) => navigate(href, { state })}
-                      onCancel={() => setDoor(null)}
+                      onCancel={backToChoice ?? (() => setDoor(null))}
+                      cancelLabel={backToChoice ? "Back" : undefined}
                       onSectionChange={setChosenSection}
                     />
                   )}
@@ -838,7 +848,7 @@ export default function TestingCentre() {
                     </div>
                   )}
                   {!isLoading && !error && !rcError && manifest && rcSections && (selection !== "random" || randomPt !== null || !tests.length) && (
-                    <PracticeTestSelector tests={tests} onBegin={beginTest} assignedOnly={assignedOnly} initialPt={randomPt ?? selectedPt} onChoose={setChosenPt} />
+                    <PracticeTestSelector tests={tests} onBegin={beginTest} assignedOnly={assignedOnly} initialPt={randomPt ?? selectedPt} onChoose={setChosenPt} onBack={backToChoice} />
                   )}
                 </div>
               ) : null
@@ -880,7 +890,7 @@ export default function TestingCentre() {
                 </li>
               ))}
             </ul>
-            <Link className="exam-more" to="/practice/exams/attempts?status=completed">All completed attempts</Link>
+            <Link className="exam-more" to="/practice/exams/attempts?status=completed">All completed attempts<ArrowRight size={16} aria-hidden="true" /></Link>
           </section>
         )}
       </div>

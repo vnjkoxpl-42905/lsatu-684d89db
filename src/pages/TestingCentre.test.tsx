@@ -570,6 +570,18 @@ describe("setting an exam up on the page", () => {
     expect(field.textContent).toMatch(/PrepTest 13[01]/);
   });
 
+  it("lets the student go back and choose the other way, with the keyboard still in the setup", async () => {
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: /Take a practice test/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Pick a PrepTest" }));
+    await screen.findByRole("combobox", { name: /PREPTEST/i });
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+
+    expect(screen.queryByRole("combobox", { name: /PREPTEST/i })).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Pick a PrepTest" }));
+    expect(screen.getByRole("button", { name: "Let me choose for you" })).toBeTruthy();
+  });
+
   it("puts the student back on the choice they opened when the setup closes", async () => {
     renderPage();
     const choice = screen.getByRole("button", { name: /Take a section/ });
@@ -623,6 +635,8 @@ describe("Testing Centre for a student with assigned practice tests only", () =>
 
     expect(await screen.findByRole("option", { name: /PrepTest 131/ })).toBeTruthy();
     expect(screen.queryByRole("option", { name: /PrepTest 130/ })).toBeNull();
+    // There was no earlier step for this student, so nothing offers to go back to one.
+    expect(screen.queryByRole("button", { name: "Back" })).toBeNull();
   });
 
   it("says plainly when nothing has been assigned yet", async () => {
