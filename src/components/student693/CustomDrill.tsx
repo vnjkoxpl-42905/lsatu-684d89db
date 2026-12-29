@@ -101,7 +101,7 @@ export function CustomDrill({area,previewRef,filtersOpen,count,changeCount,level
     </div>
     <div className="s-sky">
       <Meridian/>
-      <SmartScoreGauge/>
+      <SmartScoreGauge area={area}/>
       {onSmart&&<button type="button" className="s-smart" onClick={onSmart}>Smart Drill <ArrowRight size={16} aria-hidden="true"/></button>}
     </div>
   </section>

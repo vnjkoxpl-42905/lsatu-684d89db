@@ -2657,7 +2657,7 @@ function DrillContent() {
   function scoreAdaptiveAnswer(qid: string, correct: boolean) {
     if (user && session?.mode === 'adaptive' && !session.attempts.has(qid)) {
       // Retries and double clicks on this presentation share a single score change.
-      scoreSmartAnswer(user.id, 'lr:' + qid + ':' + (performance.timeOrigin + questionStartTime), correct);
+      scoreSmartAnswer(user.id, 'LR', 'lr:' + qid + ':' + (performance.timeOrigin + questionStartTime), correct);
     }
   }
 
@@ -5538,7 +5538,7 @@ function DrillContent() {
           }
           foot={isAdaptiveMode ? (
             <QuestionFoot
-              progress={<SmartDrillProgress />}
+              progress={<SmartDrillProgress area="LR" />}
               end={{ label: 'End', onClick: () => handleNavigation('/classroom'), disabled: !!timer?.isPaused }}
               actions={currentAttempted || currentUnscored ? [
                 { label: 'Next', main: true, onClick: () => { void handleNext(); }, disabled: !!timer?.isPaused },
@@ -6038,7 +6038,7 @@ function DrillContent() {
                   onOpenChange={setTeachingNotesOpen}
                 />
 
-                {session.mode === 'adaptive' && <SmartDrillProgress />}
+                {session.mode === 'adaptive' && <SmartDrillProgress area="LR" />}
 
                 {/* Show Answer button for practice-set mode */}
                 {isPracticeSetMode && selectedAnswer && !showSolution && (
