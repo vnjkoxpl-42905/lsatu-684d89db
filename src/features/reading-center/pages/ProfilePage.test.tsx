@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 import ProfilePage from "./ProfilePage";
@@ -25,6 +26,13 @@ describe("Reading Progress activity selection", () => {
     expect(screen.getByRole("button", { name: /Options/ })).toBeInTheDocument();
     expect(screen.queryByText("Detailed LR history")).not.toBeInTheDocument();
     expect(screen.getByTestId("url")).toHaveTextContent("activity=speed-reading");
+  });
+  it("writes the selected tab in the ink made for its dark background", () => {
+    // Read from the markup: jsdom drops a colour that is a variable.
+    const html = renderToStaticMarkup(<MemoryRouter initialEntries={["/reading-center/profile?activity=speed-reading"]}><ProfilePage /></MemoryRouter>);
+    const style = (label: string) => html.match(new RegExp(`style="([^"]*)"[^>]*>${label}</button>`))?.[1];
+    for (const selected of ["Speed Reading", "Overview"]) expect(style(selected)).toBe("background:var(--rc-nav-active-bg);color:var(--rc-nav-active-fg)");
+    for (const other of ["LR Training", "Charts"]) expect(style(other)).toContain("color:var(--rc-text)");
   });
   it("includes RC Training between LR Training and Speed Reading, without mixing in LR grading", () => {
     setup();

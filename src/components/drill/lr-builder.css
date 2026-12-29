@@ -1,4 +1,7 @@
 /* LR builder only. Portalled controls opt into the same typography. */
+/* Highlights are Practice's plum. Without this the page's light accent shows through on these dark panels. */
+.drill-observatory-root .lr-builder,
+.lr-builder-panel { --accent: 302 26% 22%; --accent-foreground: 0 0% 100%; }
 .drill-observatory-root .lr-builder,
 .lr-builder-panel {
   font-family: "Outfit", ui-sans-serif, system-ui, sans-serif;
@@ -75,7 +78,7 @@
   font-size: 14px; line-height: 1.2; white-space: nowrap; cursor: pointer;
   transition: background-color 150ms cubic-bezier(.25,1,.5,1), border-color 150ms cubic-bezier(.25,1,.5,1), color 150ms cubic-bezier(.25,1,.5,1);
 }
-.drill-observatory-root .lr-builder .lr-builder-chips button.lr-builder-chip:not(.lr-builder-disclosure):hover { border-color: #77777a; color: #efefed; }
+.drill-observatory-root .lr-builder .lr-builder-chips button.lr-builder-chip:not(.lr-builder-disclosure):hover { border-color: #a9749f; background: #472a46; color: #fff; }
 .drill-observatory-root .lr-builder .lr-builder-chips button.lr-builder-chip:not(.lr-builder-disclosure)[aria-pressed=true] { border-color: #efefed; background: #efefed; color: #141416; font-weight: 500; }
 @container (min-width: 640px) {
   .lr-builder-type-group { grid-template-columns: 152px minmax(0,1fr); align-items: start; }
