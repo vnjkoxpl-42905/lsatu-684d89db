@@ -1,4 +1,3 @@
-import type { DeskIconName } from '@/components/student693/DeskIcon';
 
 /** A message the app wrote when Joshua sent work, read back into its parts. */
 export interface WorkMessage {
@@ -10,7 +9,6 @@ export interface WorkMessage {
   details: string;
   route: string;
   action: string;
-  icon: DeskIconName;
 }
 
 // "View in your Classroom: /route", "Start it in your Classroom: /route" and the like, always the last line.
@@ -19,14 +17,14 @@ const FIRST_LINE = /^New ([a-z][a-z ]{1,24}): (.+)$/;
 const SECTION_CODE = /^PT\s?(\d+)\s?[.·]\s?S(\d)(?:\s*\((LR|RC)\))?$/i;
 const SUBJECT = { LR: 'Logical Reasoning', RC: 'Reading Comprehension' } as const;
 
-function look(kind: string, route: string): Pick<WorkMessage, 'kind' | 'action' | 'icon'> {
-  if (/note|recap/.test(kind) || /\/notes?\b/.test(route)) return { kind: /recap/.test(kind) ? 'Session recap' : 'Note', action: 'Read it', icon: 'notes' };
-  if (/homework/.test(kind)) return { kind: 'Homework', action: 'Start homework', icon: 'sheet' };
-  if (/drill/.test(kind) || /drill/.test(route)) return { kind: 'Drill', action: 'Open drill', icon: 'drill' };
-  if (/\/(practice\/exams|testing|practice-test)/.test(route)) return { kind: 'Timed work', action: 'Open it', icon: 'timer' };
-  if (/activit/.test(kind + route)) return { kind: 'Activity', action: 'Open activity', icon: 'piece' };
-  if (/bootcamp/.test(kind + route)) return { kind: 'Bootcamp', action: 'Open it', icon: 'steps' };
-  return { kind: 'Assignment', action: 'Open assignment', icon: 'sheet' };
+function look(kind: string, route: string): Pick<WorkMessage, 'kind' | 'action'> {
+  if (/note|recap/.test(kind) || /\/notes?\b/.test(route)) return { kind: /recap/.test(kind) ? 'Session recap' : 'Note', action: 'Read it' };
+  if (/homework/.test(kind)) return { kind: 'Homework', action: 'Start homework' };
+  if (/drill/.test(kind) || /drill/.test(route)) return { kind: 'Drill', action: 'Open drill' };
+  if (/\/(practice\/exams|testing|practice-test)/.test(route)) return { kind: 'Timed work', action: 'Open it' };
+  if (/activit/.test(kind + route)) return { kind: 'Activity', action: 'Open activity' };
+  if (/bootcamp/.test(kind + route)) return { kind: 'Bootcamp', action: 'Open it' };
+  return { kind: 'Assignment', action: 'Open assignment' };
 }
 
 /** Null for anything a person typed, so an ordinary message is never redrawn as work. */
@@ -50,7 +48,7 @@ export function readWorkMessage(body: string): WorkMessage | null {
     const subject = code[3] ? SUBJECT[code[3].toUpperCase() as 'LR' | 'RC'] : null;
     if (details.startsWith(title)) details = details.slice(title.length).replace(/^\s*[—–:,.-]+\s*/, '');
     if (subject && !details.includes(subject)) details = details ? `${subject}. ${details}` : subject;
-    Object.assign(look_, { kind: 'Section', action: 'Open section', icon: 'timer' });
+    Object.assign(look_, { kind: 'Section', action: 'Open section' });
   }
   return { ...look_, title, sentTitle, details, route: last[1] };
 }

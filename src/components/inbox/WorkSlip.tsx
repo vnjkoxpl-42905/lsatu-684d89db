@@ -1,5 +1,4 @@
 import { ArrowRight, Check } from 'lucide-react';
-import { DeskIcon } from '@/components/student693/DeskIcon';
 import type { WorkMessage } from './workMessage';
 
 /** Work Joshua sent, as a thing to open rather than a paragraph with an address in it. */
@@ -11,11 +10,8 @@ export function WorkSlip({ work, state, onOpen }: {
   return (
     <article className="msg-slip" data-done={state?.done || undefined}>
       <header>
-        <span className="msg-slip-icon"><DeskIcon name={work.icon} size={44} /></span>
-        <div>
-          <p>{work.kind}{state ? <span>{state.done ? <Check size={13} aria-hidden="true" /> : null}{state.text}</span> : null}</p>
-          <h3>{work.title}</h3>
-        </div>
+        <p>{work.kind}{state ? <span>{state.done ? <Check size={13} aria-hidden="true" /> : null}{state.text}</span> : null}</p>
+        <h3>{work.title}</h3>
       </header>
       {work.details ? <p className="msg-slip-details">{work.details}</p> : null}
       <button type="button" onClick={(event) => { event.stopPropagation(); onOpen(work.route); }}>

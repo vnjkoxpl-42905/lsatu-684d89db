@@ -13,7 +13,7 @@ import {
   stripHelpContextFromBody,
 } from '@/lib/inboxAttachments';
 import type { Message, MessageAttachment } from '@/hooks/useInbox';
-import type { MessageCluster } from './messageClusters';
+import { CLUSTER_GAP_MS, type MessageCluster } from './messageClusters';
 import { MessageReaction, type ShownReaction } from './MessageReaction';
 import { SwipeToReply } from './SwipeToReply';
 import { ReplyQuote } from './ReplyQuote';
@@ -37,6 +37,8 @@ interface Props {
   /** Where sent work stands now, by the title it was sent under. */
   workState?: (title: string) => { done: boolean; text: string } | null;
   cluster: MessageCluster;
+  /** The messages just above on the same day. A quick reply to them does not repeat the time. */
+  follows?: MessageCluster;
   onPreviewAttachment?: (attachment: MessageAttachment) => void;
   canDeleteMessage?: (message: Message) => boolean;
   onDeleteMessage?: (messageId: string) => void;
@@ -156,6 +158,7 @@ export function MessageBubble({
   bookmarks,
   workState,
   cluster,
+  follows,
   onPreviewAttachment,
   canDeleteMessage,
   onDeleteMessage,
@@ -172,6 +175,8 @@ export function MessageBubble({
   const headerTime = shortTime(new Date(cluster.createdAt));
   // The dark, right-aligned bubble belongs to the sender in the student view.
   const alignRight = studentStage ? cluster.isOwn : cluster.isInstructor;
+  const lastAbove = follows?.messages[follows.messages.length - 1];
+  const quickReply = !!lastAbove && new Date(cluster.createdAt).getTime() - new Date(lastAbove.created_at).getTime() < CLUSTER_GAP_MS;
   const [pendingDelete, setPendingDelete] = useState<string | null>(null);
   // Tap-to-reveal timestamp for touch devices; hover covers pointer-fine.
   const [revealedTimeId, setRevealedTimeId] = useState<string | null>(null);
@@ -181,7 +186,6 @@ export function MessageBubble({
       className={cn(
         'flex w-full',
         alignRight ? 'justify-end' : 'justify-start',
-        studentStage && 'msg-cluster',
       )}
     >
       <div
@@ -190,7 +194,6 @@ export function MessageBubble({
           alignRight ? 'flex-row-reverse' : 'flex-row',
         )}
       >
-        {studentStage && cluster.isInstructor ? <span className="msg-bead" aria-hidden="true">J</span> : null}
         {cluster.showAvatar && !studentStage ? (
           <div className="pt-[22px] shrink-0">
             <div
@@ -226,8 +229,8 @@ export function MessageBubble({
           )}
         >
           {studentStage ? (
-            // Side, colour and the J already say who is speaking. A screen reader still hears the name.
-            <p className="msg-when"><span className="sr-only">{cluster.isOwn ? 'You' : cluster.speakerName}, </span>{format(new Date(cluster.createdAt), 'h:mm a')}</p>
+            // Side and colour already say who is speaking. A screen reader still hears the name and the time.
+            <p className={quickReply ? 'sr-only' : 'msg-when'}><span className="sr-only">{cluster.isOwn ? 'You' : cluster.speakerName}, </span>{format(new Date(cluster.createdAt), 'h:mm a')}</p>
           ) : (
           <div
             className={cn(
