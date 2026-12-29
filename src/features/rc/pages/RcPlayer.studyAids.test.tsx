@@ -18,7 +18,10 @@ vi.mock('../lib/rcBank', () => ({ loadPassages: async () => [passage], loadPassa
 vi.mock('../hooks/useRcA11y', () => ({ RC_FONT_SIZES: [100], RC_LINE_HEIGHTS: [], useRcA11y: () => ({ settings: {}, fontScale: 1, update: vi.fn() }) }));
 vi.mock('../hooks/useRcHighlights', () => ({ useRcHighlights: () => ({ forPassage: () => [], loaded: true, loadError: null, statusForPassage: () => 'idle' }) }));
 vi.mock('@/components/drill/question/QuestionTopBar', () => ({
-  default: ({ extraTools }: { extraTools: ReactNode }) => <div>{extraTools}</div>,
+  default: ({ extraTools, more }: { extraTools: ReactNode; more: { label: string; onSelect: () => void; disabled?: boolean }[] }) => <div>
+    {extraTools}
+    {more.map((entry) => <button key={entry.label} disabled={entry.disabled} onClick={entry.onSelect}>{entry.label}</button>)}
+  </div>,
 }));
 vi.mock('../components/RcExamPane', () => ({
   rcScreenTypeStyles: () => ({}),
@@ -176,7 +179,6 @@ describe('RC study aids in the mounted player', () => {
     const first = render(tree());
     await screen.findByText('Question 1 crossed: []');
     fireEvent.click(screen.getByRole('button', { name: 'Cross out C' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Bookmarks and study marks' }));
     fireEvent.click(screen.getByRole('button', { name: 'Clear cross-outs on this question' }));
     expect(screen.getByText('Question 1 crossed: []')).toBeInTheDocument();
     const saved = loadStudyTools('student-one').state;

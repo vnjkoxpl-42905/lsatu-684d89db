@@ -21,6 +21,9 @@ html .app-loading[data-ground=entry]{--ground:#070606;--mark:#eae5da;--quiet:#a3
 .app-notice-actions>:is(a,button):first-child{background:var(--mark);color:var(--ground);border-color:transparent}
 .app-notice-actions>:is(a,button):focus-visible{outline:2px solid var(--mark);outline-offset:2px}
 .app-notice-actions>button:disabled{opacity:.55}
+.app-loading-cover{position:fixed;inset:0;z-index:1200;overflow:auto}
+/* The page being built underneath must not flash its scrollbar. */
+:root:has(.app-loading-cover){overflow:hidden}
 @keyframes app-loading-in{from{opacity:0}}
 @keyframes app-loading-run{from{transform:translateX(-100%)}to{transform:translateX(250%)}}
 @media(prefers-reduced-motion:reduce){

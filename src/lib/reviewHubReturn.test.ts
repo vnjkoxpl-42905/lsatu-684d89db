@@ -4,10 +4,10 @@ import { projectReviewRailPrefs, reviewRailLanding } from './railCatalog';
 
 describe('bounded study-work return context', () => {
   it('retains exact type, period, answer and queue identity', () => {
-    const target = '/review/progress?window=14&progressArea=RC&progressType=Flaw&progressAnswer=rc%3Aa1#evidence';
+    const target = '/review/strengths?window=14&progressArea=RC&progressType=Flaw&progressAnswer=rc%3Aa1#evidence';
     expect(safeReviewHubReturn(target)).toBe(target);
     expect(safeReviewHubReturn('/review/to-review?reason=missed&selected=rc%3As%3Aq&view=table&show=60')).toContain('selected=rc%3As%3Aq');
-    expect(safeReviewHubReturn('/progress/topics?window=7')).toBe('/review/progress?window=7&mode=types');
+    expect(safeReviewHubReturn('/progress/topics?window=7')).toBe('/review/strengths?window=7');
   });
   it.each(['https://evil.test', '//evil.test', '/review/to-review?returnTo=%2Fteacher', '/review/to-review?window=999', '/review/to-review?reason=missed&reason=flagged', '/review/%2fto-review', '/review/to-review#<script>'])('rejects unsafe, nested or unbounded origins %s', (target) => {
     expect(safeReviewHubReturn(target)).toBeNull();
@@ -45,7 +45,7 @@ describe('one review rail projection', () => {
   });
   it('preserves progress-only landing until first explicit Save', () => {
     const old = { order: {}, hidden: ['review'] };
-    expect(reviewRailLanding(old, true)).toBe('/review/progress');
+    expect(reviewRailLanding(old, true)).toBe('/review/strengths');
     expect(reviewRailLanding(old, false)).toBe('/review/to-review');
     expect(projectReviewRailPrefs({order: {}, hidden: ['review'], reviewHub: true}).hidden).toEqual(['review']);
   });
@@ -59,7 +59,7 @@ describe('frozen return contract boundaries', () => {
   });
   it('enforces total decoded length and exact text/id bounds', () => {
     const base = '/review/progress?unknown=';
-    expect(safeReviewHubReturn(base+'x'.repeat(8192-base.length))).toBe('/review/progress');
+    expect(safeReviewHubReturn(base+'x'.repeat(8192-base.length))).toBe('/review/strengths');
     expect(safeReviewHubReturn(base+'x'.repeat(8193-base.length))).toBeNull();
     for (const [path,key,max] of [['to-review','q',256],['to-review','selected',512],['progress','progressAnswer',512],['history','historySelected',512],['history','historySearch',120],['history','historyTopic',80]] as const) {
       expect(safeReviewHubReturn(`/review/${path}?${key}=${'x'.repeat(max)}`)).not.toBeNull();
@@ -82,7 +82,7 @@ describe('frozen return contract boundaries', () => {
   });
   it('fails closed for malformed enums/IDs and cross-view state, drops ordinary unknown/development state', () => {
     for (const value of ['/review/to-review?reason=unknown','/review/to-review?area=LR','/review/to-review?source=unknown','/review/to-review?view=cards','/review/progress?progressType=NotAType','/review/progress?progressArea=lr','/review/progress?progressEvidence=repeat','/review/history?historySource=practice_test_runs','/review/history?historyMode=unknown','/review/history?historySort=newest','/review/to-review?window=30','/review/progress?reason=missed','/review/history?progressArea=RC','/review/progress?progressAnswer=not%20an%20id']) expect(safeReviewHubReturn(value),value).toBeNull();
-    expect(safeReviewHubReturn('/review/progress?window=14&variant=desk&view=types&production=1&unrelated=x')).toBe('/review/progress?window=14');
+    expect(safeReviewHubReturn('/review/progress?window=14&variant=desk&view=types&production=1&unrelated=x')).toBe('/review/strengths?window=14');
     expect(safeReviewHubReturn('/history?area=rc&window=7')).toBe('/review/history?historyArea=RC&window=7');
     expect(safeReviewHubReturn('/review/progress?progressType=Unclassified')).not.toBeNull();
     expect(safeReviewHubReturn('/review/history?historyTopic=absent',{historyTopics:new Set(['Flaw'])})).toBe('/review/history');

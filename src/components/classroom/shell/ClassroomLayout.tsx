@@ -6,6 +6,8 @@ import { assignmentDetail } from "@/components/student693/searchGroups";
 import { navPeeks } from "@/components/student693/navPeeks";
 import "@/components/student693/student.css";
 import "@/components/student693/surfaces.css";
+import "@/components/student693/material.css";
+import "@/components/student693/analytics.css";
 import { reviewRailLanding } from '@/lib/railCatalog';
 import { notesArchiveOrigin, notesDetailRoute, validateNotesReturnTo } from "@/lib/myWorkNotesNavigation";
 import * as React from "react";
@@ -45,6 +47,7 @@ import {
   routeWithReturnTo,
 } from "@/hooks/useAssignedTodoFeed";
 import AppLoading, { AppNotice } from "@/components/common/AppLoading";
+import OpeningDrill, { startsRcDrill } from "@/components/common/OpeningDrill";
 import { ErrorBoundary } from "@/components/common/ErrorBoundary";
 import { useDialogOverlay } from "@/components/classroom/shell/useDialogOverlay";
 import { useReadingCenterAccess } from '@/hooks/useReadingCenterAccess';
@@ -658,7 +661,7 @@ function StageFallback() {
 
 /** One page that fails to draw must not take the header, and the way to every other page, with it. */
 function Stage({ context }: { context: React.ContextType<typeof ClassroomLayoutContext> }) {
-  const { key } = useLocation();
+  const { key, search } = useLocation();
   return (
     <ErrorBoundary resetKey={key} onError={reportToWindow} fallback={(retry) => (
       <div className="classroom-stage-failed" role="alert">
@@ -667,7 +670,7 @@ function Stage({ context }: { context: React.ContextType<typeof ClassroomLayoutC
         <button type="button" onClick={retry}>Try again</button>
       </div>
     )}>
-      <React.Suspense fallback={<StageFallback />}>
+      <React.Suspense fallback={startsRcDrill(search) ? <OpeningDrill /> : <StageFallback />}>
         <ClassroomMotionContent><Outlet context={context} /></ClassroomMotionContent>
       </React.Suspense>
     </ErrorBoundary>

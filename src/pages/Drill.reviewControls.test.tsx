@@ -11,7 +11,7 @@ import { TooltipProvider as DrillTooltipProvider } from '@/components/ui/tooltip
 import * as React from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import type { DrillRunSpec } from '@/lib/drillRunSpec';
 import type { LRQuestion } from '@/lib/questionLoader';
 
@@ -56,15 +56,20 @@ vi.mock('@/contexts/AdaptiveEngineContext', () => ({
   useAdaptiveEngine: () => ({
     recordAttempt: vi.fn(),
     ensureHydratedFromDB: vi.fn(async () => {}),
-    getHydrationStatus: () => 'hydrated',
+    getHydrationStatus: () => 'ready',
     getRecentAttempts: () => [],
     buildStudentProfile: () => ({}),
-    selectSmartDrillQuestion: (questions: LRQuestion[]) => ({ question: questions[0] }),
+    selectSmartDrillQuestion: (questions: LRQuestion[]) => {
+      smartPicks.count += 1;
+      return { question: questions[0] };
+    },
   }),
 }));
 vi.mock('@/hooks/useHomeworkSets', () => ({ useHomeworkSet: () => ({ set: null }) }));
+const exposureReads = vi.hoisted(() => ({ count: 0 }));
+const smartPicks = vi.hoisted(() => ({ count: 0 }));
 vi.mock('@/lib/questionExposure', () => ({
-  getRecentExposureSet: async () => new Set<string>(),
+  getRecentExposureSet: async () => { exposureReads.count += 1; return new Set<string>(); },
   recordExposures: vi.fn(async () => {}),
 }));
 vi.mock('@/lib/wajService', () => ({
@@ -112,6 +117,7 @@ vi.mock('@/lib/drillRunLedger', () => ({
     return { id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' };
   }),
   loadStandaloneDrillRun: vi.fn(async () => null),
+  drillRunWrites: () => ({ inFlight: 0, landed: 0 }),
   listStandaloneDrillRuns: vi.fn(async () => []),
   saveStandaloneDrillRun: vi.fn(async () => ({})),
   completeStandaloneDrillRun: vi.fn(async () => ({})),
@@ -683,6 +689,31 @@ describe('Drill review controls — Smart Drill (adaptive)', () => {
     );
   });
 
+  it('chooses the first question once, however fast the account answers', async () => {
+    smartPicks.count = 0;
+    renderDrill(adaptiveSpec);
+    await waitForQuestion(18);
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 50)); });
+    expect(smartPicks.count).toBe(1);
+
+    // Skip still brings exactly one more.
+    fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
+    await waitFor(() => expect(smartPicks.count).toBe(2));
+  });
+
+  it('checks which questions were just shown again before choosing the next one', async () => {
+    exposureReads.count = 0;
+    renderDrill(adaptiveSpec);
+    await waitForQuestion(18);
+    expect(exposureReads.count).toBe(1);
+
+    fireEvent.click(choiceButton('A'));
+    fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+    await waitFor(() => expect(insertCalls.attempts).toHaveLength(1));
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    await waitFor(() => expect(exposureReads.count).toBe(2));
+  });
+
   it('keeps choices live after auto-reveal without writing a second attempt', async () => {
     renderDrill(adaptiveSpec);
     await waitForQuestion(18);
@@ -696,6 +727,119 @@ describe('Drill review controls — Smart Drill (adaptive)', () => {
     expect(choiceState('C')).toBe('wrong');
     expect(choiceState('A')).not.toBe('wrong');
     expect(insertCalls.attempts).toHaveLength(1);
+  });
+});
+
+/**
+ * Every screen put on the page, including one replaced before the next
+ * assertion could look. A wrong screen for one frame is still a flash.
+ */
+function recordScreens() {
+  const seen: string[] = [];
+  const observer = new MutationObserver((records) => {
+    for (const record of records) {
+      if (record.type === 'characterData') seen.push(record.target.textContent ?? '');
+      record.addedNodes.forEach((node) => seen.push(node.textContent ?? ''));
+    }
+  });
+  observer.observe(document.body, { childList: true, subtree: true, characterData: true });
+  onTestFinished(() => observer.disconnect());
+  return seen;
+}
+
+const loadingScreens = () => document.querySelectorAll('[data-app-loading]');
+
+describe('Drill opening: one loading screen until the question', () => {
+  it('waits on the loading screen, not a finished drill, while Smart Drill reads the account', async () => {
+    const { listStandaloneDrillRuns } = await import('@/lib/drillRunLedger');
+    let answer: (runs: never[]) => void = () => {};
+    vi.mocked(listStandaloneDrillRuns).mockImplementationOnce(() => new Promise((resolve) => { answer = resolve; }));
+    const seen = recordScreens();
+    renderDrill(adaptiveSpec);
+
+    await waitFor(() => expect(listStandaloneDrillRuns).toHaveBeenCalled());
+    expect(loadingScreens()).toHaveLength(1);
+
+    await act(async () => answer([]));
+    await waitForQuestion(18);
+    expect(loadingScreens()).toHaveLength(0);
+    expect(seen.join('\n')).not.toMatch(/Session Complete|Preparing|You answered/);
+  });
+
+  it.each([['filter drill', filterSpec], ['guided drill', guidedSpec], ['section', sectionSpec]])(
+    'never shows a finished drill on the way into a %s', async (_name, spec) => {
+      const seen = recordScreens();
+      renderDrill(spec);
+      await screen.findByText(/Stimulus 1[89]:/, {}, { timeout: 4000 });
+      expect(seen.join('\n')).not.toMatch(/Session Complete|Preparing|You answered/);
+    });
+
+  it('opens a saved Smart Drill behind the same loading screen without writing to it', async () => {
+    const saved = {
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', user_id: '11111111-1111-4111-8111-111111111111',
+      source_key: 'drill::adaptive', mode: 'adaptive', label: 'Smart Drill',
+      session: { status: 'in_progress', question_queue: [Q1.qid, Q2.qid], current_index: 0,
+        attempts: [{ qid: Q1.qid, selected_answer: 'A', correct: false, time_ms: 1200 }] },
+    } as unknown as import('@/lib/drillRunLedger').StandaloneDrillRun;
+    const { loadStandaloneDrillRun, completeStandaloneDrillRun } = await import('@/lib/drillRunLedger');
+    vi.mocked(loadStandaloneDrillRun).mockResolvedValueOnce(saved);
+    const seen = recordScreens();
+    renderDrill(adaptiveSpec, `?run=${saved.id}`);
+    await waitForQuestion(18);
+    expect(loadStandaloneDrillRun).toHaveBeenCalledWith(saved.user_id, saved.id);
+    expect(seen.join('\n')).not.toMatch(/Session Complete|Preparing|You answered/);
+    expect(completeStandaloneDrillRun).not.toHaveBeenCalled();
+    expect(insertCalls.attempts).toHaveLength(0);
+  });
+
+  it.each([true, false])('keeps the colour the page arrived with until the question is up (light: %s)', async (light) => {
+    const root = document.documentElement;
+    root.classList.toggle('light', light);
+    onTestFinished(() => root.classList.remove('light'));
+    const { listStandaloneDrillRuns } = await import('@/lib/drillRunLedger');
+    let answer: (runs: never[]) => void = () => {};
+    vi.mocked(listStandaloneDrillRuns).mockImplementationOnce(() => new Promise((resolve) => { answer = resolve; }));
+    const { unmount } = renderDrill(adaptiveSpec);
+    await waitFor(() => expect(loadingScreens()).toHaveLength(1));
+    expect(root.classList.contains('light')).toBe(light);
+
+    await act(async () => answer([]));
+    await waitForQuestion(18);
+    expect(root.classList.contains('light')).toBe(false);
+    unmount();
+    expect(root.classList.contains('light')).toBe(light);
+  });
+
+  it('sends a finished Smart Drill to its results', async () => {
+    const { loadStandaloneDrillRun } = await import('@/lib/drillRunLedger');
+    vi.mocked(loadStandaloneDrillRun).mockResolvedValueOnce({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', source_key: 'drill::adaptive',
+      session: { status: 'completed', question_queue: [Q1.qid], current_index: 0, attempts: [] },
+    } as unknown as import('@/lib/drillRunLedger').StandaloneDrillRun);
+    renderDrill(adaptiveSpec, '?run=aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
+    await waitFor(() => expect(screen.getByTestId('location-path'))
+      .toHaveTextContent('/practice/drills/runs/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'));
+    expect(screen.getByTestId('location-search')).toHaveTextContent('?view=results');
+  });
+
+  it('still shows the results when a drill is finished', async () => {
+    renderDrill(guidedSpec);
+    await waitForQuestion(18);
+    fireEvent.click(choiceButton('B'));
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    await waitForQuestion(19);
+    fireEvent.click(choiceButton('C'));
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    expect(await screen.findByText('Practice Set Results')).toBeInTheDocument();
+    expect(screen.getByText('Accuracy')).toBeInTheDocument();
+    expect(loadingScreens()).toHaveLength(0);
+  });
+
+  it('still says why when a drill has no questions to open', async () => {
+    (questionBank as unknown as { questions: Map<string, LRQuestion> }).questions.clear();
+    renderDrill(adaptiveSpec);
+    expect(await screen.findByRole('heading', { name: 'No questions available' })).toBeInTheDocument();
+    expect(loadingScreens()).toHaveLength(0);
   });
 });
 

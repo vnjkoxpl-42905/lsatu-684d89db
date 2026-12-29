@@ -1,52 +1,121 @@
-/* Messaging-surface tokens. Mirrors the warm Classroom palette but lives in
- * its own scope: ConversationView also mounts outside .classroom-root
- * (FloatingMessenger, StudySidecar), where --classroom-* would be undefined. */
-.msgs-scope {
-  --msg-page: #fdf8f3;
-  --msg-panel: #ffffff;
-  --msg-line: #f3e3d6;
-  --msg-ink: #43403c;
-  --msg-meta: #8a7a68;
-  --msg-meta-soft: rgba(67, 64, 60, 0.4);
-  --msg-accent: #ff8906;
-  --msg-accent-soft: rgba(255, 137, 6, 0.12);
-  --msg-accent-ink: #ffffff;
-  --msg-bubble-ink: #3f3a35;
-  --msg-bubble-ink-text: #fdf6ec;
-  --msg-bubble-paper: #ffffff;
-  --msg-bubble-paper-text: #43403c;
-  --msg-hover: rgba(246, 235, 225, 0.55);
-  --msg-online: #047857;
-  --msg-shadow: 0 1px 2px rgba(67, 64, 60, 0.05), 0 4px 16px rgba(67, 64, 60, 0.05);
-  --msg-shadow-deep: 0 2px 6px rgba(67, 64, 60, 0.07), 0 12px 32px rgba(67, 64, 60, 0.09);
+@import '../student693/material.css';
+
+/* The conversation, as layers under one light from above: a recessed well, paper and ink messages raised off it,
+ * and controls floating over both. It has its own scope because ConversationView also mounts outside .classroom-root,
+ * where the classroom colours are not defined. */
+.msgs-stage-paper { background: var(--msg-page); }
+.msgs-scope .msg-bubble { background: var(--msg-bubble-paper); color: var(--msg-bubble-paper-text); box-shadow: var(--msg-raise-paper); }
+.msgs-scope .msg-bubble[data-tone='ink'] { background: var(--msg-bubble-ink); color: var(--msg-bubble-ink-text); box-shadow: var(--msg-raise-ink); }
+
+/* Files */
+.msg-file { margin-top: 2px; border: 0; background: var(--msg-bubble-paper, #fff); color: var(--msg-bubble-paper-text, #191c1e); box-shadow: var(--msg-raise-paper, 0 0 0 1px #171b1f1f); transition: transform 0.16s, box-shadow 0.16s; }
+.msg-file-sheet { position: relative; flex: none; display: grid; place-items: center; width: 38px; height: 46px; border-radius: 6px 13px 6px 6px; color: var(--msg-meta, #565b60); background: linear-gradient(160deg, #f7f8f8, #e3e6e7); box-shadow: 0 0 0 1px #171b1f17, 0 3px 6px -2px #10141733, inset 0 1px #fff; }
+html.dark .msg-file-sheet { background: linear-gradient(160deg, #4a5357, #353c40); box-shadow: 0 0 0 1px #0006, inset 0 1px #ffffff2e; }
+@media (hover: hover) { button.msg-file:hover { transform: translateY(-1px); box-shadow: var(--msg-raise-float); } }
+button.msg-file:focus-visible, .msg-file button:focus-visible { outline: 2px solid var(--msg-ink); outline-offset: 2px; }
+
+/* The student's stage: the drawer and the inbox page */
+.msg-stage { background: var(--msg-well); }
+.msg-bead {
+  flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; color: #fff;
+  font: 500 16px/1 var(--serif693, Georgia, serif); letter-spacing: 0;
+  background: radial-gradient(circle at 34% 20%, #7d868b, #3b4246 42%, #171b1d 84%);
+  box-shadow: 0 0 0 1px #0f1213, 0 3px 6px -1px #1014175c, inset 0 -3px 5px #0006, inset 0 1px 1px #ffffff59;
+}
+.msg-bead[data-large] { width: 68px; height: 68px; font-size: 34px; }
+.msg-stage .msg-well { overflow: hidden; }
+/* The cap above casts onto the thread, and the thread fades out under the composer. */
+.msg-stage .msg-well::before { content: ''; position: absolute; inset: 0 0 auto; z-index: 3; height: 22px; pointer-events: none; background: linear-gradient(#1014172e, #10141700); }
+html.dark .msg-stage .msg-well::before { background: linear-gradient(#0009, #0000); }
+.msg-stage .msg-scroll { container-type: inline-size; overscroll-behavior: contain; padding-bottom: 26px; mask-image: linear-gradient(#000 calc(100% - 22px), #0000); }
+.msg-stage .msg-scroll::-webkit-scrollbar { width: 10px; }
+.msg-stage .msg-scroll::-webkit-scrollbar-button { display: none; }
+.msg-stage .msg-scroll::-webkit-scrollbar-track { background: none; }
+.msg-stage .msg-scroll::-webkit-scrollbar-thumb { border: 3px solid #0000; border-radius: 8px; background: #171b1f4d content-box; }
+.msg-stage .msg-scroll::-webkit-scrollbar-thumb:hover { background-color: #171b1f8c; }
+html.dark .msg-stage .msg-scroll::-webkit-scrollbar-thumb { background-color: #ffffff57; }
+.msg-stage .msg-bubble { max-width: min(560px, 80cqi); padding: 11px 15px; font-size: 15px; line-height: 1.5; overflow-wrap: anywhere; }
+.msg-stage .msg-file { width: min(340px, 78cqi); }
+
+.msg-cluster > div { gap: 8px; }
+.msg-cluster .msg-bead { align-self: flex-end; }
+.msg-when { display: flex; align-items: center; gap: 4px; margin: 0 4px 5px; font: 500 12px/1.2 var(--ui693, Inter, sans-serif); font-variant-numeric: tabular-nums; color: var(--msg-meta); }
+[data-message-id] .msg-when { margin: -6px 4px 4px; }
+
+/* The day stays in view while its messages scroll under it. */
+.msg-day { position: sticky; top: 4px; z-index: 12; margin: 6px 0 14px; pointer-events: none; }
+.msg-day > span { padding: 6px 13px; border-radius: 20px; font: 560 12px/1.2 var(--ui693, Inter, sans-serif); color: var(--msg-ink); background: var(--msg-glass); backdrop-filter: blur(12px) saturate(1.4); box-shadow: var(--msg-raise-paper); }
+.msg-new { display: flex; align-items: center; gap: 10px; font: 620 12px/1 var(--ui693, Inter, sans-serif); color: var(--msg-ink); }
+.msg-new::before, .msg-new::after { content: ''; flex: 1; height: 1px; background: currentColor; opacity: 0.32; }
+
+/* React, reply, save and delete float on the message's top edge. A finger gets the same four by holding the message. */
+.msg-tools {
+  position: absolute; z-index: 15; top: -17px; display: flex; align-items: center; padding: 2px; border-radius: 20px; opacity: 0; transform: translateY(3px);
+  background: var(--msg-panel); box-shadow: var(--msg-raise-float); transition: opacity 0.14s, transform 0.14s;
+}
+.msg-tools[data-side='left'] { right: -10px; }
+.msg-tools[data-side='right'] { left: -10px; }
+.group\/msg:hover > * .msg-tools, .msg-tools:focus-within, .msg-tools[data-open] { opacity: 1; transform: none; }
+.msg-tools > button { display: grid; place-items: center; width: 32px; min-width: 32px; height: 32px; min-height: 0; padding: 0; opacity: 1 !important; border-radius: 50%; color: var(--msg-meta); }
+.msg-tools > button:hover { color: var(--msg-ink); background: var(--msg-hover); }
+.msg-tools > button:focus-visible { outline: 2px solid var(--msg-ink); outline-offset: -2px; }
+@media (pointer: coarse) {
+  .msg-tools:not([data-alone]) { display: none; }
+  .msg-tools[data-alone] { opacity: 1; transform: none; }
 }
 
-html.dark .msgs-scope {
-  --msg-page: #121019;
-  --msg-panel: #0a0913;
-  --msg-line: #211f2a;
-  --msg-ink: #e5e5e5;
-  --msg-meta: #a7a9be;
-  --msg-meta-soft: rgba(167, 169, 190, 0.5);
-  --msg-accent: #ff8906;
-  --msg-accent-soft: rgba(255, 137, 6, 0.16);
-  --msg-accent-ink: #14100a;
-  --msg-bubble-ink: #3d3c48;
-  --msg-bubble-ink-text: #f4f4f5;
-  --msg-bubble-paper: #17161f;
-  --msg-bubble-paper-text: #e5e5e5;
-  --msg-hover: rgba(68, 64, 60, 0.35);
-  --msg-online: #34d399;
-  --msg-shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 4px 16px rgba(0, 0, 0, 0.3);
-  --msg-shadow-deep: 0 2px 6px rgba(0, 0, 0, 0.4), 0 12px 32px rgba(0, 0, 0, 0.45);
-}
+/* Work Joshua sent: a sheet on top of its pile. */
+.msg-slip { position: relative; width: min(320px, 82cqi); margin-bottom: 18px; padding: 14px; border-radius: 18px; color: var(--msg-bubble-paper-text); background: var(--msg-bubble-paper); box-shadow: var(--msg-raise-paper); font: 400 14px/1.45 var(--ui693, Inter, sans-serif); }
+/* The two sheets under it. Only their lower edges show, so they are drawn there and nowhere else. */
+.msg-slip::before, .msg-slip::after { content: ''; position: absolute; top: calc(100% + 1px); left: 10px; right: 10px; height: 4px; border-radius: 0 0 11px 11px; background: linear-gradient(#cfd4d6, #f4f6f6); box-shadow: 0 1px 0 #171b1f24, 0 5px 7px -4px #1014173d; }
+.msg-slip::after { top: calc(100% + 5px); left: 21px; right: 21px; }
+html.dark .msg-slip::before, html.dark .msg-slip::after { background: linear-gradient(#111415, #343b3f); box-shadow: 0 1px 0 #000a, 0 5px 7px -4px #000c; }
+.msg-slip header { display: flex; align-items: center; gap: 12px; }
+.msg-slip header > div { min-width: 0; }
+.msg-slip header p { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; margin: 0; font-size: 13px; color: var(--msg-meta); }
+.msg-slip header p span { display: inline-flex; align-items: center; gap: 3px; font-weight: 600; color: var(--msg-ink); }
+.msg-slip header p span::before { content: ''; width: 4px; height: 4px; margin-right: 5px; border-radius: 50%; background: var(--msg-meta); }
+.msg-slip h3 { margin: 1px 0 0; font: 480 20px/1.15 var(--serif693, Georgia, serif); letter-spacing: -0.015em; overflow-wrap: anywhere; }
+.msg-slip-icon { flex: none; display: grid; place-items: center; width: 52px; height: 52px; border-radius: 14px; background: linear-gradient(160deg, #e7eaeb, #f8f9f9); box-shadow: inset 0 1px 3px #10141729, 0 1px #fff; }
+html.dark .msg-slip-icon { background: linear-gradient(160deg, #1b1f21, #262c2f); box-shadow: inset 0 1px 4px #0009, 0 1px #ffffff1f; }
+.msg-slip-icon .s-desk-icon { filter: drop-shadow(0 4px 4px #1014174d); }
+.msg-slip-details { margin: 11px 0 0; white-space: pre-wrap; }
+.msg-slip > button { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 44px; margin-top: 13px; padding: 0 16px; border-radius: 13px; font: 600 14px/1 var(--ui693, Inter, sans-serif); color: var(--msg-bubble-ink-text); background: var(--msg-bubble-ink); box-shadow: var(--msg-raise-ink); transition: transform 0.14s; }
+.msg-slip > button svg { transition: transform 0.18s cubic-bezier(0.2, 0.8, 0.2, 1); }
+@media (hover: hover) { .msg-slip > button:hover svg { transform: translateX(3px); } }
+.msg-slip > button:active { transform: translateY(1px); }
+.msg-slip > button:focus-visible { outline: 2px solid var(--msg-ink); outline-offset: 2px; }
+.msg-slip[data-done] > button { color: var(--msg-ink); background: none; box-shadow: inset 0 0 0 1px var(--msg-edge); }
+.msg-react-anchor[data-reacted] .msg-slip { margin-top: 4px; }
 
-/* Faint dot grid so the stage reads as a surface, not a void. */
-.msgs-stage-paper {
-  background-color: var(--msg-page);
-  background-image: radial-gradient(var(--msg-line) 1px, transparent 1px);
-  background-size: 22px 22px;
+.msg-latest {
+  position: absolute; bottom: 12px; left: 50%; z-index: 14; display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 17px 0 14px; translate: -50% 0; border-radius: 24px;
+  font: 600 13px/1 var(--ui693, Inter, sans-serif); color: var(--msg-ink); background: var(--msg-glass); backdrop-filter: blur(14px) saturate(1.4); box-shadow: var(--msg-raise-float);
 }
+.msg-latest:hover { background: var(--msg-panel); }
+.msg-latest:focus-visible, .msg-prompt:focus-visible { outline: 2px solid var(--msg-ink); outline-offset: 2px; }
+.msg-prompt { min-height: 44px; padding: 8px 18px; border-radius: 24px; font: 540 14px/1.3 var(--ui693, Inter, sans-serif); color: var(--msg-ink); background: var(--msg-bubble-paper); box-shadow: var(--msg-raise-paper); transition: transform 0.16s, box-shadow 0.16s; }
+@media (hover: hover) { .msg-prompt:hover { transform: translateY(-1px); box-shadow: var(--msg-raise-float); } }
+
+/* Who this is, and what of the thread to show. It continues the drawer's dark header. */
+.msg-cap { position: relative; z-index: 6; flex: none; margin-top: -1px; display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 2px 10px 10px 16px; color: #fff; background: linear-gradient(180deg, #23282b, #191d1f); box-shadow: 0 1px 0 #0c0e10, 0 8px 18px -8px #10141780; }
+.msg-cap .msg-bead { box-shadow: 0 0 0 1px #ffffff2e, 0 3px 6px -1px #0009, inset 0 -3px 5px #0006, inset 0 1px 1px #ffffff73; }
+.msg-cap p { display: grid; margin: 0 auto 0 0; font: 400 12px/1.25 var(--ui693, Inter, sans-serif); color: #c3c8ca; white-space: nowrap; }
+.msg-cap strong { font-size: 14px; font-weight: 580; color: #fff; }
+.msg-cap [data-online] { color: #fff; }
+.msg-cap [data-online]::before { content: ''; display: inline-block; width: 7px; height: 7px; margin-right: 5px; border-radius: 50%; background: #fff; box-shadow: 0 0 7px 1px #ffffffb3; }
+.msg-lens { display: flex; padding: 3px; border-radius: 13px; background: #0b0d0e; box-shadow: inset 0 1px 3px #000c, 0 1px #ffffff1f; }
+.msg-lens button { display: flex; align-items: center; gap: 5px; min-height: 38px; padding: 0 11px; border-radius: 10px; font: 560 13px/1 var(--ui693, Inter, sans-serif); color: #c3c8ca; transition: background 0.15s, color 0.15s; }
+.msg-lens button span { font-size: 12px; font-variant-numeric: tabular-nums; opacity: 0.8; }
+.msg-lens button:hover { color: #fff; }
+.msg-lens button[aria-pressed='true'] { color: #171a1c; background: linear-gradient(180deg, #fff, #e6e9e9); box-shadow: 0 1px 3px #000a, inset 0 1px #fff; }
+.msg-lens button:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+
+.msg-dock { position: relative; z-index: 4; }
+.msg-stage .msg-composer { border: 0; border-radius: 20px; background: var(--msg-panel); box-shadow: var(--msg-raise-float); }
+.msg-stage .msg-composer:focus-within { box-shadow: 0 0 0 1.5px var(--msg-ink), var(--msg-raise-float); --tw-ring-shadow: 0 0; }
+.msg-stage .msg-composer-tools { border-top: 0; }
+@media (prefers-reduced-motion: reduce) { .msg-slip > button, .msg-slip svg, .msg-tools, .msg-file, .msg-prompt, .msg-lens button { transition: none; } }
 
 @keyframes msgs-presence-pulse {
   0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.45); }
@@ -120,6 +189,8 @@ html.dark .msgs-scope {
 .msg-react-badge::after { content: ''; position: absolute; inset: -8px; }
 .msg-react-anchor[data-side='left'] .msg-react-badge { right: -12px; }
 .msg-react-anchor[data-side='right'] .msg-react-badge { left: -12px; }
+.msg-stage .msg-react-anchor[data-side='left'] .msg-react-badge { right: -8px; }
+.msg-stage .msg-react-anchor[data-side='right'] .msg-react-badge { left: -8px; }
 .msg-react-menu {
   --react-ink: #191c1e; --react-panel: #fff; --react-line: #171b1f1c; --react-hover: #f0f1f1;
   z-index: 1000; display: flex; flex-direction: column; max-width: calc(100vw - 16px); max-height: var(--radix-popover-content-available-height); padding: 5px; color: var(--react-ink); background: var(--react-panel);

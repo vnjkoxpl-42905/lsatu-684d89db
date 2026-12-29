@@ -18,7 +18,6 @@
 
 import * as React from 'react';
 import { useLocation, useNavigate, useNavigationType, useSearchParams } from 'react-router-dom';
-import { Loader2 } from 'lucide-react';
 
 import { useAuth } from '@/contexts/AuthContext';
 import { useQuestionBank } from '@/contexts/QuestionBankContext';
@@ -37,6 +36,7 @@ import { loadStandaloneDrillRun } from '@/lib/drillRunLedger';
 import { standaloneDrillResumeSpec } from '@/lib/standaloneDrillResumeSpec';
 import { drillRunSpecFromLaunch, type DrillRunSpec } from '@/lib/drillRunSpec';
 import { recordExposures } from '@/lib/questionExposure';
+import AppLoading from '@/components/common/AppLoading';
 import { Button } from '@/components/ui/button';
 import { DrillRunSpecProvider } from '@/components/drill/DrillRunSpecContext';
 import { claimSectionStart, lrSectionStartDestination, manualSectionCoverage, manualSectionsEnabled, newManualSectionHref, newManualSectionLaunch, sectionPace, timedSectionResumeHref } from '@/lib/timedSectionAdoption';
@@ -270,14 +270,7 @@ export default function DrillLaunchGate({ children, launch: embeddedLaunch }: Pr
   }
 
   if (protectedResume || checkingAdoption || adoption?.key === resolutionKey && adoption.redirect || launch && !spec) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-background">
-        <div role="status" className="flex items-center gap-3 text-sm text-muted-foreground">
-          <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
-          {launch?.kind === 'section' ? 'Opening section…' : 'Opening your drill…'}
-        </div>
-      </div>
-    );
+    return <AppLoading label={launch?.kind === 'section' ? 'Opening section…' : 'Opening your drill…'} />;
   }
 
   return <DrillRunSpecProvider spec={spec ?? EMPTY_SPEC}>{children}</DrillRunSpecProvider>;

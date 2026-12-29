@@ -12,8 +12,8 @@ import { StudentDestination } from './StudentDestination';
 describe('destination render purity', () => {
   it('does not write shared view memory before a render commits, while its own link uses the current URL', () => {
     remember.mockClear();
-    const html = renderToString(<MemoryRouter initialEntries={['/review/progress?window=14&progressType=Flaw']}><StudentDestination destination="review" /></MemoryRouter>);
+    const html = renderToString(<MemoryRouter initialEntries={['/review/strengths?window=14&progressType=Flaw']}><StudentDestination destination="review" /></MemoryRouter>);
     expect(remember).not.toHaveBeenCalled();
-    expect(html).toContain('href="/review/progress?window=14&amp;progressType=Flaw"');
+    expect(html).toContain('href="/review/strengths?window=14&amp;progressType=Flaw"');
   });
 });

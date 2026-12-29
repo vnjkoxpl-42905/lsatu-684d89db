@@ -94,7 +94,7 @@ export function ScreenshotContextCard({
   const captured = relativeTime(snap?.capturedAt);
 
   return (
-    <div className="w-full max-w-sm overflow-hidden rounded-2xl border border-[#decdb7] bg-[#fffaf1] shadow-[0_12px_28px_rgba(86,61,32,0.10)]">
+    <div className="msg-file w-full max-w-sm overflow-hidden rounded-2xl">
       {/* Framed, tap-to-zoom preview */}
       <button
         type="button"
@@ -110,7 +110,7 @@ export function ScreenshotContextCard({
             loading="lazy"
           />
         ) : (
-          <div className="flex items-center gap-2 px-3 py-8 text-xs font-semibold text-[#7a6b58]">
+          <div className="flex items-center gap-2 px-3 py-8 text-xs font-semibold text-[var(--msg-meta)]">
             <Loader2 className="h-4 w-4 animate-spin" /> Loading screenshot…
           </div>
         )}
@@ -122,17 +122,17 @@ export function ScreenshotContextCard({
       </button>
 
       {/* Context card */}
-      <div className="flex flex-col gap-2.5 border-t border-[#eadfcf] px-3.5 py-3">
+      <div className="flex flex-col gap-2.5 border-t border-[var(--msg-line)] px-3.5 py-3">
         <div className="flex items-center gap-2">
-          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#efe4d3]">
-            <Compass className="h-4 w-4 text-[#8b5b42]" />
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--msg-hover)]">
+            <Compass className="h-4 w-4 text-[var(--msg-ink)]" />
           </span>
           <div className="min-w-0">
-            <div className="truncate text-[13px] font-black leading-tight text-[#211b16]">
+            <div className="truncate text-[13px] font-black leading-tight text-[var(--msg-bubble-paper-text)]">
               {heading}
             </div>
             {captured ? (
-              <div className="text-[11px] font-semibold text-[#a89a88]">
+              <div className="text-[11px] font-semibold text-[var(--msg-meta)]">
                 captured {captured}
               </div>
             ) : null}
@@ -145,9 +145,9 @@ export function ScreenshotContextCard({
             onClick={() => navigate(snap.path)}
             className={cn(
               'group inline-flex w-full items-center justify-between gap-2 rounded-full',
-              'bg-[#8b5b42] px-4 py-2.5 text-[13px] font-bold text-white',
-              'shadow-sm transition hover:bg-[#734730] active:scale-[0.99]',
-              'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8b5b42]/40 focus-visible:ring-offset-2',
+              'bg-[var(--msg-accent)] px-4 py-2.5 text-[13px] font-semibold text-[var(--msg-accent-ink)]',
+              'shadow-sm transition hover:opacity-90 active:scale-[0.99]',
+              'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--msg-accent)] focus-visible:ring-offset-2',
             )}
           >
             <span className="truncate">{smartClickLabel(snap)}</span>

@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { X } from 'lucide-react';
 import { useQuestionSurface } from '@/components/drill/question/QuestionScreen';
+import { BookmarkList, StorageNote } from '@/components/drill/official/StudyAidsControls';
 import { cn } from '@/lib/utils';
 import type { RcPassage, RcQuestion } from '../lib/rcTypes';
 
@@ -108,6 +109,18 @@ export function RcQuestionDetails({
           ))}
         </tbody>
       </table>
+    </Modal>
+  );
+}
+
+/* -------------------------------------------------------------- bookmarks */
+
+export function RcBookmarks({ onClose, deviceSaved, notice, ...list }: React.ComponentProps<typeof BookmarkList> & React.ComponentProps<typeof StorageNote> & { onClose: () => void }) {
+  return (
+    <Modal title="Bookmarks" onClose={onClose}>
+      <BookmarkList {...list} />
+      {list.bookmarks.length > 0 && <p className="mt-2 text-[13px] text-slate-600">Bookmarks open a new practice session in another tab.</p>}
+      <StorageNote deviceSaved={deviceSaved} notice={notice} />
     </Modal>
   );
 }

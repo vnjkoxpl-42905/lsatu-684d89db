@@ -46,9 +46,9 @@ export function HomeProgressCardView({ result, onOpen }: { result: StrengthsResu
         <button
           type="button"
           className="classroom-home-region-action classroom-home-link"
-          onClick={() => onOpen("/review/progress")}
+          onClick={() => onOpen("/review/analytics")}
         >
-          Details
+          Overview
         </button>
       </header>
 

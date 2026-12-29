@@ -1,4 +1,8 @@
-import { useCallback, useMemo } from 'react';
+import '@/components/student693/material.css';
+import './overview.css';
+import { lazy, Suspense, useCallback, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { ChevronDown } from 'lucide-react';
 import ProgressPresenter, { type ProgressView } from '@/components/analytics/prototype/ProgressPrototype';
 import { useFirstAnswerProgress } from '@/hooks/useFirstAnswerProgress';
 import { useProgressWindow } from '@/hooks/useProgressWindow';
@@ -11,19 +15,51 @@ import { useJournalEntries } from '@/hooks/useJournalEntries';
 import type { ProgressReviewAccess } from '@/lib/progressReviewCapability';
 import { PROGRESS_POLICY_EVIDENCE } from '@/lib/progressPolicyEvidence';
 
+const MyAnalytics = lazy(() => import('@/pages/MyAnalytics'));
+
 // Stable fallbacks so an unloaded read never changes the presenter's inputs.
 const NO_ANSWERS: GradedQuestionAnswer[] = [];
 const NO_COVERAGE: ProgressCoverage = { includedSources: [], missingSources: [], excludedRows: {} };
 const NO_TIME = new Date(0).toISOString();
 
+/** History has two ways in: by the day it was answered, or as one list of every question. */
+function HistorySwitch({ questions }: { questions: boolean }) {
+  const [, setParams] = useSearchParams();
+  const show = (value: boolean) => setParams((current) => {
+    const next = new URLSearchParams(current);
+    if (value) next.set('historyView', 'questions'); else { next.delete('historyView'); next.delete('questionTag'); }
+    return next;
+  }, { replace: true });
+  return (
+    <div className="s-material ov-views">
+      <div className="ov-switch" role="group" aria-label="How to list your history">
+        <button type="button" aria-pressed={!questions} onClick={() => show(false)}>Day by day</button>
+        <button type="button" aria-pressed={questions} onClick={() => show(true)}>Every question</button>
+      </div>
+    </div>
+  );
+}
+
+/** Everything finer than a question type. It reads more, so it loads when it is opened. */
+function CloserLook({ days }: { days?: number }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <details className="s-material ov-closer" onToggle={(event) => setOpen(event.currentTarget.open)}>
+      <summary><span><strong>A closer look</strong><small>By difficulty, reasoning, wrong answers and topic, with your goal score</small></span><ChevronDown size={18} aria-hidden="true" /></summary>
+      {open && <Suspense fallback={<p role="status">Loading your results…</p>}><MyAnalytics panel="scores" days={days} /></Suspense>}
+    </details>
+  );
+}
+
 /**
- * The signed-in student's Progress. Reads the saved first-answer ledger, hands one
+ * Strengths & weaknesses and History for the signed-in student. Reads the saved first-answer ledger, hands one
  * validated window and one read time to the presenter, and says plainly when a read
  * is loading, partial, refreshing or failed. Nothing here writes.
  */
 export default function ProgressPage({ view }: { view: ProgressView }) {
-  // Each view keeps its date window in its own URL.
-  const [window, setWindow] = useProgressWindow();
+  // Each view keeps its date window in its own URL. Strengths start from the whole record, so a quiet month hides nothing.
+  const [params] = useSearchParams();
+  const [window, setWindow] = useProgressWindow(view === 'history' ? 30 : 'all');
   const shared = useReviewProgressSnapshot();
   const local = useFirstAnswerProgress(window, undefined, { revalidateOnMount: true, enabled: !shared });
   const data = shared ?? local;
@@ -63,7 +99,9 @@ export default function ProgressPage({ view }: { view: ProgressView }) {
   const error = data.resolution.state === 'denied' ? 'This account cannot view this progress.'
     : data.error && !hasLedger ? (data.error instanceof StudentIdentityUnavailableError ? data.error.message : 'Could not load your saved answers.')
     : null;
-  return <ProgressPresenter
+  const questions = view === 'history' && params.get('historyView') === 'questions';
+  if (questions) return <><HistorySwitch questions /><Suspense fallback={<p role="status">Loading your results…</p>}><MyAnalytics panel="questions" /></Suspense></>;
+  return <>{view === 'history' && <HistorySwitch questions={false} />}<ProgressPresenter
     production
     view={view}
     window={window}
@@ -79,5 +117,6 @@ export default function ProgressPage({ view }: { view: ProgressView }) {
     fetching={data.fetching}
     refreshError={data.refreshError ? 'We could not refresh your saved answers.' : null}
     onRefresh={onRefresh}
-  />;
+    footer={view === 'history' || error || !hasLedger ? null : <CloserLook days={window === 'all' ? undefined : window} />}
+  /></>;
 }

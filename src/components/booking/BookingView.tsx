@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import { useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { prefetchBooking, readBooking } from "@/hooks/useStudentBooking";
@@ -37,6 +38,8 @@ export default function BookingView() {
   const queryClient = useQueryClient();
   const { user } = useAuth();
   const userId = user?.id ?? "";
+  // The calendar in the toolbar sends the day or the exact time that was tapped.
+  const startAt = useSearchParams()[0].get("at") ?? undefined;
   // The first read may reuse what the calendar just loaded. Every later one
   // follows a booking, a failure or a retry, and must come from the server.
   const read = useRef({ info: false, slots: false });
@@ -121,6 +124,7 @@ export default function BookingView() {
       <CalendlyBookingCard
         api={api}
         theme="app"
+        startAt={startAt}
         sessionHeadingLevel="h3"
         noPassDescription="Choose a single session or a package below to get started, or message Joshua if you need help."
       />

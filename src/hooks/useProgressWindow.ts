@@ -9,9 +9,9 @@ export function parseProgressWindow(value: string | null): ProgressWindow | null
 }
 
 /** Each surface's URL is authoritative. Old browser preferences remain untouched. */
-export function useProgressWindow(): [ProgressWindow, (value: ProgressWindow) => void] {
+export function useProgressWindow(usual: ProgressWindow = 30): [ProgressWindow, (value: ProgressWindow) => void] {
   const [params, setParams] = useSearchParams();
-  const window = parseProgressWindow(params.get('window')) ?? 30;
+  const window = parseProgressWindow(params.get('window')) ?? usual;
   const setWindow = useCallback((value: ProgressWindow) => {
     setParams((current) => {
       const next = new URLSearchParams(current);

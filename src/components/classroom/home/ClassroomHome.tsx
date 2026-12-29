@@ -5,6 +5,7 @@ import { useUserPermissions } from "@/hooks/useUserPermissions";
 import { useClassroomLayout } from "@/components/classroom/shell/classroomLayoutContext";
 import { useClassroomHome } from "./useClassroomHome";
 import { useHomeFreshness } from "./useHomeFreshness";
+import { useSmartDrillOpen } from "./useSmartDrillOpen";
 import ClassroomHomeView from "./ClassroomHomeView";
 import TeacherHomeView from "./teacher/TeacherHomeView";
 import { useTeacherHome } from "./teacher/useTeacherHome";
@@ -47,6 +48,7 @@ function StudentHome({permissionsResolved}: {permissionsResolved:boolean}) {
   const { openSection } = useClassroomLayout();
   const { model, loading, markDone, completingKey, retryWork } = useClassroomHome();
   const { refresh, refreshing } = useHomeFreshness(user?.id);
+  const openDrill = useSmartDrillOpen(user?.id, permissionsResolved && model.access.drill);
 
   return (
     <ClassroomHomeView
@@ -54,7 +56,7 @@ function StudentHome({permissionsResolved}: {permissionsResolved:boolean}) {
       loading={loading}
       actorId={user?.id}
       permissionsResolved={permissionsResolved}
-      onOpen={(route) => navigate(route)}
+      onOpen={(route) => { const page = openDrill(route); if (page) navigate(page); }}
       onSeeAllWork={() => openSection("work")}
       onMarkDone={markDone}
       completingKey={completingKey}

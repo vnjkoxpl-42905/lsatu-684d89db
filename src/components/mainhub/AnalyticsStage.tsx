@@ -146,10 +146,10 @@ function NativeAnalyticsStage({
         {canOpenProgress && (
         <button
           type="button"
-          onClick={() => navigate("/review/progress")}
+          onClick={() => navigate("/review/strengths")}
           className="inline-flex items-center gap-1.5 rounded-full border border-slate-300 px-3 py-1.5 text-[12px] font-semibold text-slate-600 hover:bg-slate-50"
         >
-          Open first-answer Progress
+          Open strengths &amp; weaknesses
           <ExternalLink className="h-3.5 w-3.5" aria-hidden />
         </button>
         )}

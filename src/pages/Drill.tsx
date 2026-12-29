@@ -5,7 +5,8 @@ import { validateHubOriginOrOrdinary } from '@/lib/reviewHubReturn';
 import * as React from "react";
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
-import { loadLrRatingAnswers, lrRatingQuestion, ratingAnswersWithinDeadline } from '@/lib/practiceRatingSources';
+import { lrRatingQuestion, ratingAnswersWithinDeadline } from '@/lib/practiceRatingSources';
+import { smartDrillExposures, smartDrillRating, smartDrillRuns, smartDrillUsage, startSmartDrillReads } from '@/lib/smartDrillOpen';
 import type { GradedQuestionAnswer } from '@/lib/firstAnswerProgress';
 import { replayPracticeRating, type RatingProfile } from '@/lib/practiceRating';
 import { useUserPermissions } from '@/hooks/useUserPermissions';
@@ -13,6 +14,7 @@ import { AdminQuestionNotes } from '@/components/drill/AdminQuestionNotes';
 import { useUserSettings } from '@/contexts/UserSettingsContext';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import AppLoading from '@/components/common/AppLoading';
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
@@ -402,15 +404,15 @@ function DrillContent() {
 
   // ── Dark reading surface while the clock runs ──
   // Everything after the section (prediction, Section complete, blind review,
-  // the read-back walk, the score report) is light; the effect after
-  // `postSectionScreen` handles that. On leaving the page the root class is
-  // put back exactly as it was found.
-  React.useEffect(() => {
+  // the read-back walk, the score report) is light; the effect after `opening`
+  // handles that. On leaving the page the root class is put back exactly as it
+  // was found.
+  const foundLight = React.useRef(false);
+  React.useLayoutEffect(() => {
     const root = document.documentElement;
-    const wasLight = root.classList.contains('light');
-    root.classList.remove('light');
+    foundLight.current = root.classList.contains('light');
     return () => {
-      root.classList.toggle('light', wasLight);
+      root.classList.toggle('light', foundLight.current);
     };
   }, []);
 
@@ -431,6 +433,7 @@ function DrillContent() {
   }, []);
 
   const [session, setSession] = React.useState<DrillSession | null>(null);
+  const openingExposures = React.useRef<Promise<Set<string>> | null>(null);
   const ratingLedger = React.useRef<{ actorId: string; answers: Promise<GradedQuestionAnswer[] | null> } | null>(null);
   const [currentQuestion, setCurrentQuestion] = React.useState<LRQuestion | null>(null);
   const [selectedAnswer, setSelectedAnswer] = React.useState<string>('');
@@ -607,13 +610,6 @@ function DrillContent() {
   
   // New post-section flow states
   const [postSectionScreen, setPostSectionScreen] = React.useState<'predict' | 'complete' | 'review' | 'review-walk' | 'score-report' | null>(null);
-  // Post-section screens, blind review included, are light like the rest of
-  // the classroom. Only the timed reading surface stays dark (Joshua,
-  // 2026-12-05: "it should not be black").
-  React.useEffect(() => {
-    const afterSection = postSectionScreen !== null || showBRSelection || showBRFlow;
-    document.documentElement.classList.toggle('light', afterSection);
-  }, [postSectionScreen, showBRSelection, showBRFlow]);
   // The saved section_history row for a standalone section closed out
   // atomically. Null on every other path (results screen saves as before).
   const [sectionHistoryId, setSectionHistoryId] = React.useState<string | null>(null);
@@ -668,12 +664,29 @@ function DrillContent() {
   const [bootError, setBootError] = React.useState<string | null>(null);
   const [bootLoadFailed, setBootLoadFailed] = React.useState(false);
   const [handoffLost, setHandoffLost] = React.useState(false);
+  // No question on screen does not mean the drill ended. The account reads behind
+  // the session, the Smart Drill pick, and the one render between a queue arriving
+  // and its question are all still opening.
+  const opening = session
+    ? !currentQuestion && (session.mode === 'adaptive' || !!questionBank.getQuestion(session.questionQueue[session.currentIndex]))
+    : !bootError;
+  // Post-section screens, blind review included, are light like the rest of
+  // the classroom. Only the timed reading surface stays dark (Joshua,
+  // 2026-12-05: "it should not be black"). While the drill opens the page keeps
+  // the look it arrived with, so the loading screen does not change colour.
+  React.useLayoutEffect(() => {
+    const afterSection = postSectionScreen !== null || showBRSelection || showBRFlow;
+    document.documentElement.classList.toggle('light', afterSection || (opening && foundLight.current));
+  }, [postSectionScreen, showBRSelection, showBRFlow, opening]);
   const [sectionSaveError, setSectionSaveError] = React.useState(false);
   const [sectionRevisionConflict, setSectionRevisionConflict] = React.useState(false);
   const [retryingSectionSave, setRetryingSectionSave] = React.useState(false);
   const [adaptiveHydrationStatus, setAdaptiveHydrationStatus] = React.useState<'idle' | 'loading' | 'ready' | 'failed'>('idle');
   const { classId, loading: classIdLoading } = useClassId();
   const [advanceToken, setAdvanceToken] = React.useState(0);
+  // The last advanceToken that put a question on the page. Each one gets one
+  // question, so a change in history status cannot swap the question on screen.
+  const answeredTokenRef = React.useRef(0);
   // Smart Drill: questions skipped (advanced without answering). Excluded from
   // the adaptive selector so a skipped question is not immediately re-served.
   const [skippedQids, setSkippedQids] = React.useState<Set<string>>(new Set());
@@ -811,6 +824,13 @@ function DrillContent() {
       sessionInitKeyRef.current = initKey;
 
       const mode = state.mode === 'practice-set' ? 'type-drill' : state.mode;
+      // Everything the Smart Drill asks the account for goes out together, unless
+      // the press on Home already sent it.
+      if (mode === 'adaptive' && user) {
+        startSmartDrillReads(user.id, adaptiveEngine, { resuming: !!state.savedStandaloneRun || !!requestedStandaloneRunId });
+        openingExposures.current = smartDrillExposures(user.id);
+        openingExposures.current.catch(() => undefined);
+      }
       let questionQueue: string[] = [];
       let rawQuestions: LRQuestion[] = [];
 
@@ -895,7 +915,9 @@ function DrillContent() {
         // to an empty usage map (repeats possible) but tell the student why.
         let usage: Map<string, QuestionUsage> = new Map();
         try {
-          usage = await QuestionPoolService.getQuestionUsage(classId, mode);
+          usage = mode === 'adaptive' && user
+            ? await smartDrillUsage(user.id, classId)
+            : await QuestionPoolService.getQuestionUsage(classId, mode);
         } catch (err) {
           console.error('Failed to load question history for dedupe:', err);
           toast.error("Couldn't check your question history; some questions may repeat.");
@@ -1137,7 +1159,7 @@ function DrillContent() {
         const ownedRun = state.savedStandaloneRun ?? (requestedStandaloneRunId
           ? await loadStandaloneDrillRun(user.id, requestedStandaloneRunId)
           : mode === 'adaptive'
-            ? (await listStandaloneDrillRuns(user.id)).find((run) => run.source_key === standaloneSourceKey && run.session.status === 'in_progress') ?? null
+            ? (await smartDrillRuns(user.id)).find((run) => run.source_key === standaloneSourceKey && run.session.status === 'in_progress') ?? null
             : null);
         if ((requestedStandaloneRunId && !ownedRun) || (ownedRun && ownedRun.source_key !== standaloneSourceKey)) {
           setBootError('This saved drill run could not be found in your account.');
@@ -1802,7 +1824,7 @@ function DrillContent() {
     const actorId = user.id;
     ratingLedger.current = {
       actorId,
-      answers: loadLrRatingAnswers(actorId).catch(() => null),
+      answers: smartDrillRating(actorId).catch(() => null),
     };
   }, [user?.id, session?.mode]);
 
@@ -1812,6 +1834,7 @@ function DrillContent() {
   // the picked qid back to question_exposures so subsequent picks see it.
   React.useEffect(() => {
     if (!session || session.mode !== 'adaptive') return;
+    if (answeredTokenRef.current === advanceToken) return;
     if (adaptiveHydrationStatus === 'idle' || adaptiveHydrationStatus === 'loading') return;
 
     let cancelled = false;
@@ -1819,7 +1842,7 @@ function DrillContent() {
       let excludedQids = new Set<string>();
       if (user?.id) {
         try {
-          excludedQids = await getRecentExposureSet(user.id, 500);
+          excludedQids = await (openingExposures.current ?? getRecentExposureSet(user.id, 500));
         } catch (e) {
           console.error('[Drill] getRecentExposureSet failed; falling back to no exclusion', e);
         }
@@ -1895,6 +1918,9 @@ function DrillContent() {
         return;
       }
 
+      // Good for the first question only: every later pick must see the ones since.
+      openingExposures.current = null;
+      answeredTokenRef.current = advanceToken;
       setCurrentQuestion(nextQuestion);
       resetPerQuestionState();
 
@@ -2631,7 +2657,7 @@ function DrillContent() {
   function scoreAdaptiveAnswer(qid: string, correct: boolean) {
     if (user && session?.mode === 'adaptive' && !session.attempts.has(qid)) {
       // Retries and double clicks on this presentation share a single score change.
-      scoreSmartAnswer(user.id, 'lr:' + qid + ':' + (performance.timeOrigin + questionStartTime), correct);
+      scoreSmartAnswer(user.id, 'LR', 'lr:' + qid + ':' + (performance.timeOrigin + questionStartTime), correct);
     }
   }
 
@@ -4377,37 +4403,6 @@ function DrillContent() {
     );
   }
 
-  // Adaptive: currentQuestion null while session exists = hydration/selection
-  // chain still loading. Keep this truthful instead of showing a blank page.
-  if (session?.mode === 'adaptive' && !currentQuestion) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-background">
-        <Card className="p-6 text-center">
-          <h2 className="text-lg font-semibold mb-2">Preparing Smart Drill…</h2>
-          <p className="text-sm text-muted-foreground">
-            {adaptiveHydrationStatus === 'loading' || adaptiveHydrationStatus === 'idle'
-              ? 'Loading your attempt history.'
-              : 'Selecting your next question.'}
-          </p>
-        </Card>
-      </div>
-    );
-  }
-
-  // Initial loading — class id, question bank, or session not yet ready.
-  // Must come BEFORE the "session ended" branch so we don't render
-  // "Session Complete" while we're actually still booting.
-  if (!session && !bootError && (classIdLoading || qbLoading)) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-background">
-        <Card className="p-6 text-center">
-          <h2 className="text-lg font-semibold mb-2">Preparing your drill…</h2>
-          <p className="text-sm text-muted-foreground">Loading question bank.</p>
-        </Card>
-      </div>
-    );
-  }
-
   // Initialization failed truthfully (pool exhausted, empty bank, etc.) —
   // show a real message instead of the misleading completion card.
   if (!session && bootError) {
@@ -4429,10 +4424,12 @@ function DrillContent() {
     return renderSectionFinish();
   }
 
+  if (opening) return <AppLoading label="Opening your drill" />;
+
   // Handle session completion with BR (old flow)
-  if (!session || !currentQuestion) {
+  if (!currentQuestion) {
     // Check if we should show BR selection
-    if (session && brEnabled && brMarked.size > 0 && !showBRSelection && !showBRFlow) {
+    if (brEnabled && brMarked.size > 0 && !showBRSelection && !showBRFlow) {
       setShowBRSelection(true);
     }
 
@@ -4491,18 +4488,9 @@ function DrillContent() {
         <Card className="p-8 max-w-2xl">
           <h2 className="text-2xl font-bold mb-4">Session Complete</h2>
           <p className="text-muted-foreground mb-6">
-            {session ? (
-              <>
-                You answered {session.attempts.size} questions.
-                <br />
-                Correct: {Array.from(session.attempts.values()).filter(a => a.correct).length} / {session.attempts.size}
-              </>
-            ) : (
-              // Defensive: should be unreachable after the loading and
-              // bootError guards above. If we still hit this, send the
-              // user back to the hub rather than trapping them.
-              'Returning to hub…'
-            )}
+            You answered {session.attempts.size} questions.
+            <br />
+            Correct: {Array.from(session.attempts.values()).filter(a => a.correct).length} / {session.attempts.size}
           </p>
           <div className="flex gap-3">
             <Button onClick={() => navigate(drillReturnTo || '/classroom')}>
@@ -5550,7 +5538,7 @@ function DrillContent() {
           }
           foot={isAdaptiveMode ? (
             <QuestionFoot
-              progress={<SmartDrillProgress />}
+              progress={<SmartDrillProgress area="LR" />}
               end={{ label: 'End', onClick: () => handleNavigation('/classroom'), disabled: !!timer?.isPaused }}
               actions={currentAttempted || currentUnscored ? [
                 { label: 'Next', main: true, onClick: () => { void handleNext(); }, disabled: !!timer?.isPaused },
@@ -6050,7 +6038,7 @@ function DrillContent() {
                   onOpenChange={setTeachingNotesOpen}
                 />
 
-                {session.mode === 'adaptive' && <SmartDrillProgress />}
+                {session.mode === 'adaptive' && <SmartDrillProgress area="LR" />}
 
                 {/* Show Answer button for practice-set mode */}
                 {isPracticeSetMode && selectedAnswer && !showSolution && (

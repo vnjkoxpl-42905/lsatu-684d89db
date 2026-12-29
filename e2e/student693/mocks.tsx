@@ -1,4 +1,5 @@
 // Isolated sample data for the local design walk. No production client is imported.
+import { sceneAccess, sceneMessages, sceneTables } from './scene'
 const params = new URLSearchParams(location.search)
 const fixture = params.get('fixture')
 const name = fixture === 'staff' ? 'Joshua' : fixture === 'morgan' ? 'Morgan' : fixture === 'alex' ? 'Alex' : 'Josh'
@@ -6,11 +7,15 @@ const id = '00000000-0000-4000-9000-00000000693'+(name==='Alex'?'1':name==='Morg
 export const user={id,email:'student@example.invalid',user_metadata:{display_name:name},app_metadata:{student_design:name==='Alex'}}
 export const useAuth=()=>({user,authReady:true,session:null,signOut:async()=>({error:null})})
 export const authStub={getUser:async()=>({data:{user}}),getSession:async()=>({data:{session:{access_token:'sample'}}}),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}})}
+// ?scene=full fills the thread, the calendar and two months of answers.
+const scene=params.get('scene')==='full'?sceneTables(id):null
 const classroom={display_name:name,test_date:null,has_seen_tour:!params.has('newstudent')}
 const dbKey='sample.notes.'+id
 const pages=()=>JSON.parse(localStorage.getItem(dbKey)??'[]')
 // Sample RC sessions and answers live only in this preview tab.
 const sampleReadingRows:Record<string,any[]> = {rc_drill_sessions:[], rc_attempts:[]}
+// ?reading=open starts with one unfinished reading drill and one finished one.
+if(params.get('reading')==='open')sampleReadingRows.rc_drill_sessions.push(...['in_progress','completed'].map((status,n)=>({id:'00000000-0000-4000-9000-0000000069a'+n,user_id:id,passage_ids:[12+n],status,excluded_from_analytics:false,config:{source:'manual',reveal:'after_each_passage',timing:{mode:'unlimited'}},started_at:new Date(Date.now()-(n+1)*36e5).toISOString(),completed_at:status==='completed'?new Date().toISOString():null})))
 const reactions:any[]=[{message_id:'sample-1',user_id:'tutor',emoji:'👍'}]
 // Past exams and sections. ?attempts= none, fail, slow, or one of the two kinds alone.
 const attempts=params.get('attempts')
@@ -31,6 +36,7 @@ const table=(tableName:string)=>{
       sessionStorage.setItem('sample.attempts', String(Number(sessionStorage.getItem('sample.attempts'))+1))
       return {error:new Error('Delivery disabled in this preview'),data:null}
     }
+    if(scene&&!op&&Object.hasOwn(scene,tableName))return {data:structuredClone(scene[tableName].slice(start,end+1)),error:null,count:scene[tableName].length}
     if(Object.hasOwn(sampleReadingRows,tableName)){
       const all=sampleReadingRows[tableName]
       if(op==='insert'){
@@ -81,12 +87,12 @@ const table=(tableName:string)=>{
   }})
   return q
 }
-export const supabase={storage:{from:()=>({upload:async()=>({error:new Error("Sample upload failed")})})},auth:authStub,from:table,rpc:async()=>({data:[],error:null}),channel:()=>table('mock'),removeChannel:()=>{},functions:{invoke:async(name:string,opts?:{method?:string,body?:{action?:string}})=>{
+export const supabase={storage:{from:()=>({upload:async()=>({error:new Error("Sample upload failed")})})},auth:authStub,from:table,rpc:async(name:string)=>({data:name==='read_review_episodes_v1'?{episodes:[],events:[]}:scene&&name==='get_student_work_access'?sceneAccess(scene):[],error:null}),channel:()=>table('mock'),removeChannel:()=>{},functions:{invoke:async(name:string,opts?:{method?:string,body?:{action?:string}})=>{
   if(fixture==='staff' && name==='admin-manage-users' && opts?.method==='GET')return {data:useHubStudents().rows,error:null}
   if(fixture==='staff' && name==='teacher-post-session-sync' && opts?.body?.action==='agenda')return {data:{ok:true,events:[]},error:null}
   if(name.startsWith('student-booking')&&!params.has('schedulefail')){
-    if(opts?.body?.action==='slots')return {data:{pass:null,slots:[]},error:null}
     const at=(days:number,hour:number)=>{const d=new Date();d.setDate(d.getDate()+days);d.setHours(hour,0,0,0);return d.toISOString()}
+    if(opts?.body?.action==='slots')return {data:{pass:null,slots:scene?[1,3,4,7,8,11,14].flatMap(day=>[10,11,13,14,15,17,18,19].slice(day%3).map(hour=>({start_at:at(day,hour),end_at:at(day,hour+1)}))):[]},error:null}
     const bookings=params.has('unbooked')?[]:[2,9].map(days=>({source:'redemption',id:'sample-'+days,start_at:at(days,16),end_at:at(days,17),status:'booked',meet_url:'https://meet.example.test/sample',calendar_status:'synced',reschedule_count:0,google_event_id:null,can_reschedule:true}))
     return {data:{pass:{status:'active',total_credits:5,used_credits:2,credits_remaining:3,session_length_minutes:60,expires_at:null},bookings,offers:[]},error:null}
   }
@@ -114,8 +120,8 @@ export const useHubStudents=()=>({loading:false,rows:['Hana Ito','Celia Moreno',
 }))})
 const person=fixture==='staff'?{id:'j',user_id:'tutor',is_admin:false,display_name:'Celia Moreno'}:{id:'j',user_id:'tutor',is_admin:true,display_name:'Joshua'}
 const today=new Date().toISOString()
-export const thread={id:'thread',subject:null,created_at:today,last_message_at:today,last_message:{body:'Can we move Friday to 5?',created_at:today,sender_id:'tutor'},participants:[person,{id:'a',user_id:user.id,is_admin:fixture==='staff',display_name:name}],unread:true}
-const messages=['Try asking which statement the other sentences support.','I narrowed it down to two close answers.','I picked six questions where the conclusion comes first. Which one was hardest to spot?'].map((body,i)=>({id:'sample-'+i,conversation_id:'thread',body,sender_id:i===1?user.id:'tutor',attachments:[],created_at:new Date(Date.now()-(3-i)*3600000).toISOString()}))
+export const thread={id:'thread',subject:null,created_at:today,last_message_at:today,last_message:{body:'Can we move Friday to 5?',created_at:today,sender_id:'tutor'},participants:[person,{id:'a',user_id:user.id,is_admin:fixture==='staff',display_name:name,...(scene?{last_read_at:new Date(new Date().setHours(8,32,0,0)).toISOString()}:{})}],unread:true}
+const messages=scene?sceneMessages(user.id):['Try asking which statement the other sentences support.','I narrowed it down to two close answers.','I picked six questions where the conclusion comes first. Which one was hardest to spot?'].map((body,i)=>({id:'sample-'+i,conversation_id:'thread',body,sender_id:i===1?user.id:'tutor',attachments:[],created_at:new Date(Date.now()-(3-i)*3600000).toISOString()}))
 export const useConversationMessages=()=>({messages,refresh:noop,deleteMessage:noop,loading:false})
 export const useInbox=()=>({loaded:true,conversations:[thread],refresh:noop,loading:false,unreadCount:1})
 export const acknowledgeConversationMessages=noop

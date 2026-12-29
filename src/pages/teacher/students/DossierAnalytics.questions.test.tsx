@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 import { StudentAnalyticsView } from "./DossierAnalytics";
+import StudentOverview from "@/components/analytics/StudentOverview";
 
 const attempt = (qid: string, extra: Record<string, unknown> = {}) => ({
   qid, pt: 100, section: 1, qnum: 1, qtype: "Flaw", level: 3, mode: "adaptive",
@@ -46,6 +47,7 @@ vi.mock("@/hooks/useFirstAnswerProgress", () => ({
   useFirstAnswerProgress: () => ({
     loading: false,
     ledger: {
+      coverage: { includedSources: [], missingSources: [], excludedRows: {} },
       answers: [
         answer("LR:q1", "B"),
         answer("LR:q2", "C", { correct: null, resultVisibility: "withheld" }),
@@ -140,6 +142,16 @@ describe("cache isolation from the student dashboard", () => {
         </MemoryRouter>
       </QueryClientProvider>,
     );
-    expect(await screen.findByLabelText("Student analytics")).toBeInTheDocument();
+    expect(await screen.findByRole("region", { name: "Practice history" })).toBeInTheDocument();
+  });
+
+  it("opens the Overview for a student with no finished work", () => {
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <StudentOverview sittings={[]} onOpen={vi.fn()} returnRow={{ current: null }} />
+      </QueryClientProvider>,
+    );
+    expect(screen.getByText("No finished work in this range.")).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Practice history" })).toBeInTheDocument();
   });
 });

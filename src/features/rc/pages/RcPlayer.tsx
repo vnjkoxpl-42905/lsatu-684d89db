@@ -8,7 +8,7 @@ import { AlertDialog, AlertDialogContent, AlertDialogDescription, AlertDialogFoo
 import { timedSectionResumeHref } from '@/lib/timedSectionAdoption';
 import { useAuth } from '@/contexts/AuthContext';
 import HelpSheet from '@/components/help/HelpSheet';
-import { Info } from 'lucide-react';
+import AppLoading from '@/components/common/AppLoading';
 import { RcPager, formatClock } from '../components/RcChrome';
 import { RcDisplayMenu } from '../components/RcDisplayMenu';
 import { RcExamPane, rcScreenTypeStyles } from '../components/RcExamPane';
@@ -17,10 +17,9 @@ import { RcQuestionPane } from '../components/RcQuestionPane';
 import { useRcPlayerExposure } from '../hooks/useRcPlayerExposure';
 import { useRcTraining } from '../hooks/useRcTraining';
 import { useRcPresentationTraining } from '../hooks/useRcPresentationTraining';
-import { useRcPaneObservation } from '../hooks/useRcPaneObservation';
-import { RcTrainingPanel, RcLearningStatus, RcParagraphTrainingControls, RcEvidenceNotes, RcPaneObservationControl } from '../components/RcTraining';
+import { RcLearningStatus, RcSavedNotes } from '../components/RcTraining';
 import { RcPassageSummary } from '../components/RcPassageSummary';
-import { RcQuestionDetails, RcSubmitConfirm } from '../components/RcModals';
+import { RcBookmarks, RcQuestionDetails, RcSubmitConfirm } from '../components/RcModals';
 import { RC_DIRECTIONS } from '../lib/rcDirections';
 import { readActiveRcAnswerBackups, readRcAnswerBackups, writeRcAnswerBackup, requestRcAnswerBackupSave, clearRcAnswerBackup } from '../lib/rcAnswerBackup';
 import { completedRcDestination, rcReviewRedirect } from '../lib/rcSessionDestination';
@@ -47,6 +46,8 @@ import {
 } from '@/lib/questionStudyTools';
 import { loadPassage, loadPassages } from '../lib/rcBank';
 import { hydrateFromAttempts } from '../lib/rcHydration';
+import { openingRcAttempts, openingRcSession } from '../lib/rcSmartDrillOpen';
+import { rcDrillSaved } from '../lib/rcUnsavedDrills';
 import {
   currentItem as getCurrentItem,
   initialState,
@@ -54,7 +55,6 @@ import {
   itemsForPassage,
   pagerEntries,
   passageComplete,
-  passageHeading,
   rcSessionReducer,
   totalBudgetSeconds,
   unansweredCount,
@@ -65,7 +65,6 @@ import {
   completeSession,
   createSession,
   getSession,
-  getSessionAttempts,
   recordAttempt,
   saveSessionClock,
 } from '../api/rcProgress';
@@ -81,7 +80,7 @@ const DEFAULT_CONFIG: RcDrillConfig = {
   timing: { mode: 'unlimited' },
   source: 'manual',
 };
-/** What stands above the page until there is a question to stand beside. */
+/** What stands above the message when a drill could not open. */
 const WAITING_BAR = <header className="q-top"><h1 className="q-title">Reading Comprehension</h1></header>;
 const TEXT_SIZES = RC_FONT_SIZES.map((size) => ({ value: size, label: `${size}%` }));
 const isHandoffError = (err: unknown) =>
@@ -256,7 +255,7 @@ function RcPlayerRunner() {
         }
 
         if (existingId) {
-          const session = await getSession(existingId);
+          const session = await openingRcSession(existingId, user?.id);
           if (!session) throw new Error('That drill could not be found.');
           if (session.status === 'abandoned') throw new Error('This drill was discarded. Start a new drill from Practice.');
           if (!user || session.userId !== user.id) throw new Error('This drill belongs to another account.');
@@ -409,7 +408,7 @@ function RcPlayerRunner() {
     // land after the player has already moved to a different drill. Without the
     // guard, session A's answers get restored into session B.
     let cancelled = false;
-    getSessionAttempts(sessionId)
+    openingRcAttempts(sessionId, sessionOwnerId)
       .then((attempts) => {
         if (cancelled) return;
         const hydrated = hydrateFromAttempts({
@@ -505,7 +504,7 @@ function RcPlayerRunner() {
   const [passageOnly, setPassageOnly] = React.useState(false);
   const [findQuery, setFindQuery] = React.useState('');
   const [highlightMode, setHighlightMode] = React.useState<RcHighlightMode>('none');
-  const [modal, setModal] = React.useState<'details' | 'submit' | null>(null);
+  const [modal, setModal] = React.useState<'details' | 'bookmarks' | 'submit' | null>(null);
   // Full-width reflow may clamp scrollTop. Keep the split position separately.
   const [scrollTops, setScrollTops] = React.useState<Map<string, number>>(new Map());
   const [priorReviewAttempts, setPriorReviewAttempts] = React.useState<Map<number, RcAttempt[]>>(new Map());
@@ -534,6 +533,13 @@ function RcPlayerRunner() {
     setSaveError(message);
     dispatch({ type: 'setPaused', paused: true });
   }, []);
+  // A drill just opened may still be saving. If that fails, say so before the student goes on.
+  React.useEffect(() => {
+    if (!sessionId || loadingAnswers) return;
+    let current = true;
+    rcDrillSaved(sessionId)?.catch(() => { if (current) failAccountSave('This drill has not reached your account yet.'); });
+    return () => { current = false; };
+  }, [sessionId, loadingAnswers, failAccountSave]);
   /**
    * LR carries a help circle on every question and RC carried none, in either
    * mode — so a student stuck on a passage had no route to Joshua from where
@@ -546,14 +552,13 @@ function RcPlayerRunner() {
   const canPredict = !reviewOnly && !!item && !state.recorded.has(item.question.questionId) && !state.answers.has(item.question.questionId);
   const training = useRcTraining({ actorId: user?.id, sessionId, passageId: item?.passage.passageId, questionId: item?.question.questionId,
     enabled: studyAidsEnabled && !config.assignmentOrigin && ['manual', 'adaptive'].includes(config.source) && !loadingAnswers && !answerLoadError && sessionOwnerId === user?.id,
-    canPredict });
+    review: reviewOnly });
   const trainingCommandRef = training.pendingRequest;
   const presentation = useRcPresentationTraining({ config, reviewOnly,
     enabled: !loadingAnswers && !answerLoadError && !!user?.id && sessionOwnerId === user.id,
     scope: `${user?.id ?? ''}:${sessionId ?? ''}`, passageId: item?.passage.passageId,
     questionId: item?.question.questionId, canPredict });
-  const choicesHidden = training.choicesHidden || presentation.choicesHidden;
-  const paneObservation = useRcPaneObservation(`${user?.id ?? ''}:${sessionId ?? ''}:${item?.question.questionId ?? ''}`, training.enabled && !reviewOnly, state.paused);
+  const choicesHidden = presentation.choicesHidden;
   const playerExposure = useRcPlayerExposure(user?.id, sessionId, !!sessionId && sessionOwnerId === user?.id && !loadingAnswers && !answerLoadError);
   React.useEffect(() => {
     if (!reviewOnly || protectedReview || loadingAnswers || !sessionId || sessionOwnerId !== user?.id || pendingReviewRef.current) return;
@@ -740,7 +745,7 @@ function RcPlayerRunner() {
         if (answerWriteGenerationRef.current !== answerWriteGeneration) return false;
         dispatch({ type: 'markRecorded', questionIds: [questionId] });
         if (selected && sessionOwnerId && isSmartPassage(config)) {
-          scoreSmartAnswer(sessionOwnerId, 'rc:' + sessionId + ':' + questionId, selected === target.question.correctAnswer);
+          scoreSmartAnswer(sessionOwnerId, 'RC', 'rc:' + sessionId + ':' + questionId, selected === target.question.correctAnswer);
         }
         flagPersistence.acknowledgeRecordedFlag(questionId, state.flagged.has(questionId));
         if (sessionOwnerId) clearRcAnswerBackup(sessionOwnerId, sessionId, questionId, attemptId);
@@ -1168,7 +1173,7 @@ function RcPlayerRunner() {
 
   if (error) {
     return (
-      <QuestionScreen top={WAITING_BAR}>
+      <QuestionScreen subject="rc" top={WAITING_BAR}>
         <div className="q-wait">
           <p>{error}</p>
           <button type="button" className="q-pill" data-main="true" onClick={() => navigate(error.includes('another device') ? '/testing' : exitPath)}>
@@ -1181,7 +1186,7 @@ function RcPlayerRunner() {
 
   if (answerLoadError) {
     return (
-      <QuestionScreen top={WAITING_BAR}>
+      <QuestionScreen subject="rc" top={WAITING_BAR}>
         <div className="q-wait">
           <p role="alert">Your saved answers could not be loaded. The clock and questions are paused.</p>
           <button type="button" className="q-pill" data-main="true" onClick={retryAnswerLoad}>Retry loading answers</button>
@@ -1191,11 +1196,7 @@ function RcPlayerRunner() {
   }
 
   if (!passages || !item || loadingAnswers) {
-    return (
-      <QuestionScreen top={WAITING_BAR}>
-        <div className="q-wait"><p role="status">{passages ? 'Loading your saved answers…' : 'Loading the passage…'}</p></div>
-      </QuestionScreen>
-    );
+    return <AppLoading label={passages ? 'Loading your saved answers…' : 'Loading the passage…'} />;
   }
 
   // `revealed`, `reattemptMode` and `awaitingReattempt` are declared above the
@@ -1283,10 +1284,35 @@ function RcPlayerRunner() {
     try { await primary.onClick(); } finally { setChecking((current) => (current === checks ? null : current)); }
   };
 
+  // The passage, not the question's number on the real test: a "Q7" up here beside a question numbered 1 reads as a mistake.
   const crumbs = [
     { label: 'Reading Comprehension', onClick: () => navigate(exitPath) },
-    { label: `PrepTest ${item.passage.preptest} · Section ${item.passage.section} · Question ${item.question.position}` },
+    {
+      label: `PrepTest ${item.passage.preptest} · Section ${item.passage.section} · Passage ${item.passage.setNumber}`,
+      short: `PT${item.passage.preptest} · Section ${item.passage.section} · Passage ${item.passage.setNumber}`,
+    },
   ];
+
+  const hasCrossOuts = (state.eliminations.get(questionId)?.length ?? 0) > 0;
+  const clearCrossOuts = () => {
+    if (navigationInFlightRef.current || submitting || state.paused) return;
+    changedCrossOuts.current.add(questionId);
+    for (const letter of state.eliminations.get(questionId) ?? []) dispatch({ type: 'toggleElimination', questionId, letter });
+  };
+  const bookmarkList = {
+    bookmarks: listBookmarks(studyTools.state, 'rc').map((b) => ({
+      key: studyQuestionKey(b),
+      label: b.label,
+      href: bookmarkHref(b, () => ''),
+      isCurrent: b.id === String(questionId),
+    })),
+    onRemoveBookmark: (key: string) => {
+      const b = studyTools.state.bookmarks[key];
+      if (b) studyTools.update((s) => removeBookmark(s, b));
+    },
+    deviceSaved: studyTools.deviceSaved,
+    notice: studyTools.notice,
+  };
 
   const marksStatus = highlights.statusForPassage(item.passage.passageId);
   const marksUnsaved = marksStatus === 'error' || marksStatus === 'recovered';
@@ -1297,6 +1323,7 @@ function RcPlayerRunner() {
   return (
     <>
       <QuestionScreen
+        subject="rc"
         isPaused={state.paused}
         onResume={saveError ? () => { void retryAccountSave(); } : () => dispatch({ type: 'setPaused', paused: false })}
         pauseNoun="Drill"
@@ -1343,48 +1370,31 @@ function RcPlayerRunner() {
             }}
             finish={reviewOnly ? undefined : { label: 'Complete Drill', onClick: () => setModal('submit') }}
             onOpenHelp={() => setHelpOpen(true)}
-            extraTools={
-              <>
-                {studyAidsEnabled && (
-                  <StudyAidsControls
-                    bookmarked={isStudyBookmarked(studyTools.state, { family: 'rc', id: String(questionId) })}
-                    onToggleBookmark={() =>
-                      studyTools.update((s) =>
-                        toggleBookmark(s, {
-                          family: 'rc',
-                          id: String(questionId),
-                          passageId: item.passage.passageId,
-                          label: `PT${item.passage.preptest} · S${item.passage.section} · P${item.passage.setNumber} · Q${item.question.position}`,
-                        }),
-                      )
-                    }
-                    bookmarks={listBookmarks(studyTools.state, 'rc').map((b) => ({
-                      key: studyQuestionKey(b),
-                      label: b.label,
-                      href: bookmarkHref(b, () => ''),
-                      isCurrent: b.id === String(questionId),
-                    }))}
-                    onRemoveBookmark={(key) => {
-                      const b = studyTools.state.bookmarks[key];
-                      if (b) studyTools.update((s) => removeBookmark(s, b));
-                    }}
-                    onClearMarks={!reviewOnly && !state.recorded.has(questionId) ? () => {
-                      if (navigationInFlightRef.current || submitting || state.paused) return;
-                      changedCrossOuts.current.add(questionId);
-                      for (const letter of state.eliminations.get(questionId) ?? []) dispatch({ type: 'toggleElimination', questionId, letter });
-                    } : undefined}
-                    clearMarksLabel="Clear cross-outs on this question"
-                    bookmarkNavigationNotice="Bookmarks open a new practice session in another tab."
-                    hasMarks={(state.eliminations.get(questionId)?.length ?? 0) > 0}
-                    deviceSaved={studyTools.deviceSaved}
-                    notice={studyTools.notice}
-                  />
-                )}
-                <button type="button" className="q-btn" onClick={() => setModal('details')} disabled={state.paused || submitting} aria-label="Question details" title="Question details">
-                  <Info size={18} strokeWidth={1.8} aria-hidden />
-                </button>
-              </>
-            }
+            extraTools={studyAidsEnabled && (
+              <StudyAidsControls
+                menu={false}
+                bookmarked={isStudyBookmarked(studyTools.state, { family: 'rc', id: String(questionId) })}
+                onToggleBookmark={() =>
+                  studyTools.update((s) =>
+                    toggleBookmark(s, {
+                      family: 'rc',
+                      id: String(questionId),
+                      passageId: item.passage.passageId,
+                      label: `PT${item.passage.preptest} · S${item.passage.section} · P${item.passage.setNumber} · Q${item.question.position}`,
+                    }),
+                  )
+                }
+                {...bookmarkList}
+                hasMarks={hasCrossOuts}
+              />
+            )}
+            more={[
+              ...(studyAidsEnabled && !reviewOnly && !state.recorded.has(questionId) ? [{
+                label: 'Clear cross-outs on this question', disabled: !hasCrossOuts || state.paused || submitting, onSelect: clearCrossOuts,
+              }] : []),
+              ...(studyAidsEnabled ? [{ label: 'Bookmarks', disabled: state.paused || submitting, onSelect: () => setModal('bookmarks') }] : []),
+              { label: 'Question details', disabled: state.paused || submitting, onSelect: () => setModal('details') },
+            ]}
           />
         }
         foot={
@@ -1407,7 +1417,7 @@ function RcPlayerRunner() {
                 canNext={state.currentIndex < state.items.length - 1}
               />
             }
-            progress={!reviewOnly && isSmartPassage(config) ? <SmartDrillProgress key={sessionId} /> : undefined}
+            progress={!reviewOnly && isSmartPassage(config) ? <SmartDrillProgress key={sessionId} area="RC" /> : undefined}
             // Black only when it can be pressed, so the bar shows when a passage is ready to check.
             actions={primary ? [{
               label: isChecking ? 'Checking…' : primary.label,
@@ -1430,7 +1440,7 @@ function RcPlayerRunner() {
         {marksUnsaved && <div role="alert" className="q-notice"><p>Passage marks: {marksStatus === 'recovered' ? 'Recovered, not saved' : 'Not saved'}</p><button type="button" className="q-pill" onClick={() => highlights.retrySave(item.passage.passageId)}>Retry saving marks</button></div>}
         {flagUnsaved && <div role="alert" className="q-notice"><p>Flag: Not saved</p><button type="button" className="q-pill" onClick={() => flagPersistence.retry(questionId)}>Retry saving flag</button></div>}
         {flagPersistence.recoveryError && <p role="alert" className="q-notice">{flagPersistence.recoveryError}</p>}
-        {playerExposure.error && <div role="alert" className="q-notice"><p>This passage is shown, but its exposure has not reached your account. Freshness is unknown.</p><button type="button" className="q-pill" onClick={playerExposure.retry}>Retry exposure save</button></div>}
+        {playerExposure.error && <div role="alert" className="q-notice"><p>This passage didn't save as seen to your account.</p><button type="button" className="q-pill" onClick={playerExposure.retry}>Try again</button></div>}
         <RcLearningStatus training={training} />
         {reviewOnly && !protectedReview && (priorReviewAttempts.get(questionId)?.length ?? 0) > 0 && <div className="q-notice">
           <details className="mr-auto"><summary className="cursor-pointer text-sm">Saved review answers</summary>
@@ -1443,7 +1453,6 @@ function RcPlayerRunner() {
           }}>{awaitingReattempt(questionId) ? 'Use latest saved review answer' : 'Answer again blind'}</button>
         </div>}
         <RcExamPane
-          onPaneMode={paneObservation.setPane}
           passageFocusKey={find.focusKey}
           step={{ passageId: item.passage.passageId, questionId }}
           responsive
@@ -1452,16 +1461,13 @@ function RcPlayerRunner() {
           passage={
             <RcPassagePane
               onContentShown={playerExposure.onShown}
-              heading={passageHeading(state.items, item)}
-              paragraphLimit={!presentation.lineByLine && training.enabled && training.segmented ? training.paragraphLimit : undefined}
               sentenceLimit={presentation.lineByLine ? presentation.sentenceLimit : undefined}
               onSentenceCount={presentation.setSentenceCount}
-              onParagraphCount={training.setParagraphCount}
-              readingControls={<>{presentation.lineByLine && <div className="mb-4 flex flex-wrap items-center gap-2 rounded border border-slate-300 p-2 text-sm" aria-label="Line-by-line reading">
+              readingControls={presentation.lineByLine && <div className="q-reading" role="group" aria-label="One sentence at a time">
                 <span role="status">Sentence {Math.min(presentation.sentenceLimit, presentation.sentenceCount || 1)} of {presentation.sentenceCount || '…'}</span>
-                <button type="button" className="min-h-11 rounded border px-3" disabled={state.paused || presentation.sentenceLimit >= presentation.sentenceCount} onClick={presentation.nextSentence}>Next sentence</button>
-                {presentation.sentenceLimit < presentation.sentenceCount && <button type="button" className="min-h-11 px-2 underline" disabled={state.paused} onClick={presentation.showPassage}>Show full passage</button>}
-              </div>}{!presentation.lineByLine && <RcParagraphTrainingControls training={training} findActive={findQuery.trim().length >= 2} />}<RcEvidenceNotes key={`${user?.id}:${sessionId}:${item.passage.passageId}:${questionId}`} training={training} source={item.passage.text} /></>}
+                <button type="button" className="q-pill" disabled={state.paused || presentation.sentenceLimit >= presentation.sentenceCount} onClick={presentation.nextSentence}>Next sentence</button>
+                {presentation.sentenceLimit < presentation.sentenceCount && <button type="button" className="q-pill q-quiet" disabled={state.paused} onClick={presentation.showPassage}>Show full passage</button>}
+              </div>}
               paragraphFocus={a11y.settings.paragraphFocus}
               annotationsDisabled={!highlights.loaded}
               passage={item.passage}
@@ -1504,8 +1510,9 @@ function RcPlayerRunner() {
             <RcQuestionPane
               actorId={user?.id}
               choicesHidden={choicesHidden}
-              choicesHiddenMessage={presentation.choicesHidden ? 'Anticipate the answer, then reveal the choices when you are ready.' : undefined}
-              trainingControls={<>{presentation.choicesHidden && <button type="button" className="my-3 min-h-11 rounded border border-slate-400 px-4 text-sm font-medium" disabled={state.paused || savingNavigation || submitting || reviewSaving} onClick={presentation.showChoices}>Show answer choices</button>}<RcTrainingPanel training={training} questionId={questionId} canPredict={canPredict} allowReflection={revealed && !reattemptMode} />{!reviewOnly && <RcPaneObservationControl training={training} snapshot={paneObservation.snapshot} />}</>}
+              trainingControls={presentation.choicesHidden
+                ? <button type="button" className="q-pill" disabled={state.paused || savingNavigation || submitting || reviewSaving} onClick={presentation.showChoices}>Show answer choices</button>
+                : reviewOnly && revealed && !reattemptMode && <RcSavedNotes training={training} />}
               annotationsDisabled={!highlights.loaded}
               item={item}
               selected={selected}
@@ -1597,6 +1604,8 @@ function RcPlayerRunner() {
           onClose={() => setModal(null)}
         />
       )}
+
+      {modal === 'bookmarks' && <RcBookmarks {...bookmarkList} onClose={() => setModal(null)} />}
 
       {modal === 'submit' && (
         <RcSubmitConfirm

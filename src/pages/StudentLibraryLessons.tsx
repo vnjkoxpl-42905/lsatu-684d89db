@@ -34,7 +34,7 @@ function MainConclusionEvidence() {
       {row ? (
         <p><strong>{row.correct} of {row.denominator}</strong> distinct Main Conclusion questions correct on your first saved graded answer{row.percent === null ? "." : ` (${row.percent}%).`}</p>
       ) : <p>No saved first answers with a Main Conclusion label yet.</p>}
-      <Link to="/progress/topics" className="font-medium underline">See all your LR topics</Link>
+      <Link to="/review/strengths" className="font-medium underline">See all your LR topics</Link>
     </>
   );
 }

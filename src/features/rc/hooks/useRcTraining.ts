@@ -1,17 +1,22 @@
 import * as React from 'react';
-import { createRcLearningEvent, getRcLearningEvents, readRcLearningEvent, recordRcLearningEvent, type RcLearningEvent, type RcLearningKind } from '../lib/rcLearning';
+import { getRcLearningEvents, readRcLearningEvent, recordRcLearningEvent, type RcLearningEvent, type RcLearningKind } from '../lib/rcLearning';
 
-export interface RcTrainingOptions { actorId?: string; sessionId: string | null; passageId?: number; questionId?: number; enabled: boolean; canPredict: boolean }
-export function useRcTraining({ actorId, sessionId, passageId, questionId, enabled, canPredict }: RcTrainingOptions) {
+export interface RcTrainingOptions {
+  actorId?: string; sessionId: string | null; passageId?: number; questionId?: number;
+  enabled: boolean;
+  /** Reviewing finished work, where the notes a student wrote during the drill are shown. */
+  review: boolean;
+}
+
+/**
+ * Notes written on the question page before those boxes were taken off it. Nothing
+ * writes a new one. Saved notes are read back in review, and a note that never
+ * reached the account is still kept on the device until it does.
+ */
+export function useRcTraining({ actorId, sessionId, passageId, questionId, enabled, review }: RcTrainingOptions) {
   const identity = `${actorId ?? ''}:${sessionId ?? ''}`;
   const active = React.useRef(identity); active.current = identity;
-  const [open, setOpen] = React.useState(false);
-  const [anticipation, setAnticipation] = React.useState(false);
-  const [segmented, setSegmented] = React.useState(false);
-  const [paragraphLimit, setParagraphLimit] = React.useState(1);
-  const [paragraphCount, setParagraphCount] = React.useState(0);
   const [events, setEvents] = React.useState<RcLearningEvent[]>([]);
-  const [loaded, setLoaded] = React.useState(false);
   const [loadRevision, reload] = React.useReducer(value => value + 1, 0);
   const [error, setError] = React.useState<string | null>(null);
   const [pending, setPending] = React.useState<RcLearningEvent | null>(null);
@@ -20,22 +25,20 @@ export function useRcTraining({ actorId, sessionId, passageId, questionId, enabl
   const [saving, setSaving] = React.useState(false);
   const backupKey = `lsatu:rc-learning-pending:v1:${actorId ?? ''}:${sessionId ?? ''}`;
   React.useEffect(() => {
-    setOpen(false); setAnticipation(false); setSegmented(false); setParagraphLimit(1); setEvents([]); setLoaded(false); setError(null);
-    pendingRef.current = null; setPending(null); busy.current = false; setSaving(false);
+    setEvents([]); setError(null); pendingRef.current = null; setPending(null); busy.current = false; setSaving(false);
     if (!enabled) return;
     try {
       const event = readRcLearningEvent(JSON.parse(localStorage.getItem(backupKey) ?? 'null'));
-      if (event?.actorId === actorId && event.sessionId === sessionId) { pendingRef.current = event; setPending(event); setOpen(true); }
-    } catch { /* Training remains optional if local backup storage is unavailable. */ }
+      if (event?.actorId === actorId && event.sessionId === sessionId) { pendingRef.current = event; setPending(event); }
+    } catch { /* No readable backup on this device. */ }
   }, [identity, enabled, backupKey, actorId, sessionId]);
   React.useEffect(() => {
-    if (!enabled || !open || !actorId || !sessionId) return;
-    let cancelled = false; setLoaded(false); setError(null);
-    void getRcLearningEvents(actorId, sessionId).then(rows => { if (!cancelled) { setEvents(rows); setLoaded(true); } })
-      .catch(() => { if (!cancelled) setError('Learning notes could not be loaded. Retry before using training.'); });
+    if (!enabled || !review || !actorId || !sessionId) return;
+    let cancelled = false; setError(null);
+    void getRcLearningEvents(actorId, sessionId).then(rows => { if (!cancelled) setEvents(rows); })
+      .catch(() => { if (!cancelled) setError('Your notes from this drill did not load.'); });
     return () => { cancelled = true; };
-  }, [enabled, open, actorId, sessionId, loadRevision]);
-  React.useEffect(() => { setParagraphLimit(1); }, [passageId]);
+  }, [enabled, review, actorId, sessionId, loadRevision]);
   React.useEffect(() => {
     if (!pending) return;
     const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ''; };
@@ -50,27 +53,11 @@ export function useRcTraining({ actorId, sessionId, passageId, questionId, enabl
       if (active.current !== requestIdentity || pendingRef.current !== request) return;
       setEvents(rows => rows.some(row => row.id === saved.id) ? rows : [...rows, saved]);
       pendingRef.current = null; setPending(null);
-      if (!loaded) reload();
       try { localStorage.removeItem(backupKey); } catch { /* The account event is authoritative. */ }
-    } catch { if (active.current === requestIdentity) setError('This learning note is not saved. Retry it before leaving. Your scored answer is separate.'); }
+    } catch { if (active.current === requestIdentity) setError('This note is still not saved. Try again before you leave. Your answers are saved separately.'); }
     finally { if (active.current === requestIdentity) { busy.current = false; setSaving(false); } }
-  }, [actorId, sessionId, enabled, identity, backupKey, loaded]);
-  const save = React.useCallback((kind: RcLearningKind, value: string | number) => {
-    if (!enabled || !loaded || !actorId || !sessionId || !passageId || !questionId || pendingRef.current) return;
-    const request = createRcLearningEvent(actorId, sessionId, passageId, questionId, kind, value);
-    pendingRef.current = request; setPending(request);
-    try { localStorage.setItem(backupKey, JSON.stringify(request)); } catch { setError('The device backup failed. Keep this page open until the account saves this learning note.'); }
-    void retry();
-  }, [enabled, loaded, actorId, sessionId, passageId, questionId, backupKey, retry]);
-  const own = events.filter(event => event.passageId === passageId && event.questionId === questionId);
-  React.useEffect(() => {
-    const progress = events.filter(event => event.passageId === passageId && event.kind === 'reading-progress').at(-1);
-    if (progress && typeof progress.value === 'number') setParagraphLimit(Math.max(1, progress.value));
-  }, [events, passageId]);
-  const latest = (kind: RcLearningKind) => own.filter(event => event.kind === kind).at(-1);
-  return { enabled, open, setOpen, anticipation, setAnticipation, segmented, setSegmented, paragraphLimit, setParagraphLimit, paragraphCount, setParagraphCount,
-    loaded, error, pending, pendingRequest: pendingRef, saving, retry, reload, save, latest,
-    choicesHidden: enabled && anticipation && canPredict && !latest('prediction'),
-  };
+  }, [actorId, sessionId, enabled, identity, backupKey]);
+  const latest = (kind: RcLearningKind) => events.filter(event => event.passageId === passageId && event.questionId === questionId && event.kind === kind).at(-1);
+  return { enabled, error, pending, pendingRequest: pendingRef, saving, retry, reload, latest };
 }
 export type RcTrainingState = ReturnType<typeof useRcTraining>;

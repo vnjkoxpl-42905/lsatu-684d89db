@@ -112,7 +112,19 @@
 .rc-folio-count { padding-top: 20px; border-top: 1px solid rgba(234, 238, 223, .16); }
 .rc-final-builder .rc-review-folio .rc-folio-count dd { font-size: 29px !important; font-weight: 450; letter-spacing: -.025em; }
 .rc-folio-answer-policy { padding-top: 2px; }
-.rc-final-builder .rc-review-folio :is(.rc-folio-training, .rc-folio-requirement) { margin: 18px 0 0; padding: 12px; color: var(--folio-session-ink); background: rgba(239, 243, 227, .07); border-radius: 8px; font-size: 13px; line-height: 1.5; }
+.rc-final-builder .rc-review-folio .rc-folio-requirement { margin: 18px 0 0; padding: 12px; color: var(--folio-session-ink); background: rgba(239, 243, 227, .07); border-radius: 8px; font-size: 13px; line-height: 1.5; }
+/* The last choice before Start: how the drill opens up as it is worked. */
+.rc-folio-training { margin-top: 24px; padding-top: 18px; border-top: 1px solid rgba(234, 238, 223, .16); }
+.rc-final-builder .rc-review-folio .rc-folio-training > p { margin: 0 0 4px; color: var(--folio-session-muted); font-size: 13px; line-height: 1.5; }
+.rc-folio-training label { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 56px; padding: 9px 0; cursor: pointer; }
+.rc-folio-training strong { display: block; color: var(--folio-session-ink); font-size: 15px; font-weight: 500; line-height: 1.4; }
+.rc-folio-training small { display: block; margin-top: 2px; color: var(--folio-session-muted); font-size: 13px; line-height: 1.45; }
+.rc-folio-training input { appearance: none; position: relative; flex: 0 0 40px; width: 40px; height: 24px; margin: 0; border: 1px solid #89957e; border-radius: 999px; background: transparent; cursor: pointer; transition: background-color .15s; }
+.rc-folio-training input::before { content: ''; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--folio-session-muted); transition: transform .15s; }
+.rc-folio-training input:checked { background: #e6ebda; border-color: #e6ebda; }
+.rc-folio-training input:checked::before { background: #161d18; transform: translateX(16px); }
+.rc-folio-training input:focus-visible { outline: 2px solid var(--folio-session-ink); outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) { .rc-folio-training input, .rc-folio-training input::before { transition: none; } }
 .rc-folio-shortfall { display: flex; align-items: flex-start; gap: 10px; margin: 20px 0 0; padding: 12px; color: var(--folio-session-ink); border: 1px solid #89957e; border-radius: 8px; font-size: 14px; line-height: 1.5; cursor: pointer; }
 .rc-folio-shortfall input { flex: none; width: 18px; height: 18px; margin: 2px 0 0; accent-color: #e6ebda; }
 .rc-folio-launch { margin-top: 24px; padding-top: 20px; border-top: 1px solid rgba(234, 238, 223, .16); }

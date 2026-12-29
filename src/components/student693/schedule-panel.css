@@ -1,0 +1,116 @@
+/* The month in the toolbar. A session is a block of ink, a day you can book is a raised key, and work due is a mark under the date. */
+.s-schedule-panel { flex: 1; min-height: 0; display: flex; flex-direction: column; color: var(--msg-ink); background: var(--msg-well); font-family: var(--ui693); }
+.s-schedule-panel :is(p, h3, h4, h5, ul) { margin: 0; padding: 0; list-style: none; }
+
+/* The month sits in the dark cap, under the panel's own title. */
+.s-month-bar { position: relative; z-index: 4; flex: none; display: flex; align-items: center; gap: 2px; min-height: 56px; padding: 2px 8px 6px 18px; color: #fff; background: linear-gradient(180deg, #23282b, #1b1f21); box-shadow: inset 0 1px #ffffff1f, 0 1px 0 #0c0e10, 0 10px 18px -8px #1014178c; }
+.s-month-bar h3 { margin-right: auto; font: 450 30px/1 var(--serif693); letter-spacing: -0.025em; }
+.s-month-bar h3 span { color: #aeb5b8; }
+.s-month-bar button { display: grid; place-items: center; min-width: 44px; height: 44px; border-radius: 13px; color: #dfe3e4; font: 560 14px var(--ui693); }
+.s-month-bar button:hover { color: #fff; background: #ffffff1f; }
+.s-month-bar button:active { background: #0006; }
+
+.s-schedule-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 14px 14px 18px; }
+.s-schedule-scroll::-webkit-scrollbar { width: 11px; }
+.s-schedule-scroll::-webkit-scrollbar-thumb { border: 3px solid transparent; border-radius: 8px; background: #7d868a99 padding-box; }
+.s-schedule-scroll::-webkit-scrollbar-thumb:hover { background-color: #6a7377; }
+.s-schedule-scroll > .s-schedule-notice { margin-bottom: 14px; }
+
+/* A sheet on two more sheets. */
+.s-month { position: relative; margin-bottom: 24px; padding: 10px 8px 8px; border-radius: 18px; background: var(--msg-bubble-paper); color: var(--msg-bubble-paper-text); box-shadow: var(--msg-raise-paper); }
+.s-month::before, .s-month::after { content: ''; position: absolute; top: calc(100% + 1px); left: 12px; right: 12px; height: 4px; border-radius: 0 0 11px 11px; background: linear-gradient(#cfd4d6, #f4f6f6); box-shadow: 0 1px 0 #171b1f24, 0 5px 7px -4px #1014173d; }
+.s-month::after { top: calc(100% + 5px); left: 25px; right: 25px; }
+html.dark .s-month::before, html.dark .s-month::after { background: linear-gradient(#111415, #343b3f); box-shadow: 0 1px 0 #000a, 0 5px 7px -4px #000c; }
+
+.s-weekdays, .s-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; }
+.s-weekdays span { padding: 2px 0 6px; text-align: center; font: 500 12.5px/1.3 var(--ui693); color: var(--msg-meta); }
+.s-days button { position: relative; display: grid; place-items: center; height: 44px; padding-bottom: 3px; border-radius: 12px; font: 500 16px/1 var(--ui693); font-variant-numeric: tabular-nums; transition: transform 0.14s, box-shadow 0.14s, background-color 0.14s; }
+.s-days button[data-past]:not([data-session]), .s-days button[data-outside]:not([data-open], [data-session]) { color: var(--msg-meta); font-weight: 420; }
+.s-days button[data-open] { background: linear-gradient(180deg, #fff, #f1f3f3); box-shadow: 0 0 0 1px #171b1f1f, 0 1px 1px #1014171f, 0 4px 6px -3px #1014174d, inset 0 1px #fff; }
+html.dark .s-days button[data-open] { background: linear-gradient(180deg, #485156, #3a4246); box-shadow: 0 0 0 1px #0008, 0 4px 6px -3px #000c, inset 0 1px #ffffff38; }
+.s-days button[data-session] { color: var(--msg-bubble-ink-text); background: var(--msg-bubble-ink); box-shadow: var(--msg-raise-ink); font-weight: 600; }
+.s-days button[data-session][data-past] { opacity: 0.62; box-shadow: none; }
+.s-days button[aria-current] { font-weight: 750; }
+/* Today is circled by hand, so it never reads as the picked day. */
+.s-days button[aria-current]::after { content: ''; position: absolute; top: 4px; left: calc(50% - 16px); width: 32px; height: 32px; border: 1.75px solid currentColor; border-radius: 50%; pointer-events: none; }
+.s-days button[aria-current] i { bottom: 3px; }
+.s-days button[aria-pressed='true'] { outline: 2px solid var(--msg-ink); outline-offset: 1px; z-index: 1; }
+.s-days button:focus-visible { outline: 2px solid var(--msg-ink); outline-offset: 2px; z-index: 2; }
+.s-days button:active { transform: translateY(1px) scale(0.97); }
+@media (hover: hover) {
+  .s-days button:hover:not([data-session], [data-open]) { background: var(--msg-hover); }
+  .s-days button:is([data-session], [data-open]):hover { transform: translateY(-1px); }
+}
+/* One mark for each thing due, up to three. */
+.s-days i { position: absolute; bottom: 7px; left: 0; right: 0; display: flex; justify-content: center; gap: 2px; }
+.s-days i b { width: 7px; height: 3px; border-radius: 2px; background: currentColor; }
+
+.s-month-key { display: flex; flex-wrap: wrap; gap: 4px 16px; padding: 9px 8px 3px !important; font: 450 13px/1.4 var(--ui693); color: var(--msg-meta); }
+.s-month-key span { display: inline-flex; align-items: center; gap: 7px; }
+.s-month-key span::before { content: ''; width: 14px; height: 14px; border-radius: 4.5px; }
+.s-month-key [data-is='session']::before { background: var(--msg-bubble-ink); }
+.s-month-key [data-is='due']::before { width: 12px; height: 3px; border-radius: 2px; background: var(--msg-ink); }
+.s-month-key [data-is='open']::before { background: linear-gradient(180deg, #fff, #eef0f0); box-shadow: 0 0 0 1px #171b1f33, 0 2px 3px -1px #10141766; }
+html.dark .s-month-key [data-is='open']::before { background: #485156; box-shadow: 0 0 0 1px #0008, inset 0 1px #ffffff38; }
+
+/* Under the month: what is next, or the day that was picked. */
+.s-day h4 { font: 470 21px/1.2 var(--serif693); letter-spacing: -0.015em; }
+.s-day > h4 { margin: 18px 4px 6px; }
+.s-day > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; margin: -6px 4px 4px; }
+.s-day > header button { flex: none; min-height: 44px; font: 550 14px var(--ui693); text-decoration: underline; text-decoration-color: var(--msg-meta); text-underline-offset: 4px; }
+.s-day > header button:hover { text-decoration-color: currentColor; }
+.s-day > p { padding: 2px 4px 8px; font: 400 15px/1.5 var(--ui693); color: var(--msg-meta); }
+
+.s-session { padding: 15px 17px 14px; border-radius: 18px; color: #fff; background: radial-gradient(120% 150% at 12% -60%, #7f898e 0, #3b4246 42%, #1e2224 86%); box-shadow: 0 0 0 1px #0f1213, 0 2px 4px -1px #10141752, 0 18px 26px -14px #101417a6, inset 0 1px #ffffff3d; }
+html.dark .s-session { background: radial-gradient(120% 150% at 12% -60%, #8d979c 0, #4a5358 42%, #2b3135 86%); }
+.s-session + .s-session, .s-session + ul { margin-top: 10px; }
+.s-session > span { display: flex; justify-content: space-between; gap: 12px; font: 500 13.5px/1.4 var(--ui693); color: #ced4d6; }
+.s-session em { font-style: normal; color: #fff; }
+.s-session strong { display: block; margin: 4px 0 3px; font: 450 25px/1.15 var(--serif693); letter-spacing: -0.02em; }
+.s-session p { font: 400 14.5px/1.45 var(--ui693); color: #dde1e2; }
+.s-session > div { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; margin-top: 11px; }
+.s-session > div > :is(a, button) { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font: 570 14px var(--ui693); }
+.s-session > div > button:not([data-main]) { text-decoration: underline; text-decoration-color: #aeb5b8; text-underline-offset: 4px; }
+.s-session > div > :is(a, [data-main]) { padding: 0 18px; border-radius: 13px; color: #171a1c; background: linear-gradient(180deg, #fff, #e9ecec); box-shadow: 0 1px 2px #0007, 0 8px 12px -7px #000c, inset 0 1px #fff; }
+.s-session > div > :is(a, [data-main]):hover { background: #fff; }
+.s-schedule-panel .s-session :is(a, button):focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+.s-day ul { overflow: hidden; border-radius: 16px; background: var(--msg-bubble-paper); color: var(--msg-bubble-paper-text); box-shadow: var(--msg-raise-paper); }
+.s-day li + li { border-top: 1px solid var(--msg-line); }
+.s-day li > :is(button, div) { display: flex; align-items: center; gap: 13px; width: 100%; min-height: 62px; padding: 9px 14px 9px 11px; text-align: left; }
+.s-day li > button:hover { background: var(--msg-hover); }
+.s-day li > button:focus-visible { outline-offset: -3px !important; border-radius: 14px; }
+.s-day li time { flex: none; display: grid; justify-items: center; gap: 1px; width: 42px; padding: 5px 0 5px; border-radius: 10px; background: var(--msg-well); box-shadow: inset 0 0 0 1px var(--msg-edge), inset 0 2px 3px -1px #1014172e; }
+.s-day li time span { font: 500 12px/1.2 var(--ui693); color: var(--msg-meta); }
+.s-day li time b { font: 500 19px/1 var(--serif693); font-variant-numeric: lining-nums; }
+.s-day li > * > span { flex: 1; min-width: 0; }
+.s-day li strong { display: block; font: 560 15px/1.35 var(--ui693); }
+.s-day li small { display: block; margin-top: 1px; font: 400 13.5px/1.4 var(--ui693); color: var(--msg-meta); }
+.s-day li[data-done] strong { font-weight: 450; color: var(--msg-meta); }
+.s-day li svg { flex: none; color: var(--msg-meta); transition: transform 0.16s; }
+.s-day li > button:hover svg { transform: translateX(3px); color: var(--msg-ink); }
+
+.s-times { margin-top: 14px; padding: 0 4px; }
+.s-times h5 { font: 560 14px/1.4 var(--ui693); }
+.s-times > div { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
+.s-times button { min-height: 44px; border-radius: 12px; font: 560 14.5px var(--ui693); font-variant-numeric: tabular-nums; color: var(--msg-bubble-paper-text); background: var(--msg-bubble-paper); box-shadow: var(--msg-raise-paper); transition: transform 0.14s, background-color 0.14s; }
+.s-times button:hover { color: var(--msg-bubble-ink-text); background: var(--msg-bubble-ink); box-shadow: var(--msg-raise-ink); }
+.s-times button:active { transform: translateY(1px); }
+
+/* Always in reach, like the message box in the drawer beside it. */
+.s-book-bar { position: relative; z-index: 3; flex: none; display: flex; align-items: center; justify-content: space-between; gap: 14px; margin: 0 10px 10px; padding: 7px 7px 7px 17px; border-radius: 18px; background: var(--msg-panel); box-shadow: var(--msg-raise-float); }
+.s-book-bar::before { content: ''; position: absolute; left: 0; right: 0; bottom: 100%; height: 18px; pointer-events: none; background: linear-gradient(transparent, #e9ebec); }
+html.dark .s-book-bar::before { background: linear-gradient(transparent, #101314); }
+.s-book-bar span { min-width: 0; font: 450 14px/1.35 var(--ui693); color: var(--msg-meta); }
+.s-book-bar b { font: 480 20px/1 var(--serif693); font-variant-numeric: lining-nums; color: var(--msg-ink); }
+.s-book-bar button { flex: none; min-height: 46px; padding: 0 20px; border-radius: 13px; font: 580 14.5px var(--ui693); color: var(--msg-bubble-ink-text); background: var(--msg-bubble-ink); box-shadow: var(--msg-raise-ink); transition: transform 0.14s; }
+.s-book-bar button:hover { transform: translateY(-1px); }
+.s-book-bar button:active { transform: translateY(1px); }
+
+.s-days[data-turned='next'] { animation: s-month-in 0.24s cubic-bezier(0.2, 0.8, 0.3, 1); }
+.s-days[data-turned='back'] { --from: -14px; animation: s-month-in 0.24s cubic-bezier(0.2, 0.8, 0.3, 1); }
+@keyframes s-month-in { from { opacity: 0; transform: translateX(var(--from, 14px)); } }
+@media (prefers-reduced-motion: reduce) {
+  .s-days { animation: none !important; }
+  .s-schedule-panel :is(button, svg) { transition: none !important; transform: none !important; }
+}
