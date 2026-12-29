@@ -28,6 +28,7 @@ export const useDashboardPassages=()=>query(passages)
 export const useSessions=useDashboardSessions,usePassages=useDashboardPassages,useSavePreferences=mutation
 export const useReadingProfile=()=>query('Sample student')
 export const useDashboardProgress=()=>query(progress)
+export const useReadingProfile=()=>query('Ada Sample')
 const attempts=none?[]:[[140,4,2,372,1],[139,2,4,512,1],[138,3,5,95,0],[136,1,9,430,1],[135,4,11,610,1],[134,2,14,388,1],[133,1,17,120,0],[132,3,20,450,1]].map(([preptest,section,days,elapsed,done],i)=>({id:'r'+i,student_id:user.id,mode:'rc_recall',preptest,section,passage_ids:[1,2,3,4].slice(0,i%3===1?1:4),confirmation_scope:null,started_at:ago(days),finished_at:ago(days-.02),elapsed_seconds:elapsed,completed:!!done})) as never[]
 const entries=state==='loading'||state==='error'?[]:buildEntries(attempts,[],[])
 export const useRcHistory=()=>({...query({pages:[{attempts,recaps:[]}]}),entries,hasNextPage:false,isFetchingNextPage:false,fetchNextPage(){},refreshLocal(){}})

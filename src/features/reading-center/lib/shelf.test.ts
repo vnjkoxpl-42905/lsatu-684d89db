@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { HistoryEntry } from "../rc-recall/lib/history";
 import type { RecentReadingActivity } from "./dashboard";
-import { chartScale, lrBooks, openingBook, rcBooks, speedBooks, spineTitle } from "./shelf";
+import { chartScale, lrBooks, nextBooks, openingBook, rcBooks, speedBooks, spineTitle } from "./shelf";
 
 const lr = (over: Partial<RecentReadingActivity> = {}): RecentReadingActivity => ({ id: "lr-a", title: "PT140.S1", activity: "LR Training", date: "2026-10-02T10:00:00Z", action: "Open results", to: "/results/a", ...over });
 const rc = (id: string, over: Record<string, unknown> = {}, entry: Record<string, unknown> = {}) => ({
@@ -51,6 +51,14 @@ describe("books on the dashboard shelves", () => {
     expect(openingBook(books)?.id).toBe("older");
     expect(openingBook(books.slice(0, 1))?.id).toBe("new");
     expect(openingBook([])).toBeNull();
+  });
+
+  it("offers unfinished work first, then the newest of each activity, and never the open book", () => {
+    const book = (id: string, activity: string, day: number, unfinished = false) => ({ id, activity, unfinished, date: `2026-10-${10 + day}T10:00:00Z` }) as never;
+    const books = [book("lr-new", "LR Training", 9), book("lr-old", "LR Training", 8), book("rc", "RC Training", 3), book("speed", "Speed Reading", 1, true)];
+    expect(nextBooks(books, "lr-new").map((b) => b.id)).toEqual(["speed", "rc", "lr-old"]);
+    expect(nextBooks(books, "speed", 2).map((b) => b.id)).toEqual(["lr-new", "rc"]);
+    expect(nextBooks([books[0]], "lr-new")).toEqual([]);
   });
 
   it("cuts a long spine title between words", () => {
