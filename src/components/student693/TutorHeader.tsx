@@ -27,7 +27,6 @@ export function TutorHeader({messages,online,jump,saved}:Props) {
   }
   return <div className="s-tutor" onKeyDown={e=>{if(e.key==='Escape'&&panel)close()}}>
     <header>
-      <span className="s-initial" aria-hidden="true">J</span>
       <div><h1>Joshua</h1><p>Your tutor<span> · {online?'Online':'Away'}</span></p></div>
       <button ref={find} aria-label="Find in conversation" aria-expanded={panel==='find'} onClick={()=>setPanel(panel==='find'?null:'find')}><Search size={18}/><span>Find</span></button>
       <button ref={shared} aria-expanded={panel==='shared'} onClick={()=>setPanel(panel==='shared'?null:'shared')}><Bookmark size={17}/><span>Shared</span> {files.length+marked.length}<span className="sr-only">items</span></button>
