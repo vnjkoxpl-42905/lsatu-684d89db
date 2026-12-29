@@ -31,7 +31,7 @@ describe("Reading Progress activity selection", () => {
     // Read from the markup: jsdom drops a colour that is a variable.
     const html = renderToStaticMarkup(<MemoryRouter initialEntries={["/reading-center/profile?activity=speed-reading"]}><ProfilePage /></MemoryRouter>);
     const style = (label: string) => html.match(new RegExp(`style="([^"]*)"[^>]*>${label}</button>`))?.[1];
-    for (const selected of ["Speed Reading", "Overview"]) expect(style(selected)).toBe("background:var(--rc-nav-active-bg);color:var(--rc-nav-active-fg)");
+    for (const selected of ["Speed Reading", "Overview"]) expect(style(selected)).toBe("background:var(--rc-nav-active-bg);color:var(--rc-tab-active-fg)");
     for (const other of ["LR Training", "Charts"]) expect(style(other)).toContain("color:var(--rc-text)");
   });
   it("includes RC Training between LR Training and Speed Reading, without mixing in LR grading", () => {

@@ -49,6 +49,7 @@
     --rc-nav-hover: #e9eefc;
     --rc-nav-active-bg: var(--lsatu-surface-dark);
     --rc-nav-active-fg: var(--lsatu-text-on-dark);
+    --rc-tab-active-fg: var(--lsatu-text-on-dark);
     --rc-searchbox: var(--lsatu-action-on-dark);
     --rc-tab-idle: var(--lsatu-ink-muted);
     --rc-ink: rgba(52, 173, 7, 0.15);
@@ -94,6 +95,7 @@
     --rc-nav-hover: #2f3b68;
     --rc-nav-active-bg: #1a3b13;
     --rc-nav-active-fg: #3aab1f;
+    --rc-tab-active-fg: #ffffff; /* The green above is too faint for tab text. */
     --rc-searchbox: #252525;
     --rc-tab-idle: #ffffff;
     --rc-ink: rgba(113, 241, 65, 0.15);
@@ -134,6 +136,7 @@
     --rc-nav-hover: #2f3b68;
     --rc-nav-active-bg: #1a3b13;
     --rc-nav-active-fg: #3aab1f;
+    --rc-tab-active-fg: #ffffff; /* The green above is too faint for tab text. */
     --rc-searchbox: #242424;
     --rc-tab-idle: #e0e0e0;
     --rc-ink: rgba(113, 241, 65, 0.15);
