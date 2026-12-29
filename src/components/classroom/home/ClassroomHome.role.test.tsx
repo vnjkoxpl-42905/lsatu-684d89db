@@ -14,6 +14,7 @@ const teacherHook = vi.hoisted(() => vi.fn());
 vi.mock("@/hooks/usePracticeRating", () => ({ usePracticeRating: () => ({ profile: null, loading: true, error: null, refresh: () => {}, partial: false }) }));
 vi.mock("@/hooks/useUserPermissions", () => ({ useUserPermissions: () => perms.current }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "actor-1" } }) }));
+vi.mock("@/contexts/UserSettingsContext", () => ({ useUserSettings: () => ({ settings: { defaultTimingMode: "35" }, profileTimingMode: null, profileTimingStatus: "not-saved" }) }));
 vi.mock("@/contexts/AdaptiveEngineContext", () => ({ useAdaptiveEngine: () => ({ ensureHydratedFromDB: async () => {} }) }));
 vi.mock("@/components/classroom/shell/classroomLayoutContext", () => ({
   useClassroomLayout: () => ({ openSection: vi.fn(), displayName: "Joshua" }),

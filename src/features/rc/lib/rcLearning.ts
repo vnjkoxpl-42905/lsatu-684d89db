@@ -1,5 +1,6 @@
 import { loadPassage } from './rcBank';
 import { rcEvidenceFingerprint } from './rcEvidenceFingerprint';
+import { rcDrillSaved } from './rcUnsavedDrills';
 import { rcDb, RC_SESSIONS_TABLE } from '../api/rcSupabase.types';
 
 export type RcLearningKind = 'prediction' | 'reflection' | 'confidence' | 'reading-progress' | 'evidence-note' | 'pane-observation';
@@ -47,6 +48,7 @@ async function requireActor(actorId: string) {
   if (error || data?.user?.id !== actorId) throw new Error('The signed-in account changed.');
 }
 async function readSession(actorId: string, sessionId: string) {
+  await rcDrillSaved(sessionId);
   await requireActor(actorId);
   const { data, error } = await rcDb.from(RC_SESSIONS_TABLE).select().eq('id', sessionId).eq('user_id', actorId).maybeSingle();
   if (error) throw new Error(error.message);

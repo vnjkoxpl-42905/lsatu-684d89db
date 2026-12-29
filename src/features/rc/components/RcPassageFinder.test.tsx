@@ -76,7 +76,7 @@ describe('RcPassageFinder combobox', () => {
     expect(field).toHaveAttribute('aria-expanded', 'false');
     expect(field).not.toHaveAttribute('aria-controls');
     expect(field).not.toHaveAttribute('aria-activedescendant');
-    expect(field).toHaveAccessibleDescription(/Type an address like 140 3 1/);
+    expect(field).toHaveAccessibleDescription(/Type an address like 140 4 1/);
     fireEvent.keyDown(field, { key: 'ArrowDown' });
     expect(field).toHaveAttribute('aria-expanded', 'true');
     const listbox = document.getElementById(field.getAttribute('aria-controls')!);

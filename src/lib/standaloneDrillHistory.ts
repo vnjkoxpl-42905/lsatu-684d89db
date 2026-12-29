@@ -9,7 +9,7 @@ import { firstRcAttempts } from '@/features/rc/lib/rcRetrySelection';
 export type RcHistoryTiming = 'timed' | 'untimed' | 'unknown';
 export type RcHistoryTake = 'first-recorded' | 'repeat' | 'mixed' | 'unknown';
 export const RC_TAKE_LABELS: Record<RcHistoryTake, string> = {
-  'first-recorded': 'No recorded exposure at start', repeat: 'Repeated passages', mixed: 'Some passages repeated', unknown: 'Exposure before take unknown',
+  'first-recorded': 'New passages', repeat: 'Repeated passages', mixed: 'Some passages repeated', unknown: 'Unknown if seen before',
 };
 
 export type StandaloneDrillHistoryItem = {
@@ -110,9 +110,7 @@ export function buildStandaloneDrillHistory(
         detail: canRevealRcResults(session) && firstAnswers.length > 0
           ? `${rightCount}/${firstAnswers.length} correct · ${Math.round((rightCount / firstAnswers.length) * 100)}%`
           : session.status === 'completed' ? 'Completed · results hidden until you reveal them'
-          : drafts.length > 0 && session.status === 'in_progress'
-            ? `${savedCount} answer${savedCount === 1 ? '' : 's'} saved`
-            : `${firstAnswers.length} first answer${firstAnswers.length === 1 ? '' : 's'} saved`,
+          : savedCount === 0 ? 'No answers yet' : `${savedCount} answer${savedCount === 1 ? '' : 's'} saved`,
         date: session.completedAt ?? session.config.lastActiveAt ?? session.startedAt,
         status: session.status as 'completed' | 'in_progress',
         continueTo: `/rc/drill?sessionId=${encodeURIComponent(session.id)}`,

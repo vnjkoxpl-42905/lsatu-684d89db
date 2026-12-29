@@ -11,6 +11,8 @@ const dbKey='sample.notes.'+id
 const pages=()=>JSON.parse(localStorage.getItem(dbKey)??'[]')
 // Sample RC sessions and answers live only in this preview tab.
 const sampleReadingRows:Record<string,any[]> = {rc_drill_sessions:[], rc_attempts:[]}
+// ?reading=open starts with one unfinished reading drill and one finished one.
+if(params.get('reading')==='open')sampleReadingRows.rc_drill_sessions.push(...['in_progress','completed'].map((status,n)=>({id:'00000000-0000-4000-9000-0000000069a'+n,user_id:id,passage_ids:[12+n],status,excluded_from_analytics:false,config:{source:'manual',reveal:'after_each_passage',timing:{mode:'unlimited'}},started_at:new Date(Date.now()-(n+1)*36e5).toISOString(),completed_at:status==='completed'?new Date().toISOString():null})))
 const reactions:any[]=[{message_id:'sample-1',user_id:'tutor',emoji:'👍'}]
 // Past exams and sections. ?attempts= none, fail, slow, or one of the two kinds alone.
 const attempts=params.get('attempts')

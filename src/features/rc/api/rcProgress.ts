@@ -26,6 +26,8 @@ import type {
 import { readRcDraftAnswers, readRcTrainingModes } from '../lib/rcTypes';
 import { isActivePracticeTestDevice } from '@/lib/practiceTestStore';
 import { canRevealRcResults } from '../lib/rcResultsReveal';
+import { countRcWrite } from '../lib/rcAccountWrites';
+import { rcDrillSaved } from '../lib/rcUnsavedDrills';
 import { pendingRcReviews } from './rcPendingReviews';
 
 /** Postgres "relation does not exist" — the migration has not been run. */
@@ -118,7 +120,7 @@ async function assertActivePracticeTestSession(sessionId: string): Promise<void>
 
 /* ----------------------------------------------------------------- sessions */
 
-export async function createSession(
+async function insertSession(
   config: RcDrillConfig,
   passageIds: number[],
   request?: { id: string; actorId: string },
@@ -150,9 +152,18 @@ export async function createSession(
   return saved;
 }
 
-export async function getSession(id: string, expectedActorId?: string): Promise<RcDrillSession | null> {
-  if (expectedActorId && await requireUserId() !== expectedActorId) throw new Error('The signed-in account changed.');
-  const { data, error } = await rcDb.from(RC_SESSIONS_TABLE).select().eq('id', id).maybeSingle();
+/**
+ * A drill can be on screen before its row is saved. This waits for that save, and
+ * nearly every write to a drill starts here. `beforeSaved` is for the save itself.
+ */
+export async function getSession(id: string, expectedActorId?: string, { beforeSaved = false } = {}): Promise<RcDrillSession | null> {
+  if (!beforeSaved) await rcDrillSaved(id);
+  // Asked together to save a round trip. Nothing is returned unless the owner check passes.
+  const [owner, { data, error }] = await Promise.all([
+    expectedActorId ? requireUserId() : undefined,
+    rcDb.from(RC_SESSIONS_TABLE).select().eq('id', id).maybeSingle(),
+  ]);
+  if (owner !== expectedActorId) throw new Error('The signed-in account changed.');
   raise(error);
   if (expectedActorId && await requireUserId() !== expectedActorId) throw new Error('The signed-in account changed.');
   return data ? toSession(data as RcDrillSessionRow) : null;
@@ -192,6 +203,7 @@ async function writeSessionClock(id: string, elapsedSeconds: number, currentQues
   const userId = await requireUserId();
   if (drafts && drafts.actorId !== userId) throw new Error('The signed-in account changed.');
   const answers = drafts ? readRcDraftAnswers(drafts.answers) : undefined;
+  await rcDrillSaved(id);
   let rejectedConfig: string | null = null;
   for (let retry = 0; retry < 3; retry++) {
     const read = await rcDb.from(RC_SESSIONS_TABLE).select().eq('id', id).maybeSingle();
@@ -223,7 +235,7 @@ async function writeSessionClock(id: string, elapsedSeconds: number, currentQues
   throw new Error('The section clock did not reach your account. Retry after the other save finishes.');
 }
 
-export async function completeSession(id: string): Promise<void> {
+async function writeCompletion(id: string): Promise<void> {
   const userId = await requireUserId();
   const session = await getSession(id);
   if (!session || session.userId !== userId) throw new Error('This section is not available.');
@@ -252,7 +264,7 @@ export async function completeSession(id: string): Promise<void> {
  * (see getQuestionHistory); they just stop appearing under In progress.
  * Protected sections and finished drills cannot be discarded here.
  */
-export async function abandonSession(id: string): Promise<void> {
+async function writeDiscard(id: string): Promise<void> {
   const userId = await requireUserId();
   const session = await getSession(id);
   if (!session || session.userId !== userId) throw new Error('This drill is not available.');
@@ -277,7 +289,7 @@ export async function abandonSession(id: string): Promise<void> {
   }
 }
 
-export async function setSessionExcluded(id: string, excluded: boolean): Promise<void> {
+async function writeExclusion(id: string, excluded: boolean): Promise<void> {
   const actorId = await requireUserId();
   const session = await getSession(id, actorId);
   if (!session || session.userId !== actorId) throw new Error('This drill belongs to another account.');
@@ -291,7 +303,7 @@ export async function setSessionExcluded(id: string, excluded: boolean): Promise
 }
 
 /** Releases ordinary completed results only after the account acknowledges the write. */
-export async function revealSessionResults(id: string, actorId: string): Promise<RcDrillSession> {
+async function writeReveal(id: string, actorId: string): Promise<RcDrillSession> {
   const session = await getSession(id, actorId);
   if (!session || session.userId !== actorId || session.status !== 'completed') throw new Error('This drill is not ready to reveal.');
   if (session.config.timedSectionSittingId || session.config.practiceTestRunId) throw new Error('Protected results use their section release controls.');
@@ -309,10 +321,20 @@ export async function revealSessionResults(id: string, actorId: string): Promise
   return saved;
 }
 
-export async function deleteSession(id: string): Promise<void> {
+async function removeSession(id: string): Promise<void> {
+  await rcDrillSaved(id);
   const { error } = await rcDb.from(RC_SESSIONS_TABLE).delete().eq('id', id);
   raise(error);
 }
+
+/** Counted so an early read of these rows knows when it is out of date. */
+export const createSession = (...args: Parameters<typeof insertSession>) => countRcWrite(() => insertSession(...args));
+export const completeSession = (id: string) => countRcWrite(() => writeCompletion(id));
+export const abandonSession = (id: string) => countRcWrite(() => writeDiscard(id));
+export const setSessionExcluded = (id: string, excluded: boolean) => countRcWrite(() => writeExclusion(id, excluded));
+export const revealSessionResults = (id: string, actorId: string) => countRcWrite(() => writeReveal(id, actorId));
+export const deleteSession = (id: string) => countRcWrite(() => removeSession(id));
+export const recordAttempt = (attempt: RcAttempt) => countRcWrite(() => insertAttempt(attempt));
 
 /* ----------------------------------------------------------------- attempts */
 
@@ -322,7 +344,7 @@ export async function deleteSession(id: string): Promise<void> {
  * included, is a new row flagged `is_first_attempt: false`. Existing rows are
  * never updated, so the original answer stays intact.
  */
-export async function recordAttempt(attempt: RcAttempt): Promise<RcAttempt> {
+async function insertAttempt(attempt: RcAttempt): Promise<RcAttempt> {
   const userId = await requireUserId();
   if (attempt.userId && attempt.userId !== userId) throw new Error('The signed-in account changed.');
   const source = await getSession(attempt.sessionId, userId);
@@ -570,16 +592,16 @@ export async function getRcHistorySnapshot(userId?: string): Promise<RcHistorySn
     return id ? [id] : [];
   }));
   const releasedParents = new Set<string>();
-  const pendingReviews = await pendingRcReviews(Array.from(sessionsById.values(), session =>
-    session.timed_section_sitting_id || session.config?.timedSectionSittingId));
-  if (parentIds.size > 0) {
-    const parents = await fetchHistoryPages<{ id: string; user_id: string; status: string }>(async (from, to) => {
+  const [pendingReviews, parents] = await Promise.all([
+    pendingRcReviews(Array.from(sessionsById.values(), session =>
+      session.timed_section_sitting_id || session.config?.timedSectionSittingId)),
+    parentIds.size === 0 ? [] : fetchHistoryPages<{ id: string; user_id: string; status: string }>(async (from, to) => {
       return await rcDb.from('practice_test_runs').select('id, user_id, status')
         .eq('user_id', uid).order('created_at', { ascending: true }).order('id', { ascending: true }).range(from, to);
-    });
-    for (const parent of parents) {
-      if (parent.user_id === uid && parent.status === 'complete' && parentIds.has(parent.id)) releasedParents.add(parent.id);
-    }
+    }),
+  ]);
+  for (const parent of parents) {
+    if (parent.user_id === uid && parent.status === 'complete' && parentIds.has(parent.id)) releasedParents.add(parent.id);
   }
 
   const seenAttemptIds = new Set<string>();

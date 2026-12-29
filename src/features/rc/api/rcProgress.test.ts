@@ -395,6 +395,10 @@ it('rejects an actor switch while the insert acknowledgement is pending', async 
   } }) }));
   await expect(createSession(clock.config as RcDrillConfig, [3], { id: sessionId, actorId: owner })).rejects.toThrow('account changed');
 });
+it('returns no exact session to a different account, even one that signs back in before the reply', async () => {
+  getUser.mockResolvedValueOnce({ data: { user: { id: 'another-owner' } } });
+  await expect(getSession(sessionId, owner)).rejects.toThrow('account changed');
+});
 it('rejects an exact-session lookup after an actor change', async () => {
   getUser.mockResolvedValueOnce({ data: { user: { id: owner } } }).mockResolvedValueOnce({ data: { user: { id: 'another-owner' } } });
   await expect(getSession(sessionId, owner)).rejects.toThrow('account changed');

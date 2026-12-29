@@ -6,6 +6,7 @@
  * student's own recent accuracy puts them at. Nothing else, and it is never
  * described to the student as anything more than that.
  */
+import { RC_PREPTEST_DEFAULT_MAX, RC_PREPTEST_MIN } from './rcTypes';
 import type {
   RcIndexPassage,
   RcPassageState,
@@ -30,6 +31,18 @@ export interface RcSelectionFilters {
   preptestMin: number;
   preptestMax: number;
 }
+
+/** What the builder starts from, and what an RC Smart Drill always uses. */
+export const RC_DEFAULT_FILTERS: RcSelectionFilters = {
+  topics: [],
+  formats: [],
+  frameworks: [],
+  families: [],
+  difficulties: [],
+  status: 'fresh',
+  preptestMin: RC_PREPTEST_MIN,
+  preptestMax: RC_PREPTEST_DEFAULT_MAX,
+};
 
 export type RcIndexPassageWithPt = RcIndexPassage & { preptest: number };
 
@@ -139,7 +152,7 @@ export function passageStatus(
 export function formatPassageStatusLabel(status: RcPassageStatus): string {
   switch (status.state) {
     case 'not_attempted':
-      return 'Not attempted';
+      return 'New';
     case 'skipped_only':
       return 'Skipped';
     case 'partial':
@@ -298,7 +311,7 @@ export function selectPassages(input: RcSelectionInput): RcSelectionResult {
     poolSize: eligible.length,
     shortfallMessage:
       eligible.length < count
-        ? `Only ${eligible.length} passage${eligible.length === 1 ? '' : 's'} match — loosen a filter to get more`
+        ? `Only ${eligible.length} passage${eligible.length === 1 ? '' : 's'} match. Loosen a filter to get more.`
         : null,
     target,
     accuracy,

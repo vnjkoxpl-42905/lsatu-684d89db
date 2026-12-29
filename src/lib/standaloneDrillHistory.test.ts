@@ -127,7 +127,7 @@ describe('buildStandaloneDrillHistory', () => {
     );
     expect(rows.map((row) => row.key)).toEqual(['lr:finished', 'rc:empty-rc', 'rc:finished-rc']);
     expect(rows.find(row => row.key === 'rc:empty-rc')).toMatchObject({
-      status: 'in_progress', detail: '0 first answers saved', discardId: 'empty-rc',
+      status: 'in_progress', detail: 'No answers yet', discardId: 'empty-rc',
       continueTo: '/rc/drill?sessionId=empty-rc',
     });
     expect(rows.every(row => !['pt-rc', 'assigned-rc', 'section-rc', 'abandoned-rc'].includes(row.discardId ?? ''))).toBe(true);

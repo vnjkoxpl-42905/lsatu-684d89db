@@ -18,6 +18,7 @@ function Bar() {
 }
 const link = (id: string) => screen.getByRole('button', { name: id })
 const over = (id: string, pointerType = 'mouse') => fireEvent(link(id), Object.assign(new MouseEvent('pointerover', { bubbles: true }), { pointerType }))
+const enter = (target: Element) => fireEvent(target, Object.assign(new MouseEvent('pointerover', { bubbles: true }), { pointerType: 'mouse' }))
 const wait = (ms: number) => act(() => { vi.advanceTimersByTime(ms) })
 const panel = (name: string) => screen.queryByRole('group', { name: `Inside ${name}` })
 
@@ -40,6 +41,28 @@ describe('Pages under the top bar', () => {
     expect(panel('My Work')).toBeNull()
     over('practice'); wait(200); over('home'); wait(300)
     expect(panel('Practice')).toBeNull()
+  })
+  it('stays open while the pointer is inside it, and closes once the pointer has left', () => {
+    over('practice'); wait(200)
+    // Down from the link, across the empty strip of the bar, and onto a row.
+    enter(document.querySelector('header')!); wait(60)
+    const row = within(panel('Practice')!).getByRole('button', { name: /Take a section/ })
+    enter(row); wait(5000)
+    expect(panel('Practice')).not.toBeNull()
+    enter(within(panel('Practice')!).getByRole('button', { name: /Past attempts/ })); wait(5000)
+    expect(panel('Practice')).not.toBeNull()
+    fireEvent.click(row)
+    expect(go).toHaveBeenCalledWith('/practice/exams?view=section')
+    expect(panel('Practice')).toBeNull()
+    over('practice'); wait(200)
+    enter(row); wait(500)
+    enter(document.querySelector('header')!); wait(500)
+    expect(panel('Practice')).toBeNull()
+  })
+  it('stays open when the pointer goes straight from the link into the panel', () => {
+    over('my-work'); wait(200)
+    enter(panel('My Work')!); wait(5000)
+    expect(panel('My Work')).not.toBeNull()
   })
   it('leaves the link itself alone and closes when it is clicked', () => {
     over('practice'); wait(200)
