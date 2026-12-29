@@ -1,6 +1,6 @@
 /* The Custom Drill card. Every choice is on the page: who picks, how many, how hard, which kind, how long, when answers show.
    A sheet stands for a passage in both modes, so the drill can be seen taking shape. */
-.s-build{--chalk:#f9f5ea;--dim:#c3c6c8;--hair:#ffffff29;--well:#1c1f21;--lift:#ffffff12;--pick:#472a46} /* --pick: Practice's plum, as in its top bar menu. */
+.s-build{--chalk:#f9f5ea;--dim:#c3c6c8;--hair:#ffffff29;--well:#1c1f21;--lift:#ffffff12;--pick:#1d3f66} /* --pick: Practice's blue, as in its top bar menu. */
 .s-build .s-setup header{margin-bottom:20px;min-height:46px}
 
 .drill-who{display:flex;gap:2px;padding:3px;border:1px solid var(--hair);border-radius:24px;background:#0c0e0f66}
@@ -156,7 +156,7 @@
 .rc-finder[data-skin=card] .rc-finder-input{color:#fff!important;font:500 16px/1.4 var(--ui693)!important;&::placeholder{color:#c3c6c8!important}}
 .rc-finder[data-skin=card] .rc-finder-trigger{justify-content:flex-start;text-align:left}
 .rc-finder[data-skin=card] .rc-finder-trigger-value{font:500 16px/1.4 var(--ui693);color:#c3c6c8}
-.rc-finder[data-skin=card] .rc-finder-icon-button{color:#c3c6c8;&:hover{color:#fff;background:#472a46;box-shadow:none}}
+.rc-finder[data-skin=card] .rc-finder-icon-button{color:#c3c6c8;&:hover{color:#fff;background:#1d3f66;box-shadow:none}}
 
 :is(.rc-finder-panel,.rc-finder-sheet)[data-skin=card]{
   --fp-surface:#1c1f21;--fp-raise:#262a2c;--fp-edge:#ffffff1f;--fp-ink:#fff;--fp-muted:#c3c6c8;--fp-faint:#b3b7ba;--fp-paper:#f9f5ea;--fp-paper-ink:#16191b;--fp-paper-muted:#50565a;--fp-red:#f9f5ea;
@@ -171,7 +171,7 @@
   @media(max-width:560px){.rc-finder-bay{gap:6px;grid-template-columns:repeat(5,minmax(0,1fr))}}
   .rc-finder-option-preptest{min-height:44px;font-size:15px;font-weight:500;background:#ffffff0f;border-color:transparent;border-radius:10px;box-shadow:none}
   .rc-finder-option{transition:background .1s}
-  .rc-finder-option[data-highlighted]{color:#fff;background:#472a46;border-color:transparent;box-shadow:none;transform:none}
+  .rc-finder-option[data-highlighted]{color:#fff;background:#1d3f66;border-color:transparent;box-shadow:none;transform:none}
   .rc-finder-option-preptest[data-highlighted]{color:var(--fp-paper-ink);background:var(--fp-paper)}
   .rc-finder-option[data-chosen]::before{display:none}
   .rc-finder-card-ref{padding:0;margin:0;border:0!important;font-size:13px;color:var(--fp-faint)!important}

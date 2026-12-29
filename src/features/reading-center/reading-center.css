@@ -8,11 +8,11 @@
  */
 
   .rc-root {
-    --rc-green: #2a2450;
-    --rc-blue: #534391;
+    --rc-green: #1d3f66;
+    --rc-blue: #24518f;
     --rc-slider: #3e92d7;
-    --rc-addtext-bg: #eeebfa;
-    --rc-addtext-fg: #2a2450;
+    --rc-addtext-bg: #e6f0fd;
+    --rc-addtext-fg: #14344f;
     --rc-cover: #009cdb;
     --radius: 0.25rem;
   }
@@ -235,4 +235,4 @@
 /* A focused destination heading stays clear of the sticky mobile header. */
 #reading-center-root h1[tabindex="-1"] { scroll-margin-top: 72px; }
 #reading-center-root h1[tabindex="-1"]:focus { outline: none; }
-#reading-center-root h1[tabindex="-1"]:focus-visible { outline: 3px solid #a790d3; outline-offset: 4px; border-radius: 4px; }
+#reading-center-root h1[tabindex="-1"]:focus-visible { outline: 3px solid #4a86c4; outline-offset: 4px; border-radius: 4px; }

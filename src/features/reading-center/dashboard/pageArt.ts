@@ -11,9 +11,9 @@ const SERIF = "News693, Georgia, serif", UI = "Inter693, Arial, sans-serif";
 interface Palette { sky: string[]; light: string; far: string; near: string; cloth: string; alt: string; desk: string }
 /** Cloth and landscape share a hue, so a spine on the shelf and its open plate read as the same book. */
 export const ACTIVITY_ART: Record<ShelfActivity, Palette> = {
-  "LR Training": { sky: ["#1d2147", "#4a4c86", "#a58fae", "#f0c9a6"], light: "#fff0d6", far: "#7d7aa6", near: "#12152e", cloth: "#2f4591", alt: "#6d8ad6", desk: "#3d4f97" },
-  "RC Training": { sky: ["#2c1d36", "#76496a", "#cf8f87", "#f6d3a4"], light: "#fff1d4", far: "#a06f86", near: "#1c1122", cloth: "#74386f", alt: "#c2688c", desk: "#7a4577" },
-  "Speed Reading": { sky: ["#123029", "#3d6f5f", "#a9c1a0", "#f5e6b8"], light: "#fffbe6", far: "#7fa28d", near: "#0b1f19", cloth: "#1d6049", alt: "#6bab7f", desk: "#2f7059" },
+  "LR Training": { sky: ["#14264a", "#3f6690", "#9fb4bd", "#f0d3a6"], light: "#fff0d6", far: "#6f8fae", near: "#0c1a30", cloth: "#24518f", alt: "#6fa3dc", desk: "#2f5c94" },
+  "RC Training": { sky: ["#0f2c35", "#37707c", "#a3bfb6", "#f6ddaa"], light: "#fff1d4", far: "#7ba4a8", near: "#08202a", cloth: "#17606f", alt: "#5fb0bd", desk: "#2a6f7d" },
+  "Speed Reading": { sky: ["#14301c", "#437048", "#b0c49c", "#f5e6b8"], light: "#fffbe6", far: "#84a584", near: "#0c2012", cloth: "#26663c", alt: "#76b07a", desk: "#357348" },
 };
 
 /** Stable per book: the same work always gets the same landscape and the same spine. */

@@ -8,7 +8,7 @@ export const useReadingCenterAccess=()=>({allowed:true,isPending:false,isError:f
 export const useClassroomDestinationAcknowledgment=()=>{}
 export const supabase={from(){throw new Error('No database in this preview')}}
 export const useTags=()=>({data:[]})
-export const usePreferences=()=>({data:{theme:'light'}})
+export const usePreferences=()=>({data:{theme:new URLSearchParams(location.search).get('theme')??'light'}})
 const mutation=()=>({mutate(){},mutateAsync:async()=>{}})
 export const useSaveTag=mutation,useDeleteTag=mutation,useUpsertPassage=mutation
 const ago=(days:number)=>new Date(Date.now()-days*864e5).toISOString()
