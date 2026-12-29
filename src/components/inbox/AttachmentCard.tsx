@@ -4,7 +4,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import type { MessageAttachment } from '@/hooks/useInbox';
 import { HELP_SCREENSHOT_FILE_NAME } from '@/lib/inboxAttachments';
-import { cn } from '@/lib/utils';
+import './inbox-thread.css';
 
 function formatSize(bytes: number) {
   if (bytes < 1024) return `${bytes} B`;
@@ -75,7 +75,7 @@ function ImageAttachment({
 
   return (
     <div
-      className="group relative mt-2 block max-w-sm overflow-hidden rounded-2xl border border-[#decdb7] bg-[#fffaf1] text-left shadow-[0_12px_28px_rgba(86,61,32,0.10)] transition hover:border-[#a14f43]/45 hover:bg-white"
+      className="msg-file group relative block max-w-sm overflow-hidden rounded-2xl text-left"
       title={attachment.file_name}
     >
       {/* Whole image is clickable = View, so touch devices (no hover) keep working. */}
@@ -88,7 +88,7 @@ function ImageAttachment({
             loading="lazy"
           />
         ) : (
-          <div className="flex items-center gap-2 px-3 py-3 text-xs font-semibold text-[#7a6b58]">
+          <div className="flex items-center gap-2 px-3 py-3 text-xs font-semibold text-[var(--msg-meta)]">
             <ImageIcon className="w-4 h-4" /> Loading {attachment.file_name}…
           </div>
         )}
@@ -114,10 +114,10 @@ function ImageAttachment({
       ) : null}
 
       {attachment.file_name !== HELP_SCREENSHOT_FILE_NAME ? (
-        <div className="flex items-center gap-1.5 border-t border-[#eadfcf] px-3 py-2 text-[11px] font-bold text-[#6f6253]">
-          <ImageIcon className="h-3.5 w-3.5 text-[#8b5b42]" />
+        <div className="flex items-center gap-1.5 border-t border-[var(--msg-line)] px-3 py-2 text-[12px] font-medium text-[var(--msg-meta)]">
+          <ImageIcon className="h-3.5 w-3.5" aria-hidden="true" />
           <span className="truncate">{attachment.file_name}</span>
-          <span className="shrink-0 text-[#a89a88]">· {formatSize(attachment.file_size)}</span>
+          <span className="shrink-0">· {formatSize(attachment.file_size)}</span>
         </div>
       ) : null}
     </div>
@@ -167,30 +167,21 @@ export function AttachmentCard({
   return (
     <button
       onClick={open}
-      className="mt-2 flex w-full max-w-sm items-center gap-3 rounded-2xl border border-[#decdb7] bg-[#fffaf1] px-3.5 py-3 text-left shadow-[0_12px_28px_rgba(86,61,32,0.10)] transition hover:border-[#a14f43]/45 hover:bg-white"
+      className="msg-file flex w-full max-w-sm items-center gap-3 rounded-2xl px-3 py-2.5 text-left"
     >
-      <div
-        className={cn(
-          'flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl',
-          isDrive ? 'bg-[#e6eef5]' : 'bg-[#efe4d3]',
-        )}
-      >
-        {isDrive ? (
-          <Cloud className="h-5 w-5 text-[#356385]" />
-        ) : (
-          <FileText className="h-5 w-5 text-[#8b5b42]" />
-        )}
+      <div className="msg-file-sheet" aria-hidden="true">
+        {isDrive ? <Cloud className="h-5 w-5" /> : <FileText className="h-5 w-5" />}
       </div>
       <div className="min-w-0 flex-1">
-        <div className="truncate text-sm font-black text-[#211b16]">{attachment.file_name}</div>
-        <div className="mt-0.5 text-xs font-semibold text-[#7a6b58]">
+        <div className="truncate text-sm font-semibold text-[var(--msg-bubble-paper-text)]">{attachment.file_name}</div>
+        <div className="mt-0.5 text-[12px] text-[var(--msg-meta)]">
           {isDrive ? 'Google Drive' : `${formatSize(attachment.file_size)} · ${fileKindLabel(attachment.mime_type ?? '')}`}
         </div>
       </div>
       {isDrive ? (
-        <ExternalLink className="h-4 w-4 shrink-0 text-[#7a6b58]" />
+        <ExternalLink className="h-4 w-4 shrink-0 text-[var(--msg-meta)]" />
       ) : (
-        <Download className="h-4 w-4 shrink-0 text-[#7a6b58]" />
+        <Download className="h-4 w-4 shrink-0 text-[var(--msg-meta)]" />
       )}
     </button>
   );

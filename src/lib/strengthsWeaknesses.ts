@@ -114,9 +114,9 @@ export function practiceTypePath(topic: string, returnTo: string): string {
   })}`;
 }
 
-/** The Progress page's own evidence view for one type: the exact questions behind a number. */
+/** Strengths & weaknesses, opened on one type: the exact questions behind a number. */
 export function typeEvidencePath(topic: string): string {
-  return `/review/progress?mode=types&progressType=${encodeURIComponent(topic)}`;
+  return `/review/strengths?progressType=${encodeURIComponent(topic)}`;
 }
 
 /** The Progress model already withholds topic percentages when any LR source is missing. */

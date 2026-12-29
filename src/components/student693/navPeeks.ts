@@ -1,6 +1,7 @@
 import { DESTINATIONS, EXAM_TABS, tabAccess, type DestinationTab } from '@/lib/destinationAccess'
 
-export type PeekLink = { label: string; detail: string; path: string; count?: number }
+/** `sheets` is how many sections a sitting takes. Two rows that have it stand side by side, so their sizes can be compared. */
+export type PeekLink = { label: string; detail: string; path: string; count?: number; sheets?: number }
 export type PeekArt = 'work' | 'practice' | 'analytics' | 'library' | 'schedule'
 export type Peek = { art: PeekArt; links: PeekLink[] }
 type Access = Parameters<typeof tabAccess>[1]
@@ -16,11 +17,10 @@ const WORK = [
   row(work.tabs, '/my-work/completed', 'Completed', 'Finished work and its results'),
 ]
 const REVIEW = [
-  row(review.tabs, '/review/analytics', 'Overview', 'Your practice rating and accuracy'),
-  row(review.tabs, '/review/to-review', 'To review', 'Missed and flagged questions'),
-  row(review.tabs, '/review/progress', 'Progress', 'What you miss most, by question type'),
-  row(review.tabs, '/review/strengths', 'Strengths & weaknesses', 'Which types to practice next'),
-  row(review.tabs, '/review/history', 'History', 'Every answer you have saved'),
+  row(review.tabs, '/review/analytics', 'Overview', 'Your rating and your scores'),
+  row(review.tabs, '/review/strengths', 'Strengths & weaknesses', 'Which question types to work on'),
+  row(review.tabs, '/review/to-review', 'To review', 'Questions you missed or flagged'),
+  row(review.tabs, '/review/history', 'History', 'Every answer, day by day'),
 ]
 const LIBRARY = [
   row(library.tabs, '/library/lessons', 'Lessons', 'Written lessons with worked examples'),
@@ -40,8 +40,8 @@ export function navPeeks(access: Access, openWork: number): Record<string, Peek>
     'my-work': { art: 'work', links: open(WORK).map(link => link.path === '/my-work/to-do' ? { ...link, count: openWork } : link) },
     practice: { art: 'practice', links: [
       ...(can(practice.tabs[0]) ? [{ label: 'Create a drill', detail: 'Choose the question types or passages', path: '/practice/drills' }] : []),
-      ...(anyExam ? [{ label: 'Take a section', detail: 'One full LR or RC section', path: '/practice/exams?view=section' }] : []),
-      ...(can(EXAM_TABS[0]) ? [{ label: 'Take a practice test', detail: anyExam ? 'A full PrepTest, section by section' : 'The PrepTests assigned to you', path: '/practice/exams?view=test' }] : []),
+      ...(anyExam ? [{ label: 'Take a section', detail: 'One section, LR or RC', path: '/practice/exams?view=section', sheets: 1 }] : []),
+      ...(can(EXAM_TABS[0]) ? [{ label: 'Take a practice test', detail: anyExam ? 'All three sections' : 'The PrepTests assigned to you', path: '/practice/exams?view=test', sheets: 3 }] : []),
       { label: 'Past attempts', detail: 'Resume or review a test or section', path: '/practice/exams/attempts' },
     ] },
     review: analytics, analytics,

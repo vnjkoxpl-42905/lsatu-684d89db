@@ -12,7 +12,7 @@ const sources = new Map([
   ["/practice/drills?section=rc", "Reading Comprehension"],
   ["/my-work/to-do", "My Work"],
   ["/my-work/completed", "Completed work"],
-  ["/review/analytics", "Analytics"],
+  ["/review/analytics", "Overview"],
   ["/schedule", "Schedule"],
   ["/inbox", "Messages"],
 ]);

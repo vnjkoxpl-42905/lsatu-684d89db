@@ -3,22 +3,24 @@ import { CANONICAL_QTYPES } from '@/lib/questionLoader';
 /** Return hints select a view, never authorize a source or a selected saved answer. */
 const ORIGIN = 'https://review.invalid';
 const ALIASES: Record<string, string> = {
-  '/progress': '/review/progress', '/progress/overview': '/review/progress',
-  '/progress/topics': '/review/progress', '/progress/history': '/review/history',
-  '/analytics': '/review/progress', '/history': '/review/history',
+  '/review/progress': '/review/strengths',
+  '/progress': '/review/strengths', '/progress/overview': '/review/strengths',
+  '/progress/topics': '/review/strengths', '/progress/history': '/review/history',
+  '/analytics': '/review/analytics', '/history': '/review/history',
 };
-const PATHS = new Set(['/review/to-review', '/review/progress', '/review/history', '/review/strengths', '/review/wrong', '/review/flagged', '/review/imported']);
+const PATHS = new Set(['/review/to-review', '/review/analytics', '/review/history', '/review/strengths', '/review/wrong', '/review/flagged', '/review/imported']);
 const QUEUE_KEYS = new Set(['reason','area','source','q','view','show','selected']);
-const PROGRESS_KEYS = new Set(['window','progressArea','progressType','progressAnswer','progressEvidence','mode']);
-const HISTORY_KEYS = new Set(['window','historyArea','historyResult','historyAnswer','historySort','historySource','historyMode','historyTopic','historySearch','historySelected']);
+const PROGRESS_KEYS = new Set(['window','progressArea','progressType','progressAnswer','progressEvidence']);
+const HISTORY_KEYS = new Set(['window','historyArea','historyResult','historyAnswer','historySort','historySource','historyMode','historyTopic','historySearch','historySelected','historyView','questionTag']);
 const ALL_KEYS = new Set([...QUEUE_KEYS,...PROGRESS_KEYS,...HISTORY_KEYS]);
 const enums: Record<string, readonly string[]> = {
   reason: ['missed','flagged','skipped','teacher_selected'], area: ['lr','rc'],
   source: ['wrong_answer_journal','flagged_questions','rc_attempts','activity_item_responses','section_history','practice_test','intro_lr_attempts','hard_sentences','native_lab_attempts','review_episodes'],
   view: ['table'], window: ['7','14','21','30','all'], progressArea: ['LR','RC'],
-  progressType: [...CANONICAL_QTYPES.allTypes,'Unclassified'], progressEvidence: ['all','missed','correct'], mode: ['types'],
+  progressType: [...CANONICAL_QTYPES.allTypes,'Unclassified'], progressEvidence: ['all','missed','correct'],
   historyArea: ['LR','RC'], historyResult: ['correct','missed'], historyAnswer: ['first','repeat'],
   historySort: ['oldest','question','source'], historySource: ['lr_attempts','lr_section_history','rc_attempts'],
+  historyView: ['questions'],
   historyMode: ['adaptive','type-drill','natural-drill','practice-set','bootcamp-pf','practice-test','timed-section','rc-drill'],
 };
 const ids = new Set(['selected','progressAnswer','historySelected']);
@@ -41,7 +43,7 @@ export function safeReviewHubReturn(value: string | null | undefined, options: R
     if (url.origin !== ORIGIN || /%/i.test(url.pathname)) return null;
     const path = ALIASES[url.pathname] ?? url.pathname;
     if (!PATHS.has(path)) return null;
-    const allowed = path === '/review/to-review' ? QUEUE_KEYS : path === '/review/progress' ? PROGRESS_KEYS : path === '/review/history' ? HISTORY_KEYS : new Set<string>();
+    const allowed = path === '/review/to-review' ? QUEUE_KEYS : path === '/review/strengths' ? PROGRESS_KEYS : path === '/review/history' ? HISTORY_KEYS : new Set<string>();
     const params = new URLSearchParams();
     const seen = new Set<string>();
     for (const [rawKey, rawEntry] of url.searchParams) {
@@ -52,7 +54,7 @@ export function safeReviewHubReturn(value: string | null | undefined, options: R
       if (seen.has(key)) return null;
       seen.add(key);
       // Production-only serialization discards development display switches.
-      if ((path === '/review/progress' || path === '/review/history') && ['variant','view','production'].includes(key)) continue;
+      if ((path === '/review/strengths' || path === '/review/history') && ['variant','view','production'].includes(key)) continue;
       if (!allowed.has(key)) { if (ALL_KEYS.has(key)) return null; continue; }
       if (key === 'show') {
         if (!/^-?\d+$/.test(entry) || !Number.isSafeInteger(Number(entry))) return null;
@@ -69,7 +71,6 @@ export function safeReviewHubReturn(value: string | null | undefined, options: R
       if (key === 'historyTopic' && options.historyTopics && !options.historyTopics.has(entry)) continue;
       params.set(key, entry);
     }
-    if (url.pathname === '/progress/topics') params.set('mode','types');
     // Confirmed HTML-id grammar. The owning view revalidates selected evidence IDs.
     if (url.hash.length > 128 || !/^#[A-Za-z][\w:.-]{0,126}$/.test(url.hash || '#a')) return null;
     const search = params.toString();
