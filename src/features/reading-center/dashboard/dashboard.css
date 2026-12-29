@@ -6,7 +6,7 @@
 @font-face{font-family:News693;src:url('../../../components/student693/assets/newsreader-italic.woff2') format('woff2');font-weight:200 800;font-style:italic;font-display:swap}
 
 /* The shell around this page shares its paper, so there is no seam beside the menu. */
-.rc-root[data-rc-theme=light]:has(.rd){--rc-page:#fafafa;--rc-sidenav:#fafafa;--rc-nav-hover:#eff0f0}
+.rc-root[data-rc-theme=light]:has(.rd){--rc-page:#fafafa;--rc-sidenav:#fafafa}
 
 .rc-root .rd{
   --ink:#191c1e;--muted:#565b60;--line:#171b1f23;--grid:#171b1f17;--panel:#fdfdfd;--paper:#fafafa;

@@ -255,6 +255,12 @@ Semantic Tailwind channels use HSL. Exact shared palette aliases use hex.
   }
 
   /* Section stagger entry animation */
+  /* The row under the pointer or the keyboard in a shared menu: a little blue mixed into whatever the menu sits on. */
+  .menu-row:focus,
+  .menu-row[data-state="open"] {
+    background-color: color-mix(in srgb, #4f6fe0 16%, hsl(var(--popover)));
+  }
+
   @keyframes fade-in-up {
     from { opacity: 0; transform: translateY(10px); }
     to   { opacity: 1; transform: translateY(0); }
