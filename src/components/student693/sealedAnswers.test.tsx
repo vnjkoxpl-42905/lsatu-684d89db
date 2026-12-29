@@ -125,7 +125,7 @@ const drill = (area: 'LR' | 'RC') => (
 );
 
 beforeEach(() => {
-  localStorage.removeItem('lsatu.smart-score.v1.' + ME);
+  for (const area of ['LR', 'RC']) localStorage.removeItem(`lsatu.smart-score.v2.${area}.${ME}`);
   db.tables = { attempts: [], section_history: [], section_review_records: [], practice_test_runs: [], rc_attempts: [], rc_drill_sessions: [], bootcamp_kv: [], profiles: [], daily_stats: [] };
 });
 
@@ -172,13 +172,15 @@ describe.each(SEALS)('redesigned screens and $name', ({ seal, release }) => {
   it('keeps Home and both Practice Orbs on the Smart Drill score before and after section release', async () => {
     const orbs = <><HomeRatingCard overall onOpen={() => {}} />{drill('LR')}{drill('RC')}</>;
     const view = show(orbs);
-    expect(screen.getAllByRole('img', { name: 'Smart score: 50 out of 100' })).toHaveLength(3);
-    act(() => scoreSmartAnswer(ME, 'lr:smart-control', true));
-    await waitFor(() => expect(screen.getAllByRole('img', { name: 'Smart score: 60 out of 100' })).toHaveLength(3));
+    // Home shows both sections. Each builder shows its own.
+    expect(screen.getAllByRole('img', { name: 'LR Smart score: 50 out of 100' })).toHaveLength(2);
+    act(() => scoreSmartAnswer(ME, 'LR', 'lr:smart-control', true));
+    await waitFor(() => expect(screen.getAllByRole('img', { name: 'LR Smart score: 60 out of 100' })).toHaveLength(2));
+    expect(screen.getAllByRole('img', { name: 'RC Smart score: 50 out of 100' })).toHaveLength(2);
     view.unmount();
     release();
     show(orbs);
-    expect(screen.getAllByRole('img', { name: 'Smart score: 60 out of 100' })).toHaveLength(3);
+    expect(screen.getAllByRole('img', { name: 'LR Smart score: 60 out of 100' })).toHaveLength(2);
     expect(screen.queryByText(/Pending|more questions|Reasoning rating/)).toBeNull();
   });
 
