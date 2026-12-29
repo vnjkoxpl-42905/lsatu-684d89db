@@ -10,6 +10,9 @@ type ClassroomLayoutContextValue = {
   openSection: (section: ClassroomSection) => void;
   /** Setup was already finished when the page opened. Home can hold its shape while it loads. */
   onboarded: boolean;
+  /** Whether this student has had the tour. Undefined until their own profile says so. */
+  tourSeen?: boolean;
+  setTourSeen?: (seen: boolean) => void;
 };
 
 // Keep the context outside the refreshed layout component module so its
