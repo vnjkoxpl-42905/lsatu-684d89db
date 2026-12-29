@@ -35,7 +35,7 @@ export function createOpenBook(T: Three, host: HTMLElement, reduced: () => boole
   scene.add(rig);
 
   // Light: a warm lamp from the upper left, a cool window from the right.
-  scene.add(new T.HemisphereLight(0xe8eef8, 0x4a4a4c, 1.25));
+  scene.add(new T.HemisphereLight(0xfff4e6, 0x5a4a48, 1.42));
   const lamp = new T.SpotLight(0xfff0dc, 104, 0, 0.56, 1, 2);
   lamp.position.set(-2.9, 5.4, -2.5);
   lamp.target.position.set(0.1, 0, 0.1);
@@ -60,7 +60,7 @@ export function createOpenBook(T: Three, host: HTMLElement, reduced: () => boole
     g.addColorStop(0, "#fff"); g.addColorStop(0.45, "#b5b5b5"); g.addColorStop(1, "#000");
     ctx.fillStyle = g; ctx.fillRect(0, 0, 256, 256);
   });
-  const desk = new T.Mesh(keep(new T.PlaneGeometry(9.4, 7.4)), keep(new T.MeshStandardMaterial({ color: 0x34393d, roughness: 0.8, metalness: 0.05, transparent: true, alphaMap: fade, depthWrite: false })));
+  const desk = new T.Mesh(keep(new T.PlaneGeometry(9.4, 7.4)), keep(new T.MeshStandardMaterial({ color: ACTIVITY_ART["Speed Reading"].desk, roughness: 0.8, metalness: 0.05, transparent: true, alphaMap: fade, depthWrite: false })));
   desk.rotation.x = -Math.PI / 2; desk.receiveShadow = true;
   rig.add(desk);
 
@@ -88,11 +88,11 @@ export function createOpenBook(T: Three, host: HTMLElement, reduced: () => boole
 
   // The stacked pages under each side, following the same curve as the page on top.
   const edges = paint(8, 128, (ctx) => {
-    ctx.fillStyle = "#ece8df"; ctx.fillRect(0, 0, 8, 128);
-    for (let y = 0; y < 128; y += 3) { ctx.fillStyle = `rgba(80,70,55,${0.18 + (y * 7 % 5) * 0.05})`; ctx.fillRect(0, y, 8, 1); }
+    ctx.fillStyle = "#edc474"; ctx.fillRect(0, 0, 8, 128);
+    for (let y = 0; y < 128; y += 3) { ctx.fillStyle = `rgba(110,66,16,${0.16 + (y * 7 % 5) * 0.05})`; ctx.fillRect(0, y, 8, 1); }
   });
   edges.colorSpace = T.SRGBColorSpace;
-  const edgeMaterial = keep(new T.MeshStandardMaterial({ map: edges, roughness: 0.95, side: T.DoubleSide, emissive: 0xffffff, emissiveMap: edges, emissiveIntensity: 0.32 }));
+  const edgeMaterial = keep(new T.MeshStandardMaterial({ map: edges, roughness: 0.95, side: T.DoubleSide, emissive: 0xffffff, emissiveMap: edges, emissiveIntensity: 0.62 }));
   for (const side of [0, 1]) {
     const section = pageSection(side), points: number[] = [], uvs: number[] = [], faces: number[] = [];
     const strip = (from: number, to: number, z0: number, z1: number) => {
@@ -181,7 +181,9 @@ export function createOpenBook(T: Three, host: HTMLElement, reduced: () => boole
   let frame = 0, last = 0, visible = true, disposed = false;
   const view = { x: 0, y: 0, toX: 0, toY: 0 };
   let turn: { from: number; to: number; start: number; finish: () => void } | null = null;
+  // The cloth and the desk move to the open book's colour together.
   const tint = { now: new T.Color(cloth.color), to: new T.Color(cloth.color) };
+  const ground = { now: new T.Color(desk.material.color), to: new T.Color(desk.material.color) };
 
   const place = () => {
     const elevation = 0.93 + view.y * 0.05, distance = 7.1;
@@ -209,6 +211,7 @@ export function createOpenBook(T: Three, host: HTMLElement, reduced: () => boole
     view.x += (view.toX - view.x) * ease; view.y += (view.toY - view.y) * ease;
     if (Math.abs(view.toX - view.x) + Math.abs(view.toY - view.y) > 0.002) moving = true;
     tint.now.lerp(tint.to, 1 - Math.exp(-step / 260)); cloth.color.copy(tint.now);
+    ground.now.lerp(ground.to, 1 - Math.exp(-step / 260)); desk.material.color.copy(ground.now);
     if (Math.abs(tint.now.r - tint.to.r) + Math.abs(tint.now.g - tint.to.g) + Math.abs(tint.now.b - tint.to.b) > 0.004) moving = true;
     place();
     renderer.render(scene, camera);
@@ -222,12 +225,12 @@ export function createOpenBook(T: Three, host: HTMLElement, reduced: () => boole
 
   const open: OpenBook["open"] = (next, activity, way) => {
     const figures = printFigures(next), plate = printPlate(next, activity);
-    tint.to.set(ACTIVITY_ART[activity].cloth);
+    tint.to.set(ACTIVITY_ART[activity].cloth); ground.to.set(ACTIVITY_ART[activity].desk);
     if (turn) { const { finish } = turn; turn = null; finish(); }
     const old = current;
     current = { plate, figures };
     const settle = () => { setMap(left, plate); setMap(right, figures); leafFront.visible = leafBack.visible = false; renderer.shadowMap.needsUpdate = true; };
-    if (!old || way === 0 || reduced()) { settle(); tint.now.copy(tint.to); wake(); return; }
+    if (!old || way === 0 || reduced()) { settle(); tint.now.copy(tint.to); ground.now.copy(ground.to); wake(); return; }
     setMap(leafFront, way === 1 ? old.figures : figures); setMap(leafBack, way === 1 ? plate : old.plate);
     if (way === 1) setMap(right, figures); else setMap(left, plate);
     pose(way === 1 ? 0 : 1);

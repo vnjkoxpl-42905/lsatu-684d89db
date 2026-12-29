@@ -76,7 +76,7 @@ export default function ReadingCenterHome() {
     </header>
     {(recall.isError || sessions.isError || progress.isError) && <button type="button" className="rd-link" onClick={() => { void recall.refetch(); void sessions.refetch(); void progress.refetch(); }}>Retry unavailable totals</button>}
 
-    <section ref={stage} className="rd-stage" aria-label="Recent practice" data-book={bookState} data-ready={ready || undefined}>
+    <section ref={stage} className="rd-stage" aria-label="Recent practice" data-book={bookState} data-activity={{ "LR Training": "lr", "RC Training": "rc", "Speed Reading": "speed" }[book?.activity ?? "Speed Reading"]} data-ready={ready || undefined}>
       <StageBook book={book} activity={book?.activity ?? "Speed Reading"} order={book ? books.indexOf(book) : 0} onState={setBookState} near={near} />
       <div className="rd-words" aria-live="polite">
         {book ? <div key={book.id} className="rd-turnin">
