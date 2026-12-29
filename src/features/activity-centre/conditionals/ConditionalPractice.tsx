@@ -10,12 +10,12 @@ import { CONDITIONAL_QUESTIONS, type ConditionalMode, type ConditionalQuestion }
 import { ConditionalNotation } from "./ConditionalNotation";
 import { DrillEntrance } from "./DrillEntrance";
 import { ConditionalScene } from "./ConditionalScene";
+import { GENERAL_CONDITIONALS_ID as GENERAL_ID } from "../assignmentRoute";
 import "./drill-entrance.css";
 import { cachePracticeRun, createPracticeRun, isConditionalRephraseRun, loadPracticeRuns, practiceSaveMessage, readCachedRuns, syncPendingPractice, syncPracticeRun, type PracticeMode, type PracticeRun } from "./practiceStore";
 import "../activity-centre.css";
 import "./conditionals.css";
 
-const GENERAL_ID = "7946f46b-e7f8-4c60-b405-4ece9c409deb";
 const WORLDS = [
   { id: "general", title: "General Conditionals", icon: BookOpen, description: "Translate conditional statements." },
   { id: "linking", title: "Linking", icon: GitBranch, description: "" },

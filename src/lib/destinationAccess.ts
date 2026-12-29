@@ -8,7 +8,7 @@ import type { RailItemId } from "@/lib/railCatalog";
  * access cannot be determined from general feature flags alone.
  */
 
-export type Destination = "my-work" | "practice" | "review" | "progress" | "library";
+export type Destination = "my-work" | "practice" | "review" | "progress";
 
 export interface DestinationTab {
   label: string;
@@ -21,10 +21,10 @@ export interface DestinationTab {
   allowSignedIn?: boolean;
   /** Assignment-aware route gate must resolve access; keep its navigation reachable. */
   routeDeterminesAccess?: boolean;
-  /** The route is `ProtectedRoute requireAdmin`. */
-  admin?: boolean;
   /** A verified Reading Center grant opens its filtered assignment list. */
   readingCenterEligible?: boolean;
+  /** Drawn only while the account has a course assigned, or is already on the page. */
+  needsCourse?: boolean;
 }
 
 export interface DestinationConfig {
@@ -42,6 +42,7 @@ export const DESTINATIONS: Record<Destination, DestinationConfig> = {
     tabs: [
       { label: "Notes", path: "/my-work/notes", flags: ["has_classroom_access"] },
       { label: "Assigned work", path: "/my-work/to-do", flags: ["has_classroom_access"], readingCenterEligible: true },
+      { label: "Courses", path: "/my-work/courses", flags: ["has_classroom_access"], needsCourse: true },
       { label: "Completed", path: "/my-work/completed", flags: ["has_classroom_access"], readingCenterEligible: true },
     ],
   },
@@ -75,17 +76,6 @@ export const DESTINATIONS: Record<Destination, DestinationConfig> = {
       { label: "Overview", path: "/review/analytics", lead: "How you are doing overall.", flags: ["has_analytics_access"] },
     ],
   },
-  library: {
-    title: "Library",
-    introduction: "Written lessons and exercises available to your account.",
-    path: "/library",
-    tabs: [
-      { label: "Lessons", path: "/library/lessons", flags: ["has_activity_access", "has_bootcamp_access", "has_drill_access", "has_analytics_access"] },
-      { label: "Activities", path: "/library/activities", flags: ["has_classroom_access"] },
-      { label: "Bootcamps", path: "/library/bootcamps", flags: ["has_classroom_access"] },
-      { label: "Admissions", path: "/library/admissions", admin: true },
-    ],
-  },
 };
 
 /**
@@ -111,7 +101,6 @@ export type TabAccess = "checking" | "open" | "locked";
 
 export function tabAccess(tab: DestinationTab, permissions: AccessView): TabAccess {
   if (permissions.loading) return "checking";
-  if (tab.admin) return permissions.is_admin ? "open" : "locked";
   if (permissions.is_admin || tab.allowSignedIn) return "open";
   if (tab.flags?.some((flag) => permissions[flag])) return 'open';
   if (tab.readingCenterEligible) {
@@ -124,10 +113,9 @@ export function tabAccess(tab: DestinationTab, permissions: AccessView): TabAcce
 }
 
 /**
- * Where a bare destination URL lands: the first tab this account can open, so
- * `/library` on a Classroom-only account opens Activities rather than a locked
- * Lessons page. A fully locked destination still lands on its first tab, whose
- * route explains the lock.
+ * Where a bare destination URL lands: the first tab this account can open. A
+ * fully locked destination still lands on its first tab, whose route explains
+ * the lock.
  */
 export function destinationLandingPath(destination: Destination, permissions: AccessView): string {
   if (destination === "my-work") {
@@ -147,8 +135,7 @@ export type DestinationLock = "checking" | "open" | "partial" | "locked";
 
 export function destinationLock(destination: Destination, permissions: AccessView): DestinationLock {
   if (permissions.loading) return "checking";
-  // Admissions is staff-only by design, so it never counts against a student.
-  const states = DESTINATIONS[destination].tabs.filter((tab) => !tab.admin).map((tab) => tabAccess(tab, permissions));
+  const states = DESTINATIONS[destination].tabs.map((tab) => tabAccess(tab, permissions));
   if (states.includes('checking') && !states.includes('open')) return 'checking';
   if (states.every((state) => state === "locked")) return "locked";
   return states.some((state) => state === "locked") ? "partial" : "open";
@@ -159,7 +146,6 @@ const RAIL_DESTINATION: Partial<Record<RailItemId, Destination>> = {
   practice: "practice",
   review: "review",
   progress: "progress",
-  library: "library",
 };
 
 /**

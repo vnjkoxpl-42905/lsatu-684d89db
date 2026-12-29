@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { ArrowRight, Search } from 'lucide-react';
-import { routeWithReturnTo, useAssignedTodoFeed } from "@/hooks/useAssignedTodoFeed";
+import { routeWithReturnTo, useAssignedTodoFeed, type AssignedTodoRow } from "@/hooks/useAssignedTodoFeed";
 import PrescribedWeek from "@/components/classroom/PrescribedWeek";
 import { useUserPermissions } from '@/hooks/useUserPermissions';
 import { useReadingCenterAccess } from '@/hooks/useReadingCenterAccess';
@@ -45,9 +45,10 @@ function MyWorkList({ completed, generalAccess, readingCenterAllowed }: { comple
   const requestedSubject = params.get('subject') ?? '';
   const requestedKind = params.get('kind') ?? '';
   const { rows, loading, failed, retry, evidenceWarnings = [] } = useAssignedTodoFeed();
-  const visible = rows.filter((row) => row.sourceTable === READING_CENTER_SOURCE
+  const mine = rows.filter((row) => row.sourceTable === READING_CENTER_SOURCE
     ? readingCenterAllowed && row.refId === 'library'
-    : generalAccess).filter((row) => (row.status === "completed") === completed);
+    : generalAccess);
+  const visible = mine.filter((row) => (row.status === "completed") === completed);
   // A selected filter is intent, independent of partial feed contents and completion.
   const subject = Object.prototype.hasOwnProperty.call(WORK_SUBJECT_LABELS, requestedSubject) ? requestedSubject : '';
   const kind = WORK_KINDS.includes(requestedKind) ? requestedKind : '';
@@ -72,7 +73,10 @@ function MyWorkList({ completed, generalAccess, readingCenterAllowed }: { comple
     completedKeys.current = now;
     if (before) { const added = [...now].filter((key) => !before.has(key)).length; if (added > 0) setMovedCount(added); }
   }, [rows, loading]);
-  const matches = visible.filter((row) => (!subject || (row.workSection ?? 'unknown') === subject) && (!kind || workKindLabel(row) === kind) && `${row.title} ${row.subtitle ?? ''} ${workKindLabel(row)}`.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()));
+  const matchesFilters = (row: AssignedTodoRow) => (!subject || (row.workSection ?? 'unknown') === subject) && (!kind || workKindLabel(row) === kind) && `${row.title} ${row.subtitle ?? ''} ${workKindLabel(row)}`.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase());
+  const matches = visible.filter(matchesFilters);
+  // Filtered to nothing because it is all done is good news, not a failed search.
+  const finished = !completed && matches.length === 0 ? mine.filter((row) => row.status === 'completed' && matchesFilters(row)).length : 0;
   const groups = groupAssignedWork(matches, completed);
   function updateFilter(key: string, value: string, focusedWithin = false, modality: 'keyboard' | 'pointer' = 'pointer') {
     recoverFilterKeyboard.current = modality === 'keyboard';
@@ -107,7 +111,7 @@ function MyWorkList({ completed, generalAccess, readingCenterAllowed }: { comple
           {failed ? "We could not confirm whether this list is complete." : completed ? "Finished assignments will appear here after your work is saved." : "Nothing is assigned right now."}
         </p>
       ) : (
-        <>{matches.length === 0 ? <div className="student-destination-message"><p>{failed && rows.length === 0 ? "Try again to check for matching assignments, or clear your filters." : "No assignments match these filters."}</p><button className="classroom-button" type="button" onClick={(event) => { recoverFilterKeyboard.current = event.detail === 0; recoverFilterFocus.current = event.currentTarget === document.activeElement ? 'clear' : null; notifyClassroomListIntent(sectionRef.current, 'filter'); const next = new URLSearchParams(params); next.delete('q'); next.delete('subject'); next.delete('kind'); setParams(next); }}>Clear filters</button></div> : groups.map((group) => <section className="my-work-status-group" key={group.label} aria-label={group.label}>
+        <>{matches.length === 0 ? <div className="student-destination-message"><p>{failed && rows.length === 0 ? "Try again to check for matching assignments, or clear your filters." : finished > 0 ? <>Nothing left to do here. <Link to={`/my-work/completed${locationSearch}`}>See what you finished</Link></> : "No assignments match these filters."}</p><button className="classroom-button" type="button" onClick={(event) => { recoverFilterKeyboard.current = event.detail === 0; recoverFilterFocus.current = event.currentTarget === document.activeElement ? 'clear' : null; notifyClassroomListIntent(sectionRef.current, 'filter'); const next = new URLSearchParams(params); next.delete('q'); next.delete('subject'); next.delete('kind'); setParams(next); }}>Clear filters</button></div> : groups.map((group) => <section className="my-work-status-group" key={group.label} aria-label={group.label}>
         {!completed && <h3>{group.label}<span>{group.rows.length}</span></h3>}
         <ul data-motion-list>
           {group.rows.map((row) => (

@@ -150,9 +150,11 @@ function renderDestinationChild(initialEntry: string) {
         <Route path="/practice" element={<ProtectedRoute allowSignedIn><Outlet /></ProtectedRoute>}>
           <Route path="drills" element={<ProtectedRoute flag="has_drill_access"><div>drills page</div></ProtectedRoute>} />
         </Route>
-        <Route path="/library" element={<ProtectedRoute allowSignedIn><Outlet /></ProtectedRoute>}>
+        <Route path="/classroom" element={<ProtectedRoute allowSignedIn><Outlet /></ProtectedRoute>}>
           <Route path="admissions" element={<ProtectedRoute requireAdmin><div>admissions page</div></ProtectedRoute>} />
-          <Route path="bootcamps" element={<ProtectedRoute flag="has_bootcamp_access"><div>bootcamps page</div></ProtectedRoute>} />
+        </Route>
+        <Route path="/my-work" element={<ProtectedRoute allowSignedIn><Outlet /></ProtectedRoute>}>
+          <Route path="courses" element={<ProtectedRoute flag="has_classroom_access"><div>courses page</div></ProtectedRoute>} />
         </Route>
       </Routes>
     </MemoryRouter>,
@@ -203,18 +205,18 @@ describe("ProtectedRoute", () => {
   it("guards a directly opened Admissions child for non-admin users", () => {
     mockUseAuth.mockReturnValue({ user: { id: "student" }, authReady: true });
     mockUseUserPermissions.mockReturnValue({ ...NO_FLAGS, has_classroom_access: true, has_activity_access: true, has_bootcamp_access: true });
-    renderDestinationChild("/library/admissions");
+    renderDestinationChild("/classroom/admissions");
     expect(screen.queryByText("admissions page")).not.toBeInTheDocument();
     expect(screen.getByText("This section is available to Joshua and administrators only.")).toBeInTheDocument();
     expect(screen.getByText("Not open yet")).toBeInTheDocument();
   });
 
   it.each([
-    ["/practice/drills", "drills page"],
-    ["/library/bootcamps", "bootcamps page"],
-  ])("guards directly opened paid child %s", (path, content) => {
+    ["/practice/drills", "drills page", { has_classroom_access: true }],
+    ["/my-work/courses", "courses page", { has_bootcamp_access: true }],
+  ])("guards directly opened paid child %s", (path, content, flags) => {
     mockUseAuth.mockReturnValue({ user: { id: "student" }, authReady: true });
-    mockUseUserPermissions.mockReturnValue({ ...NO_FLAGS, has_classroom_access: true });
+    mockUseUserPermissions.mockReturnValue({ ...NO_FLAGS, ...flags });
     renderDestinationChild(path);
     expect(screen.queryByText(content)).not.toBeInTheDocument();
     expect(screen.getByText("Not open yet")).toBeInTheDocument();

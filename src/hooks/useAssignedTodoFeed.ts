@@ -16,6 +16,7 @@ import { assignedRcSectionRoute, sectionDirectionsRoute } from '@/lib/sectionDir
 import { mergeWorkSections, sectionFromCitation, sectionFromMetadata, sectionFromQuestionIds, type AssignedWorkSection } from '@/lib/assignedWorkSection';
 import { listAssignmentsForStudent as listGuidedForStudent, type GuidedDrill, type GuidedDrillAssignment } from '@/lib/guidedDrills';
 import { listStudentAssignments as listActivityForStudent } from '@/features/activity-centre/api/activitiesClient';
+import { assignedActivityRoute } from '@/features/activity-centre/assignmentRoute';
 import { activityWorkStatus, guidedWorkStatus, homeworkWorkStatus, studentWorkKey, teacherWorkStatus } from '@/lib/studentWorkProjection';
 import { loadActivityWorkEvidence, loadAssignmentWorkEvidence, type GuidedWorkEvidence, type HomeworkWorkEvidence, type AssignmentWorkEvidence, assignmentEvidenceWarnings, assignmentProgressUnverified } from '@/lib/studentWorkEvidence';
 
@@ -220,7 +221,7 @@ export function buildAssignedRows({
         status: activityWorkStatus(a, activityEvidence.has(a.id)),
         createdAt: a.created_at,
         dueAt: null,
-        route: `/activities/${encodeURIComponent(a.id)}`,
+        route: assignedActivityRoute(a),
         workSection: mergeWorkSections(sectionFromCitation(a.source_section), sectionFromMetadata(a.instructions)),
       });
     }
@@ -286,7 +287,8 @@ export function buildAssignedRows({
         dueAt: item.due_at,
         // The mirror row was written before the section rule existed, so the
         // source row's directions route wins over the item's classroom link.
-        route: existing && (existing.selfCompleting || sourceTable==='practice_test_assignments') ? existing.route : route,
+        // An activity's own row also knows which page that activity opens on.
+        route: existing && (existing.selfCompleting || sourceTable==='practice_test_assignments' || sourceTable==='activity_assignments') ? existing.route : route,
         selfCompleting:
           (item.metadata_json as { kind?: string } | null)?.kind === 'timed_section' ||
           !!existing?.selfCompleting,

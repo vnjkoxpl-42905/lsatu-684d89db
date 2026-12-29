@@ -78,9 +78,10 @@ import AdmissionsPage from "./pages/classroom/AdmissionsPage";
 import { StudentClassroomRoute, StudentReportRoute } from './components/student693/StudentRoutes';
 import { ReviewIndexList } from "./components/classroom/shell/ClassroomLayout";
 import { DestinationIndex, StudentDestination } from "./pages/StudentDestination";
-import StudentLibraryLessons from "./pages/StudentLibraryLessons";
 import MyWorkPage from "./pages/MyWorkPage";
+import MyWorkCoursesPage from "./pages/MyWorkCoursesPage";
 import MyWorkNotesPage from "./pages/MyWorkNotesPage";
+import ClosedLibraryRedirect from "@/components/ClosedLibraryRedirect";
 import ReviewQueuePage from "./pages/ReviewQueuePage";
 import {
   ClassroomAssignmentView,
@@ -103,7 +104,6 @@ const CausationStation = safeLazy(() => import("./pages/CausationStation"));
 const AbstractBootcamp = safeLazy(() => import("./topics/abstract"));
 
 import Booking from "./pages/Booking";
-import Bootcamps from "./pages/Bootcamps";
 const IntroToLrBootcamp = safeLazy(() => import("./pages/IntroToLrBootcamp"));
 const ConditionalBootcamp = safeLazy(() => import("./pages/ConditionalBootcamp"));
 const PrincipleFlawBootcamp = safeLazy(() => import("./pages/PrincipleFlawBootcamp"));
@@ -126,7 +126,6 @@ const AdminIntroLr = safeLazy(() => import("./pages/admin/IntroLr"));
 const AdminInspector = safeLazy(() => import("./pages/admin/Inspector"));
 const LsatKnowledgeImport = safeLazy(() => import("./pages/LsatKnowledgeImport"));
 const GuidedDrillStart = safeLazy(() => import("./pages/GuidedDrillStart"));
-const ActivityCentre = safeLazy(() => import("./pages/ActivityCentre"));
 const ConditionalPractice = safeLazy(() => import("./features/activity-centre/conditionals/ConditionalPractice"));
 const ConditionalPracticeLab = safeLazy(() => import("./features/activity-centre/conditionals/ConditionalPractice").then(module => ({ default: module.ConditionalPracticeLab })));
 const ConditionalIndicatorsRefresher = safeLazy(() => import("./features/conditional-refresher/ConditionalIndicatorsRefresher"));
@@ -646,9 +645,9 @@ const App = () => {
                           Coursework does not ride on that: notes, recaps and
                           assigned work are what has_classroom_access buys. */}
                       <Route path="recaps" element={<RedirectWithSearch to="/my-work/notes" />} />
-                      {/* Admissions is unfinished. Keep the rail entry visible,
-                          but only Joshua and admins can open the page. */}
-                      <Route path="admissions" element={<RedirectWithSearch to="/library/admissions" />} />
+                      {/* Admissions is unfinished, so only Joshua and admins
+                          can open it and nothing in a student's menu offers it. */}
+                      <Route path="admissions" element={<ProtectedRoute requireAdmin><AdmissionsPage /></ProtectedRoute>} />
                       <Route path="item/:itemId" element={
                         <ProtectedRoute flag="has_classroom_access"><ClassroomItemView /></ProtectedRoute>
                       } />
@@ -663,6 +662,7 @@ const App = () => {
                     <Route path="/my-work" element={<ProtectedRoute allowSignedIn><StudentDestination destination="my-work" /></ProtectedRoute>}>
                       <Route index element={<DestinationIndex destination="my-work" />} />
                       <Route path="to-do" element={<MyWorkGate><MyWorkPage completed={false} /></MyWorkGate>} />
+                      <Route path="courses" element={<ProtectedRoute flag="has_classroom_access"><MyWorkCoursesPage /></ProtectedRoute>} />
                       <Route path="completed" element={<MyWorkGate><MyWorkPage completed /></MyWorkGate>} />
                       <Route path="notes" element={<ProtectedRoute flag="has_classroom_access"><MyWorkNotesPage /></ProtectedRoute>} />
                     </Route>
@@ -699,13 +699,14 @@ const App = () => {
                     <Route path="/review/section/:historyId/:qid" element={<ProtectedRoute allowSignedIn><OwnedWorkReviewGate kind="section"><SectionReviewDetail /></OwnedWorkReviewGate></ProtectedRoute>} />
                     {REVIEW_HUB_ALIASES.map(({path, to}) => <Route key={path} path={path} element={<RedirectWithSearch to={to} />} />)}
 
-                    <Route path="/library" element={<ProtectedRoute allowSignedIn><StudentDestination destination="library" /></ProtectedRoute>}>
-                      <Route index element={<DestinationIndex destination="library" />} />
-                      <Route path="lessons" element={<ProtectedRoute flag={["has_activity_access", "has_bootcamp_access", "has_drill_access", "has_analytics_access"]}><StudentLibraryLessons /></ProtectedRoute>} />
-                      <Route path="activities" element={<ProtectedRoute flag="has_classroom_access"><ActivityCentre /></ProtectedRoute>} />
-                      <Route path="bootcamps" element={<ProtectedRoute flag="has_classroom_access"><Bootcamps /></ProtectedRoute>} />
-                      <Route path="admissions" element={<ProtectedRoute requireAdmin><AdmissionsPage /></ProtectedRoute>} />
-                    </Route>
+                    {/* Library closed on 2026-12-29: everything in it was already
+                        assigned work. Old notifications, emails and bookmarks
+                        still carry these addresses, so each one forwards. */}
+                    <Route path="/library" element={<ClosedLibraryRedirect page="library" />} />
+                    <Route path="/library/bootcamps" element={<ClosedLibraryRedirect page="courses" />} />
+                    <Route path="/library/activities" element={<ClosedLibraryRedirect page="activities" />} />
+                    <Route path="/library/lessons" element={<ClosedLibraryRedirect page="lessons" />} />
+                    <Route path="/library/admissions" element={<RedirectWithSearch to="/classroom/admissions" />} />
 
                     {/* The Testing Centre sits inside the classroom frame on
                         purpose: choosing a section is still classroom time, and
@@ -765,7 +766,7 @@ const App = () => {
                         each page's own header on top. They are ordinary stage
                         content like everything else here now. */}
                     <Route path="/sets" element={<RedirectWithSearch to="/practice/drills/saved" />} />
-                    <Route path="/activities" element={<RedirectWithSearch to="/library/activities" />} />
+                    <Route path="/activities" element={<ClosedLibraryRedirect page="activities" />} />
                     {/* Teaching content, so it closes with the doors that
                         teach: the Activities and Drill flags. Any signed-in
                         user used to pass, which meant a revoked account could
@@ -787,10 +788,7 @@ const App = () => {
                     <Route path="/booking" element={
                       <ProtectedRoute allowSignedIn><Booking /></ProtectedRoute>
                     } />
-                    {/* The rail padlocks Bootcamps on has_bootcamp_access, so
-                        the route has to enforce it too. Unguarded, the padlock
-                        was decorative and the URL opened anyway. */}
-                    <Route path="/bootcamps" element={<RedirectWithSearch to="/library/bootcamps" />} />
+                    <Route path="/bootcamps" element={<ClosedLibraryRedirect page="courses" />} />
                     {/* The teacher workspace rooms use real nested routes
                         (spec D1/D3), rendering into the shell's <Outlet/> so
                         room-to-room navigation is real browser history.
@@ -1045,12 +1043,12 @@ const App = () => {
                       <CausationStation />
                     </BootcampGate>
                   } />
-                  {/* Retired bootcamp slugs. Bounce back to the bootcamp index so the
+                  {/* Retired bootcamp slugs. Bounce back to the course list so the
                       old "Structure" name can never be confused with the active bootcamp. */}
-                  <Route path="/bootcamp/structure" element={<RedirectWithSearch to="/library/bootcamps" />} />
-                  <Route path="/bootcamp/structure/*" element={<RedirectWithSearch to="/library/bootcamps" />} />
-                  <Route path="/bootcamp/structure-v2" element={<RedirectWithSearch to="/library/bootcamps" />} />
-                  <Route path="/bootcamp/structure-v2/*" element={<RedirectWithSearch to="/library/bootcamps" />} />
+                  <Route path="/bootcamp/structure" element={<ClosedLibraryRedirect page="courses" />} />
+                  <Route path="/bootcamp/structure/*" element={<ClosedLibraryRedirect page="courses" />} />
+                  <Route path="/bootcamp/structure-v2" element={<ClosedLibraryRedirect page="courses" />} />
+                  <Route path="/bootcamp/structure-v2/*" element={<ClosedLibraryRedirect page="courses" />} />
                   {/* Retired legacy Abstraction slug. New v2 topic lives at /topics/abstract. */}
                   <Route path="/bootcamp/abstraction" element={<Navigate to="/topics/abstract" replace />} />
                   <Route path="/bootcamp/abstraction/*" element={<Navigate to="/topics/abstract" replace />} />

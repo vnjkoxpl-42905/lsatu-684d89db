@@ -38,7 +38,7 @@ const FallacyFlawBootcamp: React.FC = () => {
             className="gap-2 text-[#1a1a1a]/70 hover:text-[#1a1a1a] hover:bg-black/5 -ml-2"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
-            Back to Bootcamps
+            Back to courses
           </Button>
           <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#1a1a1a]/60">
             Flaw &amp; Famous Flaws

@@ -6,7 +6,7 @@ import LayoutEditor from "./LayoutEditor";
 const rail = vi.hoisted(() => ({ value: {} as Record<string, unknown> }));
 vi.mock("@/hooks/useRailPrefs", () => ({ useRailPrefs: () => rail.value }));
 
-const order = { classroom: ["library", "home"] };
+const order = { classroom: ["schedule", "home"] };
 const save = vi.fn(async () => {});
 function editor(hidden: string[] = [], teacher = false, more = {}) {
   rail.value = { projectedPrefs: { order, hidden }, save, saving: false, loading: false, error: null, retry: vi.fn(), canSave: true, ownerId: "a", ...more };
@@ -19,8 +19,8 @@ afterEach(cleanup);
 
 it("hides and shows a page, and never saves over the stored order", async () => {
   editor(["review"]);
-  fireEvent.click(screen.getByRole("button", { name: "Hide Library" }));
-  await waitFor(() => expect(save).toHaveBeenLastCalledWith({ order, hidden: ["review", "library"] }));
+  fireEvent.click(screen.getByRole("button", { name: "Hide Schedule" }));
+  await waitFor(() => expect(save).toHaveBeenLastCalledWith({ order, hidden: ["review", "schedule"] }));
   fireEvent.click(screen.getByRole("button", { name: "Show Review" }));
   await waitFor(() => expect(save).toHaveBeenLastCalledWith({ order, hidden: [] }));
   fireEvent.click(screen.getByRole("button", { name: "Show every page" }));
@@ -44,5 +44,5 @@ it("lists only pages that change this account's bar", () => {
 it("cannot be changed until the saved layout has loaded", () => {
   editor([], false, { canSave: false, error: new Error("offline") });
   expect(screen.getByRole("alert")).toHaveTextContent("Your saved layout did not load.");
-  expect(screen.getByRole("button", { name: "Hide Library" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Hide Schedule" })).toBeDisabled();
 });

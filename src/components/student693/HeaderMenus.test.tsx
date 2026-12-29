@@ -10,7 +10,7 @@ vi.mock('@/lib/journalService',()=>({listPages:async()=>[]}))
 
 const go=vi.fn(), onTheme=vi.fn(), onSignOut=vi.fn(), opened=vi.fn()
 const items=(pairs:[string,string][]):Entry[]=>pairs.map(([id,label])=>({id,label,onClick:()=>opened(id)}))
-const STUDENT=items([['home','Home'],['my-work','My Work'],['practice','Practice'],['testing','Testing Centre'],['review','Review'],['library','Library'],['schedule','Schedule'],['analytics','Analytics']])
+const STUDENT=items([['home','Home'],['my-work','My Work'],['practice','Practice'],['testing','Testing Centre'],['review','Review'],['schedule','Schedule'],['analytics','Analytics']])
 const TEACHER=items([['workspace','Teacher Workspace'],['students','Students'],['whiteboard','Whiteboard'],['home','Home'],['practice','Practice'],['testing','Testing Centre'],['review','Review'],['library','Library'],['attempts','Attempts'],['exams','All Exams']])
 
 let sheet:HTMLStyleElement
@@ -52,19 +52,19 @@ describe('header menus',()=>{
   })
   it('links a student to every page once, without repeating what Practice and Analytics already open',()=>{
     hide('more'); show()
-    expect(bar()).toEqual(['Home','My Work','Reading Center','Practice','Analytics','Library','Schedule'])
+    expect(bar()).toEqual(['Home','My Work','Reading Center','Practice','Analytics','Schedule'])
   })
   it('links Testing Centre and Review directly when nothing else opens them',()=>{
     hide('more'); show(STUDENT.filter(x=>x.id!=='practice'&&x.id!=='analytics'))
-    expect(bar()).toEqual(['Home','My Work','Reading Center','Testing Centre','Review','Library','Schedule'])
+    expect(bar()).toEqual(['Home','My Work','Reading Center','Testing Centre','Review','Schedule'])
   })
   it('marks Practice while a full test is open',()=>{
     show(STUDENT.map(x=>x.id==='testing'?{...x,active:true}:x))
     expect(screen.getByRole('button',{name:'Practice'})).toHaveAttribute('aria-current','page')
   })
   it('puts the links a narrow bar drops in Menu',async()=>{
-    hide('schedule','library','analytics'); show()
-    expect(rows(await openPages())).toEqual(['Library','Schedule','Analytics'])
+    hide('schedule','analytics'); show()
+    expect(rows(await openPages())).toEqual(['Schedule','Analytics'])
   })
   it('groups a teacher\'s other pages and keeps the avatar personal',async()=>{
     show(TEACHER,true)
@@ -79,13 +79,13 @@ describe('header menus',()=>{
     await waitFor(()=>expect(screen.queryByRole('menu')).toBeNull())
   })
   it('opens the account, the layout, a page and logs out',async()=>{
-    hide('library'); show()
+    hide('schedule'); show()
     await openProfile(); fireEvent.click(screen.getByRole('menuitem',{name:'Account'}))
     expect(go).toHaveBeenLastCalledWith('/classroom/account')
     await openProfile(); fireEvent.click(screen.getByRole('menuitem',{name:'Customize layout'}))
     expect(go).toHaveBeenLastCalledWith('/classroom/account?section=layout')
-    await openPages(); fireEvent.click(screen.getByRole('menuitem',{name:'Library'}))
-    expect(opened).toHaveBeenCalledWith('library')
+    await openPages(); fireEvent.click(screen.getByRole('menuitem',{name:'Schedule'}))
+    expect(opened).toHaveBeenCalledWith('schedule')
     await openProfile(); fireEvent.click(screen.getByRole('menuitem',{name:'Log out'}))
     expect(onSignOut).toHaveBeenCalledOnce()
   })

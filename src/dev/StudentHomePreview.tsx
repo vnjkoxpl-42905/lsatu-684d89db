@@ -81,7 +81,7 @@ export default function StudentHomePreview() {
         <strong>LSAT U</strong>
         <nav className="mt-6 grid gap-2">
           {[["Home", "/dev/student-home-preview?variant=focus"], ["My Work", "/my-work/to-do"], ["Practice", "/practice/drills"],
-            ["Testing Centre", "/practice/exams"], ["Review", "/review"], ["Library", "/library"], ["Schedule", "/schedule"]]
+            ["Testing Centre", "/practice/exams"], ["Review", "/review"], ["Schedule", "/schedule"]]
             .map(([label, href]) => <a key={label} href={href} className={`rounded-md px-3 py-2 text-sm ${label === "Home" ? "bg-[#252725] text-[#f8f4eb]" : "hover:bg-[#e7ded0]"}`}>{label}</a>)}
         </nav>
       </div>

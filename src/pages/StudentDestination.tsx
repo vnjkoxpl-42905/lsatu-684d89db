@@ -20,6 +20,7 @@ import { useReadingCenterAccess } from '@/hooks/useReadingCenterAccess';
 import { useClassroomMotion } from '@/hooks/useClassroomMotion';
 import { parseProgressWindow } from '@/hooks/useProgressWindow';
 import { MyWorkTabCount } from '@/components/my-work/MyWorkTabCount';
+import { AssignedCourseTab } from '@/components/my-work/AssignedCourseTab';
 
 function useDestinationPermissions(destination: Destination) {
   const permissions = useUserPermissions();
@@ -65,15 +66,16 @@ export function StudentDestination({ destination }: { destination: Destination }
   const utilities = destination === 'review' ? REVIEW_LISTS.filter((list) => list.from === listsPage) : [];
   const showExamTabs = destination === "practice" && pathname.startsWith("/practice/exams");
   const visibleTabs = showExamTabs ? EXAM_TABS : config.tabs;
-  // Admissions is staff-only by design; its padlock needs no plan explanation.
-  const hasPlanLock = visibleTabs.some((tab) => !tab.admin && tabAccess(tab, permissions) === "locked");
+  const hasPlanLock = visibleTabs.some((tab) => !tab.needsCourse && tabAccess(tab, permissions) === "locked");
   const noteId = `${destination}-locked-note`;
 
   const renderTabs = (tabs: DestinationTab[], row: "primary" | "exams") => tabs.map((tab) => {
     const access = tabAccess(tab, permissions);
     const active = isTabActive(tab, pathname, row);
+    // A student without a course has no use for this tab, locked or open.
+    if (tab.needsCourse && access !== "open" && !active) return null;
     if (access === "open") {
-      return (
+      const link = (
         <Link
           key={tab.path}
           to={row === "primary" && tab.path === "/practice/exams" ? practiceExamLandingPath(permissions) : tabTarget(tab.path)}
@@ -84,17 +86,18 @@ export function StudentDestination({ destination }: { destination: Destination }
           {destination === 'my-work' && row === 'primary' ? <MyWorkTabCount path={tab.path} readingCenterAssigned={Boolean(permissions.readingCenterAssigned)} /> : null}
         </Link>
       );
+      return tab.needsCourse && !active ? <AssignedCourseTab key={tab.path}>{link}</AssignedCourseTab> : link;
     }
     const reason = access === "checking"
       ? "Checking access"
-      : tab.admin ? `${tab.label} is open to Joshua only` : `${tab.label} is locked for your account`;
+      : `${tab.label} is locked for your account`;
     return (
       <span
         key={tab.path}
         className={`student-destination-tab student-destination-tab-locked${active ? " student-destination-tab-active" : ""}`}
         aria-disabled="true"
         aria-current={active ? "page" : undefined}
-        aria-describedby={access === "locked" && !tab.admin ? noteId : undefined}
+        aria-describedby={access === "locked" && !tab.needsCourse ? noteId : undefined}
         title={reason}
       >
         {tab.label}

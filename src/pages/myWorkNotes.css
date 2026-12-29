@@ -25,28 +25,28 @@
 .classroom-root .my-work-notes-page button:focus-visible, .classroom-root .my-work-notes-page input:focus-visible, .classroom-root .my-work-notes-page textarea:focus-visible { outline: 2px solid var(--notes-focus); outline-offset: 3px; }
 @media (max-width: 700px) { .classroom-root .my-work-notes-workspace { grid-template-columns: 1fr; } .classroom-root .my-work-notes-list { border-bottom: 1px solid var(--classroom-line); border-right: 0; max-height: 220px; overflow-y: auto; } .classroom-root .my-work-notes-heading { flex-direction: column; } }
 
-/* Material scope: Notes only. Current warm-paper brief supersedes the older flat preset. */
+/* Notes sit on white with neutral greys, the same as the rest of the student pages. */
 .classroom-root .my-work-notes-page {
-  --notes-paper: #fffdf8;
-  --notes-plane: #f2ede4;
-  --notes-hover: #f7f2e9;
-  --notes-ink: #282d28;
-  --notes-meta: #625f57;
-  --notes-edge: #d8d0c4;
-  --notes-control-edge: #837c70;
-  --notes-focus: #444c43;
-  --notes-shadow: 0 1px 2px rgb(55 43 26 / .06), 0 8px 20px -12px rgb(55 43 26 / .22);
+  --notes-paper: #fff;
+  --notes-plane: #f3f4f4;
+  --notes-hover: #f6f7f7;
+  --notes-ink: #191c1e;
+  --notes-meta: #565b60;
+  --notes-edge: #e0e2e3;
+  --notes-control-edge: #82878b;
+  --notes-focus: #191c1e;
+  --notes-shadow: 0 1px 2px rgb(23 27 31 / .05), 0 8px 20px -12px rgb(23 27 31 / .16);
   color: var(--notes-ink);
 }
 html.dark .classroom-root .my-work-notes-page {
-  --notes-paper: #222724;
-  --notes-plane: #2c322d;
-  --notes-hover: #303630;
-  --notes-ink: #f1eee6;
-  --notes-meta: #c2bfb6;
-  --notes-edge: #495048;
-  --notes-control-edge: #90988c;
-  --notes-focus: #e4dfd3;
+  --notes-paper: #1d2124;
+  --notes-plane: #282d31;
+  --notes-hover: #24292c;
+  --notes-ink: #f1f2f1;
+  --notes-meta: #bdc0c3;
+  --notes-edge: #3a4044;
+  --notes-control-edge: #878e93;
+  --notes-focus: #f1f2f1;
   --notes-shadow: 0 1px 2px rgb(0 0 0 / .2), 0 8px 20px -12px rgb(0 0 0 / .5);
 }
 .classroom-root .teaching-notes-home { padding-top: .25rem; }

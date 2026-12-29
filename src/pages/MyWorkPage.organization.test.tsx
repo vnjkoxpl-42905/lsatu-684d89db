@@ -134,7 +134,7 @@ describe('My Work organization', () => {
     state.rows = [row('a', { status: 'completed' })];
     view.rerender(<MemoryRouter><MyWorkPage completed={false} /></MemoryRouter>);
     expect(screen.getByRole('combobox', { name: /^Assignment type / })).toHaveTextContent('Guided drill');
-    expect(screen.getByText('No assignments match these filters.')).toBeInTheDocument();
+    expect(screen.getByText(/Nothing left to do here/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
     expect(screen.getByText('Nothing is assigned right now.')).toBeInTheDocument();
     expect(notifyIntent).toHaveBeenCalledWith(expect.any(HTMLElement), 'filter');
@@ -176,6 +176,13 @@ describe('My Work organization', () => {
     expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
   });
 
+  it('says a filtered list is finished, not missing, and carries the filter to Completed', () => {
+    state.rows = [row('a'), row('b', { kind: 'activity', sourceTable: 'activity_assignments', status: 'completed' })];
+    open(false, '/my-work/to-do?kind=Activity');
+    expect(screen.getByText(/Nothing left to do here/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'See what you finished' })).toHaveAttribute('href', '/my-work/completed?kind=Activity');
+    expect(screen.queryByText('No assignments match these filters.')).not.toBeInTheDocument();
+  });
   it('puts opened work with nothing saved in Continue without changing its status', () => {
     state.failed = false;
     state.rows = [row('a'), row('b', { openedAt: '2026-10-30T10:00:00Z', isUnread: false })];

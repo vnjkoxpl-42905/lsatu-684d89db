@@ -6,7 +6,9 @@ const BASE = { loading: false, is_admin: false, has_classroom_access: false, has
 const permissions = vi.hoisted(() => ({ loading: false, is_admin: false, has_classroom_access: false, has_analytics_access: false, has_drill_access: false, has_practice_access: false, has_journal_access: false, has_flagged_access: false, has_activity_access: false, has_bootcamp_access: false, has_chat_access: false }));
 const readingCenter = vi.hoisted(() => ({ allowed: false, isPending: false }));
 const headingMotion = vi.hoisted(() => vi.fn());
+const feed = vi.hoisted(() => ({ rows: [] as Array<{ kind: string; status: string }> }));
 vi.mock('@/components/my-work/MyWorkTabCount', () => ({ MyWorkTabCount: () => null }));
+vi.mock('@/hooks/useAssignedTodoFeed', () => ({ useAssignedTodoFeed: () => feed }));
 vi.mock('@/hooks/useClassroomMotion', () => ({ useClassroomMotion: headingMotion }));
 const auth = vi.hoisted(() => ({user: {id: "student"}}));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => auth }));
@@ -38,7 +40,7 @@ describe("visible locked destination sections", () => {
     expect(screen.getByRole('heading', { name: 'My Work' }).closest('header')).toHaveAttribute('data-motion-enter');
   });
   it('preserves the generic entrance for other destination content', () => {
-    render(<MemoryRouter initialEntries={['/library/lessons']}><StudentDestination destination="library" /></MemoryRouter>);
+    render(<MemoryRouter initialEntries={['/review/history']}><StudentDestination destination="review" /></MemoryRouter>);
     const content = document.querySelector('.student-destination-content');
     expect(content).toHaveAttribute('data-motion-enter');
     expect(content).not.toHaveAttribute('data-motion-policy');
@@ -127,18 +129,35 @@ describe("visible locked destination sections", () => {
 
 });
 
-describe("Admissions", () => {
-  it("is visible but closed to a fully entitled student, without blaming their plan", () => {
-    Object.assign(permissions, { has_classroom_access: true, has_drill_access: true, has_analytics_access: true });
-    render(<MemoryRouter initialEntries={["/library/lessons"]}><StudentDestination destination="library" /></MemoryRouter>);
-    expect(screen.queryByRole("link", { name: "Admissions" })).toBeNull();
-    expect(screen.getByText("Admissions")).toHaveAttribute("title", "Admissions is open to Joshua only");
-    expect(screen.queryByText(/Sections with a lock aren't available/)).toBeNull();
+describe("Courses tab", () => {
+  const tabs = (path: string) => {
+    render(<MemoryRouter initialEntries={[path]}><StudentDestination destination="my-work" /></MemoryRouter>);
+    return Array.from(screen.getByRole("navigation", { name: "My Work sections" }).children).map((tab) => tab.textContent);
+  };
+  afterEach(() => { feed.rows = []; });
+  it("sits between Assigned work and Completed, with Notes still first", () => {
+    permissions.has_classroom_access = true;
+    feed.rows = [{ kind: "bootcamp", status: "assigned" }];
+    expect(tabs("/my-work/notes")).toEqual(["Notes", "Assigned work", "Courses", "Completed"]);
+    expect(screen.getByRole("link", { name: "Courses" })).toHaveAttribute("href", "/my-work/courses");
   });
-  it("opens for Joshua and admins", () => {
-    permissions.is_admin = true;
-    render(<MemoryRouter initialEntries={["/library/admissions"]}><StudentDestination destination="library" /></MemoryRouter>);
-    expect(screen.getByRole("link", { name: "Admissions" })).toHaveAttribute("aria-current", "page");
+  it("stays for a student whose only course is finished", () => {
+    permissions.has_classroom_access = true;
+    feed.rows = [{ kind: "bootcamp", status: "completed" }];
+    expect(tabs("/my-work/to-do")).toContain("Courses");
+  });
+  it("is not drawn for a student with no course, even with other work assigned", () => {
+    permissions.has_classroom_access = true;
+    feed.rows = [{ kind: "guided", status: "assigned" }];
+    expect(tabs("/my-work/to-do")).toEqual(["Notes", "Assigned work", "Completed"]);
+  });
+  it("is drawn on its own page, so an old link never lands on an unnamed tab", () => {
+    permissions.has_classroom_access = true;
+    tabs("/my-work/courses");
+    expect(screen.getByRole("link", { name: "Courses" })).toHaveAttribute("aria-current", "page");
+  });
+  it("shows no padlock for a course the account was never given", () => {
+    expect(tabs("/my-work/to-do").join()).not.toContain("Courses");
   });
 });
 
@@ -154,7 +173,7 @@ describe("Practice Exams pages", () => {
 });
 
 describe("bare destination URLs", () => {
-  const renderIndex = (path: string, destination: "library" | "practice") => render(
+  const renderIndex = (path: string, destination: "my-work" | "practice") => render(
     <MemoryRouter initialEntries={[path]}>
       <Routes>
         <Route path={`/${destination}`} element={<DestinationIndex destination={destination} />} />
@@ -164,8 +183,8 @@ describe("bare destination URLs", () => {
   );
   it("open the first tab the account can use, keeping query and hash", () => {
     permissions.has_classroom_access = true;
-    renderIndex("/library?from=email#top", "library");
-    expect(screen.getByTestId("where")).toHaveTextContent("/library/activities?from=email#top");
+    renderIndex("/my-work?from=email#top", "my-work");
+    expect(screen.getByTestId("where")).toHaveTextContent("/my-work/notes?from=email#top");
   });
   it("let the assignment-aware gate decide access for a practice-free account", () => {
     permissions.has_classroom_access = true;
