@@ -53,10 +53,10 @@ export function StageBook({ book, activity, order, onState, near }: {
     const element = host.current;
     if (!flat || !element) return;
     const spread = document.createElement("div");
-    spread.className = "rd-spread";
+    spread.className = "rcd-spread";
     spread.append(drawPlate(activity, book?.id ?? activity, !!book), drawFigures(book));
     element.replaceChildren(spread);
   }, [flat, book, activity]);
 
-  return <div ref={host} className="rd-scene" aria-hidden="true" />;
+  return <div ref={host} className="rcd-scene" aria-hidden="true" />;
 }

@@ -33,15 +33,15 @@ export function RcTrainingProgress({ compact = false }: { compact?: boolean }) {
     if (hasNextPage && !isFetchingNextPage && !history.isError && pages < MAX_PAGES) void fetchNextPage();
   }, [hasNextPage, isFetchingNextPage, history.isError, pages, fetchNextPage]);
 
-  const open = <Link to={`${RC_RECALL_PATH}#rc-recall-history`} className={compact ? "rd-link" : link}>{compact ? "Open RC Training" : "Open your attempts in RC Training"} <ArrowRight size={16} aria-hidden="true" /></Link>;
+  const open = <Link to={`${RC_RECALL_PATH}#rc-recall-history`} className={compact ? "rcd-link" : link}>{compact ? "Open RC Training" : "Open your attempts in RC Training"} <ArrowRight size={16} aria-hidden="true" /></Link>;
 
   if (!user) return <p role="status">Sign in to see your RC Training history.</p>;
   if (history.isPending && !history.entries.length) return <p role="status" className="text-sm" style={muted}>Loading your RC Training history…</p>;
-  const errorNotice = history.isError ? <div role="alert" className={compact ? "rd-problem" : "rounded-2xl border p-5 text-sm"} style={compact ? undefined : panel}>
+  const errorNotice = history.isError ? <div role="alert" className={compact ? "rcd-problem" : "rounded-2xl border p-5 text-sm"} style={compact ? undefined : panel}>
     <p>{classifyFailure(history.error) === "missing_table"
       ? "RC Training history will appear here once saving is available. Try again to check for saved attempts."
       : "Your RC Training history could not load. Your saved work has not changed."}</p>
-    <button type="button" className={compact ? "rd-link" : "mt-3 min-h-11 underline"} onClick={() => void history.refetch()}>Try again</button>
+    <button type="button" className={compact ? "rcd-link" : "mt-3 min-h-11 underline"} onClick={() => void history.refetch()}>Try again</button>
     {open}
   </div> : null;
   if (errorNotice && !history.entries.length) return errorNotice;
@@ -58,14 +58,14 @@ export function RcTrainingProgress({ compact = false }: { compact?: boolean }) {
   if (compact) {
     const finished = history.entries.filter((e) => e.attempt.finished_at && (e.attempt.elapsed_seconds ?? 0) > 0)
       .sort((a, b) => a.attempt.finished_at!.localeCompare(b.attempt.finished_at!)).slice(-10);
-    return <section aria-label="RC Training progress" className="rd-rc">
+    return <section aria-label="RC Training progress" className="rcd-rc">
       {errorNotice}
-      {!history.entries.length ? <p className="rd-none">No RC Training attempts yet. Start practice to see it here.</p> : <>
+      {!history.entries.length ? <p className="rcd-none">No RC Training attempts yet. Start practice to see it here.</p> : <>
         <Figure kind="bars" noun="attempt" unit="minutes practiced" format={formatDuration}
           points={finished.map((e) => ({ label: sectionLabel(e.attempt), date: e.attempt.finished_at!, value: e.attempt.elapsed_seconds!, outline: !e.attempt.completed }))}
           note={finished.some((e) => !e.attempt.completed) ? "An outlined bar is an attempt you ended early." : undefined} />
         <Counts rows={stats.filter(([label, value]) => label !== "Need attention" || value !== "0")} />
-        <p className="rd-note">{capped ? `Based on your ${history.entries.length} most recent attempts.` : "Based on all your attempts."} You check your own recall here, so there is no score.</p>
+        <p className="rcd-note">{capped ? `Based on your ${history.entries.length} most recent attempts.` : "Based on all your attempts."} You check your own recall here, so there is no score.</p>
       </>}
       {!errorNotice && open}
     </section>;
