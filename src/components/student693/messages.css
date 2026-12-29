@@ -1,18 +1,15 @@
 [data-student693].classroom-root>.classroom-messages-stage{padding:16px 0 0!important;max-width:1200px;margin:0 auto;width:94%!important;background:none}
 [data-student693] .classroom-messages-stage .msgs-scope{--msg-page:var(--paper693);--msg-panel:var(--panel693);--msg-ink:var(--ink693);--msg-meta:var(--muted693);--msg-line:var(--line693);font-family:var(--ui693)}
-[data-student693] .classroom-messages-stage .msg-stage{border-radius:22px 22px 0 0;box-shadow:0 0 0 1px #1014171f,0 30px 60px -30px #10141766;overflow:hidden}
-[data-student693] .msg-stage>.s-tutor{border-radius:0;box-shadow:0 1px 0 #0c0e10,0 8px 18px -8px #10141780}
+[data-student693] .classroom-messages-stage .msg-stage{border:solid var(--line693);border-width:1px 1px 0;border-radius:18px 18px 0 0;overflow:hidden}
 [data-student693] .classroom-messages-stage .msg-dock .msgs-scope{padding-top:0}
 .s-tutor{position:relative;flex:none;background:var(--panel693);z-index:5}
 .s-tutor header,.s-tutor button,.s-find{display:flex;align-items:center;gap:9px}
-.s-tutor header{position:relative;isolation:isolate;overflow:hidden;min-height:78px;gap:16px;padding:13px 22px;background:radial-gradient(90% 190% at 16% -80%,#6b7479 0,#3a4145 40%,#1f2427 82%);color:#fff;box-shadow:inset 0 1px #ffffff47}
-.s-tutor h1{font:465 27px/1.04 var(--serif693);letter-spacing:-.02em;color:#fff;margin:0}
-.s-tutor p{font-size:14px;margin:4px 0 0}
-.s-tutor header p{color:#d3d7d8}
+.s-tutor header{min-height:70px;gap:4px;padding:10px 14px 10px 24px;border-bottom:1px solid var(--line693);color:var(--ink693)}
+.s-tutor h1{font:465 25px/1.04 var(--serif693);letter-spacing:-.02em;margin:0}
+.s-tutor p{font-size:14px;margin:3px 0 0;color:var(--muted693)}
 .s-tutor header div{margin-right:auto}
 .s-tutor button{min-height:44px;padding:0 12px;justify-content:center;border-radius:12px;font-weight:550}
-.s-tutor header button:last-child{border:1px solid #ffffff42}
-.s-tutor header button:is(:hover,[aria-expanded=true]){background:#ffffff16}
+.s-tutor header button:is(:hover,[aria-expanded=true]){background:var(--msg-hover)}
 .s-find,.s-shared{padding:6px 14px;border-bottom:1px solid var(--line693);color:var(--ink693)}
 .s-find input{border:none;flex:1;min-width:0;background:transparent;font-size:16px}
 .s-find button{padding:0;min-width:40px}
@@ -22,8 +19,9 @@
 .s-shared button:hover{background:var(--paper693)}
 @media(max-width:600px){
  [data-student693].classroom-root>.classroom-messages-stage{padding-top:6px!important;width:calc(100% - 14px)!important}
- .s-tutor header{gap:6px;padding:10px 12px;min-height:72px}
- .s-tutor header .s-initial{width:36px;height:36px;font-size:16px}
+ /* The sheet ends above the toolbar here, so it needs its own bottom edge. */
+ [data-student693] .classroom-messages-stage .msg-stage{border-width:1px;border-radius:18px}
+ .s-tutor header{gap:2px;padding:8px 8px 8px 16px;min-height:62px}
  .s-tutor header h1{font-size:22px}
  .s-tutor header p{font-size:12px}
  .s-tutor header p span,.s-tutor header button:first-of-type span{display:none}

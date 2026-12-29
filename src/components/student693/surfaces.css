@@ -125,7 +125,7 @@
 .s-mark-message{display:grid;place-items:center;min-width:32px;min-height:40px;color:var(--muted693)}
 .s-mark-message[aria-pressed=true]{color:var(--ink693)}
 @media(max-width:560px){
- [data-student693] .msgs-scope button[aria-label="Send message"]{font-size:0;padding:0 10px}
+ [data-student693] .msgs-scope button[aria-label="Send message"]{font-size:0;gap:0;padding:0 10px}
  [data-student693] .msgs-scope button[aria-label="Send message"] svg{margin:0}
  [data-student693] .msgs-scope.shrink-0{padding:6px}
 }
@@ -156,7 +156,6 @@
 }
 /* Joshua, by his initial. The LSAT U mark is the product, not the person. */
 .s-initial{flex:none;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:var(--ink693,#191c1e);color:var(--panel693,#fff);font:600 18px/1 var(--ui693,Inter693,Arial,sans-serif);letter-spacing:0}
-.s-tutor header .s-initial{font:500 22px/1 var(--serif693);color:#fff;background:radial-gradient(circle at 34% 20%,#7d868b,#3b4246 42%,#171b1d 84%);box-shadow:0 0 0 1px #ffffff2e,0 3px 8px -1px #0009,inset 0 -4px 7px #0006,inset 0 1px 1px #ffffff73}
 @keyframes s-menu-in{from{opacity:0;transform:translateY(-4px) scale(.98)}}
 @media(prefers-reduced-motion:reduce){.s-pager button,.s-pager button svg{transition:none;transform:none!important}}
 
