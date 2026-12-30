@@ -36,6 +36,33 @@ describe('profile-wide practice timing', () => {
     expect(api.updateUser).not.toHaveBeenCalled();
   });
 
+  it('never paints the previous timing once the account timing has loaded', async () => {
+    auth.session = { user: { id: 'a', user_metadata: metadata('70') } };
+    localStorage.setItem(settingsKeyFor('a'), JSON.stringify({ defaultTimingMode: '35' }));
+    const painted: string[] = [];
+    // A layout effect sees each commit before any passive effect can repair it.
+    function CommitProbe() {
+      const { profileTimingStatus, settings } = useUserSettings();
+      React.useLayoutEffect(() => { painted.push(`${profileTimingStatus}:${settings.defaultTimingMode}:${screen.getByRole<HTMLSelectElement>('combobox').value}`); });
+      return null;
+    }
+    render(<UserSettingsProvider><ProfileTimingPreference compact /><CommitProbe /></UserSettingsProvider>);
+    await waitFor(() => expect(painted.some(commit => commit.startsWith('saved:'))).toBe(true));
+    expect(painted.filter(commit => commit.startsWith('saved:') && commit !== 'saved:70:70')).toEqual([]);
+  });
+
+  it('drops an unsaved choice when the account changes, including on return', async () => {
+    const { rerender } = render(ui());
+    await waitFor(() => expect(context.profileTimingStatus).toBe('not-saved'));
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: '70' } });
+    expect(screen.getByRole('combobox')).toHaveValue('70');
+    auth.user = { id: 'b' }; rerender(ui());
+    expect(screen.getByRole('combobox')).toHaveValue('35');
+    auth.user = { id: 'a' }; rerender(ui());
+    expect(screen.getByRole('combobox')).toHaveValue('35');
+    await waitFor(() => expect(context.profileTimingStatus).toBe('not-saved'));
+  });
+
   it('saves only after explicit action and confirms the owner-scoped metadata response', async () => {
     render(ui());
     await waitFor(() => expect(context.profileTimingStatus).toBe('not-saved'));
