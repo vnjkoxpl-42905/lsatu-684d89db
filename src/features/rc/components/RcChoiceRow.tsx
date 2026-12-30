@@ -74,10 +74,14 @@ interface Props {
    * "Restore". A control that does nothing is worse than one that is off.
    */
   eliminationDisabled?: boolean;
+  /** Question screen: no cross-out control at all, where it could never be used. */
+  noCrossOutControl?: boolean;
   textStyle?: React.CSSProperties;
   badgeStyle?: React.CSSProperties;
   /** The per-choice disclosure, rendered under the text in review. */
   children?: React.ReactNode;
+  /** Question screen: what opens this choice's explanation, at the end of its row. */
+  toggle?: React.ReactNode;
   /** This passage's marks. The row paints only the ones on its own text. */
   highlights: RcHighlight[];
   color: RcHighlightColor;
@@ -108,9 +112,11 @@ export function RcChoiceRow({
   onToggleElimination,
   disabled,
   eliminationDisabled,
+  noCrossOutControl = false,
   textStyle,
   badgeStyle,
   children,
+  toggle,
   highlights,
   color,
   annotationsDisabled = false,
@@ -206,7 +212,7 @@ export function RcChoiceRow({
             {isCorrect ? <Check size={16} strokeWidth={2.4} aria-hidden /> : <X size={16} strokeWidth={2.4} aria-hidden />}
             {isCorrect ? (selected ? `${pickLabel}, correct` : 'Correct') : <>{pickLabel}<span className="sr-only">, incorrect</span></>}
           </span>
-        ) : selected || revealed ? (
+        ) : selected || revealed || noCrossOutControl ? (
           // The chosen letter cannot be crossed out, and nothing can once the answer is out.
           <span aria-hidden />
         ) : (
@@ -214,6 +220,7 @@ export function RcChoiceRow({
             {effectiveEliminated ? <Undo2 size={16} aria-hidden /> : <CrossOutMark />}
           </button>
         )}
+        {toggle && <span className="q-extra">{toggle}</span>}
         {children && <div className="q-note">{children}</div>}
       </li>
     );

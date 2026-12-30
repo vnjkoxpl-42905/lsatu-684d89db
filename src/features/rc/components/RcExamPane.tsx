@@ -2,6 +2,7 @@ import * as React from 'react';
 import { cn } from '@/lib/utils';
 import { DrillSplit } from '@/components/drill/DrillSplit';
 import { useOnQuestionScreen } from '@/components/drill/question/questionSurface';
+import { RcPaneMemoryContext, type RcPaneMemory } from './rcPaneMemory';
 import '../rcQuestion.css';
 
 /**
@@ -27,11 +28,14 @@ interface Props {
   passageOnly: boolean;
   passage: React.ReactNode;
   question: React.ReactNode;
+  /** The question being worked, kept in sight under the passage on a narrow screen. */
+  asking?: { number: number; stem: string | null };
 }
 
-export function RcExamPane({ schemeClassName, passageOnly, passage, question, responsive = false, passageFocusKey = '', questionFocusKey = '', step }: Props) {
+export function RcExamPane({ schemeClassName, passageOnly, passage, question, responsive = false, passageFocusKey = '', questionFocusKey = '', step, asking }: Props) {
   const onScreen = useOnQuestionScreen();
   const container = React.useRef<HTMLDivElement>(null);
+  const memory = React.useRef<RcPaneMemory>({});
   const [compact, setCompact] = React.useState(() => typeof window !== 'undefined' && window.innerWidth < 900);
   const [focusedPane, setFocusedPane] = React.useState<'passage' | 'question'>(questionFocusKey ? 'question' : 'passage');
   React.useEffect(() => {
@@ -55,6 +59,7 @@ export function RcExamPane({ schemeClassName, passageOnly, passage, question, re
   if (onScreen) {
     const single = passageOnly || compactLayout;
     return (
+      <RcPaneMemoryContext.Provider value={memory}>
       <div ref={container} className={cn('rc-exam', schemeClassName)}>
         {compactLayout && <div role="group" aria-label="Reader pane" className="q-switch">
           <button type="button" aria-pressed={focusedPane === 'passage'} onClick={() => setFocusedPane('passage')}>Passage</button>
@@ -64,7 +69,14 @@ export function RcExamPane({ schemeClassName, passageOnly, passage, question, re
           {compactLayout && focusedPane === 'question' ? question : passage}
           {!single && question}
         </div>
+        {asking && compactLayout && focusedPane === 'passage' && (
+          <button type="button" className="q-asking" onClick={() => setFocusedPane('question')}>
+            <b>{asking.number}</b>
+            <span>{asking.stem?.replace(/[*_]/g, '').trim() || 'Go to the question'}</span>
+          </button>
+        )}
       </div>
+      </RcPaneMemoryContext.Provider>
     );
   }
   return (

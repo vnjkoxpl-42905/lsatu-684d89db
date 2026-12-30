@@ -71,7 +71,7 @@ export function RcTimedReader({
       onRemoveHighlight={(target, offset) => !marksBlocked && onMarksChange(marks.filter(value => value.target !== target || offset < value.start || offset >= value.end))}
       onRemoveRange={(target, start, end) => !marksBlocked && onMarksChange(marks.filter(value => value.target !== target || value.end <= start || value.start >= end))} />;
   return <div className="rc-timed-reader flex min-h-0 flex-1 flex-col">
-    <RcExamPane responsive schemeClassName={schemeClassName} passageOnly={passageOnly} passageFocusKey={findFocusKey} passage={passage} question={question}
+    <RcExamPane responsive schemeClassName={schemeClassName} passageOnly={passageOnly} passageFocusKey={findFocusKey} passage={passage} question={question} asking={{ number: item.number, stem: item.question.prompt }}
       step={onScreen ? { passageId: item.passage.passageId, questionId: item.question.questionId } : undefined} />
   </div>;
 }

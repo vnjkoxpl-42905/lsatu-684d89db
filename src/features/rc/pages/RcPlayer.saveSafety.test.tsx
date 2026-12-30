@@ -38,9 +38,11 @@ vi.mock('../components/RcExamPane', () => ({
   RcExamPane: ({ question, passageOnly }: { question: ReactNode; passageOnly: boolean }) => <div>{passageOnly ? <p>Full passage view</p> : question}</div>,
 }));
 vi.mock('../components/RcQuestionPane', () => ({
-  RcQuestionPane: ({ item, selected, onSelect, onToggleFlag, interactionDisabled, reattemptMode, onSkipToAnswer }: {
-    item: { number: number }; selected: string; onSelect: (letter: string) => void; onToggleFlag(): void; interactionDisabled: boolean; reattemptMode: boolean; onSkipToAnswer(): void;
+  RcQuestionPane: ({ item, selected, onSelect, onToggleFlag, interactionDisabled, reattemptMode, onSkipToAnswer, onShowAll, trainingControls }: {
+    item: { number: number }; selected: string; onSelect: (letter: string) => void; onToggleFlag(): void; interactionDisabled: boolean; reattemptMode: boolean; onSkipToAnswer(): void; onShowAll?(): void; trainingControls?: ReactNode;
   }) => <div>
+    {trainingControls}
+    {reattemptMode && <button onClick={onShowAll}>Show all answers</button>}
     <p>Question {item.number}: {selected ?? 'blank'}</p>
     <button disabled={interactionDisabled} onClick={() => onSelect('B')}>Choose B</button>
     <button disabled={interactionDisabled} onClick={() => onSelect('C')}>Choose C</button>
@@ -128,11 +130,23 @@ describe('RC account save safety', () => {
     expect(api.recordAttempt).not.toHaveBeenCalled();
     expect(screen.getByTestId('pager-statuses')).not.toHaveTextContent('correct');
     fireEvent.click(screen.getByRole('button', { name: 'Answer again blind' }));
+    expect(screen.queryByText(/Review 1: C/)).toBeNull();
     expect(screen.getByRole('button', { name: 'Show saved answer' })).toBeInTheDocument();
     expect(screen.getByText('Question 1: B')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Choose B' }));
     await waitFor(() => expect(api.recordAttempt).toHaveBeenCalledWith(expect.objectContaining({ isFirstAttempt: false, selected: 'B' })));
     expect(screen.getByText('Question 1: B')).toBeInTheDocument();
+  });
+  it('names no missed question until the answers are out, then steps to the next one without saving anything', async () => {
+    api.getSession.mockResolvedValue({ ...session(), status: 'completed', config: { ...session().config, resultsRevealedAt: '2026-10-17T12:00:00Z' } });
+    api.getSessionAttempts.mockResolvedValue([attempt, { ...attempt, id: 'second', questionId: 2, selected: null }]);
+    mount('&review=1&q=1');
+    fireEvent.click(await screen.findByRole('button', { name: 'Show all answers' }));
+    expect(screen.getByTestId('pager-statuses')).toHaveTextContent('Drill 1: incorrect');
+    fireEvent.click(screen.getByRole('button', { name: 'Next missed question, question 2' }));
+    expect(await screen.findByText('Question 2: blank')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Show all answers' })).toBeNull();
+    expect(api.recordAttempt).not.toHaveBeenCalled();
   });
   it('retains the exact second-answer command until acknowledgment and keeps blind review spoiler-free', async () => {
     api.getSession.mockResolvedValue({ ...session(), status: 'completed' });

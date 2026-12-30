@@ -6,9 +6,9 @@
 .q-screen,.q-pop{
   --ink:#191c1e;--paper:#fafafa;--panel:#fff;--muted:#565b60;--line:#171b1f23;--soft:#f3f4f4;--edge:#878d92;
   --on-ink:#fff;--right:#1f6a43;--wrong:#a5352b;--right-wash:#f2f8f4;--wrong-wash:#fcf4f3;
-  /* One colour a section, a shade off ink: Logical Reasoning leans blue, Reading Comprehension leans plum.
+  /* One colour a section, a shade off ink: Logical Reasoning is blue, Reading Comprehension is teal.
      It only marks where you are and what you chose; the bar, the reading, the tools and every button stay ink on white. */
-  --tone:#34436b;--tone-soft:#f8f9fb;--on-tone:#fff;
+  --tone:#1d3f66;--tone-soft:#f3f7fb;--on-tone:#fff;
   --serif:News693,Georgia,serif;--ui:Inter693,Arial,sans-serif;
   color:var(--ink);font:450 14px/1.45 var(--ui);letter-spacing:-.012em;
 }
@@ -17,14 +17,16 @@
   --ink:#f1f2f1;--paper:#141719;--panel:#1d2124;--muted:#bdc0c3;--line:#ffffff29;--soft:#282d31;--edge:#868c91;
   --on-ink:#141719;--right:#8fd0a9;--wrong:#f0a59d;--right-wash:#1d2b24;--wrong-wash:#32211f;color-scheme:dark;
 }
-[data-subject=rc]{--tone:#543f5c;--tone-soft:#faf8fa}
-.q-screen.dark{--tone:#c0c8de;--tone-soft:#23272e;--on-tone:#151b2e}
-.q-screen.dark[data-subject=rc]{--tone:#d1c5d6;--tone-soft:#282629;--on-tone:#241829}
+[data-subject=rc]{--tone:#0f5464;--tone-soft:#f1f8f9}
+.q-screen.dark{--tone:#b3cfec;--tone-soft:#212a33;--on-tone:#0f2136}
+.q-screen.dark[data-subject=rc]{--tone:#a3d3dd;--tone-soft:#1f2b2e;--on-tone:#0b2429}
 /* Menus and dialogs open outside the screen, so they cannot know the section. They stay ink. */
 .q-pop{--tone:var(--ink);--tone-soft:var(--soft);--on-tone:var(--on-ink)}
 :where(.q-screen) :where(button,input){font:inherit;color:inherit;letter-spacing:inherit}
 .q-screen button:focus-visible,.q-screen input:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .q-screen button:disabled{cursor:not-allowed}
+/* Slim and quiet, in the page's own colours. The system's grey bars with arrows pulled the eye off the reading. */
+.q-screen :is(.q-left,.q-right,.q-split,.q-overview-panel,.q-dock *),.q-pop,.q-pop *{scrollbar-width:thin;scrollbar-color:var(--edge) transparent}
 
 /* One bar: where you are, the tools, the clock. */
 .q-top{display:flex;align-items:center;gap:6px;min-height:56px;padding:0 20px;background:var(--panel);border-bottom:1px solid var(--line);flex:none}
@@ -107,7 +109,7 @@ button.q-back:hover:not(:disabled){color:var(--ink);text-decoration:underline;te
 .q-extra{display:flex}
 .q-list{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
 .q-row{position:relative;isolation:isolate;display:grid;grid-template-columns:30px minmax(0,1fr) auto auto;column-gap:14px;align-items:start;padding:8px 6px 8px 10px;border-bottom:1px solid var(--line);transition:background-color .15s}
-.q-row:hover{background:var(--soft)}
+.q-row:hover{background:var(--tone-soft)}
 .q-letter{position:relative;width:30px;height:30px;border-radius:50%;border:1px solid var(--edge);display:grid;place-items:center;font-weight:600!important;font-size:14px!important;letter-spacing:0!important;background:var(--panel);transition:background-color .15s,color .15s,border-color .15s}
 .q-row:not([data-locked=true]):hover .q-letter{border-color:var(--ink)}
 /* A fingertip needs more than the 30px circle. The room around it, up to the text, picks the answer too. */
@@ -139,6 +141,13 @@ button.q-back:hover:not(:disabled){color:var(--ink);text-decoration:underline;te
 .q-verdict{display:inline-flex;align-items:center;gap:5px;height:30px;font-size:13px;font-weight:620;white-space:nowrap}
 [data-state=right] .q-verdict{color:var(--right)}[data-state=wrong] .q-verdict{color:var(--wrong)}
 .q-note{grid-column:2/-1;min-width:0}
+/* On a narrow page the verdict goes under the choice, so it never squeezes the words beside it. */
+@container question (max-width:640px){
+  .q-row:has(>.q-verdict)>.q-text{grid-column:2/4}
+  .q-row>.q-verdict{grid-area:2/2/3/-1;height:auto;margin-top:5px}
+  .q-row:has(>.q-verdict)>.q-extra{grid-area:1/4}
+  .q-row:has(>.q-verdict)>.q-note{grid-row:3}
+}
 .q-note .choice-note{font-family:var(--ui);color:var(--ink);margin-top:4px;--note-muted:var(--muted)}
 .q-note .choice-note__tag{background:none;color:var(--ink);padding:0;font-weight:620;font-size:13px}
 .q-note [data-correct=true] .choice-note__tag{color:var(--right)}
@@ -176,8 +185,10 @@ button.q-back:hover:not(:disabled){color:var(--ink);text-decoration:underline;te
 .q-set+.q-set{margin-left:7px;padding-left:12px;border-left:1px solid var(--line)}
 /* Only the Reading Comprehension drill marks a number, and only once it has shown the answer. */
 .q-nums button i{position:absolute;right:-3px;bottom:-4px;width:15px;height:15px;border-radius:50%;display:grid;place-items:center;background:var(--right);color:var(--panel);box-shadow:0 0 0 1.5px var(--panel)}
-.q-nums button[data-verdict=incorrect] i{background:var(--wrong);border-radius:4px}
-.q-nums button i svg{position:static;fill:none;stroke:currentColor}
+.q-nums button[data-verdict=incorrect] i{background:var(--wrong);border-radius:5px}
+.q-nums button[data-verdict=correct]:not([aria-current]){box-shadow:inset 0 -2px 0 var(--right)}
+.q-nums button[data-verdict=incorrect]:not([aria-current]){box-shadow:inset 0 -2px 0 var(--wrong)}
+.q-nums button i>svg,.q-nums button[aria-current] i>svg{position:static;fill:none;stroke:currentColor}
 .q-pill{height:42px;padding:0 20px;border-radius:30px;border:1px solid var(--edge);background:var(--panel);font-weight:570!important;white-space:nowrap;flex:none;transition:background-color .15s,border-color .15s}
 .q-pill:hover:not(:disabled){border-color:var(--ink)}
 .q-pill:disabled{opacity:.42}
@@ -310,5 +321,12 @@ button.q-back:hover:not(:disabled){color:var(--ink);text-decoration:underline;te
   .q-top[data-short=true] .q-back{width:44px}
   .q-top[data-short=true] .q-tools-row{flex:1 1 220px;justify-content:flex-start}
   .q-top[data-short=true] .q-finish{order:10;padding:0 10px;font-size:13px}
+}
+/* The smallest phones: the button that ends the drill stays on the tools' row instead of taking a third. */
+@media (max-width:379px){
+  .q-top[data-short=true] .q-tools-row{flex-basis:196px}
+  .q-top[data-short=true] .q-tools-row :is(.q-btn,.q-find:not(:focus-within):has(input:placeholder-shown)),.q-top[data-short=true] .q-tools-row>div:not(.q-marks) button:not([role=dialog] button){min-width:38px;width:38px;padding-inline:0}
+  .q-top[data-short=true] .q-tools-row .q-find:not(:focus-within):has(input:placeholder-shown){padding-inline:11px}
+  .q-top[data-short=true] .q-finish{padding:0 8px;margin-left:0}
 }
 @media (prefers-reduced-motion:reduce){.q-screen *,.q-screen *::before{transition:none!important;animation:none!important}}

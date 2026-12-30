@@ -5,7 +5,10 @@ import { RcMarkdown } from './RcMarkdown';
 import { RcSelectionPopover, type RcSelectionAnchor } from './RcSelectionPopover';
 import { useRcMarkSurface } from '../hooks/useRcMarkSurface';
 import { applyRcSentenceLimit } from '../lib/rcSentenceReveal';
+import { quoteRanges } from '../lib/rcEvidence';
+import type { RcShownEvidence } from './RcEvidenceText';
 import {
+  RC_EVIDENCE_ATTR,
   RC_FIND_ATTR,
   findMatches,
   paintRanges,
@@ -52,6 +55,10 @@ interface Props {
   onSentenceCount?: (count: number) => void;
   readingControls?: React.ReactNode;
   onContentShown?: (passageId: number) => void;
+  /** The lines an explanation asked for. */
+  evidence?: RcShownEvidence | null;
+  /** Number the paragraphs, so "the 3rd paragraph" can be found. */
+  numbered?: boolean;
 }
 
 export function RcPassagePane({
@@ -77,6 +84,8 @@ export function RcPassagePane({
   onSentenceCount,
   readingControls,
   onContentShown,
+  evidence = null,
+  numbered = false,
 }: Props) {
   const onScreen = useOnQuestionScreen();
   const paneRef = React.useRef<HTMLDivElement>(null);
@@ -158,6 +167,34 @@ export function RcPassagePane({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [passage.passageId, passageOnly]);
 
+  // Last of the painters and after the scroll is restored: the lines an
+  // explanation points to sit on top of the student's marks, and come into view.
+  const shownEvidence = React.useRef<number | null>(null);
+  React.useLayoutEffect(() => {
+    const el = textRef.current;
+    if (!el || (!evidence && !el.querySelector(`mark[${RC_EVIDENCE_ATTR}]`))) return;
+    let ranges: { start: number; end: number }[] = [];
+    if (evidence?.target.kind === 'quote') ranges = quoteRanges(el.textContent ?? '', evidence.target.text) ?? [];
+    else if (evidence) {
+      const paragraph = el.querySelectorAll('p:not([data-heading])')[evidence.target.number - 1];
+      if (paragraph) {
+        const before = document.createRange();
+        before.selectNodeContents(el);
+        before.setEndBefore(paragraph);
+        const start = before.toString().length;
+        ranges = [{ start, end: start + (paragraph.textContent ?? '').length }];
+      }
+    }
+    paintRanges(el, ranges, RC_EVIDENCE_ATTR);
+    const first = el.querySelector(`mark[${RC_EVIDENCE_ATTR}]`);
+    if (!evidence || !first || first.closest('[hidden]') || shownEvidence.current === evidence.id) return;
+    shownEvidence.current = evidence.id;
+    const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    first.scrollIntoView?.({ block: evidence.target.kind === 'quote' ? 'center' : 'start', behavior: still ? 'auto' : 'smooth' });
+  }, [evidence, passage.passageId, passage.text, passageHighlights, findQuery, findIndex, comparativeView]);
+  // A quote may sit in the half of a comparative passage that is out of view.
+  React.useEffect(() => { if (evidence) setComparativeView('both'); }, [evidence]);
+
   const surface = useRcMarkSurface({
     disabled: annotationsDisabled,    textRef,
     paneRef,
@@ -171,7 +208,7 @@ export function RcPassagePane({
 
   const passageText = (
     <div className="rc-passage-text" ref={textRef}>
-      <RcMarkdown key={passage.passageId}>{passage.text}</RcMarkdown>
+      <RcMarkdown key={passage.passageId} isPassage>{passage.text}</RcMarkdown>
     </div>
   );
   const popover = (
@@ -191,7 +228,7 @@ export function RcPassagePane({
     return (
       <section
         aria-label="Passage"
-        className={cn('q-left', paragraphFocus && 'rc-paragraph-focus', passageOnly && 'rc-passage-only')}
+        className={cn('q-left', numbered && 'rc-numbered', paragraphFocus && 'rc-paragraph-focus', passageOnly && 'rc-passage-only')}
         ref={paneRef}
         style={textStyle}
         onScroll={(e) => onScroll((e.target as HTMLDivElement).scrollTop)}
