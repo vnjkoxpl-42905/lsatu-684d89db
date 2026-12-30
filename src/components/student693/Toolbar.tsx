@@ -1,5 +1,5 @@
 import './tools.css'
-import { Suspense, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { createContext, Suspense, useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { ArrowUpRight, Ellipsis, GripHorizontal, GripVertical, Minus, X } from 'lucide-react'
 import { ErrorBoundary } from '@/components/common/ErrorBoundary'
 import { DeskIcon, type DeskIconName } from './DeskIcon'
@@ -25,11 +25,32 @@ export type Tool = {
   focuses?: boolean
   /** What the panel shows. Without one, the button does `onPress` and opens nothing here. */
   panel?: (leave: (path: string) => void) => ReactNode
-  onPress?: () => void
+  onPress?: (trigger: HTMLButtonElement) => void
+}
+
+// A page can contribute one shortcut while mounted, keeping its dialog and data on the page.
+const PageTool = createContext<Tool | null>(null)
+const RegisterPageTool = createContext<((tool: Tool | null) => void) | null>(null)
+
+export function ToolbarScope({ children }: { children: ReactNode }) {
+  const [tool, setTool] = useState<Tool | null>(null)
+  return <RegisterPageTool.Provider value={setTool}>
+    <PageTool.Provider value={tool}>{children}</PageTool.Provider>
+  </RegisterPageTool.Provider>
+}
+
+export function ToolbarAction({ id, icon, title, label, tip, onPress }: Pick<Tool, 'id' | 'icon' | 'title' | 'label' | 'tip' | 'onPress'>) {
+  const register = useContext(RegisterPageTool)
+  useLayoutEffect(() => {
+    if (!register) return
+    register({ id, icon, title, label, tip, onPress })
+    return () => register(null)
+  }, [register, id, icon, title, label, tip, onPress])
+  return null
 }
 
 /** The floating bar of quick actions, for students and teachers. Each tool opens over the page and links to its own page. */
-export function Toolbar({ actorId, tools, lead, go, onOpen }: {
+export function Toolbar({ actorId, tools: baseTools, lead, go, onOpen }: {
   actorId: string
   tools: Tool[]
   /** The one action kept when the bar is minimized, and what it says. */
@@ -37,6 +58,8 @@ export function Toolbar({ actorId, tools, lead, go, onOpen }: {
   go: (path: string) => void
   onOpen?: () => void
 }) {
+  const pageTool = useContext(PageTool)
+  const tools = pageTool ? [...baseTools, pageTool] : baseTools
   const positionKey = 'lsatu.toolbar.position.' + actorId
   const usual = useDefaultSpot()
   const [placed,setPlaced] = useState<ToolbarPosition|null>(()=>{
@@ -66,8 +89,16 @@ export function Toolbar({ actorId, tools, lead, go, onOpen }: {
   const panel = useRef<HTMLElement>(null)
   const opener = useRef<HTMLElement|null>(null)
 
-  function open(next:Tool){
-    if(!next.panel){ next.onPress?.(); return }
+  function open(next:Tool, trigger?:HTMLButtonElement){
+    if(!next.panel){
+      if (!trigger || !next.onPress) return
+      setPlacing(false)
+      setTool(null)
+      // Keep the trigger mounted when switching from a panel on a minimized bar.
+      if (shown || placing) setCollapsed(false)
+      next.onPress(trigger)
+      return
+    }
     opener.current = document.activeElement as HTMLElement|null
     onOpen?.()
     magnet.change(()=>{ setPlacing(false); setTool(next.id) })
@@ -88,8 +119,10 @@ export function Toolbar({ actorId, tools, lead, go, onOpen }: {
     const answer=(e:Event)=>{
       const wanted=tools.find(x=>x.id===(e as CustomEvent<string>).detail)
       if(!wanted||!root.current||getComputedStyle(root.current).display==='none')return
+      const trigger = root.current.querySelector<HTMLButtonElement>('[data-tool-button="'+wanted.id+'"]')
+      if (!wanted.panel && !trigger) return
       e.preventDefault()
-      open(wanted)
+      open(wanted, trigger ?? undefined)
     }
     window.addEventListener(openToolEvent,answer)
     return ()=>window.removeEventListener(openToolEvent,answer)
@@ -102,7 +135,7 @@ export function Toolbar({ actorId, tools, lead, go, onOpen }: {
 
   const button=(x:Tool)=>small&&x.id!==lead.id ? null : <Tip key={x.id} label={small?lead.word:x.title} detail={small?undefined:x.tip} side={side} gap={12} off={quiet||(small&&dock==='bottom')}>
     <button type="button" data-tool-button={x.id} data-lead={small||undefined}
-      aria-label={small?lead.word:x.label??x.title} aria-expanded={x.panel?shown===x.id:undefined} aria-haspopup="dialog" onClick={()=>shown===x.id?close():open(x)}>
+      aria-label={small?lead.word:x.label??x.title} aria-expanded={x.panel?shown===x.id:undefined} aria-haspopup="dialog" onClick={e=>shown===x.id?close():open(x,e.currentTarget)}>
       <DeskIcon name={x.icon} size={32}/>
       {small&&dock==='bottom'?<span className="s-lead">{lead.word}</span>
         :x.count?<span className="s-badge" aria-hidden="true">{x.count>9?'9+':x.count}</span>:x.dot&&<span className="s-badge" data-dot aria-hidden="true"/>}

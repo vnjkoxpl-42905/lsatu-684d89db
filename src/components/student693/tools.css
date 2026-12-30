@@ -43,6 +43,16 @@
     >:is(.s-tool-panel,.s-placement){opacity:0;pointer-events:none}
   }
 
+  /* Five teacher actions plus the grip and the minimize button. Keep both ends reachable. */
+  &:has(>[data-tool-button="teacher-tools"]){
+    --half:min(166px,50vw);
+    &[data-dock=bottom] >[data-tool-button]{width:clamp(38px,calc((100vw - 102px)/5),46px)}
+    &:not([data-dock=bottom]){
+      --cy:clamp(min(50dvh,190px),var(--at-y),max(50dvh,100dvh - 164px));
+      >[data-tool-button]{height:clamp(34px,calc((100dvh - 98px)/5),46px)}
+    }
+  }
+
   /* Minimized: the same floating bar, down to one named action. */
   &[data-small=true]{
     --half:100px;

@@ -1,5 +1,6 @@
 import { teacherRooms } from "@/lib/teacherRooms";
 import { roleKnown } from "@/components/student693/role";
+import { ToolbarScope } from "@/components/student693/Toolbar";
 import { StudentDesign, TeacherDesign } from "@/components/student693/StudentDesign";
 import { StudentHeader, type Entry } from "@/components/student693/StudentHeader";
 import { assignmentDetail } from "@/components/student693/searchGroups";
@@ -878,6 +879,7 @@ export default function ClassroomLayout() {
   return (
     <TeacherDesign.Provider value={teacher}>
     <StudentDesign.Provider value={!teacher}>
+    <ToolbarScope>
     <ClassroomLayoutContext.Provider value={contextValue}>
       <div ref={transitionRoot} data-note-transition-mode={location.pathname.startsWith('/classroom/item/') ? 'reader' : location.pathname === '/my-work/notes' ? 'archive' : undefined} data-teacher693={teacher ? "" : undefined} data-student693={teacher ? undefined : ""} className={`${rootClass}${reviewFromQueue ? " classroom-root-review-return" : ""}`}>
         {activeSection && activeId && <button type="button" className="s-open-list" aria-haspopup="dialog" aria-expanded={sectionOverlayOpen} onClick={()=>setSectionOverlayOpen(true)}>All {SECTION_TITLES[activeSection].toLowerCase()}</button>}
@@ -920,6 +922,7 @@ export default function ClassroomLayout() {
         ) : null}
       </div>
     </ClassroomLayoutContext.Provider>
+    </ToolbarScope>
     </StudentDesign.Provider>
     </TeacherDesign.Provider>
   );

@@ -1,3 +1,4 @@
+import { ArrowUp } from "lucide-react";
 import { useId } from "react";
 import * as React from "react";
 import type { AgendaEvent, DeskRegion } from "./teachingDeskModel";
@@ -207,17 +208,19 @@ export function SevenDayStrip({
  * Built from the same unread rows the inbox badge counts.
  */
 export function MessageFaces({
+  home = false,
   unread,
   onOpen,
   onRetry,
 }: {
+  home?: boolean;
   unread: TeacherHomeModel["unread"];
   onOpen: (route: string) => void;
   onRetry?: () => void;
 }) {
   const headingId = useId();
   return (
-    <section className="obs-card obs-msgs" aria-labelledby={headingId}>
+    <section className={home ? "teacher-letters" : "obs-card obs-msgs"} aria-labelledby={headingId}>
       <div className="obs-lbl obs-lbl-paper">
         <h2 id={headingId}>Messages</h2>
         {unread.state === "ready" && (
@@ -233,21 +236,33 @@ export function MessageFaces({
         </p>
       ) : unread.rows.length ? (
         <ul className="obs-mlist" aria-label="Unread message previews">
-          {unread.rows.slice(0, 4).map((t) => (
+          {unread.rows.slice(0, 4).map((t, index) => (
             <li key={t.id}>
-              <button type="button" className="obs-mrow" onClick={() => onOpen(t.route)}>
-                <span className="obs-face" aria-hidden="true">
-                  {t.initial}
-                </span>
-                <span className="obs-mtext">
-                  <b>{t.name}</b>
-                  <span className="obs-mprev">
-                    {t.hasAttachments ? "Attachment · " : ""}
-                    {t.snippet}
+              {home && index === 0 ? (
+                <button type="button" className="s-letter" onClick={() => onOpen(t.route)}>
+                  <span className="s-letter-from">
+                    <span className="s-initial" aria-hidden="true">{t.initial}</span>
+                    <span><strong>{t.name}</strong><small>New message, {t.timeLabel}</small></span>
+                    <i aria-hidden="true" />
                   </span>
-                </span>
-                <span className="obs-mtime">{t.timeLabel}</span>
-              </button>
+                  <span className="s-letter-body">{t.hasAttachments ? "Attachment · " : ""}{t.snippet}</span>
+                  <span className="s-letter-reply">Reply to {t.name.split(" ")[0]}<ArrowUp size={16} aria-hidden="true" /></span>
+                </button>
+              ) : (
+                <button type="button" className="obs-mrow" onClick={() => onOpen(t.route)}>
+                  <span className="obs-face" aria-hidden="true">
+                    {t.initial}
+                  </span>
+                  <span className="obs-mtext">
+                    <b>{t.name}</b>
+                    <span className="obs-mprev">
+                      {t.hasAttachments ? "Attachment · " : ""}
+                      {t.snippet}
+                    </span>
+                  </span>
+                  <span className="obs-mtime">{t.timeLabel}</span>
+                </button>
+              )}
             </li>
           ))}
         </ul>

@@ -3,7 +3,7 @@
 .s-motion{position:absolute!important;right:7px;top:5px;z-index:4;display:grid;place-items:center;width:42px;height:42px;color:#fff;opacity:.65;border-radius:50%}
 .s-motion:hover,.s-motion:focus-visible{opacity:1;background:#ffffff24}
 @media(prefers-reduced-motion:reduce){.s-motion{display:none}}
-[data-student693].classroom-root .classroom-home.classroom-home-student[data-student-variant=focus]{
+:is([data-student693],[data-teacher693]).classroom-root .classroom-home[data-role-home][data-home-layout=focus]{
   display:grid;grid-template-columns:minmax(0,1.8fr) minmax(310px,1fr);grid-template-areas:"greeting week" "feature sky" "work letter" "work .";
   grid-template-rows:auto auto auto 1fr;gap:22px 24px;align-items:start;max-width:none;min-height:0;padding:0;background:none;margin:0;
   --home-ink:var(--ink693);--home-muted:var(--muted693);
@@ -52,12 +52,12 @@
   .student-orbit-drill:hover,.s-rc-action:hover{background:#fffaf1;color:#15171a}
 }
 @media(max-width:900px){
-  [data-student693].classroom-root .classroom-home.classroom-home-student[data-student-variant=focus]{grid-template-columns:minmax(0,1.3fr) minmax(305px,1fr);gap:16px;
+  :is([data-student693],[data-teacher693]).classroom-root .classroom-home[data-role-home][data-home-layout=focus]{grid-template-columns:minmax(0,1.3fr) minmax(305px,1fr);gap:16px;
     .classroom-home-feature-main{max-width:100%}.classroom-home-feature:after{opacity:.12}
   }
 }
 @media(max-width:740px){
-  [data-student693].classroom-root .classroom-home.classroom-home-student[data-student-variant=focus]{
+  :is([data-student693],[data-teacher693]).classroom-root .classroom-home[data-role-home][data-home-layout=focus]{
     grid-template-columns:minmax(0,1fr);grid-template-rows:auto;grid-template-areas:"greeting" "week" "feature" "sky" "letter" "work";
     .classroom-home-feature{min-height:245px}
     .student-home-scene{min-height:248px}
@@ -68,7 +68,7 @@
   }
 }
 [data-student693].classroom-root :is(.classroom-stage,.classroom-column,.classroom-main){background:var(--paper693)!important}
-[data-student693].classroom-root .classroom-home.classroom-home-student[data-student-variant=focus]{
+:is([data-student693],[data-teacher693]).classroom-root .classroom-home[data-role-home][data-home-layout=focus]{
  .classroom-home-title{display:block!important;max-width:none!important;padding:0!important}
  .classroom-home-title span{display:inline!important;font:inherit!important}
  .classroom-home-feature{flex-direction:column!important;justify-content:center!important;align-items:flex-start!important}
@@ -89,7 +89,7 @@
    .classroom-home-row{padding:13px!important;gap:8px!important}
  }
 }
-[data-student693].classroom-root .classroom-home .s-letter{
+:is([data-student693],[data-teacher693]).classroom-root .classroom-home .s-letter{
   grid-area:letter;display:flex;flex-direction:column;gap:14px;width:100%;padding:18px;text-align:left;overflow-wrap:anywhere;
   color:var(--ink693);background:var(--panel693);border:1px solid var(--line693);border-radius:20px;box-shadow:0 1px 2px #1215190a;transition:border-color .16s,box-shadow .16s;
   &:hover{border-color:var(--muted693);box-shadow:0 10px 26px -12px #12151933}
@@ -104,13 +104,13 @@
   .s-letter-reply svg{box-sizing:content-box;padding:9px;border-radius:50%;color:var(--panel693);background:var(--ink693);transition:transform .18s cubic-bezier(.2,.8,.3,1)}
   &:hover .s-letter-reply svg{transform:translateY(-2px)}
 }
-.dark [data-student693].classroom-root .classroom-home .s-letter-from i{background:#e9b978}
-@media(prefers-reduced-motion:reduce){[data-student693] .s-letter,[data-student693] .s-letter-reply svg{transition:none!important;transform:none!important}}
+.dark :is([data-student693],[data-teacher693]).classroom-root .classroom-home .s-letter-from i{background:#e9b978}
+@media(prefers-reduced-motion:reduce){:is([data-student693],[data-teacher693]) .s-letter,:is([data-student693],[data-teacher693]) .s-letter-reply svg{transition:none!important;transform:none!important}}
 .s-orbit .s-scene{position:absolute;height:100%;left:50%;top:0;width:max(740px,195%);transform:translateX(-73.3%)}
 .s-sky .s-orbit{inset:10% 0 5%!important}
-@media(prefers-reduced-motion:reduce){[data-student693] .classroom-home-feature .folio-inner{transition:none!important;transform:rotateX(18deg) rotateY(-19deg) rotateZ(13deg)!important}}
+@media(prefers-reduced-motion:reduce){:is([data-student693],[data-teacher693]) .classroom-home-feature .folio-inner{transition:none!important;transform:rotateX(18deg) rotateY(-19deg) rotateZ(13deg)!important}}
 
-[data-student693] .classroom-home-feature{
+:is([data-student693],[data-teacher693]) .classroom-home-feature{
 .folio{position:absolute;inset:0 0 0 auto;width:44%;isolation:isolate;pointer-events:none;perspective:870px;container-type:inline-size}
 .folio-inner{position:absolute;width:63%;aspect-ratio:.735;left:19%;top:20%;transform:rotateX(18deg) rotateY(-19deg) rotateZ(13deg);transform-style:preserve-3d;transition:transform 800ms cubic-bezier(.18,.85,.25,1)}
 &:hover .folio-inner{transform:translateY(-4%) rotateX(13deg) rotateY(-13deg) rotateZ(9deg)}
