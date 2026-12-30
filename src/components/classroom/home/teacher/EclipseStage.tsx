@@ -1,204 +1,207 @@
-import * as React from "react";
-import type { AgendaEvent, DeskRegion } from "./teachingDeskModel";
-import { safeGoogleLink } from "./teachingDeskModel";
-import {
-  clockLabel,
-  dayState,
-  eventName,
-  orbitAngle,
-  sameDay,
-  timedEvents,
-  todayPlanets,
-} from "./observatoryModel";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { ArrowRightIcon, ReloadIcon } from "@radix-ui/react-icons";
+import { X } from "lucide-react";
+import { DeskIcon } from "@/components/student693/DeskIcon";
+import { Meridian } from "@/components/student693/Meridian";
+import { Tip } from "@/components/student693/Tip";
+import { WorkPager } from "@/components/student693/WorkPager";
+import "@/components/student693/score.css";
+import { localDayISO } from "@/lib/localDate";
+import { HomeFolio } from "../HomeFolio";
+import { HomeWeekStrip } from "../HomeWeekStrip";
+import { safeGoogleLink, type AgendaEvent, type DeskRegion } from "./teachingDeskModel";
+import { clockLabel, eventName, sameDay, timedEvents, weekLoad, type TimedEvent } from "./observatoryModel";
 
-const SHORT_DATE = new Intl.DateTimeFormat("en-US", { weekday: "short", month: "short", day: "numeric" });
-const CX = 200;
-const CY = 200;
-const R = 128;
+const weekday = new Intl.DateTimeFormat("en-US", { weekday: "short" });
+const dateLabel = new Intl.DateTimeFormat("en-US", { weekday: "short", month: "short", day: "numeric" });
 
-function pt(angle: number, r: number): [number, number] {
-  return [CX + r * Math.cos(angle), CY - r * Math.sin(angle)];
+function hours(item: TimedEvent) {
+  return clockLabel(item.start) + " to " + clockLabel(item.end);
 }
 
-function at(hour: number) {
-  const d = new Date();
-  d.setHours(hour, 0, 0, 0);
-  return d;
+function eventTime(item: TimedEvent, now: Date) {
+  const day = sameDay(item.start, now) ? "Today" : dateLabel.format(item.start);
+  return day + " · " + hours(item);
 }
 
-/**
- * The observatory hero: the eclipse is the page's light source, and today's
- * real calendar events orbit it as planets placed by time (9 am lower left,
- * 9 pm lower right). Past events are hollow, the current or next one is lit.
- * An unloaded or empty calendar says so instead of drawing invented sessions.
- */
-export function EclipseStage({
-  agenda,
-  onOpen,
-  now: nowProp,
-}: {
+function eventRoute(event: AgendaEvent) {
+  return event.student_id ? "/teacher/students/" + encodeURIComponent(event.student_id) : null;
+}
+
+function eventKind(event: AgendaEvent) {
+  if (event.kind === "consultation") return "Consultation";
+  return event.student_id || event.kind === "session" ? "Session" : "Event";
+}
+
+function AgendaRow({ event, time, onOpen }: {
+  event: AgendaEvent;
+  time: string;
+  onOpen: (route: string) => void;
+}) {
+  const route = eventRoute(event);
+  const link = safeGoogleLink(event.calendar_url, "calendar");
+  const content = <>
+    <span className="classroom-home-row-glyph" aria-hidden="true">
+      <DeskIcon name={route ? "students" : "schedule"} size={56} />
+    </span>
+    <span className="classroom-home-row-text">
+      {eventName(event) !== eventKind(event) && <span className="classroom-home-row-kind">{eventKind(event)}</span>}
+      <span className="classroom-home-row-title">{eventName(event)}</span>
+      <span className="classroom-home-row-meta">{time}</span>
+    </span>
+    {(route || link) && <span className="classroom-home-pill">
+      <span className="classroom-home-pill-label">{route ? "Prep" : "Open"}</span>
+      <ArrowRightIcon aria-hidden="true" />
+    </span>}
+  </>;
+  return <li className="classroom-home-row-wrap">
+    {route ? <button type="button" className="classroom-home-row" onClick={() => onOpen(route)}>{content}</button>
+      : link ? <a className="classroom-home-row" href={link} target="_blank" rel="noopener noreferrer">{content}</a>
+      : <div className="classroom-home-row">{content}</div>}
+  </li>;
+}
+
+type Props = {
   agenda: DeskRegion<{ events?: AgendaEvent[] }>;
   onOpen: (route: string) => void;
-  /** Fixed clock for tests. */
-  now?: Date;
-}) {
-  const [tick, setTick] = React.useState(() => Date.now());
-  React.useEffect(() => {
-    if (nowProp) return;
-    const id = window.setInterval(() => setTick(Date.now()), 30_000);
-    return () => window.clearInterval(id);
-  }, [nowProp]);
-  const now = nowProp ?? new Date(tick);
+  now: Date;
+  tools: ReactNode;
+};
 
-  const events = timedEvents(agenda.data?.events);
-  const { current, next } = dayState(events, now);
-  const target = current ?? next;
-  const planets = todayPlanets(events, now);
+/** The same two Home cards as the student, driven exclusively by the teacher's calendar. */
+export function EclipseStage({ agenda, onOpen, now, tools }: Props) {
+  const [selection, setSelection] = useState<{ first: string; id: string } | null>(null);
+  // null keeps the schedule unmounted. An empty date shows the entire week.
+  const [selectedDay, setSelectedDay] = useState<string | null>(null);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const ready = agenda.state === "ready";
+  const events = ready ? agenda.data?.events ?? [] : [];
+  const timed = timedEvents(events);
+  const allDay = events.filter(event => /^\d{4}-\d{2}-\d{2}$/.test(event.starts_at));
+  const days = weekLoad(timed, now).map(({ day, isToday, count }) => {
+    const iso = localDayISO(day);
+    const total = count + allDay.filter(event => event.starts_at === iso).length;
+    return {
+      day, iso, isToday, dayNum: day.getDate(), abbr: weekday.format(day),
+      isWeekend: day.getDay() === 0 || day.getDay() === 6,
+      label: total ? total + (total === 1 ? " item" : " items") : null,
+    };
+  });
+  const horizon = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 7);
+  const upcoming = timed.filter(item => item.end > now && item.start < horizon);
+  const first = upcoming[0];
+  // Follow the clock again as soon as the live appointment changes.
+  const feature = (selection && selection.first === first?.event.id
+    ? upcoming.find(item => item.event.id === selection.id) : null) ?? first;
+  const remaining = upcoming.filter(item => item !== feature && item.start > now);
+  const active = feature && feature.start <= now;
+  const route = feature && eventRoute(feature.event);
+  const link = feature && safeGoogleLink(feature.event.calendar_url, "calendar");
+  const today = timed.filter(item => sameDay(item.start, now));
+  const finished = today.filter(item => item.end <= now).length;
+  const left = today.length - finished;
+  const leftLabel = left + (left === 1 ? " timed event left today" : " timed events left today");
+  const minutes = feature ? Math.ceil(((active ? feature.end : feature.start).getTime() - now.getTime()) / 60000) : 0;
+  const shownDays = selectedDay ? days.filter(day => day.iso === selectedDay) : days;
+  const nextIn = [minutes >= 60 && Math.floor(minutes / 60) + "h", minutes % 60 && minutes % 60 + " min"].filter(Boolean).join(" ");
 
-  const a0 = orbitAngle(at(9));
-  const a1 = orbitAngle(at(21));
-  const [x0, y0] = pt(a0, R);
-  const [x1, y1] = pt(a1, R);
-  const an = orbitAngle(now);
-  const [ix, iy] = pt(an, R - 10);
-  const [ox, oy] = pt(an, R + 10);
-
-  let stateLabel = "Next session";
-  let timeLabel = "";
-  let countdown: React.ReactNode = null;
-  let countdownLabel = "";
-
-  if (current) {
-    const minutes = Math.ceil((current.end.getTime() - now.getTime()) / 60_000);
-    stateLabel = "In session";
-    timeLabel = `until ${clockLabel(current.end)}`;
-    countdown = <>{minutes}<small>min</small> left</>;
-    countdownLabel = `${minutes} ${minutes === 1 ? "minute" : "minutes"} left`;
-  } else if (next && sameDay(next.start, now)) {
-    const minutes = Math.ceil((next.start.getTime() - now.getTime()) / 60_000);
-    const hours = Math.floor(minutes / 60);
-    const remainder = minutes % 60;
-    timeLabel = `at ${clockLabel(next.start)}`;
-    countdown = <>In {hours ? <>{hours}<small>h</small>{" "}</> : null}{remainder}<small>min</small></>;
-    const hoursLabel = hours ? `${hours} ${hours === 1 ? "hour" : "hours"} ` : "";
-    countdownLabel = `In ${hoursLabel}${remainder} ${remainder === 1 ? "minute" : "minutes"}`;
-  } else if (next) {
-    stateLabel = "No more sessions today";
-    timeLabel = `${SHORT_DATE.format(next.start)} at ${clockLabel(next.start)}`;
+  function showCalendar(iso?: string) {
+    setSelectedDay(iso ?? "");
   }
 
-  const studentId = target?.event.student_id;
-  const firstName = target?.event.student_name?.split(" ")[0];
-  const link = target ? safeGoogleLink(target.event.calendar_url, "calendar") : null;
+  useEffect(() => {
+    if (selectedDay !== null && !dialog.current?.open) dialog.current?.showModal();
+  }, [selectedDay]);
 
-  return (
-    <section className="obs-hero" aria-labelledby="obs-hero-state">
-      <div className="obs-hero-text">
-        <h2 className="obs-state" id="obs-hero-state">
-          <i aria-hidden="true" />
-          {agenda.state === "ready" ? (target ? stateLabel : "Calendar") : "Today"}
-        </h2>
-        {agenda.state === "ready" ? (
-          target ? (
-            <>
-              <p className="obs-who obs-appointment">
-                {eventName(target.event)}{" "}<span>{timeLabel}</span>
-              </p>
-              {countdown && (
-                <p className="obs-count">
-                  <span aria-hidden="true">{countdown}</span>
-                  <span className="sr-only">{countdownLabel}</span>
-                </p>
-              )}
-            </>
-          ) : (
-            <p className="obs-who">No events in the next seven days.</p>
-          )
-        ) : agenda.state === "loading" ? (
-          <p className="obs-who">Checking your calendar…</p>
-        ) : agenda.state === "setup" ? (
-          <p className="obs-who">Connect your calendar to see the day here.</p>
-        ) : (
-          <p className="obs-who" role="alert">
-            Your calendar could not be checked.{" "}
-            {agenda.retry ? (
-              <button type="button" className="obs-inline" onClick={agenda.retry}>
-                Retry
-              </button>
-            ) : null}
-          </p>
-        )}
-        {agenda.state === "ready" && agenda.stale && (
-          <p className="obs-calendar-status" role="status">
-            Showing the last loaded calendar.{" "}
-            {agenda.retry ? <button type="button" className="obs-inline" onClick={agenda.retry}>Retry</button> : null}
-          </p>
-        )}
-        {agenda.state === "ready" && (studentId || link) ? (
-          <div className="obs-hero-acts">
-            {studentId ? (
-              <button
-                type="button"
-                className="obs-btn-light"
-                onClick={() => onOpen(`/teacher/students/${encodeURIComponent(studentId)}`)}
-              >
-                Open {firstName || "student"}'s prep
-              </button>
-            ) : (
-              <a className="obs-btn-light" href={link ?? undefined} target="_blank" rel="noopener noreferrer">
-                {target?.event.kind === "consultation" ? "Open consultation" : "Open event"}{" "}
-                <span aria-hidden="true">↗</span>
-              </a>
-            )}
-          </div>
-        ) : null}
+  const retry = agenda.retry && <button type="button" disabled={agenda.retryBlocked} onClick={agenda.retry}>Retry</button>;
+  return <>
+    <HomeWeekStrip compact days={days} range={dateLabel.format(days[0].day) + " to " + dateLabel.format(days[6].day)}
+      emptyLabel={ready ? "None" : agenda.state === "loading" ? "Loading…" : "Unavailable"}
+      onDayOpen={day => showCalendar(day?.iso)} />
+
+    <section className="classroom-home-focus classroom-home-feature" aria-labelledby="teacher-feature-title">
+      <HomeFolio />
+      <div className="classroom-home-feature-main">
+        <span className="classroom-home-feature-eyebrow">
+          {feature ? active ? "In " + eventKind(feature.event).toLowerCase()
+            : (feature === first ? "Next " : "Upcoming ") + eventKind(feature.event).toLowerCase() : "Calendar"}
+        </span>
+        <h2 id="teacher-feature-title">{feature ? eventName(feature.event)
+          : agenda.state === "loading" ? "Checking your calendar…"
+          : agenda.state === "setup" ? "Connect your calendar"
+          : !ready ? "Calendar unavailable"
+          : "No upcoming sessions"}</h2>
+        {feature ? <>
+          <p className="classroom-home-feature-meta">{eventTime(feature, now)}</p>
+          {active ? <p>{minutes} {minutes === 1 ? "minute" : "minutes"} left</p>
+            : sameDay(feature.start, now) && <p>Starts in {nextIn}</p>}
+        </> : agenda.state === "error" ? <p role="alert">Your calendar could not be checked. {retry}</p>
+          : ready && <p>No timed events left in the next seven days.</p>}
+        {ready && agenda.stale && <p role="status">Showing the last loaded calendar. {retry}</p>}
+        {ready && <div className="classroom-home-focus-actions">
+          {route ? <button type="button" className="classroom-home-cta" onClick={() => onOpen(route)}>
+            Open {feature.event.student_name?.split(" ")[0] || "student"}'s prep <ArrowRightIcon aria-hidden="true" />
+          </button> : link ? <a className="classroom-home-cta" href={link} target="_blank" rel="noopener noreferrer">
+            {feature.event.kind === "consultation" ? "Open consultation" : "Open event"} <ArrowRightIcon aria-hidden="true" />
+          </a> : <button type="button" className="classroom-home-cta" onClick={() => showCalendar()}>
+            View schedule <ArrowRightIcon aria-hidden="true" />
+          </button>}
+        </div>}
       </div>
-      <div className="obs-orrery" aria-hidden="true">
-        <svg viewBox="0 0 400 400">
-          <defs>
-            <radialGradient id="obs-cor" cx="50%" cy="50%" r="50%">
-              <stop offset="0%" stopColor="#fff" stopOpacity=".55" />
-              <stop offset="38%" stopColor="#fff" stopOpacity=".18" />
-              <stop offset="62%" stopColor="#e9e3d4" stopOpacity=".06" />
-              <stop offset="100%" stopColor="#fff" stopOpacity="0" />
-            </radialGradient>
-            <radialGradient id="obs-disc" cx="42%" cy="40%" r="70%">
-              <stop offset="0%" stopColor="#16191b" />
-              <stop offset="100%" stopColor="#050607" />
-            </radialGradient>
-          </defs>
-          <circle className="obs-corona" cx={CX} cy={CY} r={104} fill="url(#obs-cor)" />
-          {[90, R, 160].map((r, i) => (
-            <circle key={r} cx={CX} cy={CY} r={r} fill="none" stroke={`rgba(255,255,255,${[0.08, 0.16, 0.06][i]})`} strokeWidth={1} />
-          ))}
-          <path
-            d={`M${x0} ${y0} A${R} ${R} 0 1 1 ${x1} ${y1}`}
-            fill="none"
-            stroke="rgba(244,239,228,.28)"
-            strokeWidth={1.5}
-            strokeDasharray="1 5"
-            strokeLinecap="round"
-          />
-          <circle cx={CX} cy={CY} r={58} fill="url(#obs-disc)" />
-          <circle cx={CX} cy={CY} r={58} fill="none" stroke="rgba(255,255,255,.92)" strokeWidth={1.4} />
-          <path d={`M${CX - 40} ${CY - 42} A58 58 0 0 1 ${CX + 26} ${CY - 52}`} fill="none" stroke="#fff" strokeWidth={2.4} strokeLinecap="round" opacity=".9" />
-          <line x1={ix} y1={iy} x2={ox} y2={oy} stroke="rgba(244,239,228,.7)" strokeWidth={1.5} strokeLinecap="round" />
-          {planets.map((p) => {
-            const [x, y] = pt(p.angle, R);
-            const lit = p.state === "current" || p.state === "next";
-            return (
-              <g key={p.event.id} data-planet={p.state}>
-                {p.state === "current" ? <circle cx={x} cy={y} r={16} fill="rgba(244,239,228,.16)" /> : null}
-                {p.state === "past" ? (
-                  <circle cx={x} cy={y} r={6} fill="#15191b" stroke="rgba(255,255,255,.55)" strokeWidth={1.4} />
-                ) : (
-                  <circle cx={x} cy={y} r={lit ? 8 : 6} fill={p.state === "current" ? "#f4efe4" : "#fff"} opacity={lit ? 1 : 0.6} />
-                )}
-              </g>
-            );
-          })}
-        </svg>
-      </div>
+      {upcoming.length > 1 && <WorkPager kind="event" value={feature.event.id}
+        items={upcoming.map(item => ({ key: item.event.id, title: eventName(item.event), meta: eventTime(item, now) }))}
+        onTurn={id => setSelection({ first: first.event.id, id })} />}
     </section>
-  );
+
+    <section className="student-home-scene" aria-label="Teaching shortcuts">
+      <Meridian />
+      {ready && <Tip label={leftLabel} detail={finished + " of " + today.length + " finished"}>
+        <button type="button" className="s-score" aria-label={leftLabel + ". Open today’s calendar"}
+          style={{ "--score": today.length ? 100 * finished / today.length : 0 } as CSSProperties}
+          onClick={() => showCalendar(days[0].iso)}>
+          <strong aria-hidden="true">{left}</strong>
+          <span aria-hidden="true">LEFT</span>
+        </button>
+      </Tip>}
+      <div className="teacher-sky-tools">{tools}</div>
+    </section>
+
+    <section className="classroom-home-region classroom-home-upnext" aria-labelledby="teacher-up-next">
+      <header className="classroom-home-region-head">
+        <h2 id="teacher-up-next">Up next</h2>
+        <button className="s-schedule" type="button" onClick={() => showCalendar()}>View week</button>
+        <button className="s-schedule" type="button" onClick={() => onOpen("/teacher/students")}>Students</button>
+        {agenda.retry && <button className="classroom-home-quiet-button classroom-home-region-action" type="button"
+          disabled={agenda.retryBlocked} onClick={agenda.retry}><ReloadIcon aria-hidden="true" /> Refresh</button>}
+      </header>
+      {remaining.length ? <ul className="classroom-home-rows">
+        {remaining.slice(0, 5).map(item => <AgendaRow key={item.event.id} event={item.event} time={eventTime(item, now)} onOpen={onOpen} />)}
+      </ul> : <p className="teacher-home-empty">{ready ? "No other timed events in the next seven days."
+        : agenda.state === "loading" ? "Loading schedule…" : "Calendar not loaded."}</p>}
+    </section>
+
+    <dialog className="teacher-week-dialog" aria-labelledby="teacher-week-heading" ref={dialog} onClose={() => setSelectedDay(null)}>
+      {selectedDay !== null && <>
+        <header>
+          <h2 id="teacher-week-heading">{selectedDay && shownDays.length ? dateLabel.format(shownDays[0].day) : "Next seven days"}</h2>
+          <button type="button" aria-label="Close schedule" onClick={() => dialog.current?.close()}><X size={20} /></button>
+        </header>
+        {!ready ? <p>Calendar not loaded. {retry}</p> : <>
+          {agenda.stale && <p role="status">Showing the last loaded calendar. {retry}</p>}
+          {shownDays.map(({ day, iso }) => {
+            const booked = timed.filter(item => sameDay(item.start, day));
+            const untimed = allDay.filter(event => event.starts_at === iso);
+            return <section key={iso}>
+              {!selectedDay && <h3>{dateLabel.format(day)}</h3>}
+              {booked.length || untimed.length ? <ul className="classroom-home-rows">
+                {untimed.map(event => <AgendaRow key={event.id} event={event} time="All day" onOpen={onOpen} />)}
+                {booked.map(item => <AgendaRow key={item.event.id} event={item.event} time={hours(item)} onOpen={onOpen} />)}
+              </ul> : <p className="teacher-home-empty">No events shown.</p>}
+            </section>;
+          })}
+        </>}
+        {selectedDay && <button className="s-schedule" type="button" onClick={() => setSelectedDay("")}>View full week</button>}
+      </>}
+    </dialog>
+  </>;
 }

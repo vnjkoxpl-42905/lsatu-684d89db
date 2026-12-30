@@ -1,5 +1,6 @@
 import { useStudentDesign } from '@/components/student693/StudentDesign'
 import { ArrowUp } from "lucide-react";
+import { HomeFolio } from "./HomeFolio";
 import { Meridian } from "@/components/student693/Meridian";
 import { openStudentTool } from "@/components/student693/openTool";
 import { WorkPager } from "@/components/student693/WorkPager";
@@ -394,7 +395,7 @@ export function ClassroomHomeView({
   );
 
   return (
-    <div ref={rootRef} data-motion-skip data-role-home="student" className="classroom-home classroom-home-student" data-student-variant={variant ?? undefined}>
+    <div ref={rootRef} data-motion-skip data-role-home="student" data-home-layout={variant} className="classroom-home classroom-home-student" data-student-variant={variant ?? undefined}>
       {briefing ? (
         <SectionBriefing
           briefing={briefing}
@@ -446,13 +447,7 @@ export function ClassroomHomeView({
                   className="classroom-home-focus classroom-home-feature"
                   aria-label={featuredContinue ? "Next assignment" : "Pick up where you left off"}
                 >
-                  {modern && <div className="folio" aria-hidden="true">
-                    <div className="folio-inner">
-                      <div className="sheets"/><div className="ribbon"/>
-                      <div className="cover"><div className="rules"/><div className="clip"/></div>
-                      <div className="pen"><i/></div>
-                    </div>
-                  </div>}
+                  {modern && <HomeFolio />}
                   <div className="classroom-home-feature-main" ref={cardRef}>
                     <span className="classroom-home-feature-eyebrow">
                       {drill ? <b>{KIND_LABEL[featuredRow.kind]}</b> : null}
