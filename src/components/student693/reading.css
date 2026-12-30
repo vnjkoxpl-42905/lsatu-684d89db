@@ -35,7 +35,7 @@
   .rc-filter-select>summary::after,.rc-filter-select[open]>summary::after{content:'';right:14px;bottom:16px;width:16px;height:16px;background:var(--chevron)}
   .rc-filter-select[open]>summary::after{rotate:180deg}
   .rc-filter-checklist{margin-top:6px;padding:6px!important;background:#202427!important;border:1px solid #ffffff26!important;border-radius:12px!important}
-  .rc-filter-checklist label{min-height:44px;padding:8px 10px;border-radius:8px;&:hover{background:#ffffff14}}
+  .rc-filter-checklist label{min-height:44px;padding:8px 10px;border-radius:8px;&:hover{background:#1d3f66}}
   input[type=checkbox]{accent-color:#f9f5ea;width:18px;height:18px}
   details:not(.rc-filter-select,.rc-passage-details){margin:0!important;padding:4px 0!important;border:0!important;border-top:1px solid #ffffff1f!important}
   summary{font-size:14px!important;color:#e8e9ea!important}
@@ -45,7 +45,7 @@
   details[open]:not(.rc-filter-select)>summary::after{rotate:225deg}
   .rc-picker-range+.rc-field-hint,.rc-field-hint{margin-bottom:14px}
   .rc-chip{min-height:44px;padding:0 18px!important;color:#fff!important;background:none!important;border:1px solid #ffffff40!important;border-radius:22px!important;font-size:14px!important;font-weight:540;text-decoration:none}
-  .rc-chip:hover:not(:disabled){background:#ffffff1a!important}
+  .rc-chip:hover:not(:disabled,.rc-active,.rc-picked-toggle){background:#1d3f66!important}
   .rc-chip:is(.rc-active,.rc-picked-toggle){color:#16191b!important;background:#f9f5ea!important;border-color:#f9f5ea!important}
   .rc-final-drawer-footer .rc-button-primary{min-height:46px;padding:0 22px!important;color:#16191b!important;background:#f9f5ea!important;border:0!important;border-radius:24px!important;font-size:14px!important;font-weight:580}
   .rc-builder-alert{color:#f7f7f6;background:#ffffff0f;border:1px solid #ffffff2e;border-radius:12px;font-size:14px;line-height:1.5}

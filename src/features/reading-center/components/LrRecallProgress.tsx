@@ -10,8 +10,8 @@ import { RC_RRC_PATH } from "../lib/routes";
 // SectionProgress also lives outside Reading Center. Keep its semantic tokens
 // local so a saved dark app theme cannot make its text disappear on white.
 const recallTheme = {
-  "--foreground": "248 25% 15%", "--muted-foreground": "248 15% 40%",
-  "--card": "0 0% 100%", "--primary": "252 35% 42%", "--border": "250 20% 85%",
+  "--foreground": "212 25% 15%", "--muted-foreground": "212 15% 38%",
+  "--card": "0 0% 100%", "--primary": "213 53% 36%", "--border": "212 20% 85%",
 } as CSSProperties;
 
 const highContrastTheme = {

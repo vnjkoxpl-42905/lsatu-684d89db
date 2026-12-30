@@ -9,13 +9,11 @@
     .s-mast nav button[data-peek]:before{opacity:1;scale:1}
   }
 }
-/* Each place in the bar has one colour. Its link, its panel, the rows inside and the picture share it. No grey here. */
-.s-mast nav button[data-id],.s-peek-body{--tint:#e9eefc;--tint-deep:#d6e0fa;--tint-line:#2f459126}
-:is(.s-mast nav button[data-id=practice],.s-peek-body[data-art=practice]){--tint:#f9ecf6;--tint-deep:#f0d8ea;--tint-line:#74386f2b}
+/* Each place in the bar has one colour: blue, or green for Analytics and teal for Schedule. Its link, its panel, the rows inside and the picture share it. No grey or purple here. */
+.s-mast nav button[data-id],.s-peek-body{--tint:#e6f0fd;--tint-deep:#cfe2fa;--tint-line:#1f5a9e26}
 :is(.s-mast nav button:is([data-id=analytics],[data-id=review]),.s-peek-body[data-art=analytics]){--tint:#e5f4ec;--tint-deep:#cbe8d8;--tint-line:#1d60492b}
 :is(.s-mast nav button[data-id=schedule],.s-peek-body[data-art=schedule]){--tint:#e2f2f6;--tint-deep:#c6e4ec;--tint-line:#1a5a702b}
-.dark :is(.s-mast nav button[data-id],.s-peek-body){--tint:#2a3560;--tint-deep:#36447a;--tint-line:#a9bbff40}
-.dark :is(.s-mast nav button[data-id=practice],.s-peek-body[data-art=practice]){--tint:#472a46;--tint-deep:#5b365a;--tint-line:#f0b6e540}
+.dark :is(.s-mast nav button[data-id],.s-peek-body){--tint:#1d3f66;--tint-deep:#285480;--tint-line:#9cc8ff40}
 .dark :is(.s-mast nav button:is([data-id=analytics],[data-id=review]),.s-peek-body[data-art=analytics]){--tint:#1d4335;--tint-deep:#275745;--tint-line:#9fe3c140}
 .dark :is(.s-mast nav button[data-id=schedule],.s-peek-body[data-art=schedule]){--tint:#1b4250;--tint-deep:#255566;--tint-line:#9bdcee40}
 /* The panel is one solid sheet, so the page behind never greys it: the links on the left under the word that opened it, the object standing in light on the right. */
