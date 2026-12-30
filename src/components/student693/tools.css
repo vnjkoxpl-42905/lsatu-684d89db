@@ -9,11 +9,11 @@
   --room:calc(var(--cy) - 48px);
   position:fixed;top:var(--cy);left:var(--cx);z-index:42;
   transform:translate(-50%,-50%) translate(var(--off-x,0px),var(--off-y,0px));width:max-content;max-width:calc(100vw - 16px);
-  display:flex;align-items:center;justify-content:center;gap:2px;padding:6px;color:#fffaf0;border-radius:calc(var(--thick)/2);
+  display:flex;align-items:center;justify-content:center;gap:2px;padding:6px;color:#fff;border-radius:calc(var(--thick)/2);
   touch-action:none;user-select:none;-webkit-user-select:none;
   &:before{
     content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;border:1px solid #fff2;
-    background:linear-gradient(175deg,#363b3e,#1b1f21 62%,#16191b);
+    background:linear-gradient(175deg,#373839,#1b1c1d 62%,#101214);
     box-shadow:0 1px 2px #0c0e1040,0 10px 22px -6px #0c0e1057,0 26px 48px -18px #0c0e1066,inset 0 1px #ffffff2e,inset 0 -1px #0006;
     transition:box-shadow .2s;
   }
@@ -24,13 +24,13 @@
     >button:hover .s-desk-icon{transform:translateY(-2px)}
   }
   >button:active .s-desk-icon{transform:translateY(1px) scale(.96)}
-  >button[aria-expanded=true]:is([data-tool-button],.s-grip){background:#fffaf0;color:#171a1c}
+  >button[aria-expanded=true]:is([data-tool-button],.s-grip){background:#fff;color:#171a1c}
   >button:focus-visible{outline:2px solid #f5d49a;outline-offset:-2px}
-  >button.s-grip{width:28px;border-radius:16px;cursor:grab;color:#b9bdbf}
-  >button.s-size{width:34px;border-radius:17px;color:#c9cccd}
+  >button.s-grip{width:28px;border-radius:16px;cursor:grab;color:#bcbcbc}
+  >button.s-size{width:34px;border-radius:17px;color:#cbcbcb}
   >button:is(.s-grip,.s-size):hover{color:#fff}
   >button.s-grip[aria-expanded=true]{color:#171a1c}
-  .s-badge{position:absolute;top:-1px;right:-2px;display:grid;place-items:center;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:#e9b978;color:#171a1c;box-shadow:0 0 0 2px #22272a;font:700 12px/1 var(--ui693);font-variant-numeric:tabular-nums}
+  .s-badge{position:absolute;top:-1px;right:-2px;display:grid;place-items:center;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:#e9b978;color:#171a1c;box-shadow:0 0 0 2px #262626;font:700 12px/1 var(--ui693);font-variant-numeric:tabular-nums}
   .s-badge[data-dot]{top:6px;right:6px;min-width:9px;width:9px;height:9px;padding:0}
   /* Where it will land if it is let go now. */
   .s-slot{position:absolute;inset:0;z-index:-2;border-radius:inherit;transform:translate(calc(-1*var(--off-x,0px)),calc(-1*var(--off-y,0px)));border:1.5px solid var(--ink693);background:var(--line693);opacity:0;pointer-events:none}
@@ -108,9 +108,9 @@
   >.s-tool-panel{--panel-width:min(376px,100vw - 20px);max-height:min(580px,var(--room));display:flex;flex-direction:column;overflow:hidden;overflow-wrap:anywhere}
   >.s-tool-panel:focus-visible{outline:none}
   /* The cap of every drawer is cut from the toolbar's own material, lit along its top edge. */
-  >.s-tool-panel>header{position:relative;z-index:5;flex:none;display:flex;align-items:center;gap:2px;min-height:58px;padding:6px 7px 4px 18px;color:#fff;background:radial-gradient(110% 170% at 24% -86%,#98a2a8 0,#4b5458 40%,#23282b 80%);box-shadow:inset 0 1px #ffffff47,0 1px 0 #0c0e10,0 8px 18px -8px #10141780}
+  >.s-tool-panel>header{position:relative;z-index:5;flex:none;display:flex;align-items:center;gap:2px;min-height:58px;padding:6px 7px 4px 18px;color:#fff;background:linear-gradient(180deg,#373839,#232425);box-shadow:inset 0 1px #ffffff47,0 1px 0 #0e0e0e,0 8px 18px -8px #10141780}
   >.s-tool-panel>header h2{margin:0 auto 0 0;font:470 24px/1.1 var(--serif693);letter-spacing:-.02em}
-  .s-tool-page,.s-tool-close{display:flex;align-items:center;justify-content:center;gap:5px;min-height:44px;border-radius:10px;font:550 13px var(--ui693);color:#d3d7d8}
+  .s-tool-page,.s-tool-close{display:flex;align-items:center;justify-content:center;gap:5px;min-height:44px;border-radius:10px;font:550 13px var(--ui693);color:#d6d6d6}
   .s-tool-page{padding:0 10px}
   .s-tool-close{width:44px}
   :is(.s-tool-page,.s-tool-close):hover{color:#fff;background:#ffffff1f}
