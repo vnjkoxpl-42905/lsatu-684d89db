@@ -188,8 +188,15 @@
   [aria-label="Analytics sections"] button:is([aria-selected=true],[aria-current=page],[aria-pressed=true]){background:transparent;color:var(--ink693);border-bottom:2px solid currentColor}
   [aria-label="Practice rating"] dl, [aria-label="Practice rating"] dl>div{border-color:var(--line693)}
 }
+/* Courses makes four tabs, which stop fitting on one line sooner than three do. */
+@media(max-width:640px){
+ [data-student693].classroom-root .student-destination .student-destination-tabs-segmented:has(>:nth-child(4)){
+   display:grid;grid-template-columns:.85fr 1.15fr 1fr 1.25fr;gap:2px;width:100%;min-width:0;
+   >*{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:6px 1px;min-width:0;white-space:normal;text-align:center;line-height:1.25;font-size:13px}
+ }
+}
 @media(max-width:383px){
- [data-student693].classroom-root .student-destination .student-destination-tabs-segmented{
+ [data-student693].classroom-root .student-destination .student-destination-tabs-segmented:not(:has(>:nth-child(4))){
    display:grid;grid-template-columns:1fr 1.5fr 1.23fr;gap:2px;width:100%;min-width:0;
    >*{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:6px 1px;min-width:0;white-space:normal;text-align:center;line-height:1.25;font-size:13px}
  }

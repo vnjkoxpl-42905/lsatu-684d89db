@@ -34,6 +34,7 @@ import { useRailPrefs } from "@/hooks/useRailPrefs";
 import { useClassroomOverlayMotion } from "@/hooks/useClassroomOverlayMotion";
 import { resolveRailGroups, type RailItem } from "@/lib/railCatalog";
 import { destinationLandingPath, practiceExamLandingPath } from "@/lib/destinationAccess";
+import { groupAssignedCourses } from "@/components/my-work/assignedCourses";
 import { preloadDrillHub, preloadTestingCentre } from "@/lib/routePreload";
 import { flagLabel } from "@/lib/flaggedService";
 import { reviewReturnTo } from "@/components/review/ReviewReturnLink";
@@ -223,11 +224,6 @@ function ClassroomHeader({
           active: location.pathname.startsWith("/progress") || location.pathname.startsWith("/analytics") || location.pathname.startsWith("/history"),
           onClick: () => go(destinationLandingPath("progress", permissions)),
         };
-      case "library":
-        return {
-          active: location.pathname.startsWith("/library") || location.pathname.startsWith("/bootcamps") || location.pathname.startsWith("/activities") || location.pathname === "/classroom/admissions",
-          onClick: () => go(destinationLandingPath("library", permissions)),
-        };
       case "schedule":
         // The student Schedule and Book tabs share this rail destination.
         // Teachers reach each student's schedule through the Students dossier.
@@ -241,6 +237,7 @@ function ClassroomHeader({
   const routes: Entry[] = railGroups.flatMap(group=>group.items.map(item=>({
     id:item.id,label:item.label,...railBehavior(item),
     ...(item.id==="testing"?{searchText:"testing centre full sections and practice tests"}:{}),
+    ...(item.id==="my-work"?{searchText:"my work courses bootcamps activities assigned library"}:{}),
   })))
   if (teacher) {
     const path = location.pathname;
@@ -250,7 +247,11 @@ function ClassroomHeader({
       { id: "students", label: "Students", count: unreadStudentSignups, active: path.startsWith("/student-analytics"), onClick: openStudents },
       { id: "whiteboard", label: "Whiteboard", active: whiteboard, onClick: () => go("/teacher/whiteboard") },
     ];
-    const items = [...teaching, ...routes];
+    // The student catalogue closed with Library. Joshua opens all of it here.
+    const items = [...teaching, ...routes,
+      { id: "library", label: "Library", searchText: "library bootcamps courses activities", active: false, onClick: () => go("/teacher/library/bootcamps") },
+      { id: "admissions", label: "Admissions", active: path === "/classroom/admissions", onClick: () => go("/classroom/admissions") },
+    ];
     if (routes.some(item => item.id === "testing")) {
       items.push(
         { id: "attempts", label: "Attempts", onClick: () => go("/practice/exams/attempts") },
@@ -282,7 +283,7 @@ function ClassroomHeader({
   return <StudentHeader key={user?.id} actorId={user?.id} notesAllowed={permissions.has_classroom_access} name={displayName} email={user?.email} items={routes} reading={readingCenterAssigned}
     chat={permissions.has_chat_access} unread={unreadMessages} drill={permissions.has_drill_access}
     dark={theme==="dark"} onTheme={()=>setTheme(theme==="dark"?"light":"dark")} onSignOut={handleSignOut}
-    bell={<NotificationBell mouseX={bellMouseX} quiet/>} go={go} peeks={navPeeks(destinationPermissions,openWork.length)} nextWork={nextWork}
+    bell={<NotificationBell mouseX={bellMouseX} quiet/>} go={go} peeks={navPeeks(destinationPermissions,openWork.length,groupAssignedCourses(assignments).length)} nextWork={nextWork}
     index={[
       ...[...assignments,...directGuided].map(workEntry),
       ...[...notes.unread,...notes.read].map(n=>({id:"note:"+n.id,label:n.title,onClick:()=>go(notesDetailRoute(n.id, "/my-work/notes"))})),
@@ -745,7 +746,6 @@ export default function ClassroomLayout() {
     : location.pathname.startsWith("/practice") ? "Practice"
     : location.pathname.startsWith("/review") ? "Review"
     : location.pathname.startsWith("/progress") ? "Review"
-    : location.pathname.startsWith("/library") ? "Library"
     : location.pathname.startsWith("/testing") ? "Testing Centre"
     : null;
   // Messages owns the whole stage: no section list, and none of

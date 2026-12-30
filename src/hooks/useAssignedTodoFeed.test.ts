@@ -94,6 +94,23 @@ function item(over: Partial<ClassroomItem> = {}): ClassroomItem {
   } as ClassroomItem;
 }
 
+describe('where an assigned activity opens', () => {
+  const activity = (id: string, activity_id: string) => ({ id, activity_id, title: 'Activity', mode: 'stimulus', instructions: {}, status: 'assigned', created_at: '2026-10-21T11:00:00Z' });
+  const mirror = (id: string) => item({ id: `mirror-${id}`, type: 'activity', source_table: 'activity_assignments', source_id: id });
+  const routeOf = (activity_id: string, items: ClassroomItem[]) =>
+    buildAssignedRows({ ...EMPTY, activities: [activity('a1', activity_id)] as never, items })[0].route;
+
+  it('opens Conditional Rephrase on its practice page, with or without a classroom copy', () => {
+    const general = '7946f46b-e7f8-4c60-b405-4ece9c409deb';
+    expect(routeOf(general, [])).toBe('/activities/conditionals?assignment=a1');
+    expect(routeOf(general, [mirror('a1')])).toBe('/activities/conditionals?assignment=a1');
+  });
+  it('opens every other activity on its own page', () => {
+    expect(routeOf('another', [])).toBe('/activities/a1');
+    expect(routeOf('another', [mirror('a1')])).toBe('/activities/a1');
+  });
+});
+
 describe('H8 · one feed, not two disjoint ones', () => {
   it('shows classroom-item work and source-row work in the same list', () => {
     const rows = buildAssignedRows({

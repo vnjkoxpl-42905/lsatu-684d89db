@@ -51,8 +51,8 @@ describe('classroom motion navigation identity', () => {
     expect(key('?section=rc&saved=one')).not.toBe(key('?section=rc'));
     expect(key('?section=rc&builder=automatic&finder=open')).toBe(key('?section=rc&builder=automatic'));
   });
-  it('permits ordinary library destinations and excludes active sessions', () => {
-    expect(classroomMotionKey('/library/activities', '')).toBe('/library/activities');
+  it('permits ordinary destinations and excludes active sessions', () => {
+    expect(classroomMotionKey('/my-work/courses', '')).toBe('/my-work/courses');
     expect(classroomMotionKey('/rc/drill', '?sessionId=one')).toBe('');
     expect(classroomMotionKey('/testing/test/one', '')).toBe('');
     expect(classroomMotionKey('/quick-drills/unless-drill', '')).toBe('');

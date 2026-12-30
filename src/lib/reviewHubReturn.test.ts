@@ -36,9 +36,9 @@ describe('bounded study-work return context', () => {
 
 describe('one review rail projection', () => {
   it.each([[['review'], false], [['progress'], false], [['review', 'progress'], true], [[], false]] as const)('projects legacy visibility %j', (hidden, expected) => {
-    const raw = { order: { classroom: ['progress', 'home', 'review', 'library'] }, hidden: [...hidden] };
+    const raw = { order: { classroom: ['progress', 'home', 'review', 'schedule'] }, hidden: [...hidden] };
     const next = projectReviewRailPrefs(raw);
-    expect(next.order.classroom).toEqual(['review', 'home', 'library']);
+    expect(next.order.classroom).toEqual(['review', 'home', 'schedule']);
     expect(next.hidden.includes('review')).toBe(expected);
     expect(raw.order.classroom).toContain('progress');
     expect(projectReviewRailPrefs(next)).toEqual(next);

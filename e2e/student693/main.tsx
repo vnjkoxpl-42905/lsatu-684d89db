@@ -23,6 +23,7 @@ import {PracticeExamAttempts} from '@/pages/PracticeExamPages'
 import Hub from '@/pages/AcademyMainhub'
 import Work from '@/pages/MyWorkPage'
 import Notes from '@/pages/MyWorkNotesPage'
+import Courses from '@/pages/MyWorkCoursesPage'
 import Schedule from '@/pages/Schedule'
 import Analytics from '@/pages/MyAnalytics'
 import ReviewQueuePage from '@/pages/ReviewQueuePage'
@@ -62,7 +63,7 @@ createRoot(document.getElementById('root')!).render(
     <Route path="/classroom" element={<Home/>}/>
     <Route path="/practice" element={<StudentDestination destination="practice"/>}><Route path="drills" element={<Hub/>}/><Route path="exams" element={<TestingCentre/>}/><Route path="exams/attempts" element={<PracticeExamAttempts/>}/></Route>
     <Route path="/my-work" element={<StudentDestination destination="my-work"/>}>
-      <Route path="to-do" element={<Work completed={false}/>}/><Route path="completed" element={<Work completed/>}/><Route path="notes" element={<Notes/>}/>
+      <Route path="to-do" element={<Work completed={false}/>}/><Route path="completed" element={<Work completed/>}/><Route path="notes" element={<Notes/>}/><Route path="courses" element={<Courses/>}/>
     </Route>
     {staff&&<Route path="/student-analytics/:studentId?" element={<StudentAnalyticsPage/>}/>}
     <Route path="/inbox/*" element={staff?<Inbox/>:<ConversationView conversation={thread} layout="stage"/>}/>

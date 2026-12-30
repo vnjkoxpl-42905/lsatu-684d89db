@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { BarChart3, Play, Plus, Send, Sparkles } from 'lucide-react';
 import { useHubStudents } from '@/hooks/useHubStudents';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
@@ -11,6 +12,7 @@ import {
   ActivityResults,
   type Activity,
 } from '@/features/activity-centre';
+import { GENERAL_CONDITIONALS_ID } from '@/features/activity-centre/assignmentRoute';
 
 /**
  * One Activity, in the shape the one assign flow wants. Activities go through
@@ -24,6 +26,12 @@ function sheetItem(activity: Activity): AssignWorkSheetItem {
     kindLabel: 'Activity',
   };
 }
+
+/** Practice that spans several activities, so it has no row of its own below. */
+const PRACTICE_PAGES = [
+  { to: '/activities/conditionals', label: 'Conditional Reasoning' },
+  { to: '/activities/sections', label: 'Read, Recall, Colour' },
+];
 
 export function DeskLibraryActivitiesSurface({
   view,
@@ -47,6 +55,13 @@ export function DeskLibraryActivitiesSurface({
         <p className="mt-0.5 text-xs text-black/55">
           Coach-led skill exercises. Assign one to a student and they work it with immediate feedback.
         </p>
+        <nav aria-label="Practice pages" className="mt-3 flex flex-wrap gap-2">
+          {PRACTICE_PAGES.map(({ to, label }) => (
+            <Link key={to} to={to} className="inline-flex items-center gap-1.5 border border-black/15 bg-white/40 px-2.5 py-1 text-xs font-semibold text-black/65 transition hover:border-black/35 hover:text-black">
+              <Play className="h-3 w-3" aria-hidden="true" /> {label}
+            </Link>
+          ))}
+        </nav>
       </header>
 
       <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
@@ -104,7 +119,8 @@ function ActivityActions({
   // on his own Classroom's "Assigned to you" list. The old row-reuse dance
   // existed only to stop those piling up; with no row there is nothing to pile.
   const handleOpen = () => {
-    openRoute(`/activities/preview/${activity.id}`);
+    // Conditional Rephrase is taken from its practice page, so preview it there.
+    openRoute(activity.id === GENERAL_CONDITIONALS_ID ? '/activities/conditionals?preview=general' : `/activities/preview/${activity.id}`);
   };
 
   return (
