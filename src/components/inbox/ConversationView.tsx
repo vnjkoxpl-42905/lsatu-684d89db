@@ -138,7 +138,7 @@ export function ConversationView({
   const [lens, setLensState] = useState<Lens>('all');
   const lensRef = useRef<Lens>('all');
   // Looking at the work or the files is not reading the conversation, so nothing is marked read from there.
-  const { messages, loading, error: threadError, refresh, deleteMessage } = useConversationMessages(conversation.id, readerVisible && readerAtBottom && lens === 'all');
+  const { messages, loading, error: threadError, refresh, deleteMessage } = useConversationMessages(conversation.id, readerVisible && readerAtBottom && lens === 'all', studentFacing);
   useEffect(() => {
     const element = scrollRef.current;
     if (!element) return;

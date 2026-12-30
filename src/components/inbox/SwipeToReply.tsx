@@ -1,4 +1,4 @@
-import { useRef, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { motion, useMotionValue, useReducedMotion, useTransform } from 'framer-motion';
 import { Reply } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -29,6 +29,13 @@ export function SwipeToReply({ children, onReply, disabled = false, className }:
   const arrowScale = useTransform(x, [6, REPLY_THRESHOLD_PX], [0.55, 1]);
   const crossedRef = useRef(false);
   const draggedRef = useRef(false);
+  // Setting up a drag measures the page once per message. Doing that for a whole
+  // thread held the thread back, so it waits until the messages are on screen.
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setReady(true), 150);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   if (disabled || reducedMotion) {
     return <div className={className}>{children}</div>;
@@ -44,7 +51,7 @@ export function SwipeToReply({ children, onReply, disabled = false, className }:
         <Reply className="h-4 w-4" />
       </motion.span>
       <motion.div
-        drag="x"
+        drag={ready ? 'x' : false}
         dragDirectionLock
         dragMomentum={false}
         dragSnapToOrigin

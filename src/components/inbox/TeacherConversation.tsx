@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useInbox } from "@/hooks/useInbox";
+import { teacherThread, useInbox } from "@/hooks/useInbox";
 import { ConversationView } from "@/components/inbox/ConversationView";
 import { MessageComposer } from "@/components/inbox/MessageComposer";
 import { startJoshuaConversation } from "@/lib/joshuaThread";
@@ -8,9 +8,7 @@ import { startJoshuaConversation } from "@/lib/joshuaThread";
 export function TeacherConversation({ actorId }: { actorId: string }) {
   const { conversations, loading, error, refresh } = useInbox({ showLast: true });
   const [startedId, setStartedId] = useState<string | null>(null);
-  const thread = conversations.find(({ id, participants }) =>
-    id === startedId || participants.some((person) => person.user_id !== actorId && person.is_admin),
-  );
+  const thread = conversations.find(({ id }) => id === startedId) ?? teacherThread(conversations, actorId);
 
   if (thread) {
     return <ConversationView key={JSON.stringify([actorId, thread.id])} conversation={thread} compact hideHeader studentFacing onMessageSent={refresh} />;
