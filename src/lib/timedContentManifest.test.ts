@@ -14,7 +14,7 @@ const json = (path: string) => JSON.parse(readFileSync(resolve(ROOT, path), 'utf
 function fixture() {
   const root = mkdtempSync(join(tmpdir(), 'lsatu-timed-manifest-'));
   const paths = ['src/lib/practiceTest.ts', 'src/lib/questionLoader.ts', 'src/lib/dialogue.ts',
-    'src/features/rc/lib/rcSections.ts', 'src/features/rc/lib/rcTypes.ts', 'scripts/knowledge/build-timed-manifest.ts',
+    'src/features/rc/lib/rcSections.ts', 'scripts/knowledge/build-timed-manifest.ts',
     'public/data/PT101-S2-LR.json', 'public/data/PT101-S3-LR.json'];
   for (const path of paths) {
     mkdirSync(resolve(root, path, '..'), { recursive: true });
