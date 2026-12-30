@@ -30,7 +30,7 @@ describe("LR Training Reading Progress", () => {
   });
   it("uses readable local tokens for both the white workspace and high contrast", async () => {
     const view = setup();
-    expect((await screen.findByRole("region", { name: "LR Training progress" })).style.getPropertyValue("--foreground")).toBe("248 25% 15%");
+    expect((await screen.findByRole("region", { name: "LR Training progress" })).style.getPropertyValue("--foreground")).toBe("212 25% 15%");
     await screen.findByText(/No graded runs yet/);
     state.theme = "high_contrast";
     view.rerender(<MemoryRouter><LrRecallProgress /></MemoryRouter>);

@@ -105,7 +105,7 @@ export default function ProfilePage(): React.ReactElement {
       <div role="tablist" aria-label="Reading activity" className="my-5 flex flex-wrap gap-2">
         {ACTIVITIES.map(([value, label], position) =>
           <button key={value} type="button" role="tab" id={`progress-tab-${value}`} aria-controls="reading-progress-panel" aria-selected={activity === value} tabIndex={activity === value ? 0 : -1}
-            className="min-h-11 rounded-lg px-4 text-sm font-medium" style={{ background: activity === value ? "var(--rc-nav-active-bg)" : "var(--rc-card)", color: "var(--rc-text)" }}
+            className="min-h-11 rounded-lg px-4 text-sm font-medium" style={{ background: activity === value ? "var(--rc-nav-active-bg)" : "var(--rc-card)", color: activity === value ? "var(--rc-tab-active-fg)" : "var(--rc-text)" }}
             onKeyDown={event => {
               if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
               event.preventDefault();
@@ -154,7 +154,7 @@ function SpeedReadingProgress(): React.ReactElement {
           </div>
           <div className="flex min-w-0 flex-wrap items-center gap-2 sm:absolute sm:bottom-[10px] sm:right-[30px]">
             {(["dashboard", "stats"] as const).map((t) => (
-              <button key={t} type="button" onClick={() => setTab(t)} className="h-10 rounded-full px-3 text-sm sm:px-5" style={{ background: tab === t ? "var(--rc-nav-active-bg)" : "transparent", color: "var(--rc-text)" }}>
+              <button key={t} type="button" onClick={() => setTab(t)} className="h-10 rounded-full px-3 text-sm sm:px-5" style={{ background: tab === t ? "var(--rc-nav-active-bg)" : "transparent", color: tab === t ? "var(--rc-tab-active-fg)" : "var(--rc-text)" }}>
                 {t === "dashboard" ? "Overview" : "Charts"}
               </button>
             ))}
