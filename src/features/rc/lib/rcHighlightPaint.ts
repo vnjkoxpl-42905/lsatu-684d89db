@@ -18,6 +18,8 @@ import { rcHighlightColor, type RcHighlight } from './rcTypes';
 
 export const RC_HIGHLIGHT_ATTR = 'data-rc-highlight';
 export const RC_FIND_ATTR = 'data-rc-find';
+/** The lines an explanation points to. */
+export const RC_EVIDENCE_ATTR = 'data-rc-evidence';
 
 export interface RcTextRange {
   start: number;

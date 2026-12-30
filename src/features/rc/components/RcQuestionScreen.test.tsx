@@ -9,6 +9,8 @@ import { useRcFind } from '../hooks/useRcFind';
 import { initialState, passageGroups } from '../lib/rcSession';
 import type { RcPassage } from '../lib/rcTypes';
 import { RcExamPane, rcScreenTypeStyles } from './RcExamPane';
+import { RcEvidenceProvider } from './RcEvidenceText';
+import { RcPassagePane } from './RcPassagePane';
 import { RcQuestionPane } from './RcQuestionPane';
 
 const passageOf = (passageId: number, questions: number) => ({
@@ -148,5 +150,97 @@ describe('find in the passage', () => {
     fireEvent.keyDown(field, { key: 'Enter' });
     expect(onStep).toHaveBeenCalledTimes(2);
     expect(screen.getByRole('button', { name: 'Next match' })).toBeDisabled();
+  });
+});
+
+describe('a finished question', () => {
+  const item = {
+    ...items[0],
+    question: {
+      ...items[0].question,
+      explanationBlocks: [{ heading: 'Anticipate', body: 'Look at the 2nd paragraph.' }],
+      choices: items[0].question.choices.map((choice) => ({
+        ...choice, percent: 40, tag: choice.correct ? 'Correct' : 'Too Strong',
+        explanation: choice.letter === 'E' ? null : choice.correct ? 'It says *Second paragraph about trust*, not *something about doubt here*.' : 'No support.',
+      })),
+    },
+  };
+  const review = (over: Partial<React.ComponentProps<typeof RcQuestionPane>> = {}) => (
+    <RcQuestionPane item={item} selected="B" eliminations={[]} flagged={false} revealed reattemptMode={false} reattemptPick={null} onSelect={noop} onToggleElimination={noop}
+      onToggleFlag={noop} onSkipToAnswer={noop} type={rcScreenTypeStyles(1, 0)} highlights={[]} color="yellow" onColorChange={noop} highlightMode="none" onAddHighlight={noop} onRemoveHighlight={noop} onRemoveRange={noop} {...over} />
+  );
+
+  it('gives the result in one line, keeps the walkthrough shut, and says who chose what in plain words', () => {
+    render(onScreen(review()), { wrapper: Router });
+    expect(screen.getByText('The answer is A.')).toBeInTheDocument();
+    expect(screen.queryByText('Anticipate')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Walkthrough' }));
+    expect(screen.getByRole('heading', { name: 'Anticipate' })).toBeInTheDocument();
+    expect(within(row('B')).getByText('40% of students')).toBeInTheDocument();
+    expect(within(row('A')).getAllByText('Correct')).toHaveLength(1);
+    expect(screen.getByText('No written explanation for E yet.')).toBeInTheDocument();
+    expect(within(row('E')).queryByRole('button', { name: /explanation/ })).not.toBeInTheDocument();
+  });
+
+  it('opens the right answer and the pick, and leaves the rest to the student', () => {
+    render(onScreen(review()), { wrapper: Router });
+    expect(['A', 'B', 'C'].map((letter) => within(row(letter)).getByRole('button', { name: /explanation for/ }).getAttribute('aria-expanded'))).toEqual(['true', 'true', 'false']);
+  });
+
+  it('says a blank question was left blank, and offers every result at once', () => {
+    const onShowAll = vi.fn();
+    const view = render(onScreen(review({ selected: null, reattemptMode: true, revealed: true, onShowAll })), { wrapper: Router });
+    expect(screen.queryByText(/The answer is/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Cross out/ })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Show all answers' }));
+    expect(onShowAll).toHaveBeenCalledOnce();
+    view.rerender(onScreen(review({ selected: null })));
+    expect(screen.getByText('Left blank')).toBeInTheDocument();
+  });
+
+  it('links only what is in the passage', () => {
+    const onShow = vi.fn();
+    render(onScreen(<RcEvidenceProvider passage={item.passage} onShow={onShow}>{review()}</RcEvidenceProvider>), { wrapper: Router });
+    expect(screen.queryByRole('button', { name: /something about doubt/ })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Second paragraph about trust/ }));
+    expect(onShow).toHaveBeenLastCalledWith({ kind: 'quote', text: 'Second paragraph about trust' });
+    fireEvent.click(screen.getByRole('button', { name: 'Walkthrough' }));
+    fireEvent.click(screen.getByRole('button', { name: /2nd paragraph/ }));
+    expect(onShow).toHaveBeenLastCalledWith({ kind: 'paragraph', number: 2 });
+  });
+
+  it('marks the line asked for without touching the student\'s highlight or the text', () => {
+    const passage = (evidence: React.ComponentProps<typeof RcPassagePane>['evidence']) => onScreen(
+      <RcPassagePane passage={item.passage} highlights={highlights} color="yellow" onColorChange={noop} onAddHighlight={noop} onRemoveHighlight={noop} onRemoveRange={noop} highlightMode="none"
+        findQuery="" findIndex={0} onFindCount={noop} scrollTop={0} onScroll={noop} textStyle={{}} evidence={evidence} />,
+    );
+    const highlights = [{ target: 'passage', start: 6, end: 15, color: 'yellow' }] as React.ComponentProps<typeof RcPassagePane>['highlights'];
+    const marks = (attr: string) => Array.from(document.querySelectorAll(`mark[${attr}]`), (mark) => mark.textContent).join('');
+    const view = render(passage(null));
+    const words = document.querySelector('.rc-passage-text')!.textContent;
+    view.rerender(passage({ id: 1, target: { kind: 'paragraph', number: 1 } }));
+    expect(marks('data-rc-evidence')).toBe('First paragraph about risk.');
+    view.rerender(passage({ id: 2, target: { kind: 'quote', text: 'paragraph about trust' } }));
+    expect(marks('data-rc-evidence')).toBe('paragraph about trust');
+    view.rerender(passage(null));
+    expect(marks('data-rc-evidence')).toBe('');
+    expect(marks('data-rc-highlight')).toBe('paragraph');
+    expect(document.querySelector('.rc-passage-text')!.textContent).toBe(words);
+  });
+
+  it('on a phone, keeps the question in sight under the passage and comes back to the same line', () => {
+    narrow();
+    render(onScreen(
+      <RcExamPane responsive schemeClassName="" passageOnly={false} step={{ passageId: 7, questionId: 700 }} asking={{ number: 1, stem: '*Stem* 7-1?' }} passage={<p>The passage</p>} question={review()} />,
+    ), { wrapper: Router });
+    fireEvent.click(screen.getByRole('button', { name: '1 Stem 7-1?' }));
+    const column = screen.getByRole('region', { name: 'Question' });
+    fireEvent.click(within(row('C')).getByRole('button', { name: 'Show explanation for C' }));
+    column.scrollTop = 240;
+    fireEvent.scroll(column);
+    fireEvent.click(screen.getByRole('button', { name: 'Passage' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Question' }));
+    expect(screen.getByRole('region', { name: 'Question' }).scrollTop).toBe(240);
+    expect(within(row('C')).getByRole('button', { name: 'Hide explanation for C' })).toBeInTheDocument();
   });
 });

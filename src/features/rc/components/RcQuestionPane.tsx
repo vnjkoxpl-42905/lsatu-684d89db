@@ -6,6 +6,8 @@ import { RcChoiceRow } from './RcChoiceRow';
 import { RcChoiceDisclosure } from './RcChoiceDisclosure';
 import { RcReviewLayer } from './RcReviewLayer';
 import { RcSelectionPopover, type RcSelectionAnchor } from './RcSelectionPopover';
+import { ChoiceNoteToggle } from '@/components/drill/official/InlineChoiceExplanation';
+import { useRcPaneMemory } from './rcPaneMemory';
 import { ScrollMoreCue } from '@/components/drill/official/ScrollMoreCue';
 import MoreBelow from '@/components/drill/question/MoreBelow';
 import { useOnQuestionScreen } from '@/components/drill/question/questionSurface';
@@ -44,6 +46,8 @@ interface Props {
   interactionDisabled?: boolean;
   onToggleElimination: (letter: RcLetter) => void;
   onSkipToAnswer: () => void;
+  /** Stops asking again for the whole drill, and shows every result. */
+  onShowAll?: () => void;
   type: RcTypeStyles;
   /** This passage's marks; the stem and each choice paint their own. */
   highlights: RcHighlight[];
@@ -97,6 +101,7 @@ export function RcQuestionPane({
   interactionDisabled = false,
   onToggleElimination,
   onSkipToAnswer,
+  onShowAll,
   type,
   highlights,
   color,
@@ -112,6 +117,7 @@ export function RcQuestionPane({
 }: Props) {
   const { question } = item;
   const onScreen = useOnQuestionScreen();
+  const memory = useRcPaneMemory();
   const [openLetters, setOpenLetters] = React.useState<Set<string>>(() => new Set());
 
   const paneRef = React.useRef<HTMLDivElement>(null);
@@ -143,9 +149,14 @@ export function RcQuestionPane({
   // A new question starts at its top, not where the last one was left, and so
   // does its feedback: the result is printed above the choices.
   const answersOut = revealed && !reattemptMode;
+  // On a phone, coming back from the passage is the same question: it returns
+  // to the line the student left.
+  const scrollKey = `${question.questionId}:${answersOut}`;
   React.useLayoutEffect(() => {
-    if (paneRef.current) paneRef.current.scrollTop = 0;
-  }, [question.questionId, answersOut]);
+    if (!paneRef.current) return;
+    const left = memory.current.scroll;
+    paneRef.current.scrollTop = left?.key === scrollKey ? left.top : 0;
+  }, [memory, scrollKey]);
 
   const stemTarget = questionTarget(question.questionId, 'stem');
   const stemHighlights = React.useMemo(
@@ -173,12 +184,25 @@ export function RcQuestionPane({
       setOpenLetters(new Set());
       return;
     }
+    const key = `${question.questionId}:${selected}:${reattemptPick}`;
+    if (memory.current.notes?.key === key) {
+      setOpenLetters(memory.current.notes.open);
+      return;
+    }
     // The credited answer and the student's own pick open themselves.
     const next = new Set<string>([question.correctAnswer]);
     if (selected) next.add(selected);
     if (reattemptPick) next.add(reattemptPick);
+    memory.current.notes = { key, open: next };
     setOpenLetters(next);
-  }, [question.questionId, question.correctAnswer, revealed, selected, reattemptPick]);
+  }, [memory, question.questionId, question.correctAnswer, revealed, selected, reattemptPick]);
+  const toggleLetter = (letter: string) => {
+    const next = new Set(openLetters);
+    if (next.has(letter)) next.delete(letter);
+    else next.add(letter);
+    if (memory.current.notes) memory.current.notes.open = next;
+    setOpenLetters(next);
+  };
 
   const showFeedback = answersOut;
 
@@ -206,8 +230,9 @@ export function RcQuestionPane({
       {question.prompt ? <RcMarkdown>{question.prompt}</RcMarkdown> : <p>&nbsp;</p>}
     </div>
   );
-  const reviewLayer = showFeedback && (
+  const review = (part?: 'result' | 'missing') => showFeedback && (
     <RcReviewLayer
+      part={part}
       question={question}
       firstPick={selected}
       secondPick={reattemptPick ?? undefined}
@@ -247,6 +272,7 @@ export function RcQuestionPane({
         pickLabel={pickLabel}
         disabled={showFeedback || interactionDisabled || choicesHidden}
         eliminationDisabled={reattemptMode || interactionDisabled || choicesHidden}
+        noCrossOutControl={reattemptMode}
         onSelect={onSelect}
         onToggleElimination={onToggleElimination}
         textStyle={type.choiceText}
@@ -260,6 +286,9 @@ export function RcQuestionPane({
         onRemoveRange={onRemoveRange}
         onAnchor={onAnchor}
         paneRef={paneRef}
+        toggle={onScreen && showFeedback && choice.explanation?.trim()
+          ? <ChoiceNoteToggle letter={choice.letter} open={openLetters.has(choice.letter)} onToggle={() => toggleLetter(choice.letter)} />
+          : undefined}
       >
         {showFeedback && (
           <RcChoiceDisclosure
@@ -268,14 +297,7 @@ export function RcQuestionPane({
             isPicked={isPicked && !onScreen}
             pickLabel={pickLabel}
             open={openLetters.has(choice.letter)}
-            onToggle={() =>
-              setOpenLetters((prev) => {
-                const next = new Set(prev);
-                if (next.has(choice.letter)) next.delete(choice.letter);
-                else next.add(choice.letter);
-                return next;
-              })
-            }
+            onToggle={onScreen ? undefined : () => toggleLetter(choice.letter)}
           />
         )}
       </RcChoiceRow>
@@ -295,9 +317,9 @@ export function RcQuestionPane({
 
   if (onScreen) {
     return (
-      <section aria-label="Question" className="q-right" style={type.question} ref={paneRef}>
+      <section aria-label="Question" className="q-right" style={type.question} ref={paneRef}
+        onScroll={(event) => { if (event.target === event.currentTarget) memory.current.scroll = { key: scrollKey, top: event.currentTarget.scrollTop }; }}>
         <div className="q-ask">
-          {reattemptBanner}
           <div className="q-head">
             <span className="q-num">{item.number}</span>
             {stem}
@@ -309,8 +331,16 @@ export function RcQuestionPane({
           </div>
           {reviewReason && <p className="q-reason">{reviewReason}</p>}
           {choicesHidden && <p className="q-hint" role="status">{choicesHiddenMessage}</p>}
-          {reviewLayer}
+          {reattemptMode && (
+            <p className="q-again">
+              <span>{selected ? 'Your answer is hidden. Pick again, then see both.' : 'You left this one blank. Pick an answer, then see the result.'}</span>
+              <button type="button" onClick={onSkipToAnswer}>{selected ? 'Show my answer' : 'Show the answer'}</button>
+              {onShowAll && <button type="button" onClick={onShowAll}>Show all answers</button>}
+            </p>
+          )}
+          {review('result')}
           <ul hidden={choicesHidden} className="q-list">{choiceRows}</ul>
+          {review('missing')}
           {/* Below the choices: optional exercises never push the answers down the page. */}
           {trainingControls && <div className="q-aside">{trainingControls}</div>}
         </div>
@@ -361,7 +391,7 @@ export function RcQuestionPane({
       {reviewReason && <p className="mt-2 text-[13px] font-medium text-[#71582e]">{reviewReason}</p>}
       {trainingControls}
       {choicesHidden && <p className="my-2 text-sm" role="status">{choicesHiddenMessage}</p>}
-      {reviewLayer}
+      {review()}
 
       <ul hidden={choicesHidden} className="mt-3 space-y-1">
         {choiceRows}

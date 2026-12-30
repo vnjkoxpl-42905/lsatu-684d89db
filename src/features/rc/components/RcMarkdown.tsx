@@ -11,7 +11,7 @@ import type { Components } from 'react-markdown';
  * would mangle the author's content.
  */
 
-const components: Components = {
+export const rcMarkdownComponents: Components = {
   a: ({ children }) => <>{children}</>,
   img: () => null,
   // Authored content occasionally uses a heading where a bold line is meant;
@@ -24,16 +24,28 @@ const components: Components = {
   h6: ({ children }) => <p>{children}</p>,
 };
 
+/** Marks the lines of a passage that are not paragraphs of it: "Passage A", and the italic note on its source. */
+const passageComponents: Components = {
+  ...rcMarkdownComponents,
+  p: ({ node, children }) => {
+    const [only, ...rest] = (node?.children ?? []).filter((child) => child.type !== 'text' || child.value.trim());
+    const heading = only?.type === 'element' && rest.length === 0 && (only.tagName === 'strong' || only.tagName === 'em');
+    return <p data-heading={heading ? only.tagName : undefined}>{children}</p>;
+  },
+};
+
 interface RcMarkdownProps {
   children: string | null | undefined;
   className?: string;
+  /** The passage itself, whose paragraphs are counted. */
+  isPassage?: boolean;
 }
 
-export function RcMarkdown({ children, className }: RcMarkdownProps) {
+export function RcMarkdown({ children, className, isPassage = false }: RcMarkdownProps) {
   if (!children) return null;
   return (
     <div className={className}>
-      <ReactMarkdown components={components} skipHtml>
+      <ReactMarkdown components={isPassage ? passageComponents : rcMarkdownComponents} skipHtml>
         {children}
       </ReactMarkdown>
     </div>

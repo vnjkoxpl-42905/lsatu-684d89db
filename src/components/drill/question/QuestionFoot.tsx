@@ -70,7 +70,7 @@ export function QuestionNumbers({ questionQueue, currentIndex, answeredQids, fla
         >
           {number}
           {flagged && <Flag size={13} aria-hidden />}
-          {verdict && <i aria-hidden>{verdict === "correct" ? <Check size={9} strokeWidth={4} /> : <X size={9} strokeWidth={4} />}</i>}
+          {verdict && <i aria-hidden>{verdict === "correct" ? <Check size={11} strokeWidth={3.4} /> : <X size={11} strokeWidth={3.4} />}</i>}
         </button>
       </li>
     );

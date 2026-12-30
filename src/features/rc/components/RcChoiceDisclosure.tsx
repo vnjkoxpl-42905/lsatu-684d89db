@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { ChevronRight } from 'lucide-react';
 import { RcMarkdown } from './RcMarkdown';
+import { RcEvidenceText } from './RcEvidenceText';
 import type { RcChoice } from '../lib/rcTypes';
 
 /**
@@ -17,7 +18,8 @@ interface Props {
   choice: RcChoice;
   isPicked: boolean;
   open: boolean;
-  onToggle: () => void;
+  /** Omit where the row itself holds the control. */
+  onToggle?: () => void;
   /** Names the marked pick, for a reader who is not the student who made it. */
   pickLabel?: string;
 }
@@ -45,7 +47,8 @@ export function isDisclosureEmpty(choice: RcChoice, isPicked: boolean): boolean 
 export function RcChoiceDisclosure({ choice, isPicked, open, onToggle, pickLabel = 'Your answer' }: Props) {
   if (isDisclosureEmpty(choice, isPicked)) return null;
 
-  const tags = splitTag(choice.tag);
+  // The row already says "Correct" beside the credited answer.
+  const tags = splitTag(choice.tag).filter((tag) => onToggle || !(choice.correct && /^correct$/i.test(tag)));
   const hasProse = !!choice.explanation && choice.explanation.trim().length > 0;
   const panelId = `rc-choice-note-${choice.letter}`;
 
@@ -61,12 +64,15 @@ export function RcChoiceDisclosure({ choice, isPicked, open, onToggle, pickLabel
           </span>
         ))}
         {choice.percent != null && (
-          <span className="rc-disclosure-percent">{choice.percent}% imported answer share</span>
+          <span className="rc-disclosure-percent">{choice.percent}% of students</span>
         )}
         {isPicked && <span className="rc-tag-chip rc-tag-outline">{pickLabel}</span>}
       </div>
 
-      {hasProse && (
+      {hasProse && !onToggle && open && (
+        <div id={panelId} className="rc-disclosure-body"><RcEvidenceText>{choice.explanation}</RcEvidenceText></div>
+      )}
+      {hasProse && onToggle && (
         <>
           <button
             type="button"
