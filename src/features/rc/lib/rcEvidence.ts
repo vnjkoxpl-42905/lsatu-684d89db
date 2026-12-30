@@ -32,6 +32,13 @@ function fold(source: string): { text: string; origin: number[] } {
   return { text, origin };
 }
 
+/** One explanation asks about the same passage many times over, so the last one is kept. */
+let lastFold: { source: string; folded: ReturnType<typeof fold> } | null = null;
+function foldPassage(source: string) {
+  if (lastFold?.source !== source) lastFold = { source, folded: fold(source) };
+  return lastFold.folded;
+}
+
 /** Shorter than this and a phrase could be anywhere, such as "the author". */
 const longEnough = (piece: string) => piece.length >= 12 && piece.split(' ').length >= 3;
 
@@ -43,7 +50,7 @@ export function quoteRanges(source: string, quote: string): RcTextRange[] | null
   const pieces = fold(quote).text.split(/\.{3,}/)
     .map((piece) => piece.replace(/^[\s"'.,;:()[\]-]+|[\s"'.,;:()[\]-]+$/g, '')).filter(longEnough);
   if (pieces.length === 0) return null;
-  const { text, origin } = fold(source);
+  const { text, origin } = foldPassage(source);
   const ranges: RcTextRange[] = [];
   let from = 0;
   for (const piece of pieces) {
