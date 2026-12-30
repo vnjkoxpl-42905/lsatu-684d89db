@@ -36,10 +36,10 @@ const KIND_LABEL: Record<ActionProposal["kind"], string> = {
 
 function statusBadge(status: Props["actionStatus"]) {
   const map = {
-    confirmed: ["bg-emerald-500/15 text-emerald-300", "Done"],
-    cancelled: ["bg-zinc-500/15 text-zinc-300", "Cancelled"],
-    failed: ["bg-red-500/15 text-red-300", "Failed"],
-    pending: ["bg-amber-500/15 text-amber-300", "Pending"],
+    confirmed: ["bg-emerald-500/15 text-emerald-800", "Done"],
+    cancelled: ["bg-muted text-foreground", "Cancelled"],
+    failed: ["bg-red-500/15 text-red-800", "Failed"],
+    pending: ["bg-amber-500/15 text-amber-800", "Pending"],
   } as const;
   const [cls, label] = map[status ?? "pending"];
   return (
@@ -57,8 +57,8 @@ function DisambiguationCard({
   onPick: (label: string) => void;
 }) {
   return (
-    <div className="mt-2 border border-zinc-800 rounded-lg bg-zinc-900/60 overflow-hidden">
-      <div className="px-3 py-2 border-b border-zinc-800 bg-zinc-900 text-sm text-zinc-200">
+    <div className="mt-2 border border-border rounded-lg bg-card overflow-hidden">
+      <div className="px-3 py-2 border-b border-border bg-card text-sm text-foreground">
         {data.summary}
       </div>
       {data.candidates.length > 0 && (
@@ -68,7 +68,7 @@ function DisambiguationCard({
               key={c.id}
               type="button"
               onClick={() => onPick(c.label)}
-              className="inline-flex items-center rounded-full border border-zinc-700 bg-zinc-900 px-2.5 py-1 text-[11px] text-zinc-200 hover:bg-zinc-800 hover:text-zinc-100 transition-colors"
+              className="inline-flex items-center rounded-full border border-border bg-card px-2.5 py-1 text-[11px] text-foreground hover:bg-accent hover:text-foreground transition-colors"
             >
               {c.label}
             </button>
@@ -121,15 +121,15 @@ export default function ActionCard({
   };
 
   return (
-    <div className="mt-2 border border-zinc-800 rounded-lg bg-zinc-900/60 overflow-hidden">
-      <div className="flex items-center justify-between gap-2 px-3 py-2 border-b border-zinc-800 bg-zinc-900">
+    <div className="mt-2 border border-border rounded-lg bg-card overflow-hidden">
+      <div className="flex items-center justify-between gap-2 px-3 py-2 border-b border-border bg-card">
         <div className="flex items-center gap-2 min-w-0 flex-1">
-          <Icon className="h-4 w-4 text-zinc-400 shrink-0" aria-hidden />
+          <Icon className="h-4 w-4 text-muted-foreground shrink-0" aria-hidden />
           <div className="min-w-0">
-            <div className="text-[10px] uppercase tracking-wider text-zinc-500">
+            <div className="text-[10px] uppercase tracking-wider text-muted-foreground">
               {KIND_LABEL[proposal.kind]}
             </div>
-            <div className="text-sm font-medium text-zinc-100 truncate">
+            <div className="text-sm font-medium text-foreground truncate">
               {proposal.summary}
             </div>
           </div>
@@ -139,18 +139,18 @@ export default function ActionCard({
 
       {noteHtml !== null && (
         <div
-          className="px-3 py-2.5 text-sm text-zinc-200 prose prose-invert prose-sm max-w-none prose-p:my-1.5 prose-ul:my-1.5"
+          className="px-3 py-2.5 text-sm text-foreground prose prose-sm max-w-none prose-p:my-1.5 prose-ul:my-1.5"
           dangerouslySetInnerHTML={{ __html: noteHtml }}
         />
       )}
 
-      <div className="flex items-center justify-end gap-1.5 px-3 py-2 border-t border-zinc-800 bg-zinc-900/40">
+      <div className="flex items-center justify-end gap-1.5 px-3 py-2 border-t border-border bg-card">
         <Button
           size="sm"
           variant="ghost"
           onClick={cancel}
           disabled={disabled}
-          className="text-zinc-400 hover:text-zinc-200"
+          className="text-muted-foreground hover:text-foreground"
         >
           {busy === "cancel" ? (
             <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />

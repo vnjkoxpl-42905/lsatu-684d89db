@@ -381,10 +381,10 @@ export function AssistantComposer({
         }}
       />
       <Dialog open={promptHelperOpen} onOpenChange={(open) => !polishingPrompt && setPromptHelperOpen(open)}>
-        <DialogContent className="max-w-lg border-white/10 bg-[#171717] text-white">
+        <DialogContent className="max-w-lg border-border bg-card text-foreground">
           <DialogHeader>
             <DialogTitle>Improve a prompt</DialogTitle>
-            <DialogDescription className="text-white/65">
+            <DialogDescription className="text-muted-foreground">
               Write the rough thing you want to ask. This will clean up the prompt without answering it.
             </DialogDescription>
           </DialogHeader>
@@ -394,15 +394,15 @@ export function AssistantComposer({
             placeholder="rough prompt..."
             aria-label="Rough prompt"
             disabled={polishingPrompt}
-            className="min-h-28 border-white/10 bg-[#101010] text-white placeholder:text-white/35 focus-visible:ring-white/20"
+            className="min-h-28 border-border bg-card text-foreground placeholder:text-muted-foreground focus-visible:ring-ring/40"
           />
-          {promptPolishError ? <div className="text-sm text-red-300" role="alert">{promptPolishError}</div> : null}
+          {promptPolishError ? <div className="text-sm text-red-800" role="alert">{promptPolishError}</div> : null}
           <DialogFooter className="gap-2 sm:space-x-0">
             <button
               type="button"
               onClick={() => setPromptHelperOpen(false)}
               disabled={polishingPrompt}
-              className="inline-flex h-9 items-center justify-center rounded-full border border-white/10 px-4 text-sm text-white/75 transition hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-55"
+              className="inline-flex h-9 items-center justify-center rounded-full border border-border px-4 text-sm text-muted-foreground transition hover:bg-accent disabled:cursor-not-allowed disabled:opacity-55"
             >
               Cancel
             </button>
@@ -410,7 +410,7 @@ export function AssistantComposer({
               type="button"
               onClick={() => void polishPromptText(promptHelperText)}
               disabled={polishingPrompt || promptHelperText.trim().length === 0}
-              className="inline-flex h-9 items-center justify-center gap-2 rounded-full bg-white px-4 text-sm font-medium text-black transition hover:bg-white/90 disabled:cursor-not-allowed disabled:opacity-55"
+              className="inline-flex h-9 items-center justify-center gap-2 rounded-full bg-primary px-4 text-sm font-medium text-primary-foreground transition hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-55"
             >
               {polishingPrompt ? <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.8} /> : null}
               Improve prompt
@@ -419,10 +419,10 @@ export function AssistantComposer({
         </DialogContent>
       </Dialog>
       <Dialog open={promptPreview !== null} onOpenChange={(open) => !open && setPromptPreview(null)}>
-        <DialogContent className="max-w-2xl border-white/10 bg-[#171717] text-white">
+        <DialogContent className="max-w-2xl border-border bg-card text-foreground">
           <DialogHeader>
             <DialogTitle>Review improved prompt</DialogTitle>
-            <DialogDescription className="text-white/65">
+            <DialogDescription className="text-muted-foreground">
               Accept to replace the text box, or reject to keep your original prompt.
             </DialogDescription>
           </DialogHeader>
@@ -434,14 +434,14 @@ export function AssistantComposer({
             <button
               type="button"
               onClick={() => setPromptPreview(null)}
-              className="inline-flex h-9 items-center justify-center rounded-full border border-white/10 px-4 text-sm text-white/75 transition hover:bg-white/10"
+              className="inline-flex h-9 items-center justify-center rounded-full border border-border px-4 text-sm text-muted-foreground transition hover:bg-accent"
             >
               Reject
             </button>
             <button
               type="button"
               onClick={acceptPromptPreview}
-              className="inline-flex h-9 items-center justify-center rounded-full bg-white px-4 text-sm font-medium text-black transition hover:bg-white/90"
+              className="inline-flex h-9 items-center justify-center rounded-full bg-primary px-4 text-sm font-medium text-primary-foreground transition hover:bg-primary/90"
             >
               Accept
             </button>
@@ -463,8 +463,8 @@ export function AssistantComposer({
       {readOnlyMessage ? <div className="mb-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-black/40">{readOnlyMessage}</div> : null}
       <div
         className={cn(
-          'relative rounded-2xl border border-neutral-700 bg-[#151515] shadow-[0_16px_40px_rgba(0,0,0,0.18),inset_0_1px_0_rgba(255,255,255,0.06)]',
-          isDragging && 'border-white/70 ring-2 ring-white/30',
+          'relative rounded-2xl border border-border bg-card shadow-sm',
+          isDragging && 'border-foreground/40 ring-2 ring-ring/40',
         )}
         onDragOver={(event) => {
           if (disabled || loading) return;
@@ -511,9 +511,9 @@ export function AssistantComposer({
           disabled={disabled}
           rows={1}
           className={cn(
-            'min-h-[84px] w-full resize-none overflow-hidden border-0 bg-transparent px-4 py-4 text-[15px] leading-6 text-white shadow-none outline-none ring-0',
+            'min-h-[84px] w-full resize-none overflow-hidden border-0 bg-transparent px-4 py-4 text-[15px] leading-6 text-foreground shadow-none outline-none ring-0',
             'focus-visible:ring-0 focus-visible:ring-offset-0 disabled:cursor-not-allowed disabled:opacity-60',
-            'placeholder:text-neutral-500',
+            'placeholder:text-muted-foreground',
           )}
         />
         <div className="flex items-center justify-between gap-2 px-3 pb-3">
@@ -528,7 +528,7 @@ export function AssistantComposer({
               aria-label="Open composer actions"
               aria-expanded={actionMenuOpen}
               aria-haspopup="menu"
-              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#242424] text-zinc-200 transition hover:bg-[#303030] disabled:cursor-not-allowed disabled:opacity-55"
+              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-muted text-foreground transition hover:bg-muted disabled:cursor-not-allowed disabled:opacity-55"
             >
               <Plus className="h-5 w-5" strokeWidth={2} />
             </button>
@@ -555,7 +555,7 @@ export function AssistantComposer({
             {actionMenuOpen ? (
               <div
                 role="menu"
-                className="absolute bottom-11 left-0 z-20 w-72 overflow-hidden rounded-2xl border border-zinc-700 bg-[#303030] p-1.5 text-sm text-zinc-100 shadow-2xl"
+                className="absolute bottom-11 left-0 z-20 w-72 overflow-hidden rounded-2xl border border-border bg-card p-1.5 text-sm text-foreground shadow-2xl"
               >
                 <ComposerMenuItem
                   icon={<CopyPlus className="h-5 w-5" strokeWidth={1.8} />}
@@ -572,7 +572,7 @@ export function AssistantComposer({
                   disabled={disabled || loading}
                   trailing={
                     driveConnectorActive ? (
-                      <span className="text-[11px] font-semibold uppercase tracking-wide text-emerald-300">On</span>
+                      <span className="text-[11px] font-semibold uppercase tracking-wide text-emerald-800">On</span>
                     ) : undefined
                   }
                 />
@@ -584,7 +584,7 @@ export function AssistantComposer({
                   disabled={disabled || loading}
                   trailing={
                     gmailConnectorActive ? (
-                      <span className="text-[11px] font-semibold uppercase tracking-wide text-emerald-300">On</span>
+                      <span className="text-[11px] font-semibold uppercase tracking-wide text-emerald-800">On</span>
                     ) : undefined
                   }
                 />
@@ -596,7 +596,7 @@ export function AssistantComposer({
                   disabled={disabled || loading}
                   trailing={
                     calendarConnectorActive ? (
-                      <span className="text-[11px] font-semibold uppercase tracking-wide text-emerald-300">On</span>
+                      <span className="text-[11px] font-semibold uppercase tracking-wide text-emerald-800">On</span>
                     ) : undefined
                   }
                 />
@@ -621,7 +621,7 @@ export function AssistantComposer({
                   trailing={<ChevronRight className={cn('h-4 w-4 transition', materialOpen && 'rotate-90')} strokeWidth={1.9} />}
                 />
                 {materialOpen ? (
-                  <div className="my-1 border-y border-white/10 py-1">
+                  <div className="my-1 border-y border-border py-1">
                     {MATERIAL_TYPES.map((item) => (
                       <button
                         key={item}
@@ -629,7 +629,7 @@ export function AssistantComposer({
                         role="menuitem"
                         onClick={() => addSource('material', item)}
                         disabled={disabled || loading}
-                        className="flex w-full items-center rounded-xl px-9 py-2 text-left text-[13px] text-zinc-200 transition hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-55"
+                        className="flex w-full items-center rounded-xl px-9 py-2 text-left text-[13px] text-foreground transition hover:bg-accent disabled:cursor-not-allowed disabled:opacity-55"
                       >
                         {item}
                       </button>
@@ -648,8 +648,8 @@ export function AssistantComposer({
               disabled={!canSubmit}
               aria-label="Send command"
               className={cn(
-                'inline-flex h-9 w-9 items-center justify-center rounded-xl border border-zinc-700 text-zinc-400 transition hover:border-zinc-500 hover:bg-zinc-800',
-                canSubmit && 'border-white bg-white text-black hover:bg-white/90',
+                'inline-flex h-9 w-9 items-center justify-center rounded-xl border border-border text-muted-foreground transition hover:border-foreground/40 hover:bg-accent',
+                canSubmit && 'border-primary bg-primary text-primary-foreground hover:bg-primary/90',
               )}
             >
               {loading ? <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.75} /> : <ArrowUp className="h-4 w-4" strokeWidth={1.75} />}
@@ -658,7 +658,7 @@ export function AssistantComposer({
         </div>
       </div>
       {imageError ? (
-        <div className="mt-2 text-[11px] font-medium text-red-400" role="alert">
+        <div className="mt-2 text-[11px] font-medium text-red-800" role="alert">
           {imageError}
         </div>
       ) : null}
@@ -716,7 +716,7 @@ function SourceChip({
   disabled?: boolean;
 }) {
   return (
-    <span className="inline-flex max-w-[180px] items-center gap-1.5 rounded-full border border-zinc-700 bg-[#242424] py-1 pl-2.5 pr-1.5 text-[12px] text-zinc-200">
+    <span className="inline-flex max-w-[180px] items-center gap-1.5 rounded-full border border-border bg-muted py-1 pl-2.5 pr-1.5 text-[12px] text-foreground">
       <SourceChipIcon kind={source.kind} />
       <span className="truncate">{source.label}</span>
       <button
@@ -724,7 +724,7 @@ function SourceChip({
         onClick={onRemove}
         disabled={disabled}
         aria-label={`Remove ${source.label}`}
-        className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-zinc-400 transition hover:bg-white/10 hover:text-zinc-100 disabled:cursor-not-allowed disabled:opacity-55"
+        className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-muted-foreground transition hover:bg-accent hover:text-foreground disabled:cursor-not-allowed disabled:opacity-55"
       >
         <X className="h-3 w-3" strokeWidth={2} />
       </button>
@@ -744,13 +744,13 @@ function CanvasSourceChip({
   removeDisabled?: boolean;
 }) {
   return (
-    <span className="inline-flex max-w-[180px] items-center gap-1.5 rounded-full bg-[#4a4a4a] py-1 pl-2.5 pr-1.5 text-[12px] font-medium text-zinc-100">
+    <span className="inline-flex max-w-[180px] items-center gap-1.5 rounded-full bg-muted py-1 pl-2.5 pr-1.5 text-[12px] font-medium text-foreground">
       <button
         type="button"
         onClick={onOpen}
         disabled={disabled}
         aria-label="Open canvas"
-        className="inline-flex min-w-0 items-center gap-1.5 rounded-full transition hover:text-white disabled:cursor-not-allowed disabled:opacity-55"
+        className="inline-flex min-w-0 items-center gap-1.5 rounded-full transition hover:text-foreground disabled:cursor-not-allowed disabled:opacity-55"
       >
         <CopyPlus className="h-3.5 w-3.5 shrink-0" strokeWidth={1.8} />
         <span className="truncate">Canvas</span>
@@ -760,7 +760,7 @@ function CanvasSourceChip({
         onClick={onRemove}
         disabled={removeDisabled}
         aria-label="Remove Canvas"
-        className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-zinc-300 transition hover:bg-white/10 hover:text-zinc-100 disabled:cursor-not-allowed disabled:opacity-55"
+        className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-foreground transition hover:bg-accent hover:text-foreground disabled:cursor-not-allowed disabled:opacity-55"
       >
         <X className="h-3 w-3" strokeWidth={2} />
       </button>
@@ -780,7 +780,7 @@ function ImagePreviewChip({
   disabled?: boolean;
 }) {
   return (
-    <span className="group relative inline-flex h-12 w-12 overflow-hidden rounded-lg border border-zinc-700 bg-[#242424]">
+    <span className="group relative inline-flex h-12 w-12 overflow-hidden rounded-lg border border-border bg-muted">
       <button
         type="button"
         onClick={onPreview}
@@ -794,7 +794,7 @@ function ImagePreviewChip({
         onClick={onRemove}
         disabled={disabled}
         aria-label={`Remove ${image.name}`}
-        className="absolute right-0.5 top-0.5 inline-flex h-4 w-4 items-center justify-center rounded-full bg-black/70 text-zinc-200 transition hover:bg-black hover:text-white disabled:cursor-not-allowed disabled:opacity-55"
+        className="absolute right-0.5 top-0.5 inline-flex h-4 w-4 items-center justify-center rounded-full bg-black/70 text-white transition hover:bg-black disabled:cursor-not-allowed disabled:opacity-55"
       >
         <X className="h-3 w-3" strokeWidth={2} />
       </button>
@@ -807,11 +807,11 @@ function PromptPreviewBlock({ title, text, emphasized }: { title: string; text: 
     <div
       className={cn(
         'min-h-40 rounded-2xl border p-3',
-        emphasized ? 'border-white/18 bg-white/[0.07]' : 'border-white/10 bg-black/20',
+        emphasized ? 'border-border bg-muted' : 'border-border bg-muted',
       )}
     >
-      <div className="mb-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-white/45">{title}</div>
-      <div className="whitespace-pre-wrap text-sm leading-6 text-white/82">{text}</div>
+      <div className="mb-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">{title}</div>
+      <div className="whitespace-pre-wrap text-sm leading-6 text-foreground">{text}</div>
     </div>
   );
 }
@@ -837,12 +837,12 @@ function ComposerMenuItem({
       role="menuitem"
       onClick={onClick}
       disabled={disabled}
-      className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-zinc-100 transition hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-55"
+      className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-foreground transition hover:bg-accent disabled:cursor-not-allowed disabled:opacity-55"
     >
-      <span className="text-zinc-100">{icon}</span>
+      <span className="text-foreground">{icon}</span>
       <span className="flex min-w-0 flex-1 flex-col">
         <span>{label}</span>
-        {description ? <span className="text-[11px] text-zinc-400">{description}</span> : null}
+        {description ? <span className="text-[11px] text-muted-foreground">{description}</span> : null}
       </span>
       {trailing}
     </button>
@@ -866,7 +866,7 @@ function ActionChip({
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className="inline-flex min-h-10 items-center gap-2 rounded-full border border-neutral-800 bg-[#151515] px-4 py-2 text-xs text-neutral-300 shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] transition hover:border-neutral-700 hover:bg-neutral-900 disabled:cursor-not-allowed disabled:opacity-55"
+      className="inline-flex min-h-10 items-center gap-2 rounded-full border border-border bg-card px-4 py-2 text-xs text-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] transition hover:border-border hover:bg-accent disabled:cursor-not-allowed disabled:opacity-55"
     >
       {icon}
       <span>{label}</span>

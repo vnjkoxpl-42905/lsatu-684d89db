@@ -1096,14 +1096,14 @@ function RunBody({
       <button type="button" className="ac-section-exit" onClick={() => {
         setAttemptLoadFailed(false); setAttemptLoadCycle(cycle => cycle + 1);
       }}>Retry loading</button>
-      {onExit && <button type="button" className="ac-section-exit" onClick={onExit}>Back to the Activity Centre</button>}
+      {onExit && <button type="button" className="ac-section-exit" onClick={onExit}>Go back</button>}
     </div></main></div>
   );
 
   if (!attemptReady) return (
     <div className="ac-section is-finishing"><main className="ac-section-field"><div className="ac-section-paper">
       <p role="status">Loading your section history. Recording has not started.</p>
-      {onExit && <button type="button" className="ac-section-exit" onClick={onExit}>Back to the Activity Centre</button>}
+      {onExit && <button type="button" className="ac-section-exit" onClick={onExit}>Go back</button>}
     </div></main></div>
   );
 
@@ -1153,7 +1153,7 @@ function RunBody({
               )}
               {(completionError || unsavedCount > 0 || !recordingStored) && onExit && (
                 <button type="button" className="ac-section-exit" onClick={onExit}>
-                  Back to the Activity Centre
+                  Go back
                 </button>
               )}
             </div>

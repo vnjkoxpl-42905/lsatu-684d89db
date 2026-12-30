@@ -23,9 +23,11 @@ export function buildTimedManifest(root: string) {
     return bytes.toString('utf8');
   }
   // Hash the runtime rules alongside the exact editable bank files. The
-  // compiled merged LR bank is deliberately not an authority.
+  // compiled merged LR bank is deliberately not an authority. rcTypes.ts is
+  // left out on purpose: the builder takes only types and a pace constant from
+  // it, neither reaches a blueprint, and unrelated edits kept changing the hash.
   for (const path of ['src/lib/practiceTest.ts', 'src/lib/questionLoader.ts', 'src/lib/dialogue.ts',
-    'src/features/rc/lib/rcSections.ts', 'src/features/rc/lib/rcTypes.ts', 'scripts/knowledge/build-timed-manifest.ts']) source(path);
+    'src/features/rc/lib/rcSections.ts', 'scripts/knowledge/build-timed-manifest.ts']) source(path);
   const lrSections = new Map<string, { pt: number; section: number; questions: Record<string, unknown>[] }>();
   const sectionManifest: QuestionManifest['sections'] = [];
   const lrFiles = readdirSync(resolve(root, 'public/data')).filter(file => /^PT\d+-S\d+-LR\.json$/.test(file)).sort();

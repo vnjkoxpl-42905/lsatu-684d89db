@@ -25,66 +25,145 @@
 [data-teacher693] .s-mast .s-search { white-space: nowrap }
 [data-teacher693] .s-mast nav button[aria-current]::after { bottom:0 }
 
+/* The first two rows use the shared focus layout in home.css. */
 [data-teacher693].classroom-root .classroom-home-teacher.home-obs {
-  --home-ink: var(--ink693);
-  --home-muted: var(--muted693);
   --home-line: var(--line693);
   --home-plane: var(--panel693);
   --home-paper: var(--paper693);
-  padding: 4px 0 24px;
+  --home-surface: var(--paper693);
+  --home-ui: var(--ui693);
+  --obs-serif: var(--serif693);
+  --obs-ink: var(--ink693);
+  --obs-sheet: var(--panel693);
+  --obs-rule: var(--line693);
+  --obs-mute: var(--muted693);
+  --obs-faint: var(--muted693);
   font-family: var(--ui693);
   color: var(--ink693);
-  .obs-greet {
-    gap: 10px 24px;
-    margin-bottom: 12px;
+  .classroom-home-masthead { display:flex; flex-direction:column; align-items:start; gap:15px; background:none; border:0; box-shadow:none }
+  .classroom-home-feature a.classroom-home-cta { display:inline-flex; align-items:center; gap:10px }
+  .classroom-home-feature p button { text-decoration:underline }
+  .student-home-scene { position:relative }
+  .teacher-sky-tools {
+    scroll-margin-bottom:96px;
+    position:absolute;
+    z-index:3;
+    bottom:18px;
+    left:50%;
+    transform:translateX(-50%);
+    display:flex;
+    width:max-content;
+    max-width:calc(100% - 20px);
   }
-  .obs-greet h1 {
-    grid-area: 2 / 1;
-    font: 450 clamp(32px,3.95vw,59px)/1.05 var(--serif693);
-    letter-spacing: -.022em;
-    color: var(--ink693);
-    overflow-wrap: anywhere;
-    text-wrap: balance;
+  .teacher-sky-tools .qf-trigger {
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    gap:7px;
+    width:auto;
+    min-width:0;
+    min-height:46px;
+    padding:0 22px;
+    color:white;
+    border:1px solid #ffffff66;
+    background:#161a1deb;
+    border-radius:26px;
+    font:560 14px/1.3 var(--ui693);
+    white-space:nowrap;
+    &:hover { background:#fffaf1; color:#15171a }
+    &:focus-visible { outline:2px solid white; outline-offset:2px }
   }
-  .obs-greet .obs-date {
-    grid-area: 1 / 1;
-    font: 450 14px/1.4 var(--ui693);
-    letter-spacing: 0;
-    color: var(--muted693);
+  .teacher-sky-tools .qf-trigger-label { display:inline; color:inherit }
+  .teacher-letters { grid-area:letter; min-width:0 }
+  .teacher-letters .obs-lbl { margin:0 0 12px }
+  .teacher-letters .obs-message-count { display:inline; font:500 13px var(--ui693); color:var(--muted693) }
+  .teacher-letters {
+    .obs-lbl { display:flex; align-items:center; gap:10px; flex-wrap:wrap }
+    .obs-message-count { order:1; margin-right:auto }
+    .thread-inbox { order:2; display:flex; align-items:center; gap:3px; min-height:36px; font:500 14px var(--ui693); color:inherit }
+    .thread-inbox:hover { text-decoration:underline }
+    .obs-mlist { display:block; padding:0; margin:0; list-style:none }
+    .obs-mlist li { border:0 }
+    .obs-mlist li + li { border-top:1px solid var(--line693) }
+    .teacher-thread {
+      display:grid; grid-template-columns:40px minmax(0,1fr) auto;
+      gap:4px 13px; width:100%; padding:18px 6px; text-align:left;
+      align-items:center; color:var(--ink693); font:400 15px/1.4 var(--ui693);
+    }
+    .teacher-thread:hover { background:color-mix(in srgb,currentColor 5%,transparent); border-radius:12px }
+    button:focus-visible { outline:2px solid currentColor; outline-offset:2px }
+    .thread-initial {
+      grid-row:1 / 3; position:relative; display:grid; place-items:center;
+      width:40px; height:40px; border-radius:50%; background:var(--ink693);
+      color:var(--paper693); font:500 21px/1 var(--serif693);
+    }
+    .thread-initial::after {
+      content:""; position:absolute; right:-1px; bottom:0; width:11px; height:11px;
+      background:#c27b39; border:2px solid var(--paper693); border-radius:50%;
+    }
+    strong { font-size:16px; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+    small { color:var(--muted693); font-size:13px }
+    .thread-preview { grid-column:2 / -1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--muted693) }
+    .thread-preview svg { display:inline; margin-right:5px; vertical-align:-2px }
   }
-  .obs-greet .obs-acts { grid-area: 1 / 2 / 3 / 3 }
-  .obs-tools-button {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    min-height: 44px;
-    padding: 0 16px;
-    white-space: nowrap;
-    border: 1px solid var(--line693);
-    border-radius: 13px;
-    background: var(--panel693);
-    box-shadow: 0 2px 6px #12161607;
-    font: 560 14px/1.4 var(--ui693);
-    color: var(--ink693);
-    &:hover { border-color: var(--ink693) }
-    &:focus-visible { outline: 2px solid var(--ink693); outline-offset: 2px }
+  .classroom-home-row { color:inherit; text-align:left }
+  .classroom-home-row .classroom-home-pill { display:inline-flex; flex-shrink:0; align-items:center; gap:6px; white-space:nowrap }
+  .teacher-students-folder { --teacher-folder-paper:var(--panel693) }
+  .teacher-student-folder-detail { --teacher-folder-ink:var(--ink693); --teacher-folder-muted:var(--muted693); color:var(--ink693) }
+  .teacher-students-folder-body { border:1px solid var(--line693) }
+  .teacher-student-folder-status { color:var(--muted693) }
+  @media(max-width:420px), (min-width:741px) and (max-width:1100px) {
+    .home-day-unit { display:none }
   }
-  .teacher-home-question-finder .qf-trigger {
-    background: var(--panel693);
-    color: var(--muted693);
-    border: 1px solid var(--line693);
-    border-radius: 13px;
-    box-shadow: 0 2px 6px #12161607;
-    font: 500 14px/1.4 var(--ui693);
+  .teacher-letters .obs-mtime { white-space:nowrap }
+  .teacher-letters .obs-textbtn { min-height:44px }
+  .teacher-home-empty { color:var(--muted693); font-size:14px; padding-block:12px }
+  .teacher-home-work, .eclipse-zone { grid-column:1/-1; min-width:0 }
+  .teacher-home-work { display:grid; grid-template-columns:minmax(0,1.8fr) minmax(330px,1fr); gap:24px; align-items:start }
+  .teacher-task-board, .home-desk-students, #home-student-access {
+    margin:0;
+    min-width:0;
+    padding:0;
+    border:none;
+    background:none;
+    color:var(--ink693);
+    box-shadow:none;
   }
-  .teacher-home-question-finder .qf-trigger-label { color: var(--ink693) }
-  :is(.obs-top,.classroom-home-region-head,.obs-card) h2 {
-    font-family: var(--serif693);
-    letter-spacing: -.018em;
-    font-weight: 480;
+  .teacher-board-columns > section { border:1px solid var(--line693); background:var(--panel693) }
+  .teacher-letters .obs-lbl h2, #home-student-access h2 { font:450 32px/1 var(--serif693); letter-spacing:-.02em }
+  #home-student-access {
+    :is(button,input,.obs-access-views) { color:var(--ink693); background:var(--panel693); border-color:var(--line693) }
+    :is(.obs-access-open-rail, td button) { border:1px solid var(--line693) }
+    .obs-access-views button[aria-pressed=true] { color:var(--paper693); background:var(--ink693) }
+    button:hover:not([aria-pressed=true]) { background:var(--paper693) }
+    :is(button,input):focus-visible { outline-color:var(--ink693) }
+    :is(small,thead,.obs-access-empty), input::placeholder { color:var(--muted693) }
+    :is(th,td) { border-color:var(--line693) }
   }
-  .obs-top > :is(.obs-card,.obs-hero) {
-    box-shadow: 0 12px 28px -15px #0c101333,0 2px 6px #0c10130a;
+  .teacher-week-dialog {
+    position:fixed;
+    inset:0;
+    padding:0 24px 24px;
+    margin:auto;
+    width:min(620px,94vw);
+    max-height:80dvh;
+    border-radius:20px;
+    background:var(--panel693);
+    color:var(--ink693);
+    box-shadow:0 20px 60px #0003;
+    overscroll-behavior:contain;
+    &::backdrop { background:#0c10155c }
+    > header { display:flex; align-items:center; justify-content:space-between; position:sticky; top:0; z-index:2; background:inherit; padding:14px 0 }
+    h2 { font:450 29px/1.1 var(--serif693) }
+    h3 { font:600 15px var(--ui693); margin-top:14px }
+    > header button { display:grid; place-items:center; width:44px; height:44px }
+    > .s-schedule { margin-top:14px; min-height:44px; text-decoration:underline }
+  }
+  @media(max-width:960px) {
+    .teacher-home-work { grid-template-columns:minmax(0,1fr) }
+  }
+  @media(max-width:1100px) {
+    .teacher-sky-tools button { scroll-margin-bottom:100px }
   }
 }
 
@@ -95,7 +174,30 @@
   &:has(.s-tools[data-rest=left]) .teacher-workspace > div > div { padding-left: 64px }
 }
 
-/* Keep room content in its existing colour scheme. Only the workspace frame changes. */
+/* Rooms draw from the shared tokens. Set on body for dialogs and menus, which render outside the workspace, and on the workspace because the classroom dark theme sets them closer in. */
+body:has([data-teacher693] .teacher-workspace),
+[data-teacher693].classroom-root .teacher-workspace {
+  --background: 0 0% 98%;
+  --foreground: 204 9% 11%;
+  --card: 0 0% 100%;
+  --card-foreground: 204 9% 11%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 204 9% 11%;
+  --primary: 204 9% 11%;
+  --primary-foreground: 0 0% 100%;
+  --muted: 210 20% 96%;
+  --muted-foreground: 210 6% 36%;
+  --accent: 224 76% 95%;
+  --accent-foreground: 204 9% 11%;
+  --border: 210 8% 88%;
+  --input: 210 8% 80%;
+  --teacher-accent: 204 9% 11%;
+  --teacher-accent-hover: 204 9% 22%;
+  --teacher-accent-strong: 204 9% 11%;
+  --teacher-accent-soft: 210 6% 36%;
+}
+
+/* Only the workspace frame follows the dark theme; rooms stay light. */
 [data-teacher693] .teacher-workspace {
   background: #fafafa;
   > [aria-hidden] { display:none }
@@ -144,10 +246,6 @@
   }
 }
 @media(max-width:700px) {
-  [data-teacher693].classroom-root .classroom-home-teacher.home-obs .obs-greet .obs-acts {
-    grid-area: 3 / 1 / 4 / -1;
-    margin-top: 4px;
-  }
   [data-teacher693] .teacher-workspace > div > header > div { flex-wrap: wrap; gap: 6px }
   [data-teacher693] .teacher-workspace > div > header button { min-height: 44px }
 }

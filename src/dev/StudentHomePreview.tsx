@@ -4,7 +4,7 @@ import { useSearchParams } from "react-router-dom";
 import { ClassroomHomeView } from "@/components/classroom/home/ClassroomHomeView";
 import { buildWeek, weekDates, type ClassroomHomeModel } from "@/components/classroom/home/homeModel";
 import "@/components/classroom/home/home.css";
-import "@/components/classroom/classroom.css";
+import { HomePreviewFrame } from "./HomePreviewFrame";
 
 const today = new Date(2026, 10, 17);
 const row = {
@@ -75,13 +75,24 @@ export default function StudentHomePreview() {
   };
   const previewModel = state === "empty" ? { ...model, hero: null, rows: [], message: null, unreadMessages: 0, newCount: 0, subtitle: "Your next step is up to you.", homeBooking: { state: "none" as const }, daysToTest: null, week: buildWeek(weekDates(today), [], today) }
     : state === "error" ? { ...model, hero: null, rows: [], workFailed: true, subtitle: "Your assigned work could not load." } : model;
+  if (!params.has("variant")) return <HomePreviewFrame>
+    {openSample => <ClassroomHomeView model={state ? previewModel : {
+      ...model,
+      hero: null,
+      continueRow: { ...model.rows[1], kind: "homework", title: "PT 148, Section 2", meta: "Timed section · 25 questions" },
+      rows: [...model.rows,
+        { ...row, key: "sample-drill-2", title: "Necessary assumptions", dueToday: false },
+        { ...row, key: "sample-drill-3", title: "Argument structure", dueToday: false },
+      ],
+    }} loading={state === "loading"} onOpen={openSample} />}
+  </HomePreviewFrame>;
   return <div className="classroom-root classroom-root-home">
     <aside className="classroom-sidebar" aria-label="Classroom navigation">
       <div className="m-2 rounded-xl border border-[#d5cbbd] bg-[#f4eee5] p-5 text-[#282824]">
         <strong>LSAT U</strong>
         <nav className="mt-6 grid gap-2">
           {[["Home", "/dev/student-home-preview?variant=focus"], ["My Work", "/my-work/to-do"], ["Practice", "/practice/drills"],
-            ["Testing Centre", "/practice/exams"], ["Review", "/review"], ["Library", "/library"], ["Schedule", "/schedule"]]
+            ["Testing Centre", "/practice/exams"], ["Review", "/review"], ["Schedule", "/schedule"]]
             .map(([label, href]) => <a key={label} href={href} className={`rounded-md px-3 py-2 text-sm ${label === "Home" ? "bg-[#252725] text-[#f8f4eb]" : "hover:bg-[#e7ded0]"}`}>{label}</a>)}
         </nav>
       </div>
@@ -90,7 +101,6 @@ export default function StudentHomePreview() {
       <div className="classroom-column">
         <p className="student-home-preview-notice">Design preview · Sample student data · <a href="?variant=focus">Focus</a> / <a href="?variant=score">Scoreboard</a> / <a href="?variant=agenda">Agenda</a></p>
         <ClassroomHomeView model={previewModel} loading={state === "loading"} onRetryWork={() => window.location.assign("?variant=focus")} onOpen={open} previewRating={previewRating} previewChat={<SampleDockChat />} />
-        { !params.has("variant") && <a href="?variant=focus">Open Home design previews</a> }
       </div>
     </main>
   </div>;

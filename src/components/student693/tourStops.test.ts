@@ -10,18 +10,18 @@ const bar = (showing: string[], menu: string[] = []) => (id: string): Where => s
 
 describe('tour stops', () => {
   it('walks the bar in order, then the quick actions and the account', () => {
-    expect(ids(tourStops(full, bar(['my-work', 'reading', 'practice', 'analytics', 'library', 'schedule']), true)))
-      .toEqual(['home', 'my-work', 'reading', 'practice', 'analytics', 'library', 'schedule', 'tools', 'account'])
+    expect(ids(tourStops(full, bar(['my-work', 'reading', 'practice', 'analytics', 'schedule']), true)))
+      .toEqual(['home', 'my-work', 'reading', 'practice', 'analytics', 'schedule', 'tools', 'account'])
   })
   it('gathers what a phone moves into the Menu under one stop, and names each page', () => {
-    const stops = tourStops(full, bar(['my-work', 'practice'], ['analytics', 'library', 'schedule']), true)
+    const stops = tourStops(full, bar(['my-work', 'practice'], ['analytics', 'schedule']), true)
     expect(ids(stops)).toEqual(['home', 'my-work', 'practice', 'menu', 'tools', 'account'])
-    expect(ids(stops[3].pages!)).toEqual(['analytics', 'library', 'schedule'])
+    expect(ids(stops[3].pages!)).toEqual(['analytics', 'schedule'])
   })
   it('never points at a page this student cannot use', () => {
-    expect(ids(tourPages(only))).toEqual(['my-work', 'practice', 'review', 'library'])
+    expect(ids(tourPages(only))).toEqual(['my-work', 'practice', 'review'])
     expect(ids(tourStops(only, bar(['my-work', 'practice', 'library', 'schedule', 'analytics']), false)))
-      .toEqual(['home', 'my-work', 'practice', 'library', 'account'])
+      .toEqual(['home', 'my-work', 'practice', 'account'])
   })
   it('skips a page the student took off their bar', () => {
     expect(ids(tourStops(full, bar(['my-work', 'practice']), true))).toEqual(['home', 'my-work', 'practice', 'tools', 'account'])

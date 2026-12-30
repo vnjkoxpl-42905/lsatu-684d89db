@@ -1,6 +1,8 @@
 /* The Analytics pages: Overview, Strengths & weaknesses, To review and History share one heading, one row of tabs and one material. */
 :is([data-student693],[data-teacher693]).classroom-root {
  .review-hub-page {
+   /* The older warm line and grey still win here, so point them at the neutral ones. */
+   --classroom-line:var(--line693);--classroom-meta-text:var(--muted693);
    .student-destination-heading{padding-bottom:0}
    .student-destination-heading p{font-size:15.5px}
    .student-destination-tabs{margin-block:18px 20px;font-size:15px}

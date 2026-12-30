@@ -27,6 +27,12 @@ on:
       - 'src/lib/standaloneDrillHistory*'
       - 'src/pages/AcademyMainhub*'
       - 'public/data/rc/**'
+      # Files fingerprinted by timedContentManifest.test.ts, beyond those listed here already.
+      - 'public/data/PT*-LR.json'
+      - 'src/lib/questionLoader.ts'
+      - 'src/lib/dialogue.ts'
+      - 'scripts/knowledge/build-timed-manifest.ts'
+      - 'docs/implementation-plans/artifacts/timed-content-manifest-v1.generated.*'
       - 'scripts/*rc*'
       - 'scripts/verification/*rc*'
       - 'package.json'
@@ -68,5 +74,5 @@ jobs:
       - name: Verify reviewed RC corrections survive bank rebuilds
         run: node --test scripts/verification/rc-authored-corrections.test.mjs scripts/verification/rc-source-correction.test.mjs
       - name: Test RC and its shared runners
-        run: npx vitest run src/features/rc src/components/timed src/components/testing src/lib/timedSection src/lib/standaloneDrillHistory.test.ts src/components/drill/SectionSelector.test.tsx src/components/drill/QuestionPicker.test.tsx src/components/drill/official/OfficialDrillToolbar.test.tsx src/pages/AcademyMainhub src/components/questionfinder src/pages/Inbox.test.tsx src/components/inbox src/lib/inboxQuestionContext.test.ts src/lib/savedSets.rcIsolation.test.ts src/lib/drillLaunchResolve.test.ts src/pages/SavedSets.inspect.test.tsx
+        run: npx vitest run src/features/rc src/components/timed src/components/testing src/lib/timedSection src/lib/timedContentManifest.test.ts src/lib/standaloneDrillHistory.test.ts src/components/drill/SectionSelector.test.tsx src/components/drill/QuestionPicker.test.tsx src/components/drill/official/OfficialDrillToolbar.test.tsx src/pages/AcademyMainhub src/components/questionfinder src/pages/Inbox.test.tsx src/components/inbox src/lib/inboxQuestionContext.test.ts src/lib/savedSets.rcIsolation.test.ts src/lib/drillLaunchResolve.test.ts src/pages/SavedSets.inspect.test.tsx
       - run: npm run build

@@ -136,16 +136,16 @@ export default function TeacherTemplates() {
   };
 
   return (
-    <div className="flex h-full min-h-0 flex-col bg-zinc-950 text-zinc-100">
-      <div className="shrink-0 border-b border-zinc-800/60 px-6 py-4">
+    <div className="flex h-full min-h-0 flex-col bg-card text-foreground">
+      <div className="shrink-0 border-b border-border px-6 py-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
             <div className="rounded-lg border border-amber-500/20 bg-amber-500/10 p-1.5">
-              <FileText className="h-4 w-4 text-amber-300" />
+              <FileText className="h-4 w-4 text-amber-800" />
             </div>
             <div>
-              <div className="text-sm font-semibold text-zinc-100">Templates</div>
-              <div className="text-[11px] text-zinc-500">
+              <div className="text-sm font-semibold text-foreground">Templates</div>
+              <div className="text-[11px] text-muted-foreground">
                 Reusable message and email drafts
               </div>
             </div>
@@ -158,8 +158,8 @@ export default function TeacherTemplates() {
       </div>
 
       <div className="grid flex-1 min-h-0 grid-cols-1 md:grid-cols-[320px_1fr]">
-        <aside className="min-h-0 overflow-y-auto border-r border-zinc-800/60 bg-zinc-950/60">
-          <div className="sticky top-0 z-10 border-b border-zinc-800/60 bg-zinc-950/95 p-3">
+        <aside className="min-h-0 overflow-y-auto border-r border-border bg-card">
+          <div className="sticky top-0 z-10 border-b border-border bg-card p-3">
             <div className="flex gap-1">
               {(['all', 'general', 'message', 'email'] as const).map((type) => (
                 <button
@@ -169,8 +169,8 @@ export default function TeacherTemplates() {
                   className={cn(
                     'rounded-md border px-2 py-1 text-[11px] capitalize transition-colors',
                     filter === type
-                      ? 'border-amber-500/30 bg-amber-500/10 text-amber-200'
-                      : 'border-zinc-800 text-zinc-400 hover:text-zinc-100',
+                      ? 'border-amber-500/30 bg-amber-500/10 text-amber-800'
+                      : 'border-border text-muted-foreground hover:text-foreground',
                   )}
                 >
                   {type}
@@ -179,12 +179,12 @@ export default function TeacherTemplates() {
             </div>
           </div>
           {loading ? (
-            <div className="flex items-center gap-2 p-4 text-sm text-zinc-500">
+            <div className="flex items-center gap-2 p-4 text-sm text-muted-foreground">
               <Loader2 className="h-4 w-4 animate-spin" />
               Loading templates
             </div>
           ) : visibleTemplates.length === 0 ? (
-            <div className="p-4 text-sm text-zinc-500">
+            <div className="p-4 text-sm text-muted-foreground">
               No templates yet.
             </div>
           ) : (
@@ -201,13 +201,13 @@ export default function TeacherTemplates() {
                       'mb-1 flex w-full items-start gap-2 rounded-lg border px-3 py-2 text-left transition-colors',
                       active
                         ? 'border-amber-500/30 bg-amber-500/10'
-                        : 'border-transparent hover:border-zinc-800 hover:bg-zinc-900/70',
+                        : 'border-transparent hover:border-border hover:bg-accent',
                     )}
                   >
-                    <Icon className="mt-0.5 h-4 w-4 shrink-0 text-zinc-500" />
+                    <Icon className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm text-zinc-100">{template.title}</span>
-                      <span className="block truncate text-xs text-zinc-500">
+                      <span className="block truncate text-sm text-foreground">{template.title}</span>
+                      <span className="block truncate text-xs text-muted-foreground">
                         {template.subject || template.body}
                       </span>
                     </span>
@@ -222,18 +222,18 @@ export default function TeacherTemplates() {
           <div className="mx-auto max-w-4xl space-y-4">
             <div className="grid gap-3 sm:grid-cols-[1fr_180px]">
               <div>
-                <label className="mb-1 block text-[11px] uppercase tracking-wider text-zinc-500">
+                <label className="mb-1 block text-[11px] uppercase tracking-wider text-muted-foreground">
                   Title
                 </label>
                 <Input
                   value={form.title}
                   onChange={(event) => setForm((prev) => ({ ...prev, title: event.target.value }))}
                   placeholder="Lesson follow-up"
-                  className="border-zinc-800 bg-zinc-900 text-zinc-100"
+                  className="border-border bg-card text-foreground"
                 />
               </div>
               <div>
-                <label className="mb-1 block text-[11px] uppercase tracking-wider text-zinc-500">
+                <label className="mb-1 block text-[11px] uppercase tracking-wider text-muted-foreground">
                   Type
                 </label>
                 <select
@@ -245,7 +245,7 @@ export default function TeacherTemplates() {
                       subject: event.target.value === 'email' ? prev.subject : '',
                     }))
                   }
-                  className="h-10 w-full rounded-md border border-zinc-800 bg-zinc-900 px-3 text-sm text-zinc-100"
+                  className="h-10 w-full rounded-md border border-border bg-card px-3 text-sm text-foreground"
                 >
                   <option value="general">General</option>
                   <option value="message">Message</option>
@@ -256,20 +256,20 @@ export default function TeacherTemplates() {
 
             {form.template_type === 'email' && (
               <div>
-                <label className="mb-1 block text-[11px] uppercase tracking-wider text-zinc-500">
+                <label className="mb-1 block text-[11px] uppercase tracking-wider text-muted-foreground">
                   Subject
                 </label>
                 <Input
                   value={form.subject}
                   onChange={(event) => setForm((prev) => ({ ...prev, subject: event.target.value }))}
                   placeholder="Next steps for {{first_name}}"
-                  className="border-zinc-800 bg-zinc-900 text-zinc-100"
+                  className="border-border bg-card text-foreground"
                 />
               </div>
             )}
 
             <div>
-              <label className="mb-1 block text-[11px] uppercase tracking-wider text-zinc-500">
+              <label className="mb-1 block text-[11px] uppercase tracking-wider text-muted-foreground">
                 Body
               </label>
               <Textarea
@@ -277,12 +277,12 @@ export default function TeacherTemplates() {
                 onChange={(event) => setForm((prev) => ({ ...prev, body: event.target.value }))}
                 placeholder="Hi {{first_name}}, ..."
                 rows={14}
-                className="min-h-[320px] resize-y border-zinc-800 bg-zinc-900 text-sm leading-relaxed text-zinc-100"
+                className="min-h-[320px] resize-y border-border bg-card text-sm leading-relaxed text-foreground"
               />
             </div>
 
-            <div className="rounded-lg border border-zinc-800 p-3">
-              <div className="mb-2 text-[11px] uppercase tracking-wider text-zinc-500">
+            <div className="rounded-lg border border-border p-3">
+              <div className="mb-2 text-[11px] uppercase tracking-wider text-muted-foreground">
                 Placeholders
               </div>
               <div className="flex flex-wrap gap-1.5">
@@ -291,14 +291,14 @@ export default function TeacherTemplates() {
                     key={placeholder}
                     type="button"
                     onClick={() => insertPlaceholder(placeholder)}
-                    className="rounded-md border border-zinc-800 px-2 py-1 text-xs text-zinc-300 hover:border-zinc-700 hover:bg-zinc-900"
+                    className="rounded-md border border-border px-2 py-1 text-xs text-foreground hover:border-border hover:bg-accent"
                   >
                     {placeholder}
                   </button>
                 ))}
               </div>
               {placeholders.length > 0 && (
-                <div className="mt-3 text-xs text-zinc-500">
+                <div className="mt-3 text-xs text-muted-foreground">
                   Detected: {placeholders.join(', ')}
                 </div>
               )}
@@ -315,7 +315,7 @@ export default function TeacherTemplates() {
                   variant="outline"
                   onClick={remove}
                   disabled={saving || deleting}
-                  className="gap-1.5 border-red-500/30 text-red-300 hover:bg-red-500/10"
+                  className="gap-1.5 border-red-500/30 text-red-800 hover:bg-red-500/10"
                 >
                   {deleting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
                   Delete

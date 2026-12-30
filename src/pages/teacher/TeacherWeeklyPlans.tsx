@@ -444,8 +444,8 @@ export default function TeacherWeeklyPlans() {
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-[280px_1fr] h-full">
-      <aside className="border-r border-zinc-800 overflow-y-auto">
-        <div className="px-4 py-3 border-b border-zinc-800 flex items-center gap-2 text-zinc-400">
+      <aside className="border-r border-border overflow-y-auto">
+        <div className="px-4 py-3 border-b border-border flex items-center gap-2 text-muted-foreground">
           <CalendarDays className="w-4 h-4" />
           <span className="text-[11px] uppercase tracking-wider font-semibold">Pick a student</span>
         </div>
@@ -463,14 +463,14 @@ export default function TeacherWeeklyPlans() {
 
       <section className="p-6 space-y-5 overflow-y-auto">
         {!studentId ? (
-          <div className="rounded-lg border border-dashed border-zinc-800 px-4 py-12 text-center text-sm text-zinc-500">
+          <div className="rounded-lg border border-dashed border-border px-4 py-12 text-center text-sm text-muted-foreground">
             Select a student to build or view their weekly plan.
           </div>
         ) : (
           <>
             <div className="space-y-2">
               <h2 className="text-xl font-semibold tracking-tight">Build a plan</h2>
-              <p className="text-sm text-zinc-400">
+              <p className="text-sm text-muted-foreground">
                 Add items per day, then publish. Each item becomes a real
                 classroom_items row visible in the student's Classroom and
                 Schedule.
@@ -489,7 +489,7 @@ export default function TeacherWeeklyPlans() {
                   )}
                   Fill from curriculum
                 </Button>
-                <span className="text-xs text-zinc-500">
+                <span className="text-xs text-muted-foreground">
                   Suggests drills from where this student left off, at their level.
                   Publishing does not assign them: assign each one through the usual
                   assignment workflow, then pick its saved assignment in the task's Link
@@ -514,13 +514,13 @@ export default function TeacherWeeklyPlans() {
               </div>
             </div>
 
-            <section className="rounded-lg border border-zinc-800 bg-zinc-900/30">
-              <div className="border-b border-zinc-800 px-4 py-3 flex items-center justify-between gap-3">
+            <section className="rounded-lg border border-border bg-card">
+              <div className="border-b border-border px-4 py-3 flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2">
-                  <FolderOpen className="w-4 h-4 text-zinc-400" />
+                  <FolderOpen className="w-4 h-4 text-muted-foreground" />
                   <div>
-                    <h3 className="text-sm font-semibold text-zinc-100">Stored schedules</h3>
-                    <p className="text-xs text-zinc-500">
+                    <h3 className="text-sm font-semibold text-foreground">Stored schedules</h3>
+                    <p className="text-xs text-muted-foreground">
                       Save premade weekly schedules, load one for a student, then publish it.
                     </p>
                   </div>
@@ -598,16 +598,16 @@ export default function TeacherWeeklyPlans() {
                   </div>
                 </div>
 
-                <div className="rounded-md border border-zinc-800 bg-zinc-950/60">
-                  <div className="px-3 py-2 border-b border-zinc-800 text-[11px] uppercase tracking-wider text-zinc-500 font-semibold">
+                <div className="rounded-md border border-border bg-card">
+                  <div className="px-3 py-2 border-b border-border text-[11px] uppercase tracking-wider text-muted-foreground font-semibold">
                     Library
                   </div>
                   {templates.length === 0 ? (
-                    <div className="px-3 py-8 text-center text-xs text-zinc-500">
+                    <div className="px-3 py-8 text-center text-xs text-muted-foreground">
                       No stored schedules yet.
                     </div>
                   ) : (
-                    <ul className="max-h-[260px] overflow-y-auto divide-y divide-zinc-800">
+                    <ul className="max-h-[260px] overflow-y-auto divide-y divide-border">
                       {templates.map((tpl) => (
                         <li key={tpl.id} className="px-3 py-2.5">
                           <div className="flex items-start gap-2">
@@ -616,8 +616,8 @@ export default function TeacherWeeklyPlans() {
                               onClick={() => loadTemplate(tpl)}
                               className="min-w-0 flex-1 text-left"
                             >
-                              <div className="text-sm text-zinc-100 truncate">{tpl.title}</div>
-                              <div className="text-[11px] text-zinc-500">
+                              <div className="text-sm text-foreground truncate">{tpl.title}</div>
+                              <div className="text-[11px] text-muted-foreground">
                                 {tpl.items_json?.length ?? 0} item{(tpl.items_json?.length ?? 0) === 1 ? '' : 's'}
                                 {tpl.description ? ` · ${tpl.description}` : ''}
                               </div>
@@ -626,7 +626,7 @@ export default function TeacherWeeklyPlans() {
                               type="button"
                               onClick={() => deleteTemplate(tpl)}
                               disabled={deletingTemplateId === tpl.id}
-                              className="p-1 rounded text-zinc-600 hover:text-zinc-200 hover:bg-zinc-900 disabled:opacity-50"
+                              className="p-1 rounded text-muted-foreground hover:text-foreground hover:bg-accent disabled:opacity-50"
                               aria-label={`Delete ${tpl.title}`}
                             >
                               {deletingTemplateId === tpl.id ? (
@@ -648,17 +648,17 @@ export default function TeacherWeeklyPlans() {
               {days.map((d) => (
                 <div
                   key={d.toISOString()}
-                  className="rounded-lg border border-zinc-800 bg-zinc-900/40 p-3 min-h-[120px]"
+                  className="rounded-lg border border-border bg-card p-3 min-h-[120px]"
                 >
                   <div className="flex items-center justify-between gap-2 mb-2">
-                    <div className="text-[11px] uppercase tracking-wider text-zinc-500">
+                    <div className="text-[11px] uppercase tracking-wider text-muted-foreground">
                       <div>Assigned day</div>
-                      <div className="text-zinc-300">{format(d, 'EEE M/d')}</div>
+                      <div className="text-foreground">{format(d, 'EEE M/d')}</div>
                     </div>
                     <button
                       type="button"
                       onClick={() => addItem(d)}
-                      className="text-zinc-500 hover:text-zinc-100"
+                      className="text-muted-foreground hover:text-foreground"
                       aria-label="Add item"
                     >
                       <Plus className="w-3.5 h-3.5" />
@@ -669,12 +669,12 @@ export default function TeacherWeeklyPlans() {
                       .map((it, i) => ({ it, i }))
                       .filter(({ it }) => it.day === format(d, 'yyyy-MM-dd'))
                       .map(({ it, i }, position, dayItems) => (
-                        <li key={i} className="rounded-md bg-zinc-950 border border-zinc-800 p-1.5 space-y-1">
+                        <li key={i} className="rounded-md bg-card border border-border p-1.5 space-y-1">
                           {it.curriculumDrillId ? (
-                            <div className="text-[10px] uppercase tracking-wider text-amber-400/80">
+                            <div className="text-[10px] uppercase tracking-wider text-amber-800">
                               Suggested from curriculum
                               {it.action ? null : (
-                                <span className="block normal-case tracking-normal text-amber-300">
+                                <span className="block normal-case tracking-normal text-amber-800">
                                   Not assigned yet. Link its saved assignment below.
                                 </span>
                               )}
@@ -702,12 +702,12 @@ export default function TeacherWeeklyPlans() {
                               }}
                               className="h-6 text-xs w-16"
                             />
-                            <span className="text-[10px] text-zinc-500">min</span>
+                            <span className="text-[10px] text-muted-foreground">min</span>
                             <button
                               type="button"
                               onClick={() => moveItem(i, -1)}
                               disabled={position === 0}
-                              className="ml-auto text-zinc-500 hover:text-zinc-100 disabled:opacity-30"
+                              className="ml-auto text-muted-foreground hover:text-foreground disabled:opacity-30"
                               aria-label={`Move task ${position + 1} earlier`}
                             >
                               <ArrowUp className="w-3 h-3" />
@@ -716,7 +716,7 @@ export default function TeacherWeeklyPlans() {
                               type="button"
                               onClick={() => moveItem(i, 1)}
                               disabled={position === dayItems.length - 1}
-                              className="text-zinc-500 hover:text-zinc-100 disabled:opacity-30"
+                              className="text-muted-foreground hover:text-foreground disabled:opacity-30"
                               aria-label={`Move task ${position + 1} later`}
                             >
                               <ArrowDown className="w-3 h-3" />
@@ -724,14 +724,14 @@ export default function TeacherWeeklyPlans() {
                             <button
                               type="button"
                               onClick={() => removeItem(i)}
-                              className="text-[10px] text-zinc-500 hover:text-zinc-100"
+                              className="text-[10px] text-muted-foreground hover:text-foreground"
                               aria-label={`Remove task ${position + 1}`}
                             >
                               <X className="w-3 h-3" />
                             </button>
                           </div>
                           <div>
-                            <div className="text-[10px] text-zinc-500 uppercase tracking-wider">
+                            <div className="text-[10px] text-muted-foreground uppercase tracking-wider">
                               Deadline (optional)
                             </div>
                             <Input
@@ -742,7 +742,7 @@ export default function TeacherWeeklyPlans() {
                             />
                           </div>
                           <div>
-                            <div className="text-[10px] text-zinc-500 uppercase tracking-wider">
+                            <div className="text-[10px] text-muted-foreground uppercase tracking-wider">
                               Link (optional)
                             </div>
                             <select
@@ -751,7 +751,7 @@ export default function TeacherWeeklyPlans() {
                                 const opt = linkOptions.find((o) => o.value === e.target.value);
                                 updateItem(i, { action: opt?.action });
                               }}
-                              className="h-6 w-full text-[11px] rounded-md bg-zinc-950 border border-zinc-800 text-zinc-200 px-1"
+                              className="h-6 w-full text-[11px] rounded-md bg-card border border-border text-foreground px-1"
                             >
                               <option value="">No link (plain task)</option>
                               {linkOptions.map((o) => (
@@ -771,12 +771,12 @@ export default function TeacherWeeklyPlans() {
             {stopped ? (
               <section
                 role="alert"
-                className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-100 space-y-2"
+                className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-800 space-y-2"
               >
                 <p>
                   Publishing "{publishedTitle(stopped.job)}" stopped: {stopped.message}
                 </p>
-                <p className="text-xs text-amber-200/80">
+                <p className="text-xs text-amber-800">
                   {stoppedPublishNote(stopped)} These saves are separate steps, not one
                   transaction. Trying again looks for what was already saved before writing again,
                   and it only runs while you are signed in as the account that started it. If this
@@ -801,7 +801,7 @@ export default function TeacherWeeklyPlans() {
             ) : null}
 
             {unlinked.length > 0 ? (
-              <p role="status" className="text-xs text-amber-300 text-right">
+              <p role="status" className="text-xs text-amber-800 text-right">
                 {unlinkedCurriculumMessage(unlinked.length)}
               </p>
             ) : null}
@@ -826,9 +826,9 @@ export default function TeacherWeeklyPlans() {
             </div>
 
             {/* AI drafting placeholder — truthful */}
-            <section className="rounded-xl border border-dashed border-zinc-800 bg-zinc-900/20 px-4 py-3 flex items-start gap-3">
-              <Sparkles className="w-4 h-4 text-zinc-500 mt-0.5 shrink-0" />
-              <div className="text-xs text-zinc-400 leading-relaxed">
+            <section className="rounded-xl border border-dashed border-border bg-card px-4 py-3 flex items-start gap-3">
+              <Sparkles className="w-4 h-4 text-muted-foreground mt-0.5 shrink-0" />
+              <div className="text-xs text-muted-foreground leading-relaxed">
                 AI schedule drafting requires an LLM provider configuration. When
                 Joshua wires that up, drafts will appear in the AI Teaching
                 Assistant page and Joshua can review/edit before they publish
@@ -837,13 +837,13 @@ export default function TeacherWeeklyPlans() {
             </section>
 
             <section className="pt-4 space-y-2">
-              <h3 className="text-[11px] uppercase tracking-wider text-zinc-500 font-semibold">
+              <h3 className="text-[11px] uppercase tracking-wider text-muted-foreground font-semibold">
                 Existing plans
               </h3>
               {isLoading ? (
-                <div className="text-sm text-zinc-500">Loading…</div>
+                <div className="text-sm text-muted-foreground">Loading…</div>
               ) : plans.length === 0 ? (
-                <div className="text-sm text-zinc-500 italic">None yet.</div>
+                <div className="text-sm text-muted-foreground italic">None yet.</div>
               ) : (
                 <ul className="space-y-1.5">
                   {plans.map((p) => (
@@ -891,7 +891,7 @@ function ExistingPlanRow({
   const panelId = `plan-items-${plan.id}`;
 
   return (
-    <li className="rounded-lg border border-zinc-800 bg-zinc-900/40">
+    <li className="rounded-lg border border-border bg-card">
       <button
         type="button"
         onClick={onToggle}
@@ -900,33 +900,33 @@ function ExistingPlanRow({
         className="w-full flex items-center gap-3 px-4 py-2.5 text-left"
       >
         {open ? (
-          <ChevronDown className="w-3.5 h-3.5 text-zinc-500 shrink-0" />
+          <ChevronDown className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
         ) : (
-          <ChevronRight className="w-3.5 h-3.5 text-zinc-500 shrink-0" />
+          <ChevronRight className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
         )}
-        <div className="text-[11px] uppercase tracking-wider text-zinc-500 w-24">
+        <div className="text-[11px] uppercase tracking-wider text-muted-foreground w-24">
           {personal ? 'student' : plan.status}
         </div>
-        <div className="text-sm text-zinc-100 flex-1 truncate">
+        <div className="text-sm text-foreground flex-1 truncate">
           {personal ? "Student's own to-do tasks" : plan.title}
         </div>
-        <div className="text-[11px] text-zinc-500 shrink-0">
+        <div className="text-[11px] text-muted-foreground shrink-0">
           {personal ? 'Ongoing' : `${plan.week_start} – ${plan.week_end}`}
         </div>
       </button>
       {open ? (
-        <div id={panelId} className="border-t border-zinc-800 px-4 py-3">
+        <div id={panelId} className="border-t border-border px-4 py-3">
           {itemsQuery.isLoading ? (
-            <div className="text-sm text-zinc-500">Loading tasks…</div>
+            <div className="text-sm text-muted-foreground">Loading tasks…</div>
           ) : itemsQuery.isError ? (
-            <div className="flex items-center gap-3 text-sm text-red-300" role="alert">
+            <div className="flex items-center gap-3 text-sm text-red-800" role="alert">
               Could not load this plan's tasks.
               <Button variant="outline" size="sm" onClick={() => void itemsQuery.refetch()}>
                 Try again
               </Button>
             </div>
           ) : personal ? (
-            <div className="text-sm text-zinc-400">
+            <div className="text-sm text-muted-foreground">
               Tasks the student added for themselves. This is not a prescribed week, so it is not shown
               as one.
             </div>

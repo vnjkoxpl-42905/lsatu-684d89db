@@ -4,16 +4,16 @@
   --pp-ground: transparent;
   --pp-paper: var(--panel693, #fff);
   --pp-raised: var(--panel693, #fff);
-  --pp-well: #eaedee;
+  --pp-well: #ececec;
   --pp-ink: var(--ink693, #191c1e);
   --pp-muted: var(--muted693, #565b60);
-  --pp-accent: #262b2e;
+  --pp-accent: #232425;
   --pp-accent-dark: var(--ink693, #191c1e);
-  --pp-accent-soft: #eef0f1;
+  --pp-accent-soft: #f0f0f0;
   --pp-on-accent: #fff;
   --pp-missed: var(--muted693, #565b60);
   --pp-missed-soft: var(--panel693, #fff);
-  --pp-missed-edge: #6d7478;
+  --pp-missed-edge: #727272;
   --pp-missed-hatch: repeating-linear-gradient(135deg, transparent 0 4px, #171b1f2e 4px 5px);
   --pp-line: var(--line693, #171b1f23);
   --pp-lip: #171b1f1c;
@@ -2613,11 +2613,11 @@
 /* Dark has its own steps. Everything above reads them, so nothing else needs a dark rule. */
 .dark .progress-lab,
 .classroom-root[data-theme="dark"] .progress-lab {
-  --pp-well: #14171a;
+  --pp-well: #171717;
   --pp-accent: #eef0ef;
-  --pp-accent-soft: #2b3034;
+  --pp-accent-soft: #303030;
   --pp-on-accent: #15181a;
-  --pp-missed-edge: #a4aaae;
+  --pp-missed-edge: #a9a9a9;
   --pp-missed-hatch: repeating-linear-gradient(135deg, transparent 0 4px, #ffffff2e 4px 5px);
   --pp-lip: #0000006b;
   --pp-sheen: #ffffff14;

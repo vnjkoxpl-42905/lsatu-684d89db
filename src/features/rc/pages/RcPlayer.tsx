@@ -12,6 +12,7 @@ import AppLoading from '@/components/common/AppLoading';
 import { RcPager, formatClock } from '../components/RcChrome';
 import { RcDisplayMenu } from '../components/RcDisplayMenu';
 import { RcExamPane, rcScreenTypeStyles } from '../components/RcExamPane';
+import { RcEvidenceProvider, type RcShownEvidence } from '../components/RcEvidenceText';
 import { RcPassagePane } from '../components/RcPassagePane';
 import { RcQuestionPane } from '../components/RcQuestionPane';
 import { useRcPlayerExposure } from '../hooks/useRcPlayerExposure';
@@ -549,6 +550,10 @@ function RcPlayerRunner() {
 
   const item = getCurrentItem(state);
   const find = useRcFind(findQuery, item?.passage.passageId);
+  // The passage lines an explanation asked for. They belong to that question, so they clear with it.
+  const [evidence, setEvidence] = React.useState<(RcShownEvidence & { questionId: number }) | null>(null);
+  const evidenceCount = React.useRef(0);
+  React.useEffect(() => setEvidence(null), [item?.question.questionId]);
   const canPredict = !reviewOnly && !!item && !state.recorded.has(item.question.questionId) && !state.answers.has(item.question.questionId);
   const training = useRcTraining({ actorId: user?.id, sessionId, passageId: item?.passage.passageId, questionId: item?.question.questionId,
     enabled: studyAidsEnabled && !config.assignmentOrigin && ['manual', 'adaptive'].includes(config.source) && !loadingAnswers && !answerLoadError && sessionOwnerId === user?.id,
@@ -1268,7 +1273,7 @@ function RcPlayerRunner() {
       return nextPassageItem === -1
         ? { label: 'Finish drill', disabled: false, onClick: handleSubmit }
         : {
-            label: 'Continue to next passage',
+            label: 'Next passage',
             disabled: false,
             onClick: () => goTo(nextPassageItem),
           };
@@ -1292,6 +1297,36 @@ function RcPlayerRunner() {
       short: `PT${item.passage.preptest} · Section ${item.passage.section} · Passage ${item.passage.setNumber}`,
     },
   ];
+
+  const shownEvidence = revealed && !reattemptMode && evidence?.questionId === questionId ? evidence : null;
+
+  // Only results that are already out: before that, naming a miss would answer it.
+  const missed = reviewOnly ? state.items.flatMap((entry, index) => {
+    const id = entry.question.questionId;
+    return reviewResultsVisible && isRevealed(state, config.reveal, entry) && !awaitingReattempt(id)
+      && (reattemptPicks.get(id) ?? state.answers.get(id) ?? null) !== entry.question.correctAnswer ? [index] : [];
+  }) : [];
+  const nextMissed = missed.find((index) => index > state.currentIndex) ?? missed.find((index) => index < state.currentIndex);
+
+  const reviewBusy = reviewSaving || !!pendingReviewRef.current;
+  const savedReviews = reviewOnly && !protectedReview ? priorReviewAttempts.get(questionId) ?? [] : [];
+  const reviewHistory = savedReviews.length > 0 && (
+    <div className="q-history">
+      {/* While the student answers again, what they picked before stays out of sight. */}
+      {!awaitingReattempt(questionId) && <>
+        <h3>Saved review answers</h3>
+        <ul>{savedReviews.map((attempt, index) => <li key={attempt.id ?? index}>Review {index + 1}: {attempt.selected}{attempt.createdAt ? ` · ${attempt.createdAt.slice(0, 10)}` : ''}</li>)}</ul>
+      </>}
+      <button type="button" className="q-pill" disabled={reviewBusy} onClick={() => {
+        if (reviewWriteBusyRef.current || pendingReviewRef.current) return;
+        if (awaitingReattempt(questionId)) setReattemptPicks(previous => new Map(previous).set(questionId, savedReviews.at(-1)!.selected!));
+        else {
+          setReattemptPicks(previous => { const next = new Map(previous); next.delete(questionId); return next; });
+          setSkippedReattempt(previous => { const next = new Set(previous); next.delete(questionId); return next; });
+        }
+      }}>{awaitingReattempt(questionId) ? 'Use latest saved review answer' : 'Answer again blind'}</button>
+    </div>
+  );
 
   const hasCrossOuts = (state.eliminations.get(questionId)?.length ?? 0) > 0;
   const clearCrossOuts = () => {
@@ -1425,6 +1460,8 @@ function RcPlayerRunner() {
               main: !primary.disabled,
               disabled: primary.disabled || isChecking || state.paused || submitting,
               onClick: () => { void runPrimary(); },
+            }] : nextMissed != null ? [{
+              label: 'Next missed', ariaLabel: `Next missed question, question ${nextMissed + 1}`, disabled: reviewBusy, onClick: () => { void goTo(nextMissed); },
             }] : []}
           />
         }
@@ -1442,24 +1479,17 @@ function RcPlayerRunner() {
         {flagPersistence.recoveryError && <p role="alert" className="q-notice">{flagPersistence.recoveryError}</p>}
         {playerExposure.error && <div role="alert" className="q-notice"><p>This passage didn't save as seen to your account.</p><button type="button" className="q-pill" onClick={playerExposure.retry}>Try again</button></div>}
         <RcLearningStatus training={training} />
-        {reviewOnly && !protectedReview && (priorReviewAttempts.get(questionId)?.length ?? 0) > 0 && <div className="q-notice">
-          <details className="mr-auto"><summary className="cursor-pointer text-sm">Saved review answers</summary>
-            <ul className="text-sm">{priorReviewAttempts.get(questionId)!.map((attempt, index) => <li key={attempt.id ?? index}>Review {index + 1}: {attempt.selected}{attempt.createdAt ? ` · ${attempt.createdAt.slice(0, 10)}` : ''}</li>)}</ul>
-          </details>
-          <button type="button" className="q-pill" disabled={reviewSaving || !!pendingReviewRef.current} onClick={() => {
-            if (reviewWriteBusyRef.current || pendingReviewRef.current) return;
-            if (awaitingReattempt(questionId)) setReattemptPicks(previous => new Map(previous).set(questionId, priorReviewAttempts.get(questionId)!.at(-1)!.selected!));
-            else { setReattemptPicks(previous => { const next = new Map(previous); next.delete(questionId); return next; }); setSkippedReattempt(previous => { const next = new Set(previous); next.delete(questionId); return next; }); }
-          }}>{awaitingReattempt(questionId) ? 'Use latest saved review answer' : 'Answer again blind'}</button>
-        </div>}
         <RcExamPane
-          passageFocusKey={find.focusKey}
+          passageFocusKey={shownEvidence ? `evidence:${shownEvidence.id}` : find.focusKey}
+          asking={{ number: item.number, stem: item.question.prompt }}
           step={{ passageId: item.passage.passageId, questionId }}
           responsive
           schemeClassName={a11y.className}
           passageOnly={passageOnly}
           passage={
             <RcPassagePane
+              evidence={shownEvidence}
+              numbered={reviewOnly || revealed}
               onContentShown={playerExposure.onShown}
               sentenceLimit={presentation.lineByLine ? presentation.sentenceLimit : undefined}
               onSentenceCount={presentation.setSentenceCount}
@@ -1507,12 +1537,19 @@ function RcPlayerRunner() {
             </RcPassagePane>
           }
           question={
+            <RcEvidenceProvider passage={item.passage} onShow={(target) => {
+              // One set of marks at a time, so the line asked for is the one that stands out.
+              setFindQuery('');
+              if (passageOnly) setPassageOnly(false);
+              evidenceCount.current += 1;
+              setEvidence({ id: evidenceCount.current, questionId, target });
+            }}>
             <RcQuestionPane
               actorId={user?.id}
               choicesHidden={choicesHidden}
               trainingControls={presentation.choicesHidden
                 ? <button type="button" className="q-pill" disabled={state.paused || savingNavigation || submitting || reviewSaving} onClick={presentation.showChoices}>Show answer choices</button>
-                : reviewOnly && revealed && !reattemptMode && <RcSavedNotes training={training} />}
+                : <>{reviewOnly && revealed && !reattemptMode && <RcSavedNotes training={training} />}{reviewHistory}</>}
               annotationsDisabled={!highlights.loaded}
               item={item}
               selected={selected}
@@ -1539,6 +1576,7 @@ function RcPlayerRunner() {
                 dispatch({ type: 'toggleElimination', questionId, letter });
               }}
               onSkipToAnswer={() => { if (!reviewWriteBusyRef.current && !pendingReviewRef.current) setSkippedReattempt((prev) => new Set(prev).add(questionId)); }}
+              onShowAll={() => { if (!reviewWriteBusyRef.current && !pendingReviewRef.current) setSkippedReattempt(new Set(state.items.map((entry) => entry.question.questionId))); }}
               highlights={highlights.forPassage(item.passage.passageId)}
               color={highlights.color}
               onColorChange={highlights.setColor}
@@ -1553,6 +1591,7 @@ function RcPlayerRunner() {
                 highlights.removeRange(item.passage.passageId, target, start, end)
               }
             />
+            </RcEvidenceProvider>
           }
         />
 

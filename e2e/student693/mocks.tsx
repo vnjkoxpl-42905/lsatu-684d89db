@@ -107,10 +107,23 @@ export const rows=fixture==='empty'?[]:fixture==='practice'?[
   {...assignment,route:'/guided/local',title:'Assigned guided exercise'},
   {...assignment,key:'hidden',sourceTable:'homework_assignments',title:'Assigned classroom exercise'}
 ]:name==='Josh'?openRows:[...openRows,{...assignment,key:'finished',status:'completed',title:'Reviewed section',isUnread:false}].map(r=>({...r,title:name+' '+r.title,key:id+r.key,refId:id+r.key}))
-export const useAssignedTodoFeed=()=>({rows,loading:false,failed:false,retry:()=>{},evidenceWarnings:[]})
+export const buildAssignedRows=()=>[]
+// ?courses= one, finished, loading or fail. Anything else shows the full spread.
+const courseCase=params.get('courses')
+const course=(key:string,title:string,subtitle:string,route:string,changes={})=>({...assignment,key,refId:key,kind:'bootcamp',sourceTable:'bootcamps',title,subtitle,route,isUnread:false,dueAt:null,...changes})
+const allCourses=[
+  course('c1','Causation Station','Spot a causal claim, then test what else could explain it.','/bootcamp/causation-station',{status:'in_progress',dueAt:new Date(Date.now()+3*864e5).toISOString()}),
+  course('c2','Conditional Reasoning','Read, diagram and combine conditional statements, one idea at a time.','/bootcamp/conditionals',{dueAt:new Date(Date.now()+9*864e5).toISOString()}),
+  course('c3','Intro to Logical Reasoning','How an LSAT argument is built.','/bootcamp/intro-to-lr',{openedAt:ago(1)}),
+  course('c4','Conditional Indicators Refresher','','/conditional-indicators-refresher'),
+  course('c5','Abstract','Put a dense passage into plain words.','/topics/abstract',{status:'completed'}),
+]
+const courseRows=courseCase===null?[]:courseCase==='one'?allCourses.slice(1,2):courseCase==='finished'?allCourses.slice(4):allCourses
+const feedRows=[...rows,...courseRows]
+export const useAssignedTodoFeed=()=>({rows:courseCase==='loading'||courseCase==='fail'?[]:feedRows,loading:courseCase==='loading',failed:courseCase==='fail',retry:()=>{},evidenceWarnings:[]})
 export const routeWithReturnTo=(url:string)=>url
 export const usePracticeRating=()=>({profile:{bySkill:new Map(),eligibleCount:48,calibration:{count:48,expectedCorrect:30,actualCorrect:32},LR:{count:60,rating:1452},RC:{count:40,rating:1410},overall:{count:100,rating:1431}},loading:false,refresh:()=>{}})
-export const useRailPrefs=()=>({prefs:{order:['home','my-work','practice','testing','review','library','schedule'],hidden:[],groups:{}}})
+export const useRailPrefs=()=>({prefs:{order:['home','my-work','practice','testing','review','schedule'],hidden:[],groups:{}}})
 export const useOrbitalActive=()=>({active:false,setActive:noop})
 function noop(){}
 export const useSelectedHubStudent=()=>({student:null,loading:false})

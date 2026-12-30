@@ -2,14 +2,12 @@
    At 1440: the existing shell column supplies the outer edges; all inner text
    shares its 24px inset. The phone uses 16px outer and 16px inner gutters. */
 .classroom-root .my-work-notes-page {
-  --notes-shadow: 0 2px 6px rgb(55 43 26 / .06);
-  --notes-control-edge: #91897c;
+  --notes-shadow: 0 2px 6px rgb(23 27 31 / .05);
   --notes-ease: cubic-bezier(.23,1,.32,1);
   font-family: Outfit, sans-serif;
 }
 html.dark .classroom-root .my-work-notes-page {
   --notes-shadow: none;
-  --notes-control-edge: #788174;
 }
 .classroom-root .student-destination:has(.my-work-notes-page) .student-destination-heading { margin-bottom: 20px; }
 .classroom-root .student-destination:has(.my-work-notes-page) .student-destination-heading h1 {
@@ -43,9 +41,9 @@ html.dark .classroom-root .my-work-notes-page {
 
 /* Radix content is portaled to body: it owns its palette, not inherited page vars. */
 .notes-select-content.notes-select-content {
-  --menu-paper: #fffdf8; --menu-ink: #282d28; --menu-selected: #eee9df; --menu-hover: #f5f1e9; --menu-edge: #d8d0c4; --menu-focus: #444c43;
+  --menu-paper: #fff; --menu-ink: #191c1e; --menu-selected: #eceeee; --menu-hover: #f4f5f5; --menu-edge: #dcdfe0; --menu-focus: #191c1e;
   background: var(--menu-paper); color: var(--menu-ink); border: 1px solid var(--menu-edge); border-radius: 12px;
-  box-shadow: 0 2px 4px rgb(40 35 28 / .08), 0 12px 28px -8px rgb(40 35 28 / .2);
+  box-shadow: 0 2px 4px rgb(23 27 31 / .07), 0 12px 28px -8px rgb(23 27 31 / .2);
   padding: 4px; min-width: max(11rem,var(--radix-select-trigger-width)); max-width: calc(100vw - 24px);
   max-height: min(360px,var(--radix-select-content-available-height));
   font: 400 .875rem/1.5 Outfit,sans-serif;
@@ -53,13 +51,13 @@ html.dark .classroom-root .my-work-notes-page {
   transform: none; /* GSAP clears to this resting position, without a utility-transform jump. */
   animation: none !important;
 }
-html.dark .notes-select-content { --menu-paper: #282e29; --menu-ink: #f1eee6; --menu-selected: #3c443c; --menu-hover: #333b33; --menu-edge: #626b5e; --menu-focus: #e4dfd3; box-shadow: 0 2px 4px rgb(0 0 0 / .2),0 12px 28px -8px rgb(0 0 0 / .45); }
+html.dark .notes-select-content { --menu-paper: #24292c; --menu-ink: #f1f2f1; --menu-selected: #383e42; --menu-hover: #2e3437; --menu-edge: #525a5f; --menu-focus: #f1f2f1; box-shadow: 0 2px 4px rgb(0 0 0 / .2),0 12px 28px -8px rgb(0 0 0 / .45); }
 .notes-select-content [data-radix-select-viewport] { padding: 0; }
 .notes-select-content .notes-select-option { min-height: 44px; padding: 10px 14px 10px 34px; border-radius: 7px; color: var(--menu-ink); font: inherit; outline-offset: -2px; cursor: pointer; }
 .notes-select-option[data-state=checked] { background: var(--menu-selected); font-weight: 500; }
 .notes-select-content .notes-select-option[data-highlighted] { background: var(--menu-hover); color: var(--menu-ink); outline: 1px solid var(--menu-focus); }
 .notes-select-option[data-state=checked][data-highlighted] { background: var(--menu-selected); }
-.notes-select-option[data-disabled] { opacity: 1; color: #77746e; cursor: not-allowed; }
+.notes-select-option[data-disabled] { opacity: 1; color: #6f7478; cursor: not-allowed; }
 .notes-select-option > span:first-child { left: 12px; }
 
 .classroom-root .teaching-notes-month { display: flex; align-items: center; gap: 12px; margin: 28px 0 8px; font: 500 .8125rem/1.5 Outfit,sans-serif; color: var(--notes-meta); }

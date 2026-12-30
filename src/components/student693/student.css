@@ -51,6 +51,8 @@
   :is([data-student693],[data-teacher693]).classroom-root:has(>.classroom-section-list)>main{grid-column:2!important}
 }
 :is([data-student693],[data-teacher693]) .classroom-stage>.classroom-column{max-width:1430px!important;width:100%;margin:auto;padding:clamp(16px,2.25vw,36px) clamp(16px,3.1vw,47px)!important}
+/* A short page starts at the top like a long one, so the banner holds still between tabs. */
+[data-student693].classroom-root.classroom-root-destination .classroom-stage>.classroom-column{margin-block:0 auto}
 :is([data-student693],[data-teacher693]).classroom-root :is(.student-destination,.classroom-column,.msgs-scope,.classroom-workspace-stage,.classroom-home-student,.drill-observatory-root){font-family:var(--ui693);letter-spacing:-.012em}
 :is([data-student693],[data-teacher693]) .student-destination{width:100%;max-width:1336px;margin:auto;background:none}
 :is([data-student693],[data-teacher693]) .student-destination-heading h1,:is([data-student693],[data-teacher693]) .classroom-column :where(h1:not([contenteditable]),.student-destination h2,.classroom-home-region h2){font:450 clamp(31px,3vw,46px)/1.06 var(--serif693);letter-spacing:-.025em}
@@ -60,8 +62,10 @@
 :is([data-student693],[data-teacher693]) .student-destination-tabs .student-destination-tab{flex:none;font:550 14px/1.4 var(--ui693);letter-spacing:-.01em;text-transform:none;min-height:46px;padding:10px 1px;background:transparent;color:var(--muted693);border:0;border-radius:0;box-shadow:none}
 :is([data-student693],[data-teacher693]) .student-destination-tabs .student-destination-tab-active{color:var(--ink693);box-shadow:inset 0 -2px var(--ink693)}
 :is([data-student693],[data-teacher693]) .student-destination-tab-locked{opacity:.8}
-[data-student693] .student-destination:has(nav[aria-label^="My Work"]) .student-destination-heading{background:linear-gradient(110deg,#373839,#101214);color:#fffaf0;border-radius:18px;padding:26px 32px}
-[data-student693] .student-destination:has(nav[aria-label^="My Work"]) .student-destination-heading :is(h1,p){color:#fffaf0}
+/* My Work draws with the shared student palette, so its lines, greys and hovers stay neutral. */
+:is([data-student693],[data-teacher693]) .student-destination:has(nav[aria-label^="My Work"]){--classroom-ink:var(--ink693);--classroom-line:var(--line693);--classroom-line-strong:color-mix(in srgb,var(--ink693) 32%,transparent);--classroom-meta-text:var(--muted693);--classroom-page:var(--paper693);--classroom-hover:color-mix(in srgb,var(--ink693) 5%,transparent)}
+[data-student693] .student-destination:has(nav[aria-label^="My Work"]) .student-destination-heading{background:linear-gradient(110deg,#373839,#101214);color:#fff;border-radius:18px;padding:26px 32px}
+[data-student693] .student-destination:has(nav[aria-label^="My Work"]) .student-destination-heading :is(h1,p){color:#fff}
 .s-mast,.s-mast nav,.s-actions,.s-mast button,.s-results button,.s-panel header{display:flex;align-items:center}
 .s-mast {min-height:60px;padding:0 var(--margin693);gap:clamp(18px,2.45vw,36px);font-size:14px;color:var(--ink693)}
 .s-mast .s-logo{font:450 26px/1 var(--serif693);letter-spacing:-.055em;white-space:nowrap;margin-top:5px}
@@ -104,7 +108,7 @@
 .s-notes article{white-space:pre-wrap;overflow-wrap:anywhere;padding:12px 0;border-bottom:1px solid var(--line693)}
 .s-notes button{display:block;text-decoration:underline}
 @media(max-width:1150px){.s-actions .s-search{justify-content:center;min-width:42px;padding:0;border:none;border-radius:50%}.s-search span{display:none}.s-mast{padding:0 20px;gap:18px}.s-mast nav{gap:15px}.s-actions{gap:4px}}
-@media(max-width:965px){.s-mast nav :is([data-id=library],[data-id=schedule]){display:none}.s-mast .s-more{display:flex}}
+@media(max-width:965px){.s-mast nav [data-id=schedule]{display:none}.s-mast .s-more{display:flex}}
 @media(max-width:900px){
  .s-mast{flex-wrap:wrap;min-height:auto;gap:0;height:auto;padding:4px 14px 0}
  .s-mast nav{width:100%;order:3;justify-content:space-between;overflow:auto hidden;scrollbar-width:none}

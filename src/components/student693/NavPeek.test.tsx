@@ -91,7 +91,6 @@ describe('What each panel lists', () => {
   it('leaves out pages the account cannot open, and panels with one page', () => {
     const peeks = navPeeks({ ...none, has_schedule_access: true }, 0)
     expect(peeks['my-work']).toBeUndefined()
-    expect(peeks.library).toBeUndefined()
     expect(peeks.review).toBeUndefined()
     expect(peeks.practice).toBeUndefined()
     expect(peeks.schedule.links.map(link => link.path)).toEqual(['/schedule', '/booking'])
@@ -111,8 +110,13 @@ describe('What each panel lists', () => {
     for (const { links } of Object.values(peeks)) for (const link of links) expect(link.detail).toBeTruthy()
     expect(peeks.analytics.links.map(link => link.label)).toEqual(['Overview', 'Strengths & weaknesses', 'To review', 'History'])
   })
-  it('never offers the staff page, and waits until access is known', () => {
-    expect(navPeeks({ ...full, has_activity_access: true }, 0).library.links.map(link => link.label)).toEqual(['Lessons', 'Activities', 'Bootcamps'])
+  it('lists Courses inside My Work only once a course is assigned', () => {
+    const labels = (courses?: number) => navPeeks(full, 0, courses)['my-work'].links.map(link => link.label)
+    expect(labels(2)).toEqual(['Notes', 'Assigned work', 'Courses', 'Completed'])
+    expect(labels()).toEqual(['Notes', 'Assigned work', 'Completed'])
+  })
+  it('has no Library panel, and waits until access is known', () => {
+    expect(navPeeks({ ...full, has_activity_access: true, has_bootcamp_access: true }, 0)).not.toHaveProperty('library')
     expect(navPeeks({ ...full, loading: true }, 0)).toEqual({})
   })
 })

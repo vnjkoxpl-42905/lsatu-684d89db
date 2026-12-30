@@ -33,10 +33,10 @@ interface Props {
 }
 
 const STATE_TONE: Record<AssignmentState, { bg: string; text: string; ring: string; label: string }> = {
-  completed: { bg: 'bg-emerald-500/15', text: 'text-emerald-300', ring: 'ring-emerald-400/40', label: 'Completed' },
-  in_progress: { bg: 'bg-blue-500/15', text: 'text-blue-300', ring: 'ring-blue-400/40', label: 'In progress' },
-  stuck: { bg: 'bg-rose-500/15', text: 'text-rose-300', ring: 'ring-rose-400/40', label: 'Stuck' },
-  not_started: { bg: 'bg-zinc-700/40', text: 'text-zinc-300', ring: 'ring-zinc-500/30', label: 'Not started' },
+  completed: { bg: 'bg-emerald-500/15', text: 'text-emerald-800', ring: 'ring-emerald-400/40', label: 'Completed' },
+  in_progress: { bg: 'bg-blue-500/15', text: 'text-blue-800', ring: 'ring-blue-400/40', label: 'In progress' },
+  stuck: { bg: 'bg-rose-500/15', text: 'text-rose-800', ring: 'ring-rose-400/40', label: 'Stuck' },
+  not_started: { bg: 'bg-muted', text: 'text-foreground', ring: 'ring-border', label: 'Not started' },
 };
 
 export default function StudentAssignmentDetail({ item, student, onClose }: Props) {
@@ -59,14 +59,14 @@ export default function StudentAssignmentDetail({ item, student, onClose }: Prop
         {item && (
           <>
             <SheetHeader className="text-left">
-              <div className="flex items-center gap-2 text-xs text-zinc-400">
+              <div className="flex items-center gap-2 text-xs text-muted-foreground">
                 <User className="w-3.5 h-3.5" />
-                <span className="font-medium text-zinc-100">
+                <span className="font-medium text-foreground">
                   {student?.display_name?.trim() || 'Student'}
                 </span>
                 {student?.email && (
                   <>
-                    <span className="text-zinc-700">·</span>
+                    <span className="text-muted-foreground">·</span>
                     <Mail className="w-3 h-3" />
                     <span className="truncate">{student.email}</span>
                   </>
@@ -76,7 +76,7 @@ export default function StudentAssignmentDetail({ item, student, onClose }: Prop
                 <TypeIcon type={item.type} />
                 <span className="truncate">{item.title}</span>
               </SheetTitle>
-              <SheetDescription className="text-xs text-zinc-500">
+              <SheetDescription className="text-xs text-muted-foreground">
                 {scheduleDescription(item)}
               </SheetDescription>
             </SheetHeader>
@@ -92,7 +92,7 @@ export default function StudentAssignmentDetail({ item, student, onClose }: Prop
               >
                 {tone.label}
               </div>
-              <div className="mt-2 text-[11px] text-zinc-500">
+              <div className="mt-2 text-[11px] text-muted-foreground">
                 {lastTouchedIso
                   ? `Last activity ${formatRelativeShort(lastTouchedIso)}`
                   : 'No activity yet.'}
@@ -105,12 +105,12 @@ export default function StudentAssignmentDetail({ item, student, onClose }: Prop
               <NonBootcampDetail item={item} />
             )}
 
-            <section className="mt-6 pt-4 border-t border-zinc-800 space-y-2">
+            <section className="mt-6 pt-4 border-t border-border space-y-2">
               {route && (
                 <Link
                   to={route}
                   onClick={onClose}
-                  className="inline-flex items-center gap-1.5 text-xs text-zinc-300 hover:text-zinc-100"
+                  className="inline-flex items-center gap-1.5 text-xs text-foreground hover:text-foreground"
                 >
                   Open student's view <ExternalLink className="w-3 h-3" />
                 </Link>
@@ -124,9 +124,9 @@ export default function StudentAssignmentDetail({ item, student, onClose }: Prop
 }
 
 function TypeIcon({ type }: { type: ClassroomItem['type'] }) {
-  if (type === 'bootcamp_module') return <Flame className="w-4 h-4 text-amber-300" aria-hidden />;
-  if (type === 'homework') return <BookOpen className="w-4 h-4 text-zinc-300" aria-hidden />;
-  return <FileText className="w-4 h-4 text-zinc-300" aria-hidden />;
+  if (type === 'bootcamp_module') return <Flame className="w-4 h-4 text-amber-800" aria-hidden />;
+  if (type === 'homework') return <BookOpen className="w-4 h-4 text-foreground" aria-hidden />;
+  return <FileText className="w-4 h-4 text-foreground" aria-hidden />;
 }
 
 function scheduleDescription(item: ClassroomItem): string {
@@ -144,10 +144,10 @@ function DayGrid({ days }: { days: DayProgress[] }) {
   return (
     <section className="mt-5">
       <div className="flex items-baseline justify-between mb-2">
-        <h3 className="text-[11px] uppercase tracking-wider text-zinc-500 font-semibold">
+        <h3 className="text-[11px] uppercase tracking-wider text-muted-foreground font-semibold">
           Day-by-day
         </h3>
-        <span className="text-[11px] text-zinc-400 tabular-nums">
+        <span className="text-[11px] text-muted-foreground tabular-nums">
           {done} of {assigned.length} assigned days complete
         </span>
       </div>
@@ -159,21 +159,21 @@ function DayGrid({ days }: { days: DayProgress[] }) {
               'flex items-center gap-2.5 rounded-md border px-2.5 py-1.5',
               d.state === 'done' && 'border-emerald-500/30 bg-emerald-500/5',
               d.state === 'in_progress' && 'border-blue-500/30 bg-blue-500/5',
-              d.state === 'untouched' && 'border-zinc-800 bg-zinc-900/30',
-              d.state === 'not_assigned' && 'border-zinc-800/50 bg-transparent opacity-50',
+              d.state === 'untouched' && 'border-border bg-card',
+              d.state === 'not_assigned' && 'border-border bg-transparent opacity-50',
             )}
           >
             <DayGlyph state={d.state} />
             <div className="min-w-0 flex-1">
               <div className="flex items-baseline gap-2">
-                <span className="text-[11px] font-semibold text-zinc-100 tabular-nums">
+                <span className="text-[11px] font-semibold text-foreground tabular-nums">
                   Day {d.day}
                 </span>
-                <span className="text-[11px] text-zinc-400">{d.label}</span>
+                <span className="text-[11px] text-muted-foreground">{d.label}</span>
               </div>
-              <div className="text-[11px] text-zinc-500 truncate">{d.focus}</div>
+              <div className="text-[11px] text-muted-foreground truncate">{d.focus}</div>
             </div>
-            <span className="text-[10px] uppercase tracking-wider text-zinc-500">
+            <span className="text-[10px] uppercase tracking-wider text-muted-foreground">
               {d.state === 'done' && 'Done'}
               {d.state === 'in_progress' && 'Active'}
               {d.state === 'untouched' && 'Untouched'}
@@ -196,24 +196,24 @@ function DayGlyph({ state }: { state: DayProgress['state'] }) {
   }
   if (state === 'in_progress') {
     return (
-      <span className="w-5 h-5 rounded-full ring-2 ring-blue-400/70 inline-flex items-center justify-center text-[10px] text-blue-200 font-bold">
+      <span className="w-5 h-5 rounded-full ring-2 ring-blue-400/70 inline-flex items-center justify-center text-[10px] text-blue-800 font-bold">
         ◐
       </span>
     );
   }
   if (state === 'not_assigned') {
-    return <span className="w-5 h-5 rounded-full bg-zinc-800/50" />;
+    return <span className="w-5 h-5 rounded-full bg-muted" />;
   }
-  return <span className="w-5 h-5 rounded-full ring-1 ring-zinc-700" />;
+  return <span className="w-5 h-5 rounded-full ring-1 ring-border" />;
 }
 
 function NonBootcampDetail({ item }: { item: ClassroomItem }) {
   return (
     <section className="mt-5 space-y-3">
       {item.description && (
-        <p className="text-sm text-zinc-300 whitespace-pre-wrap">{item.description}</p>
+        <p className="text-sm text-foreground whitespace-pre-wrap">{item.description}</p>
       )}
-      <div className="text-[11px] text-zinc-500 inline-flex items-center gap-1.5">
+      <div className="text-[11px] text-muted-foreground inline-flex items-center gap-1.5">
         <Calendar className="w-3 h-3" />
         Created {formatRelativeShort(item.created_at)}
       </div>

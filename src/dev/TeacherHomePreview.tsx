@@ -1,7 +1,5 @@
 /**
- * Dev-only preview of the teacher Home v2 ("observatory") with sample data.
- * Events are placed relative to the real clock, so the orrery and countdown
- * behave as they will live.
+ * Dev-only teacher Home with a live countdown and synthetic appointments.
  */
 import { useState } from "react";
 import { useTeacherTranscriptFixture } from "./TeacherTranscriptFixture";
@@ -11,7 +9,7 @@ import { TeacherHomeView } from "@/components/classroom/home/teacher/TeacherHome
 import type { TeacherHomeModel } from "@/components/classroom/home/teacher/teacherHomeModel";
 import { EMPTY_DESK, type AgendaEvent } from "@/components/classroom/home/teacher/teachingDeskModel";
 import "@/components/classroom/home/home.css";
-import "@/components/classroom/classroom.css";
+import { HomePreviewFrame } from "./HomePreviewFrame";
 
 function at(dayOffset: number, hm: string) {
   const [h, m] = hm.split(":").map(Number);
@@ -35,8 +33,12 @@ function ev(id: string, day: number, start: string, mins: number, name: string |
   };
 }
 const EVENTS = [
-  ev("s-lydia", 0, "15:00", 60, "Lydia Park"),
-  ev("c-today", 0, "19:00", 45, null),
+  {
+    ...ev("s-lydia", 0, "15:00", 60, "Lydia Park"),
+    starts_at: new Date(Date.now() - 16 * 60_000).toISOString(),
+    ends_at: new Date(Date.now() + 44 * 60_000).toISOString(),
+  },
+  ev("c-tomorrow", 1, "10:00", 45, null),
   ev("s-celia", 1, "13:00", 60, "Celia Moreno"),
   ev("s-hana", 1, "16:00", 60, "Hana Ito"),
   ev("s-zoe", 2, "17:00", 60, "Zoë Adams"),
@@ -52,7 +54,7 @@ const task = (id: string, name: string, notes: boolean) => ({
 });
 
 const MODEL: TeacherHomeModel = {
-  greeting: "Good morning",
+  greeting: new Date().getHours() < 12 ? "Good morning" : new Date().getHours() < 18 ? "Good afternoon" : "Good evening",
   displayName: "Joshua",
   dateline: new Intl.DateTimeFormat("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" }).format(new Date()),
   unread: {
@@ -136,13 +138,7 @@ export default function TeacherHomePreview({ onOpen }: { onOpen?: (path: string)
     },
   };
   if (onOpen) return <TeacherHomeView model={model} additionalTasks={additionalTasks} onOpen={onOpen} />;
-  return (
-    <div className="classroom-root classroom-root-home">
-      <main className="classroom-stage">
-        <div className="classroom-column">
-          <TeacherHomeView model={model} additionalTasks={additionalTasks} onOpen={(r) => console.info("open", r)} />
-        </div>
-      </main>
-    </div>
-  );
+  return <HomePreviewFrame teacher>
+    {openSample => <TeacherHomeView model={model} additionalTasks={additionalTasks} onOpen={openSample} />}
+  </HomePreviewFrame>;
 }

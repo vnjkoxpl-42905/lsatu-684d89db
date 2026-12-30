@@ -94,7 +94,7 @@ export function StudentHeader({teacher=false, items, index, actorId, notesAllowe
   const covered=(id:string)=>items.some(item=>item.id===inside[id])
   const routes:Entry[]=items.map(item=>({...item,active:item.active||items.some(x=>x.active&&inside[x.id]===item.id)}))
   if(reading) routes.splice(2,0,{id:'reading',label:'Reading Center',onClick:()=>go(READING_CENTER_PATH)})
-  const primary=teacher?['home','workspace','students','practice','whiteboard']:['home','my-work','reading','practice','testing','analytics','review','library','schedule'].filter(id=>!covered(id))
+  const primary=teacher?['home','workspace','students','practice','whiteboard']:['home','my-work','reading','practice','testing','analytics','review','schedule'].filter(id=>!covered(id))
   const openAccount=()=>go('/classroom/account'), openLayout=()=>go('/classroom/account?section=layout')
   const account={id:'account',label:'Account',onClick:openAccount}
   const inbox={id:'inbox',label:'Messages',onClick:()=>go('/inbox')}

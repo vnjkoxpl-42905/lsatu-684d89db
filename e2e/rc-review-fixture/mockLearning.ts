@@ -1,4 +1,6 @@
 import type { RcLearningEvent, RcLearningKind } from '../../src/features/rc/lib/rcLearning';
+// Reads a note and nothing else, so the page uses the real one.
+export { readRcEvidenceNote } from '../../src/features/rc/lib/rcLearning';
 const key = 'rc-fixture-learning';
 let failWrites = new URLSearchParams(location.search).has('learningFail');
 export const allowFixtureLearningSave = () => { failWrites = false; };

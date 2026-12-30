@@ -93,7 +93,7 @@ function UnderlineTrigger({
         "relative rounded-none border-0 px-3 py-2.5 text-[12px] font-medium",
         "bg-transparent data-[state=active]:bg-transparent",
         "data-[state=active]:shadow-none",
-        "text-zinc-500 data-[state=active]:text-zinc-100 hover:text-zinc-300",
+        "text-muted-foreground data-[state=active]:text-foreground hover:text-foreground",
         "after:absolute after:left-2 after:right-2 after:bottom-0 after:h-0.5",
         "after:bg-transparent data-[state=active]:after:bg-amber-400",
         "after:transition-colors",

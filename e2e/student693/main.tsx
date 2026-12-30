@@ -23,6 +23,7 @@ import {PracticeExamAttempts} from '@/pages/PracticeExamPages'
 import Hub from '@/pages/AcademyMainhub'
 import Work from '@/pages/MyWorkPage'
 import Notes from '@/pages/MyWorkNotesPage'
+import Courses from '@/pages/MyWorkCoursesPage'
 import Schedule from '@/pages/Schedule'
 import Analytics from '@/pages/MyAnalytics'
 import ReviewQueuePage from '@/pages/ReviewQueuePage'
@@ -40,6 +41,15 @@ import StudentAnalyticsPage from '@/pages/teacher/StudentAnalyticsIndex'
 import DeskTodaySurface from '@/pages/teacher/shell/DeskTodaySurface'
 import TeacherHomePreview from '@/dev/TeacherHomePreview'
 import TeacherWorkspaceShell from '@/pages/teacher/shell/TeacherWorkspaceShell'
+import StudentDossier from '@/pages/teacher/students/StudentDossier'
+import DossierOverview from '@/pages/teacher/students/DossierOverview'
+import DossierNotes from '@/pages/teacher/students/DossierNotes'
+import DossierSchedule from '@/pages/teacher/students/DossierSchedule'
+import TeacherAssistant from '@/pages/teacher/TeacherAssistant'
+import TeacherWeeklyPlans from '@/pages/teacher/TeacherWeeklyPlans'
+import TeacherTemplates from '@/pages/teacher/TeacherTemplates'
+import BootcampReferences from '@/pages/teacher/BootcampReferences'
+const StudentHub=React.lazy(()=>import('@/pages/admin/StudentHub'))
 const staff=new URLSearchParams(location.search).get('fixture')==='staff'
 function Home(){
  const navigate=useNavigate()
@@ -58,11 +68,11 @@ createRoot(document.getElementById('root')!).render(
  <QueryClientProvider client={qc}><BrowserRouter><ThemeProvider><UserSettingsProvider><ReviewViewMemoryProvider><TooltipProvider><QuestionBankProvider>
   <Toaster/>
   <Routes><Route element={<ClassroomLayout key={user.id}/>}>
-    {staff&&<Route path="/teacher" element={<TeacherWorkspaceShell/>}><Route path="today" element={<DeskTodaySurface/>}/><Route path="*" element={<Handoff/>}/></Route>}
+    {staff&&<Route path="/teacher" element={<TeacherWorkspaceShell/>}><Route path="today" element={<DeskTodaySurface/>}/><Route path="students/:studentId" element={<StudentDossier/>}><Route path="overview" element={<DossierOverview/>}/><Route path="notes" element={<DossierNotes/>}/><Route path="schedule" element={<DossierSchedule/>}/></Route><Route path="assistant" element={<TeacherAssistant/>}/><Route path="weekly-plans" element={<TeacherWeeklyPlans/>}/><Route path="templates" element={<TeacherTemplates/>}/><Route path="references" element={<BootcampReferences/>}/><Route path="*" element={<Handoff/>}/></Route>}
     <Route path="/classroom" element={<Home/>}/>
     <Route path="/practice" element={<StudentDestination destination="practice"/>}><Route path="drills" element={<Hub/>}/><Route path="exams" element={<TestingCentre/>}/><Route path="exams/attempts" element={<PracticeExamAttempts/>}/></Route>
     <Route path="/my-work" element={<StudentDestination destination="my-work"/>}>
-      <Route path="to-do" element={<Work completed={false}/>}/><Route path="completed" element={<Work completed/>}/><Route path="notes" element={<Notes/>}/>
+      <Route path="to-do" element={<Work completed={false}/>}/><Route path="completed" element={<Work completed/>}/><Route path="notes" element={<Notes/>}/><Route path="courses" element={<Courses/>}/>
     </Route>
     {staff&&<Route path="/student-analytics/:studentId?" element={<StudentAnalyticsPage/>}/>}
     <Route path="/inbox/*" element={staff?<Inbox/>:<ConversationView conversation={thread} layout="stage"/>}/>
@@ -70,7 +80,7 @@ createRoot(document.getElementById('root')!).render(
     <Route path="/schedule" element={<Schedule/>}/>
     <Route path="/classroom/account" element={<Account/>}/>
     </Route>
-    <Route path="/rc/drill" element={<RcPlayer/>}/>
+    {staff&&<Route path="/admin/ta" element={<React.Suspense fallback={null}><StudentHub/></React.Suspense>}/>}<Route path="/rc/drill" element={<RcPlayer/>}/>
     <Route path="/rc/results/:sessionId" element={<StudentReportBoundary key={user.id}><RcResults/></StudentReportBoundary>}/>
     {['results','section','blind'].map(kind=><Route key={kind} path={'/sample/'+kind} element={<StudentReportBoundary key={user.id}><ResultsFixture kind={kind}/></StudentReportBoundary>}/>)}
     <Route path="/" element={<Navigate to="/classroom" replace/>}/>

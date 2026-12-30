@@ -169,7 +169,7 @@ export function DraftEditor({
         aria-label={ariaLabel}
         placeholder={placeholder}
         className={cn(
-          'min-h-[120px] w-full resize-y border border-black/16 bg-white/80 px-3 py-2 text-[13px] leading-relaxed outline-none placeholder:text-black/35 focus:border-black',
+          'min-h-[120px] w-full resize-y border border-black/16 bg-muted px-3 py-2 text-[13px] leading-relaxed outline-none placeholder:text-black/35 focus:border-black',
           textareaClassName,
         )}
       />
@@ -184,8 +184,8 @@ export function DraftEditor({
             role={mode === 'ai' ? 'group' : undefined}
             aria-label={mode === 'ai' ? 'Ask Gemini' : undefined}
             className={cn(
-              'flex items-center border border-white/10 bg-[#11181c] text-white shadow-xl',
-              mode === 'ai' ? 'gap-2 rounded-xl bg-[#272a2d] p-2' : 'gap-0.5 rounded-lg p-1',
+              'flex items-center border border-border bg-card text-foreground shadow-xl',
+              mode === 'ai' ? 'gap-2 rounded-xl bg-card p-2' : 'gap-0.5 rounded-lg p-1',
             )}
           >
             {mode === 'idle' ? (
@@ -199,12 +199,12 @@ export function DraftEditor({
                 <ToolBtn label="Link" onClick={() => { setMode('link'); setField(''); }}>
                   <Link2 className="h-3.5 w-3.5" strokeWidth={2} />
                 </ToolBtn>
-                <span className="mx-0.5 h-4 w-px bg-white/25" />
+                <span className="mx-0.5 h-4 w-px bg-muted" />
                 <button
                   type="button"
                   onClick={() => { if (canUseAi) { setMode('ai'); setField(''); } }}
                   disabled={!canUseAi}
-                  className="inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-[12px] font-medium text-zinc-200 transition hover:bg-white/15 disabled:opacity-40"
+                  className="inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-[12px] font-medium text-foreground transition hover:bg-accent disabled:opacity-40"
                   title={canUseAi ? 'Ask Gemini' : 'Connects on the live teacher desk'}
                 >
                   <Sparkles className="h-3.5 w-3.5" strokeWidth={1.5} /> Ask Gemini
@@ -213,10 +213,10 @@ export function DraftEditor({
             ) : (
               <div className="flex items-center gap-2 pl-1">
                 <Sparkles
-                  className={cn('h-4 w-4 text-zinc-400', mode === 'link' ? 'hidden' : undefined)}
+                  className={cn('h-4 w-4 text-muted-foreground', mode === 'link' ? 'hidden' : undefined)}
                   strokeWidth={1.6}
                 />
-                <span className={cn('text-[12px] font-medium text-zinc-400', mode === 'ai' ? undefined : 'text-[10px] uppercase tracking-[0.12em] text-white/55')}>
+                <span className={cn('text-[12px] font-medium text-muted-foreground', mode === 'ai' ? undefined : 'text-[10px] uppercase tracking-[0.12em] text-muted-foreground')}>
                   {mode === 'ai' ? 'Ask Gemini' : 'Link'}
                 </span>
                 <input
@@ -233,8 +233,8 @@ export function DraftEditor({
                   disabled={mode === 'ai' && !canUseAi}
                   placeholder={mode === 'ai' ? 'Ask Gemini' : 'https://…'}
                   className={cn(
-                    'h-8 bg-transparent px-2 text-[14px] text-white outline-none placeholder:text-zinc-400',
-                    mode === 'ai' ? 'w-64' : 'w-44 bg-white/10 text-[12px]',
+                    'h-8 bg-transparent px-2 text-[14px] text-foreground outline-none placeholder:text-muted-foreground',
+                    mode === 'ai' ? 'w-64' : 'w-44 bg-muted text-[12px]',
                     mode === 'ai' && !canUseAi ? 'cursor-not-allowed opacity-60' : undefined,
                   )}
                 />
@@ -243,7 +243,7 @@ export function DraftEditor({
                   onClick={() => (mode === 'ai' ? revise() : submitLink())}
                   disabled={(mode === 'ai' && !canUseAi) || !field.trim() || revising}
                   aria-label={mode === 'ai' ? 'Apply Gemini edit' : undefined}
-                  className="inline-flex h-8 items-center gap-1 rounded-lg bg-white px-3 text-[12px] font-semibold text-[#11181c] transition hover:bg-white/85 disabled:opacity-50"
+                  className="inline-flex h-8 items-center gap-1 rounded-lg bg-primary px-3 text-[12px] font-semibold text-primary-foreground transition hover:bg-primary/90 disabled:opacity-50"
                 >
                   {revising ? <Loader2 className="h-3 w-3 animate-spin" strokeWidth={1.5} /> : null}
                   {mode === 'ai' ? 'Apply' : 'Add'}
@@ -252,7 +252,7 @@ export function DraftEditor({
                   type="button"
                   onClick={() => setMode('idle')}
                   aria-label="Cancel"
-                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-white/60 transition hover:bg-white/15"
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground transition hover:bg-accent"
                 >
                   <X className="h-3 w-3" strokeWidth={1.5} />
                 </button>
@@ -272,7 +272,7 @@ function ToolBtn({ label, onClick, children }: { label: string; onClick: () => v
       onClick={onClick}
       title={label}
       aria-label={label}
-      className="inline-flex h-6 w-6 items-center justify-center transition hover:bg-white/15"
+      className="inline-flex h-6 w-6 items-center justify-center transition hover:bg-accent"
     >
       {children}
     </button>

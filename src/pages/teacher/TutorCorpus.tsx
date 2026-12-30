@@ -56,14 +56,14 @@ export default function TutorCorpus() {
     setRows((prev) => prev.map((r) => (r.id === id ? { ...r, ...patch } : r)));
 
   return (
-    <div className="min-h-screen bg-zinc-950 text-zinc-100">
+    <div className="min-h-screen bg-card text-foreground">
       <div className="mx-auto max-w-4xl px-4 py-8">
-        <Link to="/teacher/students" className="inline-flex items-center gap-1.5 text-[13px] text-zinc-400 hover:text-zinc-200 mb-5">
+        <Link to="/teacher/students" className="inline-flex items-center gap-1.5 text-[13px] text-muted-foreground hover:text-foreground mb-5">
           <ArrowLeft className="h-4 w-4" /> Admin
         </Link>
 
         <h1 className="text-2xl font-semibold tracking-tight">Tutor corpus</h1>
-        <p className="mt-1 text-[14px] text-zinc-400">
+        <p className="mt-1 text-[14px] text-muted-foreground">
           Every reusable breakdown and explanation the tutor has generated. Grade each 1-5, edit the
           text (your edit becomes the canonical answer), and 4-5 rated answers steer the tutor's tone on new questions.
         </p>
@@ -84,7 +84,7 @@ export default function TutorCorpus() {
             { value: "", label: "All types" },
             ...qtypes.map((q) => ({ value: q, label: q })),
           ]} />
-          <span className="ml-auto text-[12px] text-zinc-500 tabular-nums">
+          <span className="ml-auto text-[12px] text-muted-foreground tabular-nums">
             {rows.length} shown · {gradedCount} graded
           </span>
         </div>
@@ -92,11 +92,11 @@ export default function TutorCorpus() {
         {/* List */}
         <div className="mt-5 space-y-4">
           {loading ? (
-            <div className="flex items-center gap-2 text-zinc-500 text-[14px] py-12 justify-center">
+            <div className="flex items-center gap-2 text-muted-foreground text-[14px] py-12 justify-center">
               <Loader2 className="h-4 w-4 animate-spin" /> Loading corpus…
             </div>
           ) : rows.length === 0 ? (
-            <p className="text-zinc-500 text-[14px] py-12 text-center">
+            <p className="text-muted-foreground text-[14px] py-12 text-center">
               No entries yet. They accumulate as students use the tutor.
             </p>
           ) : (
@@ -115,7 +115,7 @@ function FilterSelect({ value, onChange, options }: {
     <select
       value={value}
       onChange={(e) => onChange(e.target.value)}
-      className="rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-1.5 text-[13px] text-zinc-200 focus:outline-none focus:ring-1 focus:ring-zinc-600"
+      className="rounded-lg border border-border bg-card px-3 py-1.5 text-[13px] text-foreground focus:outline-none focus:ring-1 focus:ring-border"
     >
       {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
     </select>
@@ -149,10 +149,10 @@ function CorpusCard({ row, onPatch }: { row: CorpusRow; onPatch: (id: string, p:
   };
 
   return (
-    <div className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-4">
+    <div className="rounded-xl border border-border bg-card p-4">
       {/* Meta row */}
-      <div className="flex items-center gap-2 text-[11px] text-zinc-500 mb-3">
-        <span className="rounded bg-zinc-800 px-1.5 py-0.5 font-medium text-zinc-300">
+      <div className="flex items-center gap-2 text-[11px] text-muted-foreground mb-3">
+        <span className="rounded bg-muted px-1.5 py-0.5 font-medium text-foreground">
           {row.kind === "preview" ? "Breakdown" : "Explanation"}
         </span>
         <span className="tabular-nums">{row.qid}</span>
@@ -168,8 +168,8 @@ function CorpusCard({ row, onPatch }: { row: CorpusRow; onPatch: (id: string, p:
               className={cn(
                 "h-6 w-6 rounded text-[12px] font-semibold transition-colors",
                 row.rating != null && n <= row.rating
-                  ? "bg-amber-400 text-zinc-900"
-                  : "bg-zinc-800 text-zinc-400 hover:bg-zinc-700",
+                  ? "bg-primary text-primary-foreground"
+                  : "bg-muted text-muted-foreground hover:bg-accent",
               )}
             >
               {n}
@@ -184,16 +184,16 @@ function CorpusCard({ row, onPatch }: { row: CorpusRow; onPatch: (id: string, p:
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           rows={8}
-          className="w-full resize-y rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-[13.5px] text-zinc-100 leading-relaxed focus:outline-none focus:ring-1 focus:ring-zinc-600"
+          className="w-full resize-y rounded-lg border border-border bg-card px-3 py-2 text-[13.5px] text-foreground leading-relaxed focus:outline-none focus:ring-1 focus:ring-border"
         />
       ) : (
-        <div className="prose prose-invert prose-sm max-w-none prose-p:my-1.5 prose-strong:text-white text-[13.5px] text-zinc-200">
+        <div className="prose prose-sm max-w-none prose-p:my-1.5 prose-strong:text-foreground text-[13.5px] text-foreground">
           <ReactMarkdown>{served || "_(empty)_"}</ReactMarkdown>
         </div>
       )}
 
       {row.admin_markdown && !editing && (
-        <p className="mt-2 text-[11px] text-amber-400/80">Edited by you · this version is served to students</p>
+        <p className="mt-2 text-[11px] text-amber-800">Edited by you · this version is served to students</p>
       )}
 
       {/* Notes (only while editing) */}
@@ -203,7 +203,7 @@ function CorpusCard({ row, onPatch }: { row: CorpusRow; onPatch: (id: string, p:
           onChange={(e) => setNotes(e.target.value)}
           rows={2}
           placeholder="Private notes (what's good / what to fix)…"
-          className="mt-2 w-full resize-y rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-[12.5px] text-zinc-300 placeholder:text-zinc-600 focus:outline-none focus:ring-1 focus:ring-zinc-700"
+          className="mt-2 w-full resize-y rounded-lg border border-border bg-card px-3 py-2 text-[12.5px] text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-border"
         />
       )}
 
@@ -214,13 +214,13 @@ function CorpusCard({ row, onPatch }: { row: CorpusRow; onPatch: (id: string, p:
             <button
               disabled={saving || !dirty}
               onClick={async () => { await save({ admin_markdown: draft, admin_notes: notes }); setEditing(false); }}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-amber-400 px-3 py-1.5 text-[12.5px] font-semibold text-zinc-900 disabled:opacity-40 hover:bg-amber-300 transition-colors"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 text-[12.5px] font-semibold text-primary-foreground disabled:opacity-40 hover:bg-primary/90 transition-colors"
             >
               {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />} Save
             </button>
             <button
               onClick={() => { setDraft(row.admin_markdown ?? row.content_markdown ?? ""); setNotes(row.admin_notes ?? ""); setEditing(false); }}
-              className="rounded-lg bg-zinc-800 px-3 py-1.5 text-[12.5px] text-zinc-300 hover:bg-zinc-700 transition-colors"
+              className="rounded-lg bg-muted px-3 py-1.5 text-[12.5px] text-foreground hover:bg-accent transition-colors"
             >
               Cancel
             </button>
@@ -228,13 +228,13 @@ function CorpusCard({ row, onPatch }: { row: CorpusRow; onPatch: (id: string, p:
         ) : (
           <button
             onClick={() => setEditing(true)}
-            className="rounded-lg bg-zinc-800 px-3 py-1.5 text-[12.5px] text-zinc-300 hover:bg-zinc-700 transition-colors"
+            className="rounded-lg bg-muted px-3 py-1.5 text-[12.5px] text-foreground hover:bg-accent transition-colors"
           >
             Edit
           </button>
         )}
         {row.admin_notes && !editing && (
-          <span className="text-[11px] text-zinc-500 truncate">Note: {row.admin_notes}</span>
+          <span className="text-[11px] text-muted-foreground truncate">Note: {row.admin_notes}</span>
         )}
       </div>
     </div>

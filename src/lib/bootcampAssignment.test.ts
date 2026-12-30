@@ -76,8 +76,8 @@ describe('bootcamp registry', () => {
     expect(rc?.title).toBe('Engaging With The Passage');
   });
 
-  it('shows an assigned bootcamp in the student library', () => {
-    // The filter src/pages/Bootcamps.tsx applies for a non-admin.
+  it('matches an assigned bootcamp to its catalogue entry', () => {
+    // The match a course page relies on for a non-admin.
     const rc = findBootcampById('rc-engaging-with-the-passage')!;
     const items = [{ type: 'bootcamp_module', status: 'assigned', ...assignedRow(rc) }];
     const assignedIds = new Set(

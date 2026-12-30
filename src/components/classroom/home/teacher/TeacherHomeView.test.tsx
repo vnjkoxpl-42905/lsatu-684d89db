@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, within, waitFor } from "@testing-library/react";
+import type { ReactNode } from "react";
+import { Toolbar, ToolbarScope } from "@/components/student693/Toolbar";
 import { TeacherHomeView } from "./TeacherHomeView";
 import {
   buildRoster,
@@ -9,8 +11,18 @@ import {
   teacherLede,
   type TeacherHomeModel,
 } from "./teacherHomeModel";
-import { EMPTY_DESK } from "./teachingDeskModel";
+import type { ManagedUser } from "@/lib/adminUsers";
+import { EMPTY_DESK, type DeskActions } from "./teachingDeskModel";
 import type { Conversation } from "@/hooks/useInbox";
+
+vi.mock("@/components/student693/skyRenderer.js", () => ({ mountMeridian: vi.fn() }));
+
+function WithToolbar({ children }: { children: ReactNode }) {
+  return <ToolbarScope>
+    <Toolbar actorId="sample" tools={[]} lead={{ id: "messages", word: "Messages" }} go={vi.fn()} />
+    {children}
+  </ToolbarScope>;
+}
 
 const NOW = new Date(2026, 9, 22, 14, 0);
 
@@ -134,10 +146,19 @@ function expectNoStudentContent() {
 }
 
 describe("TeacherHomeView", () => {
+  it("removes the toolbar shortcut when leaving Teacher Home", () => {
+    const { rerender } = render(<TeacherHomeView model={READY} onOpen={vi.fn()} />, { wrapper: WithToolbar });
+    expect(screen.getByRole("button", { name: "Open Teacher tools" })).toBeInTheDocument();
+    rerender(<div>Another page</div>);
+    expect(screen.queryByRole("button", { name: "Open Teacher tools" })).toBeNull();
+  });
+
   it("opens the Teacher tools rail and restores focus when browsing and editing", async () => {
-    const account = { class_id: "signup", display_name: "New Student", email: "new@example.invalid", role: "student", access_tier: null, archived_at: null } as any;
-    render(<TeacherHomeView model={{ ...READY, desk: { ...EMPTY_DESK, access: { state: "ready", data: [account] } } }} onOpen={vi.fn()} />);
-    const trigger = screen.getByRole("button", { name: "Open Teacher tools" });
+    const account = { class_id: "signup", display_name: "New Student", email: "new@example.invalid", role: "student", access_tier: null, archived_at: null } as ManagedUser;
+    render(<TeacherHomeView model={{ ...READY, desk: { ...EMPTY_DESK, access: { state: "ready", data: [account] } } }} onOpen={vi.fn()} />, { wrapper: WithToolbar });
+    const bar = screen.getByRole("group", { name: "Quick actions" });
+    const trigger = within(bar).getByRole("button", { name: "Open Teacher tools" });
+    expect(screen.getAllByRole("button", { name: "Open Teacher tools" })).toHaveLength(1);
     fireEvent.click(trigger);
     expect(screen.getByRole("dialog", { name: "Teacher tools" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /^Messages/ }));
@@ -152,9 +173,9 @@ describe("TeacherHomeView", () => {
   });
 
   it("keeps direct access editing open after a blank selection and returns focus to its own row", async () => {
-    const account = { class_id: "s1", display_name: "Lydia Park", email: "lydia@example.invalid", role: "student", access_tier: "tier_2", archived_at: null } as any;
+    const account = { class_id: "s1", display_name: "Lydia Park", email: "lydia@example.invalid", role: "student", access_tier: "tier_2", archived_at: null } as ManagedUser;
     const save = vi.fn().mockResolvedValue({ ...account, access_tier: "tier_3" });
-    render(<TeacherHomeView model={{ ...READY, desk: { ...EMPTY_DESK, access: { state: "ready", data: [account] }, actions: { saveHomeAccess: save } as any } }} onOpen={vi.fn()} />);
+    render(<TeacherHomeView model={{ ...READY, desk: { ...EMPTY_DESK, access: { state: "ready", data: [account] }, actions: { saveHomeAccess: save } as unknown as DeskActions } }} onOpen={vi.fn()} />);
     fireEvent.click(screen.getByText("Find or manage a student"));
     fireEvent.change(screen.getByLabelText("Find a student"), { target: { value: "Lydia" } });
     const trigger = screen.getByRole("button", { name: "Edit access" });
@@ -368,7 +389,7 @@ describe("Teacher Home provider setup rendering", () => {
         setup_required: true,
         error: "student_email_setup_required",
         fetched_at: "2026-10-28T16:21:40.683Z",
-      } as any,
+      } as unknown as typeof EMPTY_DESK.email.data,
     };
     render(
       <TeacherHomeView
@@ -395,6 +416,7 @@ describe("Teacher Home provider setup rendering", () => {
         }}
         onOpen={vi.fn()}
       />,
+      { wrapper: WithToolbar },
     );
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
       "Joshua",

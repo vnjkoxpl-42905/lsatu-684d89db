@@ -1,4 +1,17 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
+
+/** The results page: its header figures, its question list, and one question's row. */
+const report = (page: Page) => {
+  const list = page.getByRole('region', { name: 'Question review' });
+  return {
+    heading: page.getByRole('heading', { name: 'PT120.S1', level: 1 }),
+    figures: page.locator('dl > div'),
+    rows: list.getByRole('button', { name: /^Q\d+\b/ }),
+    row: (n: number) => list.getByRole('button', { name: new RegExp(`^Q${n}\\b`) }),
+    filter: (name: RegExp) => list.getByRole('group', { name: 'Filter questions' }).getByRole('button', { name }),
+    shown: list.getByText(/^\d+ of 27 questions$/),
+  };
+};
 
 test('a student can cancel the score reveal or skip review explicitly', async ({ page }) => {
   await page.goto('/?fixture=self-review');
@@ -10,10 +23,11 @@ test('a student can cancel the score reveal or skip review explicitly', async ({
   await expect(page.getByRole('button', { name: 'Blind review', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Skip to results' }).click();
   await page.getByRole('button', { name: 'Open results' }).click();
-  await expect(page.getByRole('heading', { name: 'RC section results' })).toBeVisible();
-  await expect(page.getByText('Timed score', { exact: true })).toBeVisible();
-  await expect(page.getByText('Blind review score', { exact: true })).toHaveCount(0);
-  await expect(page.getByRole('columnheader', { name: 'Reviewed' })).toHaveCount(0);
+  const results = report(page);
+  await expect(results.heading).toBeVisible();
+  await expect(page.getByText('First answers', { exact: true })).toBeVisible();
+  await expect(results.figures).toHaveText(['Unanswered26']);
+  await expect(page.getByText(/blind review|after review/i)).toHaveCount(0);
 });
 
 test('finish four RC passages and revise only the flagged answer', async ({ page }) => {
@@ -28,7 +42,7 @@ test('finish four RC passages and revise only the flagged answer', async ({ page
   await expect(page.getByRole('dialog')).toContainText('0 unanswered');
   await page.getByRole('button', { name: 'Confirm finish' }).click();
   await expect(page.getByRole('heading', { name: 'Section complete' })).toBeVisible();
-  await expect(page.getByText('Timed score', { exact: true })).toHaveCount(0);
+  await expect(page.getByText('First answers', { exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: 'Blind review', exact: true }).click();
   await page.getByRole('navigation', { name: 'Review questions' }).getByRole('button').first().click();
   await page.getByRole('button', { name: 'Choice A', exact: true }).click();
@@ -37,37 +51,34 @@ test('finish four RC passages and revise only the flagged answer', async ({ page
   await expect(page.getByRole('button', { name: 'Choice A is your answer and cannot be crossed out' })).toBeVisible();
   await page.getByRole('button', { name: 'Finish blind review', exact: true }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Finish', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'RC section results' })).toBeVisible();
-  await expect(page.locator('dd')).toHaveText(['26 / 27', '27 / 27', '1', '0']);
-  const tables = page.getByRole('table');
-  await expect(tables).toHaveCount(4);
-  const sizes = [5, 8, 8, 6];
+  const results = report(page);
+  await expect(results.heading).toBeVisible();
+  await expect(page.getByText('First answers', { exact: true }).locator('..')).toContainText(/26\s*of 27/);
+  await expect(results.figures).toHaveText([/^Blind review27\s*of 27$/, 'Answers changed1']);
+  const passages = page.getByRole('region', { name: /^Passage \d · / });
+  await expect(passages).toHaveCount(4);
   let question = 0;
-  for (const [index, size] of sizes.entries()) {
-    const rows = tables.nth(index).locator('tbody tr');
+  for (const [index, size] of [5, 8, 8, 6].entries()) {
+    const rows = passages.nth(index).getByRole('button', { name: /^Q\d+\b/ });
     await expect(rows).toHaveCount(size);
+    await expect(passages.nth(index)).toContainText(`${index ? size : size - 1} of ${size} right · ${size} after review`);
     for (const row of await rows.all()) {
       question++;
-      await expect(row.getByRole('rowheader')).toContainText(`Q${question}`);
-      await expect(row.getByRole('rowheader')).toContainText('Main Point · Level 2');
-      await expect(row.getByRole('cell')).toHaveText(question === 1
-        ? ['B, missed', 'A, rightChanged', 'A', /^\d+:\d\d/]
-        : ['A, right', 'A, right', 'A', /^\d+:\d\d/]);
+      await expect(row).toHaveAccessibleName(new RegExp(`^Q${question}\\b.*Main Point.*Level 2`));
+      await expect(row).toContainText(question === 1 ? /B, missed; correct answer A/ : /A, correct/);
     }
   }
-  // Filters narrow the passage tables to the matching rows.
-  await page.getByRole('button', { name: 'Missed under time' }).click();
-  await expect(page.getByRole('status')).toHaveText('1 of 27 questions · missed under time');
-  await expect(page.getByRole('table')).toHaveCount(1);
-  await expect(page.getByRole('table').locator('tbody tr')).toHaveCount(1);
-  await page.getByRole('button', { name: 'Changed in review' }).click();
-  await expect(page.getByRole('table').getByRole('rowheader')).toContainText('Q1');
-  await page.getByRole('button', { name: 'Flagged' }).click();
-  await expect(page.getByRole('status')).toHaveText('1 of 27 questions · flagged');
-  await page.getByRole('button', { name: /^Main Point/ }).click();
-  await expect(page.getByRole('status')).toHaveText('27 of 27 questions · Main Point');
-  await page.getByRole('button', { name: 'All questions' }).click();
-  await expect(page.getByRole('table')).toHaveCount(4);
+  await expect(results.row(1)).toContainText('Review: A, right');
+  await expect(results.row(2)).not.toContainText('Review:');
+  // Filters narrow the list to the matching rows.
+  for (const name of [/^Incorrect 1$/, /^Changed in review 1$/, /^Flagged 1$/]) {
+    await results.filter(name).click();
+    await expect(results.shown).toHaveText('1 of 27 questions');
+    await expect(results.rows).toHaveCount(1);
+    await expect(results.row(1)).toBeVisible();
+  }
+  await results.filter(/^All questions 27$/).click();
+  await expect(results.rows).toHaveCount(27);
 });
 
 test('leaving blind review from passage 3 keeps its flag, cross-out, highlight and place', async ({ page }) => {
@@ -118,16 +129,20 @@ test('when time runs out the section closes itself, keeps blanks, and still offe
   await page.getByRole('button', { name: 'Choice A', exact: true }).click();
   // No Finish click: the clock ends the section.
   await expect(page.getByRole('heading', { name: 'Section complete' })).toBeVisible({ timeout: 15_000 });
-  await expect(page.getByText('Timed score', { exact: true })).toHaveCount(0);
+  await expect(page.getByText('First answers', { exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: 'Blind review', exact: true }).click();
   await expect(page.getByText('Synthetic question 1', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Choice A', exact: true }).click();
   await page.getByRole('button', { name: 'Finish blind review', exact: true }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Finish', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'RC section results' })).toBeVisible();
-  await expect(page.locator('dd')).toHaveText(['1 / 27', '2 / 27', '1', '25']);
-  await page.getByRole('button', { name: 'Missed under time' }).click();
-  await expect(page.getByRole('status')).toHaveText('26 of 27 questions · missed under time');
+  const results = report(page);
+  await expect(results.heading).toBeVisible();
+  await expect(page.getByText('First answers', { exact: true }).locator('..')).toContainText(/1\s*of 27/);
+  await expect(results.figures).toHaveText([/^Blind review2\s*of 27$/, 'Answers changed1', 'Unanswered25']);
+  await results.filter(/^Incorrect 1$/).click();
+  await expect(results.shown).toHaveText('1 of 27 questions');
+  await results.filter(/^Unanswered 25$/).click();
+  await expect(results.shown).toHaveText('25 of 27 questions');
 });
 
 test('a highlight made under time is there when blind review opens', async ({ page }) => {

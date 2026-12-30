@@ -33,7 +33,7 @@ export default function HubWorkspace({ studentId, studentName, tab, onTabChange 
       onValueChange={(v) => onTabChange(v as WorkspaceTab)}
       className="flex flex-col h-full min-h-0"
     >
-      <div className="px-4 py-2 border-b border-zinc-800 shrink-0 flex items-center gap-3">
+      <div className="px-4 py-2 border-b border-border shrink-0 flex items-center gap-3">
         <div className="min-w-0">
           <div className="text-sm font-semibold truncate">
             {studentName?.trim() || 'Student workspace'}
@@ -90,7 +90,7 @@ function UnderlineTrigger({ value, children }: { value: string; children: React.
         'relative rounded-none border-0 px-3 py-2 text-[12px] font-medium',
         'bg-transparent data-[state=active]:bg-transparent',
         'data-[state=active]:shadow-none',
-        'text-zinc-500 data-[state=active]:text-zinc-100 hover:text-zinc-300',
+        'text-muted-foreground data-[state=active]:text-foreground hover:text-foreground',
         'after:absolute after:left-2 after:right-2 after:bottom-0 after:h-0.5',
         'after:bg-transparent data-[state=active]:after:bg-amber-400',
         'after:transition-colors',

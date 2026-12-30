@@ -48,7 +48,7 @@ export default function PrincipleFlawBootcamp() {
             className="gap-2 text-zinc-400 hover:text-zinc-100 hover:bg-zinc-900 -ml-2"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
-            Back to Bootcamps
+            Back to courses
           </Button>
           <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-zinc-500">
             Principle &amp; Flaw
