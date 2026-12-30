@@ -107,6 +107,7 @@ export const rows=fixture==='empty'?[]:fixture==='practice'?[
   {...assignment,route:'/guided/local',title:'Assigned guided exercise'},
   {...assignment,key:'hidden',sourceTable:'homework_assignments',title:'Assigned classroom exercise'}
 ]:name==='Josh'?openRows:[...openRows,{...assignment,key:'finished',status:'completed',title:'Reviewed section',isUnread:false}].map(r=>({...r,title:name+' '+r.title,key:id+r.key,refId:id+r.key}))
+export const buildAssignedRows=()=>[]
 // ?courses= one, finished, loading or fail. Anything else shows the full spread.
 const courseCase=params.get('courses')
 const course=(key:string,title:string,subtitle:string,route:string,changes={})=>({...assignment,key,refId:key,kind:'bootcamp',sourceTable:'bootcamps',title,subtitle,route,isUnread:false,dueAt:null,...changes})

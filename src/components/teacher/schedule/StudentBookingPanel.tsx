@@ -190,25 +190,25 @@ export default function StudentBookingPanel({
   }
 
   return (
-    <div className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-4">
-      <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-amber-500">
+    <div className="rounded-xl border border-border bg-card p-4">
+      <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-amber-800">
         <Ticket className="h-4 w-4" /> Session booking
       </div>
 
       {loading ? (
-        <div className="mt-3 flex items-center text-sm text-zinc-500">
+        <div className="mt-3 flex items-center text-sm text-muted-foreground">
           <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Loading…
         </div>
       ) : pass ? (
         <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3 text-sm text-zinc-300">
-            <CalendarClock className="h-5 w-5 shrink-0 text-amber-500" />
+          <div className="flex items-center gap-3 text-sm text-foreground">
+            <CalendarClock className="h-5 w-5 shrink-0 text-amber-800" />
             <div>
-              <div className="text-zinc-100">
-                <span className="font-semibold text-amber-400">{pass.credits_remaining}</span>
-                <span className="text-zinc-500"> / {pass.total_credits} sessions left</span>
+              <div className="text-foreground">
+                <span className="font-semibold text-amber-800">{pass.credits_remaining}</span>
+                <span className="text-muted-foreground"> / {pass.total_credits} sessions left</span>
               </div>
-              <div className="text-xs text-zinc-500">
+              <div className="text-xs text-muted-foreground">
                 {pass.session_length_minutes} min each · they can book from their own calendar
               </div>
             </div>
@@ -221,17 +221,17 @@ export default function StudentBookingPanel({
               {busy ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : null}
               Set remaining to {DEFAULT_CREDITS}
             </Button>
-            <Button size="sm" variant="ghost" className="text-zinc-400 hover:text-zinc-200" onClick={regenerate} disabled={busy}>
+            <Button size="sm" variant="ghost" className="text-muted-foreground hover:text-foreground" onClick={regenerate} disabled={busy}>
               <RefreshCw className="mr-1 h-4 w-4" /> New link
             </Button>
-            <Button size="sm" variant="ghost" className="text-red-500 hover:text-red-400" onClick={deleteLink} disabled={busy}>
+            <Button size="sm" variant="ghost" className="text-red-800 hover:text-red-800" onClick={deleteLink} disabled={busy}>
               <Trash2 className="mr-1 h-4 w-4" /> Delete link
             </Button>
           </div>
         </div>
       ) : (
         <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
-          <p className="text-sm text-zinc-400">
+          <p className="text-sm text-muted-foreground">
             This student can't book sessions yet. Grant access to let them book from their calendar.
           </p>
           <Button size="sm" onClick={grant} disabled={busy}>
@@ -242,32 +242,32 @@ export default function StudentBookingPanel({
       )}
 
       {!loading && packageSessions.length > 0 && (
-        <div className="mt-4 border-t border-zinc-800 pt-3">
-          <h3 className="text-sm font-semibold text-zinc-200">Past sessions</h3>
+        <div className="mt-4 border-t border-border pt-3">
+          <h3 className="text-sm font-semibold text-foreground">Past sessions</h3>
           <ul className="mt-2 space-y-2">
-            {packageSessions.map(booking => <li key={booking.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-zinc-800 px-3 py-2 text-sm">
-              <span className="text-zinc-200">{fmtSession(booking.start_at)}</span>
-              {booking.credit_refunded ? <span className="text-xs text-emerald-400">Credit returned</span>
+            {packageSessions.map(booking => <li key={booking.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border px-3 py-2 text-sm">
+              <span className="text-foreground">{fmtSession(booking.start_at)}</span>
+              {booking.credit_refunded ? <span className="text-xs text-emerald-800">Credit returned</span>
                 : ['booked', 'no_show'].includes(booking.status) ? <Button size="sm" variant="outline" disabled={busy} onClick={() => setMissedSession(booking)}>I missed this session</Button>
-                : <span className="text-xs text-zinc-500">{booking.status.replace(/_/g, ' ')}</span>}
+                : <span className="text-xs text-muted-foreground">{booking.status.replace(/_/g, ' ')}</span>}
             </li>)}
           </ul>
           {missedSession && <div role="group" aria-label="Return missed session credit" className="mt-3 rounded-lg border border-amber-500/40 p-3">
-            <p className="text-sm text-zinc-200">Return 1 credit for {fmtSession(missedSession.start_at)}?</p>
-            <p className="mt-1 text-xs text-zinc-400">The student can book another session. The original calendar event and session history stay in place.</p>
+            <p className="text-sm text-foreground">Return 1 credit for {fmtSession(missedSession.start_at)}?</p>
+            <p className="mt-1 text-xs text-muted-foreground">The student can book another session. The original calendar event and session history stay in place.</p>
             <div className="mt-3 flex gap-2"><Button size="sm" disabled={busy} onClick={() => void returnMissedCredit()}>Return 1 credit</Button><Button size="sm" variant="ghost" disabled={busy} onClick={() => setMissedSession(null)}>Keep credit unchanged</Button></div>
           </div>}
         </div>
       )}
 
       {singleSessions.length > 0 && (
-        <div className="mt-4 border-t border-zinc-800 pt-3">
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">Verified Single Sessions</div>
+        <div className="mt-4 border-t border-border pt-3">
+          <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Verified Single Sessions</div>
           <ul className="mt-2 space-y-2">
             {singleSessions.map((booking) => (
-              <li key={booking.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-zinc-800 bg-zinc-950/40 px-3 py-2 text-sm">
-                <span className="text-zinc-200">{fmtSession(booking.start_at)}</span>
-                <span className="text-xs capitalize text-zinc-500">{booking.status.replace(/_/g, " ")}</span>
+              <li key={booking.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-card px-3 py-2 text-sm">
+                <span className="text-foreground">{fmtSession(booking.start_at)}</span>
+                <span className="text-xs capitalize text-muted-foreground">{booking.status.replace(/_/g, " ")}</span>
               </li>
             ))}
           </ul>
@@ -276,10 +276,10 @@ export default function StudentBookingPanel({
 
       {possibleMatches.length > 0 && (
         <div className="mt-4 rounded-lg border border-amber-500/30 bg-amber-500/5 p-3">
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-amber-400">Possible match (unverified email)</div>
-          <p className="mt-1 text-xs text-zinc-500">Shown to operators only. These bookings are not attached to this student's account.</p>
+          <div className="text-[11px] font-semibold uppercase tracking-wider text-amber-800">Possible match (unverified email)</div>
+          <p className="mt-1 text-xs text-muted-foreground">Shown to operators only. These bookings are not attached to this student's account.</p>
           <ul className="mt-2 space-y-1.5">
-            {possibleMatches.map((booking) => <li key={booking.id} className="flex justify-between gap-3 text-xs text-zinc-400"><span>{fmtSession(booking.start_at)}</span><span className="capitalize">{booking.status.replace(/_/g, " ")}</span></li>)}
+            {possibleMatches.map((booking) => <li key={booking.id} className="flex justify-between gap-3 text-xs text-muted-foreground"><span>{fmtSession(booking.start_at)}</span><span className="capitalize">{booking.status.replace(/_/g, " ")}</span></li>)}
           </ul>
         </div>
       )}

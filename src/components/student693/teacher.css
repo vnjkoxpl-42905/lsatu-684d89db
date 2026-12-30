@@ -95,7 +95,30 @@
   &:has(.s-tools[data-rest=left]) .teacher-workspace > div > div { padding-left: 64px }
 }
 
-/* Keep room content in its existing colour scheme. Only the workspace frame changes. */
+/* Rooms draw from the shared tokens. Set on body for dialogs and menus, which render outside the workspace, and on the workspace because the classroom dark theme sets them closer in. */
+body:has([data-teacher693] .teacher-workspace),
+[data-teacher693].classroom-root .teacher-workspace {
+  --background: 0 0% 98%;
+  --foreground: 204 9% 11%;
+  --card: 0 0% 100%;
+  --card-foreground: 204 9% 11%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 204 9% 11%;
+  --primary: 204 9% 11%;
+  --primary-foreground: 0 0% 100%;
+  --muted: 210 20% 96%;
+  --muted-foreground: 210 6% 36%;
+  --accent: 224 76% 95%;
+  --accent-foreground: 204 9% 11%;
+  --border: 210 8% 88%;
+  --input: 210 8% 80%;
+  --teacher-accent: 204 9% 11%;
+  --teacher-accent-hover: 204 9% 22%;
+  --teacher-accent-strong: 204 9% 11%;
+  --teacher-accent-soft: 210 6% 36%;
+}
+
+/* Only the workspace frame follows the dark theme; rooms stay light. */
 [data-teacher693] .teacher-workspace {
   background: #fafafa;
   > [aria-hidden] { display:none }

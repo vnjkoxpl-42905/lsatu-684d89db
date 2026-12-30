@@ -258,12 +258,12 @@ export default function AttachmentBar({ studentId, studentName }: Props) {
           disabled={busy}
         />
         {busy && (
-          <span className="inline-flex items-center gap-1 text-[11px] text-zinc-500">
+          <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
             <Loader2 className="h-3 w-3 animate-spin" /> saving
           </span>
         )}
         {items.length > 0 && (
-          <span className="ml-auto text-[11px] text-zinc-500">
+          <span className="ml-auto text-[11px] text-muted-foreground">
             {items.length} context {items.length === 1 ? "item" : "items"}
           </span>
         )}
@@ -275,7 +275,7 @@ export default function AttachmentBar({ studentId, studentName }: Props) {
             <ContextChip key={it.id} item={it} onRemove={handleRemove} />
           ))}
           {items.length > 6 && (
-            <span className="text-[11px] text-zinc-500 self-center px-1">
+            <span className="text-[11px] text-muted-foreground self-center px-1">
               +{items.length - 6} more
             </span>
           )}
@@ -315,7 +315,7 @@ export default function AttachmentBar({ studentId, studentName }: Props) {
           </DialogHeader>
           <div className="space-y-3">
             <div className="space-y-1.5">
-              <label className="text-sm text-zinc-400">Title</label>
+              <label className="text-sm text-muted-foreground">Title</label>
               <Input
                 value={transcriptTitle}
                 onChange={(e) => setTranscriptTitle(e.target.value)}
@@ -346,7 +346,7 @@ export default function AttachmentBar({ studentId, studentName }: Props) {
                 ref={transcriptFileRef}
                 type="file"
                 accept=".pdf,.txt,.md,application/pdf,text/plain,text/markdown"
-                className="block w-full text-sm file:mr-3 file:rounded-md file:border-0 file:bg-zinc-800 file:px-3 file:py-1.5 file:text-sm file:text-zinc-200 hover:file:bg-zinc-700"
+                className="block w-full text-sm file:mr-3 file:rounded-md file:border-0 file:bg-accent file:px-3 file:py-1.5 file:text-sm file:text-foreground hover:file:bg-accent"
               />
             )}
           </div>
@@ -380,7 +380,7 @@ export default function AttachmentBar({ studentId, studentName }: Props) {
           <div className="space-y-3">
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
-                <label className="text-sm text-zinc-400">When</label>
+                <label className="text-sm text-muted-foreground">When</label>
                 <Input
                   type="datetime-local"
                   value={sessionWhen}
@@ -388,13 +388,13 @@ export default function AttachmentBar({ studentId, studentName }: Props) {
                 />
               </div>
               <div className="space-y-1.5">
-                <label className="text-sm text-zinc-400">Status</label>
+                <label className="text-sm text-muted-foreground">Status</label>
                 <select
                   value={sessionStatus}
                   onChange={(e) =>
                     setSessionStatus(e.target.value as SessionStatus)
                   }
-                  className="w-full rounded-md border border-zinc-800 bg-zinc-900 px-2 py-1.5 text-sm text-zinc-100"
+                  className="w-full rounded-md border border-border bg-card px-2 py-1.5 text-sm text-foreground"
                 >
                   {SESSION_STATUSES.map((s) => (
                     <option key={s.value} value={s.value}>
@@ -405,7 +405,7 @@ export default function AttachmentBar({ studentId, studentName }: Props) {
               </div>
             </div>
             <div className="space-y-1.5">
-              <label className="text-sm text-zinc-400">Duration (minutes)</label>
+              <label className="text-sm text-muted-foreground">Duration (minutes)</label>
               <Input
                 type="number"
                 inputMode="numeric"
@@ -416,7 +416,7 @@ export default function AttachmentBar({ studentId, studentName }: Props) {
               />
             </div>
             <div className="space-y-1.5">
-              <label className="text-sm text-zinc-400">Notes (optional)</label>
+              <label className="text-sm text-muted-foreground">Notes (optional)</label>
               <Textarea
                 value={sessionNotes}
                 onChange={(e) => setSessionNotes(e.target.value)}
@@ -470,9 +470,9 @@ function AttachmentButton({
       onClick={onClick}
       disabled={disabled}
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-md border border-zinc-800 bg-zinc-900",
-        "px-2 py-1 text-[11px] text-zinc-300",
-        "hover:bg-zinc-800 hover:text-zinc-100 transition-colors",
+        "inline-flex items-center gap-1.5 rounded-md border border-border bg-card",
+        "px-2 py-1 text-[11px] text-foreground",
+        "hover:bg-accent hover:text-foreground transition-colors",
         "disabled:opacity-50 disabled:cursor-not-allowed"
       )}
     >
@@ -498,8 +498,8 @@ function ModeTab({
       className={cn(
         "px-2.5 py-1 rounded-md text-[11px] transition-colors",
         active
-          ? "bg-zinc-800 text-zinc-100"
-          : "bg-transparent text-zinc-400 hover:bg-zinc-800/60"
+          ? "bg-muted text-foreground"
+          : "bg-transparent text-muted-foreground hover:bg-accent"
       )}
     >
       {label}
@@ -516,14 +516,14 @@ function ContextChip({
 }) {
   return (
     <span
-      className="inline-flex items-center gap-1 rounded-full border border-zinc-800 bg-zinc-900 px-2 py-0.5 text-[10px] text-zinc-300 max-w-[200px]"
+      className="inline-flex items-center gap-1 rounded-full border border-border bg-card px-2 py-0.5 text-[10px] text-foreground max-w-[200px]"
       title={`${item.context_type} · ${new Date(item.created_at).toLocaleString()}`}
     >
       <span className="truncate">{item.title}</span>
       <button
         type="button"
         onClick={() => onRemove(item)}
-        className="text-zinc-500 hover:text-zinc-200"
+        className="text-muted-foreground hover:text-foreground"
         aria-label={`Remove ${item.title}`}
       >
         <X className="h-3 w-3" />

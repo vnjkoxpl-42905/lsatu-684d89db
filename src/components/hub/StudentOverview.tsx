@@ -130,7 +130,7 @@ export default function StudentOverview({ studentId }: Props) {
       <AssignmentsSection studentId={studentId} />
 
       <section className="p-4 space-y-3">
-        <div className="text-[11px] uppercase tracking-wider text-zinc-500">
+        <div className="text-[11px] uppercase tracking-wider text-muted-foreground">
           Quick analytics
         </div>
         <div className="grid grid-cols-2 gap-2">
@@ -148,12 +148,12 @@ export default function StudentOverview({ studentId }: Props) {
       </section>
 
       <section className="p-4 space-y-2">
-        <div className="text-[11px] uppercase tracking-wider text-zinc-500 flex items-center gap-1.5">
+        <div className="text-[11px] uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
           <Shield className="h-3 w-3" />
           Active feature flags
         </div>
         {activeFlags.length === 0 ? (
-          <div className="text-[12px] text-zinc-500">
+          <div className="text-[12px] text-muted-foreground">
             No feature flags enabled.
           </div>
         ) : (
@@ -161,7 +161,7 @@ export default function StudentOverview({ studentId }: Props) {
             {activeFlags.map((k) => (
               <span
                 key={k}
-                className="inline-flex items-center rounded-full border border-zinc-800 bg-zinc-900 px-2 py-0.5 text-[11px] text-zinc-300"
+                className="inline-flex items-center rounded-full border border-border bg-card px-2 py-0.5 text-[11px] text-foreground"
               >
                 {FLAG_LABELS[k] ?? String(k)}
               </span>
@@ -189,20 +189,20 @@ function ProfileCard({
   return (
     <section className="p-4 space-y-2">
       <div className="flex items-center gap-2.5">
-        <div className="h-10 w-10 rounded-full bg-zinc-800 flex items-center justify-center">
-          <GraduationCap className="h-5 w-5 text-zinc-400" />
+        <div className="h-10 w-10 rounded-full bg-muted flex items-center justify-center">
+          <GraduationCap className="h-5 w-5 text-muted-foreground" />
         </div>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <div className="text-sm font-medium text-zinc-100 truncate">{name}</div>
+            <div className="text-sm font-medium text-foreground truncate">{name}</div>
             {isOnline && (
-              <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-300">
+              <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-800">
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
                 Online
               </span>
             )}
           </div>
-          <div className="text-[11px] text-zinc-500 truncate">
+          <div className="text-[11px] text-muted-foreground truncate">
             {role === "admin" ? "Admin" : "Student"}
           </div>
         </div>
@@ -229,9 +229,9 @@ function MetaRow({
 }) {
   return (
     <div className="flex items-center gap-2 text-[12px]">
-      <Icon className="h-3.5 w-3.5 text-zinc-500 shrink-0" />
-      <span className="text-zinc-500 w-20 shrink-0">{label}</span>
-      <span className="text-zinc-300 truncate">{value}</span>
+      <Icon className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+      <span className="text-muted-foreground w-20 shrink-0">{label}</span>
+      <span className="text-foreground truncate">{value}</span>
     </div>
   );
 }
@@ -246,12 +246,12 @@ function StatCard({
   value: string | number;
 }) {
   return (
-    <div className="rounded-lg border border-zinc-800 bg-zinc-900/50 p-3">
-      <div className="flex items-center gap-1.5 text-[11px] text-zinc-500 uppercase tracking-wider">
+    <div className="rounded-lg border border-border bg-card p-3">
+      <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground uppercase tracking-wider">
         <Icon className="h-3 w-3" />
         {label}
       </div>
-      <div className="mt-1 text-lg font-semibold text-zinc-100">{value}</div>
+      <div className="mt-1 text-lg font-semibold text-foreground">{value}</div>
     </div>
   );
 }
@@ -296,17 +296,17 @@ function EmptyState({
   return (
     <div className="flex items-center justify-center h-full p-8 text-center">
       <div className="max-w-xs space-y-2">
-        <Icon className="h-8 w-8 text-zinc-600 mx-auto" />
-        <div className="text-sm text-zinc-500">{message}</div>
+        <Icon className="h-8 w-8 text-muted-foreground mx-auto" />
+        <div className="text-sm text-muted-foreground">{message}</div>
       </div>
     </div>
   );
 }
 
 const STATUS_BADGE: Record<TAAssignmentStatus, { label: string; cls: string }> = {
-  assigned: { label: "Assigned", cls: "bg-zinc-800 text-zinc-300" },
-  viewed: { label: "Viewed", cls: "bg-amber-500/15 text-amber-300" },
-  completed: { label: "Completed", cls: "bg-emerald-500/15 text-emerald-300" },
+  assigned: { label: "Assigned", cls: "bg-muted text-foreground" },
+  viewed: { label: "Viewed", cls: "bg-amber-500/15 text-amber-800" },
+  completed: { label: "Completed", cls: "bg-emerald-500/15 text-emerald-800" },
 };
 
 /**
@@ -325,21 +325,21 @@ function AssignmentsSection({ studentId }: { studentId: string }) {
   return (
     <section className="p-4 space-y-2">
       <div className="flex items-center gap-2">
-        <div className="text-[11px] uppercase tracking-wider text-zinc-500">
+        <div className="text-[11px] uppercase tracking-wider text-muted-foreground">
           Assignments
         </div>
         {assignments.length > 0 && (
-          <span className="text-[11px] text-zinc-500">
+          <span className="text-[11px] text-muted-foreground">
             · {assignments.length}
           </span>
         )}
       </div>
       {loading && assignments.length === 0 ? (
-        <div className="flex items-center gap-2 text-[12px] text-zinc-500">
+        <div className="flex items-center gap-2 text-[12px] text-muted-foreground">
           <Loader2 className="h-3.5 w-3.5 animate-spin" /> Loading…
         </div>
       ) : assignments.length === 0 ? (
-        <div className="text-[12px] text-zinc-500">
+        <div className="text-[12px] text-muted-foreground">
           No TA assignments yet.
         </div>
       ) : (
@@ -348,7 +348,7 @@ function AssignmentsSection({ studentId }: { studentId: string }) {
             <AssignmentRow key={a.id} assignment={a} />
           ))}
           {rest > 0 && (
-            <li className="text-[11px] text-zinc-500 pt-1">
+            <li className="text-[11px] text-muted-foreground pt-1">
               and {rest} more…
             </li>
           )}
@@ -364,14 +364,14 @@ function AssignmentRow({ assignment }: { assignment: StudentTAAssignment }) {
     ? formatRelativeShort(assignment.assigned_at)
     : "";
   return (
-    <li className="rounded-md border border-zinc-800 bg-zinc-900/40 px-2.5 py-1.5">
+    <li className="rounded-md border border-border bg-card px-2.5 py-1.5">
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
-          <div className="text-[12.5px] text-zinc-100 truncate">
+          <div className="text-[12.5px] text-foreground truncate">
             {assignment.title}
           </div>
           {when && (
-            <div className="text-[10.5px] text-zinc-500 mt-0.5">{when}</div>
+            <div className="text-[10.5px] text-muted-foreground mt-0.5">{when}</div>
           )}
         </div>
         <span

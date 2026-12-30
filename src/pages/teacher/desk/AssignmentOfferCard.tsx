@@ -84,10 +84,10 @@ export function AssignmentOfferCard({
   };
 
   return (
-    <div className="w-full max-w-[88%] rounded-md border border-[#c8841f]/30 bg-white px-3 py-2.5 shadow-sm">
+    <div className="w-full max-w-[88%] rounded-md border border-teacher-accent/30 bg-white px-3 py-2.5 shadow-sm">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0 flex-1">
-          <div className="text-[10px] uppercase tracking-wider text-[#c8841f]">Assignment</div>
+          <div className="text-[10px] uppercase tracking-wider text-teacher-accent">Assignment</div>
           <div className="text-sm font-semibold text-black/85">Send {title}</div>
           <div className="mt-0.5 text-xs text-black/55">to {studentName}</div>
           {offer.resource.subtitle ? (

@@ -29,12 +29,12 @@ export function DeskResourcePreviewPanel({
   return (
     <section
       aria-label="Resource preview"
-      className="relative flex min-h-[560px] min-w-0 flex-1 flex-col overflow-hidden rounded-[28px] border border-white/10 bg-[#11181c] text-zinc-100 shadow-[0_28px_80px_rgba(0,0,0,0.28),inset_0_1px_0_rgba(255,255,255,0.05)]"
+      className="relative flex min-h-[560px] min-w-0 flex-1 flex-col overflow-hidden rounded-[28px] border border-border bg-card text-foreground shadow-lg"
     >
-      <div className="flex min-h-14 items-center gap-3 border-b border-white/10 px-5 text-sm">
+      <div className="flex min-h-14 items-center gap-3 border-b border-border px-5 text-sm">
         <div className="min-w-0">
-          <div className="text-[10px] font-semibold uppercase tracking-[0.18em] text-zinc-500">{resource.kindLabel}</div>
-          <h2 className="truncate font-medium text-zinc-100">{resource.title}</h2>
+          <div className="text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">{resource.kindLabel}</div>
+          <h2 className="truncate font-medium text-foreground">{resource.title}</h2>
         </div>
         <div className="ml-auto flex items-center gap-1">
           <button
@@ -42,7 +42,7 @@ export function DeskResourcePreviewPanel({
             onClick={() => setFrameKey((current) => current + 1)}
             aria-label="Reload preview"
             title="Reload preview"
-            className="inline-flex h-8 w-8 items-center justify-center rounded-full text-zinc-400 transition hover:bg-white/10 hover:text-white"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground transition hover:bg-accent hover:text-foreground"
           >
             <RotateCw className="h-4 w-4" strokeWidth={1.8} />
           </button>
@@ -52,7 +52,7 @@ export function DeskResourcePreviewPanel({
             rel="noreferrer"
             aria-label="Open preview in a new tab"
             title="Open in a new tab"
-            className="inline-flex h-8 w-8 items-center justify-center rounded-full text-zinc-400 transition hover:bg-white/10 hover:text-white"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground transition hover:bg-accent hover:text-foreground"
           >
             <ExternalLink className="h-4 w-4" strokeWidth={1.8} />
           </a>
@@ -60,7 +60,7 @@ export function DeskResourcePreviewPanel({
             type="button"
             onClick={onClose}
             aria-label="Close preview"
-            className="inline-flex h-8 w-8 items-center justify-center rounded-full text-zinc-400 transition hover:bg-white/10 hover:text-white"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground transition hover:bg-accent hover:text-foreground"
           >
             <X className="h-4 w-4" strokeWidth={1.8} />
           </button>

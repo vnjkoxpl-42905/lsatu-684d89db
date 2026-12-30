@@ -98,17 +98,17 @@ export function DeskChatRail() {
       </div>
 
       <AlertDialog open={!!pendingDelete} onOpenChange={(open) => !open && setPendingDelete(null)}>
-        <AlertDialogContent className="max-w-[420px] gap-5 border-white/10 bg-[#171717] p-6 text-white shadow-2xl">
+        <AlertDialogContent className="max-w-[420px] gap-5 border-border bg-card p-6 text-foreground shadow-2xl">
           <AlertDialogHeader className="space-y-3 text-left">
-            <AlertDialogTitle className="text-xl font-semibold tracking-tight text-white">Delete chat?</AlertDialogTitle>
-            <AlertDialogDescription className="text-[15px] leading-6 text-white/72">
+            <AlertDialogTitle className="text-xl font-semibold tracking-tight text-foreground">Delete chat?</AlertDialogTitle>
+            <AlertDialogDescription className="text-[15px] leading-6 text-muted-foreground">
               This will permanently delete{' '}
-              <span className="font-semibold text-white">{pendingDelete?.title ?? 'New conversation'}</span>{' '}
+              <span className="font-semibold text-foreground">{pendingDelete?.title ?? 'New conversation'}</span>{' '}
               and its messages.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter className="gap-2 sm:space-x-0">
-            <AlertDialogCancel className="mt-0 border-white/12 bg-transparent text-white/82 hover:bg-white/10 hover:text-white">
+            <AlertDialogCancel className="mt-0 border-border bg-transparent text-foreground hover:bg-accent hover:text-foreground">
               Cancel
             </AlertDialogCancel>
             <AlertDialogAction

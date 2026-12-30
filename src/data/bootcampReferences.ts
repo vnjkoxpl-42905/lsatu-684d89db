@@ -114,7 +114,7 @@ export const REFERENCE_TYPE_LABELS: Record<ReferenceType, string> = {
 };
 
 export const PREVIEW_STATUS_LABELS: Record<PreviewStatus, { label: string; color: string }> = {
-  'static-ready': { label: 'Preview Available', color: 'text-emerald-400' },
-  'metadata-only': { label: 'Metadata Only', color: 'text-amber-400' },
-  'needs-extraction': { label: 'Needs Extraction', color: 'text-zinc-500' },
+  'static-ready': { label: 'Preview Available', color: 'text-emerald-800' },
+  'metadata-only': { label: 'Metadata Only', color: 'text-amber-800' },
+  'needs-extraction': { label: 'Needs Extraction', color: 'text-muted-foreground' },
 };
