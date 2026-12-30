@@ -13,6 +13,8 @@ vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => auth }));
 vi.mock("@/hooks/useUserPermissions", () => ({ useUserPermissions: () => permissions }));
 vi.mock('@/hooks/useReadingCenterAccess', () => ({ useReadingCenterAccess: () => ({ allowed: false, isPending: false }) }));
 vi.mock('@/hooks/useClassroomMotion', () => ({ useClassroomMotion: vi.fn() }));
+vi.mock('@/components/my-work/MyWorkTabCount', () => ({ MyWorkTabCount: () => null }));
+vi.mock('@/hooks/useAssignedTodoFeed', () => ({ useAssignedTodoFeed: () => ({ rows: [] }) }));
 
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: { from: () => {
@@ -44,7 +46,7 @@ function Where() {
   return <output data-testid="where">{`${pathname}${search}`}</output>;
 }
 
-/** The /review/progress and /library branches exactly as App.tsx composes them. */
+/** The /review/progress, /my-work and /classroom/admissions branches exactly as App.tsx composes them. */
 function LegacyReviewRedirect({to, history = false}: {to: string; history?: boolean}) {
   const {search,hash} = useLocation();
   return <Navigate replace to={history ? redirectLegacyHistoryLocation(search,hash) : preserveRedirectLocation(to,search,hash)} />;
@@ -64,12 +66,13 @@ function renderAt(path: string) {
           <Route path={HUB.history.path} element={<ProtectedRoute flag={HUB.analyticsFlag}><div>history content</div></ProtectedRoute>} />
           <Route path={HUB.analytics.path} element={<ProtectedRoute flag={HUB.analyticsFlag}><div>overview content</div></ProtectedRoute>} />
         </Route>
-        <Route path="/library" element={<ProtectedRoute allowSignedIn><StudentDestination destination="library" /></ProtectedRoute>}>
-          <Route index element={<DestinationIndex destination="library" />} />
-          <Route path="lessons" element={<ProtectedRoute flag={["has_activity_access", "has_bootcamp_access", "has_drill_access", "has_analytics_access"]}><div>lessons content</div></ProtectedRoute>} />
-          <Route path="activities" element={<ProtectedRoute flag="has_classroom_access"><div>activities content</div></ProtectedRoute>} />
-          <Route path="admissions" element={<ProtectedRoute requireAdmin><div>admissions content</div></ProtectedRoute>} />
+        <Route path="/my-work" element={<ProtectedRoute allowSignedIn><StudentDestination destination="my-work" /></ProtectedRoute>}>
+          <Route index element={<DestinationIndex destination="my-work" />} />
+          <Route path="notes" element={<ProtectedRoute flag="has_classroom_access"><div>notes content</div></ProtectedRoute>} />
+          <Route path="courses" element={<ProtectedRoute flag="has_classroom_access"><div>courses content</div></ProtectedRoute>} />
         </Route>
+        <Route path="/classroom/admissions" element={<ProtectedRoute requireAdmin><div>admissions content</div></ProtectedRoute>} />
+        <Route path="/library/admissions" element={<LegacyReviewRedirect to="/classroom/admissions" />} />
         <Route path="/practice" element={<ProtectedRoute allowSignedIn><StudentDestination destination="practice" /></ProtectedRoute>}>
           <Route index element={<DestinationIndex destination="practice" />} />
           <Route path="exams" element={<TestingCentreGate><div>assigned exams overview</div></TestingCentreGate>} />
@@ -112,9 +115,9 @@ describe("destination routes across auth and permission states", () => {
 
   it("renders no destination or content while permissions are unresolved", () => {
     permissions.loading = true;
-    renderAt("/library/admissions");
-    expect(screen.queryByText("admissions content")).toBeNull();
-    expect(screen.queryByRole("heading", { name: "Library" })).toBeNull();
+    renderAt("/my-work/courses");
+    expect(screen.queryByText("courses content")).toBeNull();
+    expect(screen.queryByRole("heading", { name: "My Work" })).toBeNull();
   });
 
   it("denies a locked direct URL and explains why, inside the destination", () => {
@@ -133,15 +136,12 @@ describe("destination routes across auth and permission states", () => {
     expect(screen.getByRole("link", { name: "History" })).toHaveAttribute("aria-current", "page");
   });
 
-  it("denies Admissions to a student with every library flag", () => {
+  it("denies Admissions to a student with every flag, at its old address too", () => {
     Object.assign(permissions, { has_classroom_access: true, has_activity_access: true, has_bootcamp_access: true, has_drill_access: true });
     renderAt("/library/admissions");
     expect(screen.queryByText("admissions content")).toBeNull();
     expect(screen.getByText("Not open yet")).toBeInTheDocument();
     expect(screen.getByText("This section is available to Joshua and administrators only.")).toBeInTheDocument();
-    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
-    expect(screen.getByRole("heading", { level: 1, name: "Library" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { level: 2, name: "Not open yet" })).toBeInTheDocument();
     expect(screen.queryByText(/isn.t in your plan/)).toBeNull();
   });
 
@@ -151,11 +151,17 @@ describe("destination routes across auth and permission states", () => {
     expect(screen.getByText("admissions content")).toBeInTheDocument();
   });
 
-  it("lands a bare /library on the first open tab for a Classroom-only account", () => {
+  it("lands a bare /my-work on Notes for a Classroom account", () => {
     permissions.has_classroom_access = true;
-    renderAt("/library");
-    expect(screen.getByText("activities content")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Activities" })).toHaveAttribute("aria-current", "page");
+    renderAt("/my-work");
+    expect(screen.getByText("notes content")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Notes" })).toHaveAttribute("aria-current", "page");
+  });
+
+  it("keeps Courses behind Classroom access", () => {
+    renderAt("/my-work/courses");
+    expect(screen.queryByText("courses content")).toBeNull();
+    expect(screen.getByText("Not open yet")).toBeInTheDocument();
   });
 
   it("explains unavailable access without guessing it was paused", () => {

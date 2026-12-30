@@ -51,8 +51,7 @@ describe("destination route matrix", () => {
         continue;
       }
       const gate = routeGate(destination as Destination, tab.path.slice(config.path.length + 1));
-      if (tab.admin) expect(gate).toBe("ProtectedRoute requireAdmin");
-      else if (tab.readingCenterEligible) expect(gate).toBe('MyWorkGate');
+      if (tab.readingCenterEligible) expect(gate).toBe('MyWorkGate');
       else if (tab.path === "/practice/exams") expect(gate).toBe("TestingCentreGate");
       else if (tab.allowSignedIn) expect(gate).toBe("ProtectedRoute allowSignedIn");
       else if (tab.flags!.length === 1) expect(gate).toBe(`ProtectedRoute flag="${tab.flags![0]}"`);
@@ -75,7 +74,6 @@ describe("tab access", () => {
     expect(tabAccess(DESTINATIONS['my-work'].tabs.find(tab => tab.path === '/my-work/notes')!, assigned)).toBe('locked');
     expect(destinationLock('my-work', assigned)).toBe('partial');
     expect(railItemLocked('my-work', assigned)).toBe(false);
-    expect(destinationLock('library', assigned)).toBe('locked');
   });
   it('does not draw a My Work lock before the assignment check resolves', () => {
     expect(destinationLock('my-work', { ...NONE, readingCenterChecking: true })).toBe('checking');
@@ -89,10 +87,16 @@ describe("tab access", () => {
     expect(railItemLocked("progress", LOADING)).toBe(false);
   });
 
-  it("keeps Admissions to Joshua and admins only", () => {
-    const admissions = DESTINATIONS.library.tabs.find((tab) => tab.admin)!;
-    expect(tabAccess(admissions, TIER_1)).toBe("locked");
-    expect(tabAccess(admissions, ADMIN)).toBe("open");
+  it("keeps Admissions to Joshua and admins only, and out of every student tab row", () => {
+    expect(app).toContain('<Route path="admissions" element={<ProtectedRoute requireAdmin><AdmissionsPage />');
+    for (const config of Object.values(DESTINATIONS)) {
+      expect(config.tabs.map((tab) => tab.label)).not.toContain("Admissions");
+    }
+  });
+
+  it("puts Notes first and Courses between Assigned work and Completed", () => {
+    expect(DESTINATIONS["my-work"].tabs.map((tab) => tab.label)).toEqual(["Notes", "Assigned work", "Courses", "Completed"]);
+    expect(DESTINATIONS["my-work"].tabs.filter((tab) => tab.needsCourse).map((tab) => tab.path)).toEqual(["/my-work/courses"]);
   });
 
   it("keeps exam assignment doors reachable only for assignment-eligible accounts", () => {
@@ -111,17 +115,13 @@ describe("tab access", () => {
   });
 
   it.each([
-    ["Tier 1", TIER_1, { "my-work": "open", practice: "open", review: "open", progress: "open", library: "open" }],
-    ["Tier 2", TIER_2, { "my-work": "open", practice: "partial", review: "partial", progress: "locked", library: "partial" }],
-    ["Tier 3", TIER_3, { "my-work": "locked", practice: "partial", review: "partial", progress: "locked", library: "locked" }],
+    ["Tier 1", TIER_1, { "my-work": "open", practice: "open", review: "open", progress: "open" }],
+    ["Tier 2", TIER_2, { "my-work": "open", practice: "partial", review: "partial", progress: "locked" }],
+    ["Tier 3", TIER_3, { "my-work": "locked", practice: "partial", review: "partial", progress: "locked" }],
   ] as const)("%s sees the expected lock per destination", (_tier, permissions, expected) => {
     for (const [destination, lock] of Object.entries(expected)) {
       expect(destinationLock(destination as Destination, permissions)).toBe(lock);
     }
-  });
-
-  it("does not let a staff-only Admissions tab mark Library as partly locked", () => {
-    expect(destinationLock("library", { ...TIER_1, has_bootcamp_access: true })).toBe("open");
   });
 
   it("marks only fully locked rail destinations; Home and Schedule are never padlocked", () => {
@@ -139,8 +139,6 @@ describe("destination landing", () => {
     ["practice", { ...NONE, has_practice_access: true }, "/practice/exams"],
     ["practice", TIER_2, "/practice/exams"],
     ["practice", TIER_3, "/practice/exams/attempts"],
-    ["library", TIER_2, "/library/activities"],
-    ["library", TIER_1, "/library/lessons"],
     ["review", TIER_3, "/review/to-review"],
     ["my-work", TIER_3, "/my-work/to-do"],
     ["my-work", TIER_1, "/my-work/notes"],
@@ -149,7 +147,6 @@ describe("destination landing", () => {
     ["my-work", { ...NONE, readingCenterAssigned: true }, "/my-work/to-do"],
     ["my-work", NONE, "/my-work/to-do"],
     ["progress", TIER_3, "/review/strengths"],
-    ["library", ADMIN, "/library/lessons"],
   ] as const)("%s lands a matching account on its first open tab", (destination, permissions, path) => {
     expect(destinationLandingPath(destination, permissions)).toBe(path);
   });
@@ -192,15 +189,28 @@ describe("legacy links", () => {
     ["/testing/attempts", "/practice/exams/attempts"],
     ["/sets", "/practice/drills/saved"],
     ["/practice/sets", "/practice/drills/saved"],
-    ["/activities", "/library/activities"],
-    ["/bootcamps", "/library/bootcamps"],
-    ["/bootcamp/structure", "/library/bootcamps"],
+    ["/library/admissions", "/classroom/admissions"],
     ["/foyer", "/classroom"],
     ["/mainhub", "/classroom"],
     ["/profile", "/classroom/account"],
     ["/settings/layout", "/classroom/account?section=layout"],
   ])("%s forwards to %s keeping its query and hash", (from, to) => {
     expect(redirects.get(from)).toBe(to);
+  });
+
+  it.each([
+    ["/library", "library"],
+    ["/library/bootcamps", "courses"],
+    ["/library/activities", "activities"],
+    ["/library/lessons", "lessons"],
+    ["/bootcamps", "courses"],
+    ["/activities", "activities"],
+    ["/bootcamp/structure", "courses"],
+    ["/bootcamp/structure/*", "courses"],
+    ["/bootcamp/structure-v2", "courses"],
+    ["/bootcamp/structure-v2/*", "courses"],
+  ])("forwards the closed Library address %s", (path, page) => {
+    expect(app).toContain(`<Route path="${path}" element={<ClosedLibraryRedirect page="${page}" />} />`);
   });
 
   it("forwards old History links through the filter-aware redirect", () => {

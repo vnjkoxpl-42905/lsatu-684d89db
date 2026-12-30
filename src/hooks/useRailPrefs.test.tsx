@@ -89,9 +89,9 @@ describe("acknowledged sidebar preferences", () => {
   it("preserves unrelated settings and updates cache only after an owned acknowledgement", async () => {
     const hook = harness();
     await waitFor(() => expect(hook.result.current.canSave).toBe(true));
-    await act(() => hook.result.current.save({ order: {}, hidden: ["library"] }));
-    expect(state.writes[0]).toEqual({ layout_prefs: { unrelated: "keep", classroom_rail_v2: { order: {}, hidden: ["library"], reviewHub: true } } });
-    await waitFor(() => expect(hook.result.current.prefs.hidden).toEqual(["library"]));
+    await act(() => hook.result.current.save({ order: {}, hidden: ["schedule"] }));
+    expect(state.writes[0]).toEqual({ layout_prefs: { unrelated: "keep", classroom_rail_v2: { order: {}, hidden: ["schedule"], reviewHub: true } } });
+    await waitFor(() => expect(hook.result.current.prefs.hidden).toEqual(["schedule"]));
   });
   it.each([
     { data: null, error: null },
@@ -128,7 +128,7 @@ describe("acknowledged sidebar preferences", () => {
     const hook = harness();
     await waitFor(() => expect(hook.result.current.canSave).toBe(true));
     expect(state.writes).toHaveLength(0);
-    await act(() => hook.result.current.save({ ...hook.result.current.projectedPrefs, hidden: ["library"] }));
+    await act(() => hook.result.current.save({ ...hook.result.current.projectedPrefs, hidden: ["schedule"] }));
     expect(state.writes).toHaveLength(1);
     expect((state.writes[0] as {layout_prefs: object}).layout_prefs).toHaveProperty("unrelated", "keep");
   });
@@ -150,14 +150,14 @@ describe("acknowledged sidebar preferences", () => {
     let resolveWrite: (value: unknown) => void;
     state.nextWrite = new Promise((resolve) => { resolveWrite = resolve; });
     let pending: Promise<unknown>;
-    act(() => { pending = hook.result.current.save({ order: {}, hidden: ["library"] }); });
+    act(() => { pending = hook.result.current.save({ order: {}, hidden: ["schedule"] }); });
     await waitFor(() => expect(hook.result.current.saving).toBe(true));
     expect(hook.result.current.prefs).toEqual(current);
     await act(async () => {
-      resolveWrite({ data: { class_id: "student-a", layout_prefs: { classroom_rail_v2: { order: {}, hidden: ["library"], reviewHub: true } } }, error: null });
+      resolveWrite({ data: { class_id: "student-a", layout_prefs: { classroom_rail_v2: { order: {}, hidden: ["schedule"], reviewHub: true } } }, error: null });
       await pending;
     });
-    await waitFor(() => expect(hook.result.current.prefs.hidden).toEqual(["library"]));
+    await waitFor(() => expect(hook.result.current.prefs.hidden).toEqual(["schedule"]));
   });
   it("withholds a pending acknowledgement after an authenticated account switch", async () => {
     const hook = harness();
@@ -165,7 +165,7 @@ describe("acknowledged sidebar preferences", () => {
     let resolveWrite: (value: unknown) => void;
     state.nextWrite = new Promise((resolve) => { resolveWrite = resolve; });
     let pending: Promise<unknown>;
-    act(() => { pending = hook.result.current.save({ order: {}, hidden: ["library"] }); });
+    act(() => { pending = hook.result.current.save({ order: {}, hidden: ["schedule"] }); });
     await waitFor(() => expect(hook.result.current.saving).toBe(true));
     state.owner = "student-b";
     state.actor = "student-b";
@@ -173,7 +173,7 @@ describe("acknowledged sidebar preferences", () => {
     hook.rerender();
     await waitFor(() => expect(hook.result.current.prefs.hidden).toEqual(["practice"]));
     await act(async () => {
-      resolveWrite({ data: { class_id: "student-a", layout_prefs: { classroom_rail_v2: { order: {}, hidden: ["library"], reviewHub: true } } }, error: null });
+      resolveWrite({ data: { class_id: "student-a", layout_prefs: { classroom_rail_v2: { order: {}, hidden: ["schedule"], reviewHub: true } } }, error: null });
       await expect(pending).rejects.toThrow("account changed");
     });
     expect(hook.result.current.prefs.hidden).toEqual(["practice"]);
@@ -200,7 +200,7 @@ describe("legacy read and first explicit save", () => {
     state.rows = [{ class_id: "student-a", layout_prefs: { classroom_rail: { hidden: ["schedule"] } } }];
     const hook = harness();
     await waitFor(() => expect(hook.result.current.canSave).toBe(true));
-    (state.rows[0] as {layout_prefs: unknown}).layout_prefs = {classroom_rail: {hidden: ["library"]}};
+    (state.rows[0] as {layout_prefs: unknown}).layout_prefs = {classroom_rail: {hidden: ["testing"]}};
     await act(async () => { await expect(hook.result.current.save(hook.result.current.projectedPrefs)).rejects.toThrow("another device"); });
     expect(state.writes).toHaveLength(0);
   });

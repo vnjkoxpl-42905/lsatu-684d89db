@@ -149,11 +149,11 @@ describe("student bar", () => {
     expect(screen.queryByRole("button", { name: "Notes" })).toBeNull();
   });
   it("brings back a hidden My Work for an assigned tool without saving over the choice", async () => {
-    railPrefs.hidden = ["my-work", "library"]; readingCenter.allowed = true;
+    railPrefs.hidden = ["my-work", "schedule"]; readingCenter.allowed = true;
     await renderShell("/classroom");
     expect(link(/^My Work/)!.nextElementSibling).toHaveTextContent("Reading Center");
-    expect(link("Library")).toBeNull();
-    expect(railPrefs.hidden).toEqual(["my-work", "library"]);
+    expect(link("Schedule")).toBeNull();
+    expect(railPrefs.hidden).toEqual(["my-work", "schedule"]);
   });
   it("keeps My Work hidden when no tool is assigned, and holds the tool until access is known", async () => {
     railPrefs.hidden = ["my-work"]; readingCenter.isPending = true;
@@ -163,14 +163,14 @@ describe("student bar", () => {
   });
   it("keeps a locked page reachable so it can explain the lock", async () => {
     await renderShell("/classroom");
-    fireEvent.click(link("Library")!);
-    await waitFor(() => expect(where()).toHaveTextContent("/library/lessons"));
+    fireEvent.click(link(/^My Work/)!);
+    await waitFor(() => expect(where()).toHaveTextContent("/my-work/to-do"));
   });
-  it("opens a partly locked page on a tab the account can use", async () => {
-    permissions.has_classroom_access = true;
+  it("offers no Library or Admissions, even to an account with every flag", async () => {
+    Object.assign(permissions, { has_classroom_access: true, has_bootcamp_access: true, has_activity_access: true, has_drill_access: true, has_practice_access: true, has_analytics_access: true });
     await renderShell("/classroom");
-    fireEvent.click(link("Library")!);
-    await waitFor(() => expect(where()).toHaveTextContent("/library/activities"));
+    expect(link("Library")).toBeNull();
+    expect(link("Admissions")).toBeNull();
   });
   it.each([["has_drill_access", "/practice/drills"], ["has_practice_access", "/practice/exams"]])("opens Practice for %s on %s", async (flag, path) => {
     permissions[flag] = true;
@@ -235,6 +235,14 @@ describe("teacher bar", () => {
       fireEvent.click(link(name)!);
       await waitFor(() => expect(where()).toHaveTextContent(path));
       expect(screen.getByRole("group", { name: "Quick actions" })).toBeInTheDocument();
+    }
+  });
+  it("keeps the catalogue and Admissions in the teacher's Menu", async () => {
+    await renderShell("/classroom");
+    for (const [name, path] of [["Library", "/teacher/library/bootcamps"], ["Admissions", "/classroom/admissions"]]) {
+      fireEvent.keyDown(screen.getByRole("button", { name: "Menu" }), { key: "Enter" });
+      fireEvent.click(await screen.findByRole("menuitem", { name }));
+      await waitFor(() => expect(where()).toHaveTextContent(path));
     }
   });
   it("leaves out the student-only pages", async () => {

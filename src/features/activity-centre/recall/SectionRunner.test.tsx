@@ -480,7 +480,7 @@ describe("writing it down", () => {
     expect(onComplete).not.toHaveBeenCalled();
     // And a way out. The exit was conditional on unsaved ANSWERS, so the run
     // whose only fault was the recording had an instruction and no button.
-    fireEvent.click(screen.getByRole("button", { name: /back to the activity centre/i }));
+    fireEvent.click(screen.getByRole("button", { name: "Go back" }));
     expect(onExit).toHaveBeenCalled();
   });
 

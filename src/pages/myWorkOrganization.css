@@ -1,5 +1,5 @@
-.my-work-organized { --work-paper: #fffdf8; background: var(--work-paper); border: 1px solid var(--classroom-line); border-radius: 16px; padding: 24px; box-shadow: 0 1px 2px rgb(37 43 38 / .05), 0 8px 20px -16px rgb(37 43 38 / .22); }
-.dark .my-work-organized { --work-paper: #222724; }
+.my-work-organized { --work-paper: #fff; background: var(--work-paper); border: 1px solid var(--classroom-line); border-radius: 16px; padding: 24px; box-shadow: 0 1px 2px rgb(23 27 31 / .05), 0 8px 20px -16px rgb(23 27 31 / .2); }
+.dark .my-work-organized { --work-paper: #1d2124; }
 .my-work-organized { --notes-paper: var(--work-paper); --notes-ink: var(--classroom-ink); --notes-control-edge: var(--classroom-line-strong); --notes-focus: var(--classroom-ink); --notes-hover: var(--classroom-page); }
 .my-work-filter-select { min-width: 0; max-width: 100%; }
 .classroom-root .student-destination:has(.my-work-organized) .student-destination-heading { margin-bottom: 20px; }
@@ -54,3 +54,6 @@
 .my-work-moved { padding: 12px 14px; margin: 0 0 16px; border: 1px solid var(--classroom-line-strong); border-radius: 8px; background: var(--classroom-hover); display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
 .my-work-retry-button { min-height: 44px; padding: 0 8px; background: none; border: 0; font: inherit; font-weight: 600; text-decoration: underline; color: var(--classroom-ink); cursor: pointer; }
 @media (max-width: 600px) { .classroom-root .student-destination-tabs-segmented .student-destination-tab { padding: 10px 6px; font-size: .875rem; gap: 4px; } }
+/* A message with a way forward: the link looks like one, and its button is not pressed against the words. */
+.my-work-organized .student-destination-message a { color: var(--classroom-ink); text-decoration: underline; text-underline-offset: 3px; }
+.my-work-organized .student-destination-message p { margin: 0 0 12px; }
