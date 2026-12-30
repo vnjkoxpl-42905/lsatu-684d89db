@@ -1,4 +1,4 @@
-import { ArrowUp } from "lucide-react";
+import { ArrowUpRight, Paperclip } from "lucide-react";
 import { useId } from "react";
 import * as React from "react";
 import type { AgendaEvent, DeskRegion } from "./teachingDeskModel";
@@ -223,6 +223,9 @@ export function MessageFaces({
     <section className={home ? "teacher-letters" : "obs-card obs-msgs"} aria-labelledby={headingId}>
       <div className="obs-lbl obs-lbl-paper">
         <h2 id={headingId}>Messages</h2>
+        {home && <button type="button" className="thread-inbox" onClick={() => onOpen("/inbox")}>
+          Open inbox <ArrowUpRight size={15} aria-hidden="true" />
+        </button>}
         {unread.state === "ready" && (
           <span className="obs-message-count">{unread.total ?? 0} unread</span>
         )}
@@ -236,17 +239,17 @@ export function MessageFaces({
         </p>
       ) : unread.rows.length ? (
         <ul className="obs-mlist" aria-label="Unread message previews">
-          {unread.rows.slice(0, 4).map((t, index) => (
+          {unread.rows.slice(0, 4).map((t) => (
             <li key={t.id}>
-              {home && index === 0 ? (
-                <button type="button" className="s-letter" onClick={() => onOpen(t.route)}>
-                  <span className="s-letter-from">
-                    <span className="s-initial" aria-hidden="true">{t.initial}</span>
-                    <span><strong>{t.name}</strong><small>New message, {t.timeLabel}</small></span>
-                    <i aria-hidden="true" />
+              {home ? (
+                <button type="button" className="teacher-thread" onClick={() => onOpen(t.route)}>
+                  <span className="thread-initial" aria-hidden="true">{t.initial}</span>
+                  <strong>{t.name}</strong>
+                  <small>{t.timeLabel}</small>
+                  <span className="thread-preview">
+                    {t.hasAttachments && <><Paperclip size={14} aria-hidden="true" /><span className="sr-only">Attachment. </span></>}
+                    {t.snippet}
                   </span>
-                  <span className="s-letter-body">{t.hasAttachments ? "Attachment · " : ""}{t.snippet}</span>
-                  <span className="s-letter-reply">Reply to {t.name.split(" ")[0]}<ArrowUp size={16} aria-hidden="true" /></span>
                 </button>
               ) : (
                 <button type="button" className="obs-mrow" onClick={() => onOpen(t.route)}>
@@ -274,9 +277,9 @@ export function MessageFaces({
       {unread.refreshFailed && unread.rows.length ? (
         <p className="obs-note">Could not refresh. These are the last loaded messages.</p>
       ) : null}
-      <button type="button" className="obs-textbtn" onClick={() => onOpen("/inbox")}>
+      {!home && <button type="button" className="obs-textbtn" onClick={() => onOpen("/inbox")}>
         Open inbox
-      </button>
+      </button>}
     </section>
   );
 }
