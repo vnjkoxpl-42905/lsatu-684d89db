@@ -6,7 +6,7 @@ The unauthenticated landing + sign-in page (`Auth.tsx`): how LSAT U presents its
 
 Student-facing copy here follows the **warm coach** voice (canonical in the vault: `wiki/concepts/teaching-voice.md`): encouraging, concrete, second-person, calm not hyped, no gotcha energy. Two surface-specific rules:
 
-- **The platform speaks; Joshua is named.** The voice is LSAT U speaking as a platform ("we", "you"), never first person ("I", "my"). Name Joshua as the teacher, because one-to-one work with him is what sets LSAT U apart.
+- **Platform, not a person.** The voice is LSAT U speaking as a platform ("we", "you"), never an individual founder ("I", "my", "Joshua's"). The product is the coach; no single person narrates.
 - **No em dashes.** Ever (a standing global rule). Use the middot `·` as the separator, matching the rest of the page.
 
 ## Language
