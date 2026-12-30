@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom';
 import Runner, { standaloneCreationRequest } from './TimedStandaloneSectionRunner';
@@ -24,7 +24,7 @@ vi.mock('@/components/timed/RcTimedReader', () => ({
 }));
 vi.mock('@/lib/highlightUtils', async importOriginal => ({ ...(await importOriginal<typeof import('@/lib/highlightUtils')>()), captureSelectionAcross: () => nextCapture }));
 let nextCapture: { section: 'stimulus'; start: number; end: number; text: string }[] = [];
-vi.mock('@/components/drill/official/OfficialQuestionPane', () => ({ default: ({ question, onAnswerSelect, interactionLocked, highlights, onTextSelection, onEliminate, onToggleFlag }: { question: { questionStem: string }; onAnswerSelect(answer: string): void; onEliminate(letter: string): void; onToggleFlag(): void; interactionLocked: boolean; highlights: { start: number; end: number }[]; onTextSelection(regions: unknown[]): boolean }) => <div>{question.questionStem}<span data-testid="lr-marks">{highlights.map(value => `${value.start}-${value.end}`).join(',')}</span><button onClick={() => onTextSelection([])}>Drag select</button><button disabled={interactionLocked} onClick={() => onAnswerSelect('A')}>Select A</button><button disabled={interactionLocked} onClick={() => onEliminate('B')}>Toggle cross B</button><button disabled={interactionLocked} onClick={onToggleFlag}>Toggle LR flag</button></div> }));
+vi.mock('@/components/drill/question/QuestionPane', () => ({ default: ({ question, onAnswerSelect, interactionLocked, highlights, onTextSelection, onEliminate, onToggleFlag }: { question: { questionStem: string }; onAnswerSelect(answer: string): void; onEliminate(letter: string): void; onToggleFlag(): void; interactionLocked: boolean; highlights: { start: number; end: number }[]; onTextSelection(regions: unknown[]): boolean }) => <div>{question.questionStem}<span data-testid="lr-marks">{highlights.map(value => `${value.start}-${value.end}`).join(',')}</span><button onClick={() => onTextSelection([])}>Drag select</button><button disabled={interactionLocked} onClick={() => onAnswerSelect('A')}>Select A</button><button disabled={interactionLocked} onClick={() => onEliminate('B')}>Toggle cross B</button><button disabled={interactionLocked} onClick={onToggleFlag}>Toggle LR flag</button></div> }));
 function state(phase = 'running'): TimedSectionState {
   return { snapshot: { sitting: { id: work, owner_id: owner, pt: 140, section: 1, kind: 'lr', source_kind: 'manual-canonical', phase, budget_ms: 2100000 }, pending: null },
     questions: [{ qid: 'q1', qnum: 1, questionStem: 'Verified question', stimulus: 'Text', answerChoices: { A: 'a', B: 'b', C: 'c', D: 'd', E: 'e' }, correctAnswer: 'A', qtype: 'Necessary Assumption', difficulty: 3 }],
@@ -269,9 +269,10 @@ describe('standalone account section runner', () => {
     const rc = rcState(); controller.load.mockResolvedValue(rc);
     mount();
     expect((await screen.findByTestId('rc-reader')).textContent).toContain('Passage body text for the reader.');
-    expect(screen.getByLabelText('Text size')).toBeInTheDocument();
-    expect(screen.getByLabelText('Find in passage')).toBeInTheDocument();
-    expect(screen.getByLabelText('Marker')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Text and display' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Find text in passage')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Yellow highlighter' })).toBeInTheDocument();
+    expect(screen.getByRole('list', { name: 'Passage 1' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Passage only' })).toBeInTheDocument();
     expect(screen.queryByText('Select A')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Pick B' }));
@@ -316,14 +317,15 @@ describe('standalone account section runner', () => {
   });
   it('groups and persists supported display settings without adding answer aids', async () => {
     controller.load.mockResolvedValue(rcState()); const view = mount(); await screen.findByTestId('rc-reader');
-    expect(screen.getByText('Display')).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText('Line spacing'), { target: { value: '0.4' } });
-    fireEvent.change(screen.getByLabelText('Color scheme'), { target: { value: 'navy' } });
-    fireEvent.click(screen.getByLabelText('Paragraph focus'));
+    fireEvent.click(screen.getByRole('button', { name: 'Text and display' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Wide' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Yellow on navy' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Paragraph focus/ }));
     view.unmount(); mount(); await screen.findByTestId('rc-reader');
-    expect(screen.getByLabelText('Line spacing')).toHaveValue('0.4');
-    expect(screen.getByLabelText('Color scheme')).toHaveValue('navy');
-    expect(screen.getByLabelText('Paragraph focus')).toBeChecked();
+    fireEvent.click(screen.getByRole('button', { name: 'Text and display' }));
+    expect(screen.getByRole('button', { name: 'Wide' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Yellow on navy' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: /^Paragraph focus/ })).toHaveAttribute('aria-pressed', 'true');
     expect(controller.checkpoint).not.toHaveBeenCalled();
   });
   it('discards malformed or foreign stored marks and restores valid display settings', async () => {
@@ -334,7 +336,8 @@ describe('standalone account section runner', () => {
     controller.load.mockResolvedValue(rcState()); mount();
     await screen.findByTestId('rc-reader');
     expect(screen.getByTestId('mark-count')).toHaveTextContent('1');
-    expect(screen.getByLabelText('Text size')).toHaveValue('1.3');
+    fireEvent.click(screen.getByRole('button', { name: 'Text and display' }));
+    expect(within(screen.getByRole('group', { name: 'Text size' })).getAllByRole('button').findIndex(option => option.getAttribute('aria-pressed') === 'true')).toBe(2);
   });
   it('reports a local save failure separately and retries without checkpointing account answers', async () => {
     controller.load.mockResolvedValue(rcState()); mount(); await screen.findByTestId('rc-reader');
@@ -351,6 +354,7 @@ describe('standalone account section runner', () => {
     const read = vi.spyOn(localStorage, 'getItem').mockImplementation(() => { throw new Error('Storage denied'); });
     const write = vi.spyOn(localStorage, 'setItem');
     controller.load.mockResolvedValue(rcState()); mount(); await screen.findByTestId('rc-reader');
+    expect(document.querySelector('.q-screen')).toHaveAttribute('data-subject', 'rc');
     expect(await screen.findByRole('alert')).toHaveTextContent('could not be restored');
     fireEvent.click(screen.getByRole('button', { name: 'Mark text' }));
     expect(screen.getByTestId('mark-count')).toHaveTextContent('0');
@@ -411,10 +415,10 @@ describe('standalone account section runner', () => {
   it('keeps LR highlights on this device, cuts overlaps, and restores them after a reload', async () => {
     const view = mount();
     await screen.findByText('Verified question');
-    fireEvent.change(screen.getByLabelText('Marker'), { target: { value: 'yellow' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Yellow highlighter' }));
     nextCapture = [{ section: 'stimulus', start: 0, end: 4, text: 'Text' }];
     fireEvent.click(screen.getByRole('button', { name: 'Drag select' }));
-    fireEvent.change(screen.getByLabelText('Marker'), { target: { value: 'pink' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Pink highlighter' }));
     nextCapture = [{ section: 'stimulus', start: 2, end: 6, text: 'xt ab' }];
     fireEvent.click(screen.getByRole('button', { name: 'Drag select' }));
     expect(screen.getByTestId('lr-marks').textContent).toBe('0-2,2-6');

@@ -1,7 +1,10 @@
 import * as React from 'react';
+import { Check, ChevronDown, X } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { RcExplanationBlocks } from './RcExplanationBlocks';
 import { RcExplanationMedia } from './RcExplanationMedia';
+import { RcEvidenceText } from './RcEvidenceText';
+import { useRcPaneMemory } from './rcPaneMemory';
 import type { RcLetter, RcQuestion } from '../lib/rcTypes';
 
 /**
@@ -25,9 +28,17 @@ interface Props {
   quiet?: boolean;
   /** Names the pick, for a reader who is not the student who made it. */
   pickLabel?: string;
+  /**
+   * Question screen: the result and the walkthrough go above the choices, one
+   * line each, and what is missing goes below them. The choices stay in view.
+   */
+  part?: 'result' | 'missing';
 }
 
-export function RcReviewLayer({ question, firstPick, secondPick, sourceLabel, actorId, showTutorPrompt = true, quiet = false, pickLabel }: Props) {
+export function RcReviewLayer({ question, firstPick, secondPick, sourceLabel, actorId, showTutorPrompt = true, quiet = false, pickLabel, part }: Props) {
+  const memory = useRcPaneMemory();
+  const [walkthrough, setWalkthrough] = React.useState(() => memory.current.walkthrough ?? false);
+  const walkthroughId = React.useId();
   const navigate = useNavigate();
   const location = useLocation();
   const askJoshua = () => {
@@ -52,6 +63,47 @@ export function RcReviewLayer({ question, firstPick, secondPick, sourceLabel, ac
   const hasWalkthrough = blocks.some((block) => Boolean(block.body.trim()));
   const hasAnything = hasWalkthrough || hasChoiceProse;
   const missingChoiceLetters = question.choices.filter(choice => !choice.explanation?.trim()).map(choice => choice.letter);
+
+  if (part === 'result') {
+    const media = question.explanationMedia?.length ? question.explanationMedia : null;
+    return (
+      <div className="q-result">
+        <p data-right={gotItRight}>
+          {gotItRight ? <Check size={16} strokeWidth={2.4} aria-hidden /> : latestPick ? <X size={16} strokeWidth={2.4} aria-hidden /> : null}
+          <strong>{gotItRight ? 'Correct' : latestPick ? 'Not quite' : 'Left blank'}</strong>
+          {!gotItRight && <span>The answer is {question.correctAnswer}.</span>}
+          {secondPick && <span>First answer {firstPick ?? 'blank'}, review answer {secondPick}.</span>}
+        </p>
+        {(hasWalkthrough || media) && (
+          <button type="button" className="q-walk-toggle" aria-expanded={walkthrough} aria-controls={walkthroughId}
+            onClick={() => { memory.current.walkthrough = !walkthrough; setWalkthrough(!walkthrough); }}>
+            Walkthrough <ChevronDown size={16} aria-hidden />
+          </button>
+        )}
+        {walkthrough && (hasWalkthrough || media) && (
+          <div id={walkthroughId} className="q-walk">
+            {blocks.map((block, index) => (
+              <section key={index}>
+                {block.heading && <h3>{block.heading}</h3>}
+                <RcEvidenceText>{block.body}</RcEvidenceText>
+              </section>
+            ))}
+            {media && <RcExplanationMedia media={media} />}
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  if (part === 'missing') {
+    if (hasAnything && missingChoiceLetters.length === 0) return null;
+    return (
+      <div className="q-missing">
+        <p>{hasAnything ? `No written explanation for ${missingChoiceLetters.join(', ')} yet.` : 'No written explanation for this question yet.'}</p>
+        {showTutorPrompt && <button type="button" className="q-pill" onClick={askJoshua}>Ask Joshua about this question</button>}
+      </div>
+    );
+  }
 
   if (quiet) {
     const media = question.explanationMedia?.length ? <RcExplanationMedia media={question.explanationMedia} /> : null;

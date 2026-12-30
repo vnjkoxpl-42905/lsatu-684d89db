@@ -18,6 +18,7 @@ import {
   type QuestionAddress,
 } from "./questionFinderSearch";
 import { useQuestionFinderBanks } from "./useQuestionFinderBanks";
+import { warmFinderAddressIndex } from "./finderAddressSource";
 import { useFinderAddressIndex, type FinderAddressTest } from "./useFinderAddressIndex";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectSeparator, SelectTrigger, SelectValue } from "@/components/ui/select";
 import "./questionFinder.css";
@@ -53,7 +54,7 @@ export interface QuestionFinderProps {
 
 /** Search and open validated read-only previews from either bank. */
 export interface QuestionFinderHandle {
-  open: (options?: { bank?: 'LR' | 'RC' | 'All'; returnTo?: string; replacePreview?: boolean }) => boolean;
+  open: (options?: { bank?: 'LR' | 'RC' | 'All'; returnTo?: string; replacePreview?: boolean; query?: string }) => boolean;
 }
 
 const QuestionFinder = React.forwardRef<QuestionFinderHandle, QuestionFinderProps>(function QuestionFinder({ returnTo, tone = "light", bank, triggerLabel = "Find a question", enabled = true, actorId, onDismiss, onPreviewClose, hideTrigger = false }, ref) {
@@ -61,6 +62,7 @@ const QuestionFinder = React.forwardRef<QuestionFinderHandle, QuestionFinderProp
   const [openedReturnTo, setOpenedReturnTo] = React.useState(returnTo);
   const [seed, setSeed] = React.useState<QuestionFinderBank | 'all'>(bank ?? 'all');
   const [replacePreview, setReplacePreview] = React.useState(false);
+  const [seedQuery, setSeedQuery] = React.useState('');
   const [preview, setPreview] = React.useState<LRQuestion | null>(null);
   const triggerRef = React.useRef<HTMLButtonElement>(null);
   const [launchActor, setLaunchActor] = React.useState(actorId);
@@ -74,10 +76,12 @@ const QuestionFinder = React.forwardRef<QuestionFinderHandle, QuestionFinderProp
     setSeed(options?.bank ? options.bank.toLowerCase() as QuestionFinderBank | 'all' : bank ?? 'all');
     setOpenedReturnTo(options?.returnTo ?? returnTo);
     setReplacePreview(options?.replacePreview ?? false);
+    setSeedQuery(options?.query ?? '');
     setOpen(true);
     return true;
   }, [enabled, actorId, bank, returnTo]);
   React.useImperativeHandle(ref, () => ({ open: openFinder }), [openFinder]);
+  React.useEffect(() => { if (enabled) return warmFinderAddressIndex(); }, [enabled]);
 
   /* Cmd/Ctrl+K is an accelerator on top of a visible, labelled control — never
      the only way in. It is ignored while the student is typing somewhere else,
@@ -140,7 +144,7 @@ const QuestionFinder = React.forwardRef<QuestionFinderHandle, QuestionFinderProp
         </span>
       </button>}
 
-      {active && open && <FinderPanel returnTo={openedReturnTo} open tone={tone} bank={seed} replacePreview={replacePreview} onClose={dismiss} onTarget={() => setOpen(false)} onLrPreview={setPreview} />}
+      {active && open && <FinderPanel returnTo={openedReturnTo} open tone={tone} bank={seed} initialQuery={seedQuery} replacePreview={replacePreview} onClose={dismiss} onTarget={() => setOpen(false)} onLrPreview={setPreview} />}
       {active && preview && <FinderLrPreview key={`${actorId}:${preview.qid}`} question={preview} onClose={() => { setPreview(null); onPreviewClose?.(); }} onRestoreFocus={() => { if (triggerRef.current?.isConnected) triggerRef.current.focus(); }} />}
     </div>
   );
@@ -159,6 +163,7 @@ function FinderPanel({
   onTarget,
   onLrPreview,
   replacePreview,
+  initialQuery,
 }: {
   returnTo: string;
   open: boolean;
@@ -168,9 +173,11 @@ function FinderPanel({
   onTarget: () => void;
   onLrPreview: (question: LRQuestion) => void;
   replacePreview: boolean;
+  /** Words the student already typed in another search box. */
+  initialQuery: string;
 }) {
   const navigate = useNavigate();
-  const [query, setQuery] = React.useState("");
+  const [query, setQuery] = React.useState(initialQuery);
   const [resolutionMessage, setResolutionMessage] = React.useState<{ message: string; status: string } | null>(null);
   // Address edits express fresh intent. Only a clicked result retains index provenance.
   const writeQuery = React.useCallback((value: string) => {
@@ -191,21 +198,24 @@ function FinderPanel({
   const addressIndex = useFinderAddressIndex(open);
   React.useEffect(() => {
     setView(bank ?? "all");
-    writeQuery("");
-  }, [bank, writeQuery]);
+    writeQuery(initialQuery);
+  }, [bank, initialQuery, writeQuery]);
 
+  // An empty search lists nothing. It used to show the bank's first six
+  // questions, which looked like an answer to something nobody had asked.
+  const hasQuery = query.trim().length > 0;
   const results = React.useMemo(
     () =>
       runFinderSearch({
         query,
-        lr: banks.lr,
-        rcPassages: banks.rcPassages,
-        rcQuestions: banks.rcQuestions,
+        lr: hasQuery ? banks.lr : [],
+        rcPassages: hasQuery ? banks.rcPassages : [],
+        rcQuestions: hasQuery ? banks.rcQuestions : [],
         limit: PER_BANK_LIMIT,
         rcLimit,
         bank: view === "all" ? undefined : view,
       }),
-    [view, banks.lr, banks.rcPassages, banks.rcQuestions, query, rcLimit],
+    [view, banks.lr, banks.rcPassages, banks.rcQuestions, query, hasQuery, rcLimit],
   );
 
   const hits = React.useMemo<FinderHit[]>(
@@ -314,7 +324,6 @@ function FinderPanel({
     row?.scrollIntoView?.({ block: "nearest" });
   }, [active]);
 
-  const hasQuery = query.trim().length > 0;
   const showNoResults = hasQuery && !banks.loading && hits.length === 0;
 
   if (!open) return null;
@@ -334,7 +343,7 @@ function FinderPanel({
               Lab's does. The scrim still closes it; a titled dialog just
               should not depend on the student knowing that. */}
           <div className="qf-head">
-            <h2 className="qf-title">{view === 'rc' ? 'Find a passage or question' : 'Question Finder'}</h2>
+            <h2 className="qf-title">{view === 'rc' ? 'Find a passage or question' : 'Find a question'}</h2>
             <button
               type="button"
               className="qf-close"
@@ -346,29 +355,61 @@ function FinderPanel({
           </div>
 
           <div className="qf-controls">
-            <div className="qf-banks" role="group" aria-label="Which bank to search">
-              {BANK_TABS.map((tab) => (
-                <button
-                  key={tab.value}
-                  type="button"
-                  className="qf-bank"
-                  data-on={view === tab.value}
-                  aria-pressed={view === tab.value}
-                  onClick={() => {
-                    if (view !== tab.value) {
-                      setView(tab.value);
+            <div className="qf-searchline">
+              <div className="qf-inputrow">
+                <Search className="qf-inputrow-icon" size={18} strokeWidth={1.9} aria-hidden />
+                <input
+                  ref={inputRef}
+                  className="qf-input"
+                  type="text"
+                  value={query}
+                  spellCheck={false}
+                  autoComplete="off"
+                  placeholder={view === 'rc' ? 'Search passages or question text' : 'Search question text'}
+                  aria-label="Search question text, or type a question address"
+                  onChange={(event) => writeQuery(event.target.value)}
+                />
+                {results.address && (
+                  <span className="qf-address">{formatQuestionAddress(results.address)}</span>
+                )}
+                {hasQuery && (
+                  <button
+                    type="button"
+                    className="qf-clear"
+                    onClick={() => {
                       writeQuery("");
-                    }
-                  }}
-                >
-                  {tab.label}
-                </button>
-              ))}
+                      inputRef.current?.focus();
+                    }}
+                    aria-label="Clear search"
+                  >
+                    <X size={14} strokeWidth={2} aria-hidden />
+                  </button>
+                )}
+              </div>
+              <div className="qf-banks" role="group" aria-label="Which bank to search">
+                {BANK_TABS.map((tab) => (
+                  <button
+                    key={tab.value}
+                    type="button"
+                    className="qf-bank"
+                    data-on={view === tab.value}
+                    aria-pressed={view === tab.value}
+                    onClick={() => {
+                      if (view !== tab.value) {
+                        setView(tab.value);
+                        writeQuery("");
+                      }
+                    }}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
             </div>
 
-            {/* The three selectors lead now, rather than hiding behind a
-                disclosure. Picking a test is the fastest way in for a student
-                holding a printed section, and it was one click too deep. */}
+            {/* The address selectors stay open under the words rather than behind
+                a disclosure: a student holding a printed section picks from
+                them, and one more click was one too many. */}
             <BrowseByTest
               tone={tone}
               bank={view === "all" ? undefined : view}
@@ -384,37 +425,6 @@ function FinderPanel({
             {addressIndex.failed && <p className="qf-warn" role="alert">Question addresses could not be loaded. <button type="button" onClick={addressIndex.retry}>Retry</button></p>}
             {resolutionMessage && <p className="qf-warn" role={resolutionMessage.status === 'loading' ? 'status' : 'alert'}>{resolutionMessage.message}</p>}
             {results.address && resolvedAddress.status === 'ambiguous' && <p className="qf-warn" role="status">{resolvedAddress.message}</p>}
-
-          <div className="qf-inputrow">
-            <Search className="qf-inputrow-icon" size={18} strokeWidth={1.9} aria-hidden />
-            <input
-              ref={inputRef}
-              className="qf-input"
-              type="text"
-              value={query}
-              spellCheck={false}
-              autoComplete="off"
-              placeholder={view === 'rc' ? 'Search passage titles, question text, or PT140 S4 P2' : 'Search question text, or type PT90 S1 Q12'}
-              aria-label="Search question text, or type a question address"
-              onChange={(event) => writeQuery(event.target.value)}
-            />
-            {results.address && (
-              <span className="qf-address">{formatQuestionAddress(results.address)}</span>
-            )}
-            {hasQuery && (
-              <button
-                type="button"
-                className="qf-clear"
-                onClick={() => {
-                  writeQuery("");
-                  inputRef.current?.focus();
-                }}
-                aria-label="Clear search"
-              >
-                <X size={14} strokeWidth={2} aria-hidden />
-              </button>
-            )}
-          </div>
 
           </div>
 

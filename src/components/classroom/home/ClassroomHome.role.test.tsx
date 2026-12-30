@@ -11,9 +11,12 @@ const perms = vi.hoisted(() => ({
 const studentHook = vi.hoisted(() => vi.fn());
 const teacherHook = vi.hoisted(() => vi.fn());
 
+vi.mock("@/components/student693/skyRenderer.js", () => ({ mountMeridian: vi.fn() }));
 vi.mock("@/hooks/usePracticeRating", () => ({ usePracticeRating: () => ({ profile: null, loading: true, error: null, refresh: () => {}, partial: false }) }));
 vi.mock("@/hooks/useUserPermissions", () => ({ useUserPermissions: () => perms.current }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "actor-1" } }) }));
+vi.mock("@/contexts/UserSettingsContext", () => ({ useUserSettings: () => ({ settings: { defaultTimingMode: "35" }, profileTimingMode: null, profileTimingStatus: "not-saved" }) }));
+vi.mock("@/contexts/AdaptiveEngineContext", () => ({ useAdaptiveEngine: () => ({ ensureHydratedFromDB: async () => {} }) }));
 vi.mock("@/components/classroom/shell/classroomLayoutContext", () => ({
   useClassroomLayout: () => ({ openSection: vi.fn(), displayName: "Joshua" }),
 }));
@@ -136,6 +139,11 @@ describe("ClassroomHome role dispatch", () => {
     expect(screen.getByRole("heading", { name: "Good afternoon, Joshua." })).toBeInTheDocument();
     expect(teacherHook).toHaveBeenCalled();
     expect(studentHook).not.toHaveBeenCalled();
+    expect(screen.getByRole("region", { name: "Next seven days" })).toBeInTheDocument();
+    const sky = screen.getByRole("region", { name: "Teaching shortcuts" });
+    expect(sky.querySelector("canvas")).toBeInTheDocument();
+    expect(sky).toContainElement(screen.getByRole("button", { name: "Find a question" }));
+    expect(sky.querySelector(".obs-tools-button")).toBeNull();
     expectNoStudentContent();
   });
 

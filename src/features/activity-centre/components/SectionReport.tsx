@@ -169,7 +169,7 @@ export function SectionReport({ assignmentId, onDone }: SectionReportProps) {
           </p>
           <p className="mt-4 text-sm leading-relaxed text-[var(--rc-ink-muted)]">
             {stillWaiting
-              ? `This one has been marking for ${minutesWaited} minutes, which is longer than it should take. The marking carries on whether or not you stay on this page, and your Report Card will be on this section in the Activity Centre when it lands.`
+              ? `This one has been marking for ${minutesWaited} minutes, which is longer than it should take. The marking carries on whether or not you stay on this page, and your Report Card will be on this section when it lands.`
               : "Your recording is being read back against every detail. That usually takes one to three minutes."}
           </p>
         </div>
@@ -195,7 +195,7 @@ export function SectionReport({ assignmentId, onDone }: SectionReportProps) {
           )}
           {onDone && (
             <Button variant="outline" onClick={onDone}>
-              Back to the Activity Centre
+              Go back
             </Button>
           )}
         </div>

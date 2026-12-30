@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback, useRef } from 'react';
+import { useEffect, useState, useCallback, useRef, useMemo, useSyncExternalStore } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { clearConversationNotifications } from '@/hooks/useNotifications';
@@ -58,8 +58,30 @@ export interface Message {
   attachments: MessageAttachment[];
 }
 
-export function useInbox() {
+// The last list any inbox on this page finished loading, and whose it is. Home
+// and the message notice load it on every page, so a popup can show it at once.
+let lastInbox: { viewerId: string; conversations: Conversation[] } | null = null;
+const lastInboxReaders = new Set<() => void>();
+function keepLastInbox(next: typeof lastInbox) {
+  lastInbox = next;
+  lastInboxReaders.forEach((reread) => reread());
+}
+const readLastInbox = () => lastInbox;
+const watchLastInbox = (reread: () => void) => {
+  lastInboxReaders.add(reread);
+  return () => { lastInboxReaders.delete(reread); };
+};
+const ignoreLastInbox = () => () => {};
+const noLastInbox = () => null;
+
+/**
+ * `showLast` hands back the list this page already loaded for the same person
+ * while this copy does its own first load. `loading` and `loaded` still describe
+ * this copy, so an empty result is never taken as final early.
+ */
+export function useInbox({ showLast = false }: { showLast?: boolean } = {}) {
   const { user } = useAuth();
+  const last = useSyncExternalStore(showLast ? watchLastInbox : ignoreLastInbox, showLast ? readLastInbox : noLastInbox);
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -74,6 +96,7 @@ export function useInbox() {
 
   const loadConversations = useCallback(async () => {
     if (!user) {
+      keepLastInbox(null);
       setConversations([]);
       setLoading(false);
       return;
@@ -103,6 +126,7 @@ export function useInbox() {
     if (convIds.length === 0) {
       setError(null);
       setConversations([]);
+      keepLastInbox({ viewerId, conversations: [] });
       setConversationOwner(viewerId);
       loadedFor.current = viewerId;
       setLoading(false);
@@ -285,6 +309,7 @@ export function useInbox() {
     setError(null);
     setConversationOwner(viewerId);
     setConversations(enriched);
+    keepLastInbox({ viewerId, conversations: enriched });
     loadedFor.current = viewerId;
     setLoading(false);
   }, [user]);
@@ -398,7 +423,8 @@ export function useInbox() {
     window.dispatchEvent(new CustomEvent('inbox:home-cleared'));
   }, [user, conversations]);
 
-  const ownedConversations = conversationOwner === user?.id ? conversations : [];
+  const ownedConversations = conversationOwner === user?.id ? conversations
+    : last && last.viewerId === user?.id ? last.conversations : [];
   const unreadCount = ownedConversations.filter((c) => c.unread).length;
 
   return {
@@ -448,7 +474,7 @@ export function useConversationMessages(conversationId: string | null, readEnabl
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [foreground, setForeground] = useState(() => document.visibilityState === 'visible' && document.hasFocus());
-  const messages = snapshot?.identity === identity ? snapshot.messages : [];
+  const messages = useMemo(() => snapshot?.identity === identity ? snapshot.messages : [], [identity, snapshot]);
 
   useEffect(() => {
     const update = () => setForeground(document.visibilityState === 'visible' && document.hasFocus());
@@ -482,10 +508,15 @@ export function useConversationMessages(conversationId: string | null, readEnabl
     }
     const ids = (msgs ?? []).map((m) => m.id);
     const attMap = new Map<string, MessageAttachment[]>();
-    if (ids.length) {
-      const { data: atts, error: attsError } = await supabase.from('message_attachments').select('*').in('message_id', ids);
+    // Keep each request below the URL limit even on long-running threads.
+    for (let offset = 0; offset < ids.length; offset += 80) {
+      const { data: atts, error: attsError } = await supabase.from('message_attachments').select('*').in('message_id', ids.slice(offset, offset + 80));
       if (!current()) return;
-      if (attsError) console.warn('[inbox] thread attachments read failed:', attsError.message);
+      if (attsError) {
+        setError('Files could not be loaded. Try again');
+        setLoading(false);
+        return;
+      }
       for (const a of atts ?? []) {
         const arr = attMap.get(a.message_id) ?? []; arr.push(a as MessageAttachment); attMap.set(a.message_id, arr);
       }

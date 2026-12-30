@@ -14,7 +14,17 @@ npx vitest run src/lib/timedContentManifest.test.ts --maxWorkers=1
 
 The generator reads editable `public/data/PT<n>-S<s>-LR.json`, `public/data/rc/rc-index.json`, and each index-referenced `public/data/rc/RC-PT<n>.json`. `scripts/build-question-bank.mjs` identifies individual LR files as editable authority; `_bank.generated.json` is intentionally excluded. RC index membership is checked against its full passage/question files, rather than trusting a count alone.
 
-It imports the actual `buildPracticeTests`, `buildRcSections`, and `normalizeQType` runtime rules. LR question order follows the loader's ascending question number; removed positions never enter the queue. PT118 therefore has scored LR S1 (25 questions, excluding Q5), RC S2 (27), and LR S4 (25), with S3 excluded. RC questions retain their native integer IDs, ordered by passage position then question position. Current output contains **59 PrepTests, 177 legs, and 222 hashed source files**.
+It imports the actual `buildPracticeTests`, `buildRcSections`, and `normalizeQType` runtime rules. LR question order follows the loader's ascending question number; removed positions never enter the queue. PT118 therefore has scored LR S1 (25 questions, excluding Q5), RC S2 (27), and LR S4 (25), with S3 excluded. RC questions retain their native integer IDs, ordered by passage position then question position. Current output contains **59 PrepTests, 177 legs, and 221 hashed source files**.
+
+## When the byte for byte test fails
+
+A hashed source file changed and the artifacts were not regenerated. Regenerate them, then compare `blueprints` with the version of the JSON artifact that carries the live hash (find it in that file's git history). That comparison decides what happens next, not the hash.
+
+- **Blueprints identical:** commit the artifacts. No database step is needed. The server picks its catalog from `timed_pt_configuration_v1`, every sitting keeps its own copy of the blueprint, and the app checks questions against that copy. Nothing in the app compares the hash with this file. The manual script `scripts/verification/timed-pt-live.mjs` does, so it passes only while the live catalog and this file carry the same hash.
+- **Question text, choices, passages or order changed:** seed the new catalog, deploy, then activate it. Until then, timed work that includes the changed question can refuse to open. Do not touch existing catalog rows or sittings.
+- **Only a question type or difficulty changed:** existing sittings keep their frozen labels. Seed and activate only to give new sittings the new label.
+
+The hash in this folder can therefore be ahead of the live one. `src/features/rc/lib/rcTypes.ts` stopped being hashed on 2026-12-29: the builder takes only types and a pace constant from it, and neither reaches a blueprint. If the builder ever starts using anything else from that file, add it back to the list.
 
 ## The writer freezes these server-owned rows
 

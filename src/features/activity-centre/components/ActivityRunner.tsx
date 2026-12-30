@@ -1094,11 +1094,11 @@ function ActivityRunnerInstance({ assignmentId: assignmentIdProp, preview = fals
             This one runs as a whole section now.
           </p>
           <p className="mt-2 text-sm text-muted-foreground">
-            Pick a section from the Activity Centre to start a run.
+            Go back and pick a section to start a run.
           </p>
           {handleLeave && (
             <button type="button" className="mt-6 text-sm underline" onClick={handleLeave}>
-              Back to the Activity Centre
+              Go back
             </button>
           )}
         </div>

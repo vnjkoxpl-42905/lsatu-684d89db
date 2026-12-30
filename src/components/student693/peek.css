@@ -1,0 +1,68 @@
+/* The panel under the top bar. One panel serves every link: it slides and changes height instead of closing and opening. */
+[data-student693].classroom-root .s-peeks{
+  position:relative;
+  /* Below this the bar uses ::before for a shorter label. */
+  @media(min-width:406px){
+    .s-mast nav button[data-id]{isolation:isolate}
+    .s-mast nav button[data-id]:before{content:"";position:absolute;z-index:-1;inset:50% -10px auto;height:36px;translate:0 -50%;border-radius:10px;background:var(--tint);opacity:0;scale:.94;transition:opacity .16s,scale .2s cubic-bezier(.2,.8,.2,1)}
+    @media(hover:hover){.s-mast nav button[data-id]:hover:before{opacity:1;scale:1}}
+    .s-mast nav button[data-peek]:before{opacity:1;scale:1}
+  }
+}
+/* Each place in the bar has one colour: blue, or green for Analytics and teal for Schedule. Its link, its panel, the rows inside and the picture share it. No grey or purple here. */
+.s-mast nav button[data-id],.s-peek-body{--tint:#e6f0fd;--tint-deep:#cfe2fa;--tint-line:#1f5a9e26}
+:is(.s-mast nav button:is([data-id=analytics],[data-id=review]),.s-peek-body[data-art=analytics]){--tint:#e5f4ec;--tint-deep:#cbe8d8;--tint-line:#1d60492b}
+:is(.s-mast nav button[data-id=schedule],.s-peek-body[data-art=schedule]){--tint:#e2f2f6;--tint-deep:#c6e4ec;--tint-line:#1a5a702b}
+.dark :is(.s-mast nav button[data-id],.s-peek-body){--tint:#1d3f66;--tint-deep:#285480;--tint-line:#9cc8ff40}
+.dark :is(.s-mast nav button:is([data-id=analytics],[data-id=review]),.s-peek-body[data-art=analytics]){--tint:#1d4335;--tint-deep:#275745;--tint-line:#9fe3c140}
+.dark :is(.s-mast nav button[data-id=schedule],.s-peek-body[data-art=schedule]){--tint:#1b4250;--tint-deep:#255566;--tint-line:#9bdcee40}
+/* The panel is one solid sheet, so the page behind never greys it: the links on the left under the word that opened it, the object standing in light on the right. */
+.s-peek{
+  position:absolute;top:calc(100% + 1px);left:0;z-index:3;width:min(548px,100vw - 20px);overflow:hidden;
+  color:var(--ink693);background:var(--panel693);border:1px solid var(--line693);border-radius:22px;
+  box-shadow:0 1px 1px #0e10130d,0 12px 24px -12px #0e101326,0 40px 72px -24px #0e101347;
+  visibility:hidden;opacity:0;margin-top:-8px;pointer-events:none;
+  transition:opacity .14s,margin-top .2s cubic-bezier(.2,.8,.2,1),visibility 0s .14s;
+  &[data-open=true]{visibility:visible;opacity:1;margin-top:0;pointer-events:auto;transition:opacity .16s,margin-top .26s cubic-bezier(.2,.8,.2,1),visibility 0s}
+  &[data-open=true][data-fresh=false]{transition:opacity .16s,margin-top .22s,visibility 0s,transform .34s cubic-bezier(.2,.8,.2,1),height .34s cubic-bezier(.2,.8,.2,1)}
+}
+.s-peek-body{display:grid;grid-template-columns:minmax(0,1fr) 224px;width:100%}
+.s-peek-links{min-width:0;padding:10px;align-self:center;animation:s-peek-in .3s cubic-bezier(.2,.8,.2,1)}
+.s-peek-art{position:relative;display:grid;place-items:center;min-height:216px;padding:8px 12px 8px 0;isolation:isolate}
+/* The pool of light the object stands in, brighter behind it and falling to a soft floor. */
+.s-peek-art:before{content:"";position:absolute;z-index:-1;inset:0;background:
+  radial-gradient(60% 46% at 52% 40%,#fff,transparent 72%),
+  radial-gradient(80% 66% at 54% 72%,var(--tint-deep),transparent 76%)}
+.s-peek-art img{width:204px;height:204px;animation:s-peek-art .5s cubic-bezier(.2,.8,.2,1)}
+.s-peek button{position:relative;display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:52px;padding:8px 14px 8px 11px;border-radius:13px;text-align:left;font:560 15px/1.3 var(--ui693);letter-spacing:-.012em;color:var(--ink693);transition:background .14s}
+/* An arrow slides in on the row the pointer or keyboard is on. */
+.s-peek button:after{content:"";flex:none;width:7px;height:7px;margin-right:2px;border:solid currentColor;border-width:1.6px 1.6px 0 0;rotate:45deg;opacity:0;translate:-6px 0;transition:opacity .14s,translate .24s cubic-bezier(.2,.8,.2,1)}
+.s-peek button:is(:hover,:focus-visible){background:var(--tint);&:after{opacity:.75;translate:0 0}}
+.s-peek button:focus-visible{outline:2px solid var(--ink693);outline-offset:-2px}
+.s-peek button>span:first-child{flex:1;min-width:0}
+/* One section beside a full test. Each sheet is a section, so the difference is there before a word is read. */
+.s-peek-body:has(.s-peek-pair){grid-template-columns:minmax(0,1fr) 188px}
+.s-peek-body:has(.s-peek-pair) .s-peek-art img{width:184px;height:184px}
+.s-peek-pair{display:grid;grid-template-columns:1fr 1fr;gap:9px;padding:6px 0}
+.s-peek .s-peek-pair button{flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:0;padding:14px 13px 13px;border-radius:16px;background:linear-gradient(180deg,color-mix(in srgb,var(--tint) 62%,#fff),var(--tint));box-shadow:inset 0 0 0 1px var(--tint-line);transition:background .16s,box-shadow .16s}
+.s-peek .s-peek-pair button:is(:hover,:focus-visible){background:linear-gradient(180deg,var(--tint),var(--tint-deep));box-shadow:inset 0 0 0 1px var(--tint-line),0 10px 18px -14px #10141799}
+.s-peek .s-peek-pair button:after{position:absolute;top:19px;right:16px}
+.s-peek-pair i{display:flex;height:50px;margin-bottom:12px;font-style:normal}
+.s-peek-pair b{display:grid;place-items:center;width:37px;height:48px;border-radius:6px 13px 6px 6px;color:#191c1e;background:linear-gradient(165deg,#fff,#fdf8ee);box-shadow:0 0 0 1px #171b1f1c,0 1px 2px #10141729,0 9px 12px -8px #10141780,inset 0 1px #fff;font:460 19px/1 var(--serif693);font-variant-numeric:lining-nums;transition:translate .24s cubic-bezier(.2,.8,.2,1)}
+.s-peek-pair b+b{margin-left:-7px}
+.s-peek-pair button:is(:hover,:focus-visible) b{translate:calc((var(--n,0))*3px) -2px}
+.s-peek-pair b:nth-child(2){--n:1}.s-peek-pair b:nth-child(3){--n:2}
+.dark .s-peek .s-peek-pair button{background:color-mix(in srgb,var(--tint) 62%,#14181a)}
+.dark .s-peek .s-peek-pair button:is(:hover,:focus-visible){background:var(--tint)}
+.dark .s-peek-pair b{color:#191c1e;background:linear-gradient(165deg,#fffaf0,#eadfca);box-shadow:0 0 0 1px #0008,0 8px 12px -7px #000,inset 0 1px #ffffff33}
+.s-peek [role=group]{margin-top:8px;padding-top:8px;position:relative;&:before{content:"";position:absolute;inset:0 11px auto;height:1px;background:var(--line693)}}
+.s-peek small{display:block;padding:4px 11px 2px;font:500 13px/1.3 var(--ui693);color:var(--muted693)}
+.s-peek [role=group] button{min-height:46px;font-weight:500;font-size:14px}
+.s-peek [role=group] button span{min-width:0;overflow-wrap:anywhere}
+.s-peek em{display:block;margin-top:1px;font:450 13px/1.35 var(--ui693);letter-spacing:0;color:var(--muted693)}
+.dark .s-peek{box-shadow:inset 0 1px 0 #ffffff14,0 40px 72px -20px #000d}
+.dark .s-peek-art:before{background:radial-gradient(70% 62% at 52% 52%,var(--tint-deep),transparent 76%)}
+@keyframes s-peek-in{from{opacity:0;transform:translateX(calc(var(--way,0)*20px))}}
+@keyframes s-peek-art{from{opacity:0;transform:translateX(calc(var(--way,0)*34px)) translateY(8px) scale(.965)}}
+@media(max-width:560px){.s-peek-body,.s-peek-body:has(.s-peek-pair){grid-template-columns:minmax(0,1fr) 116px}.s-peek-body:has(.s-peek-pair) .s-peek-art img{width:112px;height:112px}.s-peek-pair{grid-template-columns:1fr}.s-peek-art{min-height:0;padding:4px}.s-peek-art img{width:112px;height:112px}.s-peek button:after{display:none}}
+@media(prefers-reduced-motion:reduce){.s-peek,.s-peek-links,.s-peek-art img,.s-peek button:after,.s-peek-pair b,.s-mast nav button:before{transition:none!important;animation:none!important}}

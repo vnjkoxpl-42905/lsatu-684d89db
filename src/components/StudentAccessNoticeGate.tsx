@@ -1,8 +1,10 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
+import { permissionsQuery } from "@/hooks/useUserPermissions";
 import { supabase } from "@/integrations/supabase/client";
+import AppLoading, { AppNotice } from "@/components/common/AppLoading";
 import {
   AlertDialog, AlertDialogContent, AlertDialogDescription,
   AlertDialogFooter, AlertDialogTitle,
@@ -33,6 +35,12 @@ export function StudentAccessNoticeGate({ children }: { children: ReactNode }) {
       return data as { paused: boolean; server_time: string; notice: Notice | null };
     },
   });
+  // Every page behind this gate needs the account's permissions next. Ask now.
+  const queryClient = useQueryClient();
+  const userId = user?.id;
+  useEffect(() => {
+    if (userId) void queryClient.prefetchQuery(permissionsQuery(userId));
+  }, [queryClient, userId]);
   const notice = noticeQuery.data?.notice;
   const remaining = notice?.pause_at && noticeQuery.data
     ? Date.parse(notice.pause_at) - Date.parse(noticeQuery.data.server_time)
@@ -49,30 +57,28 @@ export function StudentAccessNoticeGate({ children }: { children: ReactNode }) {
   const allowed = pathname === "/booking" || pathname === "/schedule" ||
     pathname === "/inbox" || pathname.startsWith("/inbox/") ||
     pathname.startsWith("/book/");
-  if (user && !allowed && noticeQuery.isPending) return <p role="status">Checking access…</p>;
+  if (user && !allowed && noticeQuery.isPending) return <AppLoading label="Checking your access" />;
   // Only block when we never got an answer; a failed background refresh keeps the last known state.
   if (user && !allowed && noticeQuery.isError && !noticeQuery.data) {
     return (
-      <main className="mx-auto max-w-lg px-6 py-20 text-center">
-        <p role="alert">We couldn’t check your access. Please try again.</p>
-        <div className="mt-6 flex flex-wrap justify-center gap-3">
-          <Button onClick={() => void refetch()} disabled={noticeQuery.isFetching}>Try again</Button>
-          <Button asChild variant="outline"><Link to="/inbox">Messages</Link></Button>
-          <Button asChild variant="outline"><Link to="/booking">Book a session</Link></Button>
+      <AppNotice alert title="We couldn’t check your access. Please try again.">
+        <div className="app-notice-actions">
+          <button type="button" onClick={() => void refetch()} disabled={noticeQuery.isFetching}>Try again</button>
+          <Link to="/inbox">Messages</Link>
+          <Link to="/booking">Book a session</Link>
         </div>
-      </main>
+      </AppNotice>
     );
   }
   if (noticeQuery.data?.paused && !allowed) {
     return (
-      <main className="mx-auto max-w-lg px-6 py-20 text-center">
-        <h1 className="text-2xl font-semibold">Your LSAT U access is paused</h1>
-        <p className="mt-3">You can still send messages and book a session.</p>
-        <div className="mt-6 flex flex-wrap justify-center gap-3">
-          <Button asChild><Link to="/inbox">Messages</Link></Button>
-          <Button asChild variant="outline"><Link to="/booking">Book a session</Link></Button>
+      <AppNotice title="Your LSAT U access is paused">
+        <p>You can still send messages and book a session.</p>
+        <div className="app-notice-actions">
+          <Link to="/inbox">Messages</Link>
+          <Link to="/booking">Book a session</Link>
         </div>
-      </main>
+      </AppNotice>
     );
   }
 

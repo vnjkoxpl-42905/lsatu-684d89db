@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useContext, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { useInbox, type Conversation } from '@/hooks/useInbox';
@@ -15,6 +15,9 @@ import { toast } from 'sonner';
 import { StudentEmptyState } from '@/components/inbox/StudentEmptyState';
 import { needsReply } from '@/components/inbox/inboxDisplay';
 import { readInboxQuestionContext } from '@/lib/inboxQuestionContext';
+
+import { TeacherDesign } from '@/components/student693/StudentDesign';
+import { tutorThread } from '@/components/student693/tutorThread';
 
 type AdminFilter = 'all' | 'unread' | 'needs_reply' | 'attachments';
 
@@ -130,6 +133,7 @@ function pickStudentPrimary(conversations: Conversation[], ownId: string) {
  * the Teacher Workspace as <AdminInboxCommandCenter embedded />.
  */
 export default function Inbox() {
+  const teacherDesign = useContext(TeacherDesign);
   // The route is /inbox/* rather than a :conversationId sibling, so the id
   // comes off the splat. See the routing comment in App.tsx.
   const params = useParams();
@@ -159,7 +163,7 @@ export default function Inbox() {
   }, [conversations, activeId, is_admin, permsLoading, user]);
 
   const routeState = location.state as { composeTarget?: string | null; questionContext?: unknown } | null;
-  const questionContext = readInboxQuestionContext(routeState?.questionContext, user?.id);
+  const questionContext = tutorThread(active, user?.id) ? readInboxQuestionContext(routeState?.questionContext, user?.id) : null;
   const composeTarget = routeState?.composeTarget || null;
   const clearComposeTarget = useCallback(
     () => navigate(location.pathname, { replace: true, state: {} }),
@@ -239,6 +243,7 @@ export default function Inbox() {
           <Button size="sm" variant="outline" className="ml-2" onClick={() => navigate(questionContext.returnTo)}>Return to question</Button>
         </div>}
         <ConversationView
+          key={JSON.stringify([user?.id, active.id])}
           conversation={active}
           /* Students have nowhere to go back TO, so they get no back button. */
           onBack={is_admin ? clearThread : undefined}
@@ -264,8 +269,9 @@ export default function Inbox() {
   // thread can pin its composer. The list therefore scrolls itself; without
   // this wrapper every conversation below the fold is unreachable.
   return (
-    <div data-testid="inbox-list-scroll" className="h-full min-h-0 overflow-y-auto">
+    <div data-testid="inbox-list-scroll" className={cn("h-full min-h-0 overflow-y-auto", teacherDesign && "teacher-inbox-list")}>
     <div className="mx-auto w-full max-w-3xl px-4 py-6">
+      {teacherDesign && <h1>Messages</h1>}
       {is_admin && (
         <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center">
           <div className="relative flex-1">

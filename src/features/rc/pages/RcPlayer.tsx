@@ -1,38 +1,35 @@
 import * as React from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import OfficialDrillFrame from '@/components/drill/official/OfficialDrillFrame';
-import OfficialSessionStrip from '@/components/drill/official/OfficialSessionStrip';
-import OfficialDrillToolbar from '@/components/drill/official/OfficialDrillToolbar';
-import OfficialSmartDrillBar from '@/components/drill/official/OfficialSmartDrillBar';
+import QuestionFoot from '@/components/drill/question/QuestionFoot';
+import QuestionScreen, { useQuestionSurface } from '@/components/drill/question/QuestionScreen';
+import QuestionTopBar from '@/components/drill/question/QuestionTopBar';
+import { SmartDrillProgress, isSmartPassage, scoreSmartAnswer } from '@/components/drill/SmartDrillProgress';
 import { AlertDialog, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
-import { Button } from '@/components/ui/button';
 import { timedSectionResumeHref } from '@/lib/timedSectionAdoption';
 import { useAuth } from '@/contexts/AuthContext';
 import HelpSheet from '@/components/help/HelpSheet';
-import { ChevronDown, ChevronUp } from 'lucide-react';
-import { RcPager, RcToolbarButton, RcToolbarIcon, formatClock } from '../components/RcChrome';
-import { RcExamPane, rcTypeStyles } from '../components/RcExamPane';
+import AppLoading from '@/components/common/AppLoading';
+import { RcPager, formatClock } from '../components/RcChrome';
+import { RcDisplayMenu } from '../components/RcDisplayMenu';
+import { RcExamPane, rcScreenTypeStyles } from '../components/RcExamPane';
+import { RcEvidenceProvider, type RcShownEvidence } from '../components/RcEvidenceText';
 import { RcPassagePane } from '../components/RcPassagePane';
 import { RcQuestionPane } from '../components/RcQuestionPane';
 import { useRcPlayerExposure } from '../hooks/useRcPlayerExposure';
 import { useRcTraining } from '../hooks/useRcTraining';
 import { useRcPresentationTraining } from '../hooks/useRcPresentationTraining';
-import { useRcPaneObservation } from '../hooks/useRcPaneObservation';
-import { RcTrainingPanel, RcLearningStatus, RcParagraphTrainingControls, RcEvidenceNotes, RcPaneObservationControl } from '../components/RcTraining';
+import { RcLearningStatus, RcSavedNotes } from '../components/RcTraining';
 import { RcPassageSummary } from '../components/RcPassageSummary';
-import {
-  RcQuestionDetails,
-  RcSubmitConfirm,
-  RcTextSettings,
-} from '../components/RcModals';
-import { RC_DIRECTIONS, RC_FONT_SCALE_OPTIONS } from '../lib/rcDirections';
+import { RcBookmarks, RcQuestionDetails, RcSubmitConfirm } from '../components/RcModals';
+import { RC_DIRECTIONS } from '../lib/rcDirections';
 import { readActiveRcAnswerBackups, readRcAnswerBackups, writeRcAnswerBackup, requestRcAnswerBackupSave, clearRcAnswerBackup } from '../lib/rcAnswerBackup';
 import { completedRcDestination, rcReviewRedirect } from '../lib/rcSessionDestination';
 import { safeRcReturnTo } from '../lib/rcReturnTo';
 import { canRevealRcResults } from '../lib/rcResultsReveal';
 import { assertRcParentReleased } from '../api/rcProtectedRelease';
 import { loadAssignedRcSeal, isAssignedRcSealed } from '../api/rcAssignedReview';
-import { useRcA11y } from '../hooks/useRcA11y';
+import { RC_FONT_SIZES, RC_LINE_HEIGHTS, useRcA11y } from '../hooks/useRcA11y';
+import { useRcFind } from '../hooks/useRcFind';
 import { useRcHighlights } from '../hooks/useRcHighlights';
 import { useRcFlagPersistence } from '../hooks/useRcFlagPersistence';
 import StudyAidsControls from '@/components/drill/official/StudyAidsControls';
@@ -50,6 +47,8 @@ import {
 } from '@/lib/questionStudyTools';
 import { loadPassage, loadPassages } from '../lib/rcBank';
 import { hydrateFromAttempts } from '../lib/rcHydration';
+import { openingRcAttempts, openingRcSession } from '../lib/rcSmartDrillOpen';
+import { rcDrillSaved } from '../lib/rcUnsavedDrills';
 import {
   currentItem as getCurrentItem,
   initialState,
@@ -67,7 +66,6 @@ import {
   completeSession,
   createSession,
   getSession,
-  getSessionAttempts,
   recordAttempt,
   saveSessionClock,
 } from '../api/rcProgress';
@@ -83,6 +81,9 @@ const DEFAULT_CONFIG: RcDrillConfig = {
   timing: { mode: 'unlimited' },
   source: 'manual',
 };
+/** What stands above the message when a drill could not open. */
+const WAITING_BAR = <header className="q-top"><h1 className="q-title">Reading Comprehension</h1></header>;
+const TEXT_SIZES = RC_FONT_SIZES.map((size) => ({ value: size, label: `${size}%` }));
 const isHandoffError = (err: unknown) =>
   err instanceof Error && err.message.includes('another device');
 const clockBackupKey = (sessionId: string) => `lsatu:rc-clock:${sessionId}`;
@@ -230,7 +231,6 @@ function RcPlayerRunner() {
     setElapsed(0);
     setPassageOnly(false);
     setFindQuery('');
-    setFindIndex(0);
     setHighlightMode('none');
     setModal(null);
 
@@ -256,7 +256,7 @@ function RcPlayerRunner() {
         }
 
         if (existingId) {
-          const session = await getSession(existingId);
+          const session = await openingRcSession(existingId, user?.id);
           if (!session) throw new Error('That drill could not be found.');
           if (session.status === 'abandoned') throw new Error('This drill was discarded. Start a new drill from Practice.');
           if (!user || session.userId !== user.id) throw new Error('This drill belongs to another account.');
@@ -409,7 +409,7 @@ function RcPlayerRunner() {
     // land after the player has already moved to a different drill. Without the
     // guard, session A's answers get restored into session B.
     let cancelled = false;
-    getSessionAttempts(sessionId)
+    openingRcAttempts(sessionId, sessionOwnerId)
       .then((attempts) => {
         if (cancelled) return;
         const hydrated = hydrateFromAttempts({
@@ -504,10 +504,8 @@ function RcPlayerRunner() {
 
   const [passageOnly, setPassageOnly] = React.useState(false);
   const [findQuery, setFindQuery] = React.useState('');
-  const [findIndex, setFindIndex] = React.useState(0);
-  const [findCount, setFindCount] = React.useState(0);
   const [highlightMode, setHighlightMode] = React.useState<RcHighlightMode>('none');
-  const [modal, setModal] = React.useState<'details' | 'submit' | null>(null);
+  const [modal, setModal] = React.useState<'details' | 'bookmarks' | 'submit' | null>(null);
   // Full-width reflow may clamp scrollTop. Keep the split position separately.
   const [scrollTops, setScrollTops] = React.useState<Map<string, number>>(new Map());
   const [priorReviewAttempts, setPriorReviewAttempts] = React.useState<Map<number, RcAttempt[]>>(new Map());
@@ -525,7 +523,10 @@ function RcPlayerRunner() {
   /** A write that did not land. Shown to the student rather than swallowed. */
   const [saveError, setSaveError] = React.useState<string | null>(null);
   const [retryingSave, setRetryingSave] = React.useState(false);
+  const surface = useQuestionSurface();
   const [submitting, setSubmitting] = React.useState(false);
+  /** The question or passage whose answers are on their way to the account. Named, so a slow save on one never holds up another. */
+  const [checking, setChecking] = React.useState<string | null>(null);
   const [savingNavigation, setSavingNavigation] = React.useState(false);
   const navigationInFlightRef = React.useRef(false);
   const pendingSaveRef = React.useRef<(() => Promise<boolean>) | null>(null);
@@ -533,6 +534,13 @@ function RcPlayerRunner() {
     setSaveError(message);
     dispatch({ type: 'setPaused', paused: true });
   }, []);
+  // A drill just opened may still be saving. If that fails, say so before the student goes on.
+  React.useEffect(() => {
+    if (!sessionId || loadingAnswers) return;
+    let current = true;
+    rcDrillSaved(sessionId)?.catch(() => { if (current) failAccountSave('This drill has not reached your account yet.'); });
+    return () => { current = false; };
+  }, [sessionId, loadingAnswers, failAccountSave]);
   /**
    * LR carries a help circle on every question and RC carried none, in either
    * mode — so a student stuck on a passage had no route to Joshua from where
@@ -541,17 +549,21 @@ function RcPlayerRunner() {
   const [helpOpen, setHelpOpen] = React.useState(false);
 
   const item = getCurrentItem(state);
+  const find = useRcFind(findQuery, item?.passage.passageId);
+  // The passage lines an explanation asked for. They belong to that question, so they clear with it.
+  const [evidence, setEvidence] = React.useState<(RcShownEvidence & { questionId: number }) | null>(null);
+  const evidenceCount = React.useRef(0);
+  React.useEffect(() => setEvidence(null), [item?.question.questionId]);
   const canPredict = !reviewOnly && !!item && !state.recorded.has(item.question.questionId) && !state.answers.has(item.question.questionId);
   const training = useRcTraining({ actorId: user?.id, sessionId, passageId: item?.passage.passageId, questionId: item?.question.questionId,
     enabled: studyAidsEnabled && !config.assignmentOrigin && ['manual', 'adaptive'].includes(config.source) && !loadingAnswers && !answerLoadError && sessionOwnerId === user?.id,
-    canPredict });
+    review: reviewOnly });
   const trainingCommandRef = training.pendingRequest;
   const presentation = useRcPresentationTraining({ config, reviewOnly,
     enabled: !loadingAnswers && !answerLoadError && !!user?.id && sessionOwnerId === user.id,
     scope: `${user?.id ?? ''}:${sessionId ?? ''}`, passageId: item?.passage.passageId,
     questionId: item?.question.questionId, canPredict });
-  const choicesHidden = training.choicesHidden || presentation.choicesHidden;
-  const paneObservation = useRcPaneObservation(`${user?.id ?? ''}:${sessionId ?? ''}:${item?.question.questionId ?? ''}`, training.enabled && !reviewOnly, state.paused);
+  const choicesHidden = presentation.choicesHidden;
   const playerExposure = useRcPlayerExposure(user?.id, sessionId, !!sessionId && sessionOwnerId === user?.id && !loadingAnswers && !answerLoadError);
   React.useEffect(() => {
     if (!reviewOnly || protectedReview || loadingAnswers || !sessionId || sessionOwnerId !== user?.id || pendingReviewRef.current) return;
@@ -584,7 +596,7 @@ function RcPlayerRunner() {
     return () => window.removeEventListener('beforeunload', warn);
   }, []);
   const type = React.useMemo(
-    () => rcTypeStyles(a11y.fontScale, a11y.extraLeading),
+    () => rcScreenTypeStyles(a11y.fontScale, a11y.extraLeading),
     [a11y.fontScale, a11y.extraLeading],
   );
 
@@ -737,6 +749,9 @@ function RcPlayerRunner() {
         });
         if (answerWriteGenerationRef.current !== answerWriteGeneration) return false;
         dispatch({ type: 'markRecorded', questionIds: [questionId] });
+        if (selected && sessionOwnerId && isSmartPassage(config)) {
+          scoreSmartAnswer(sessionOwnerId, 'RC', 'rc:' + sessionId + ':' + questionId, selected === target.question.correctAnswer);
+        }
         flagPersistence.acknowledgeRecordedFlag(questionId, state.flagged.has(questionId));
         if (sessionOwnerId) clearRcAnswerBackup(sessionOwnerId, sessionId, questionId, attemptId);
         if (attemptIdsRef.current.get(questionId) === attemptId) attemptIdsRef.current.delete(questionId);
@@ -1130,6 +1145,8 @@ function RcPlayerRunner() {
       // pointer and used to stop nothing else.
       if (state.paused) return;
       if (modal || helpOpen) return;
+      // Copying a phrase is Ctrl+C, not an answer of C.
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
 
       const target = e.target as HTMLElement | null;
       if (target?.tagName === 'INPUT' || target?.tagName === 'TEXTAREA') return;
@@ -1161,40 +1178,30 @@ function RcPlayerRunner() {
 
   if (error) {
     return (
-      <OfficialDrillFrame notepadEnabled={false}>
-        <div className="flex flex-1 flex-col items-center justify-center gap-4 p-10 text-center">
-          <p className="text-[15px] text-slate-700">{error}</p>
-          <button
-            type="button"
-            className="rounded-full bg-slate-900 px-7 py-2 text-[14px] font-semibold text-white transition-colors hover:bg-black"
-            onClick={() => navigate(error.includes('another device') ? '/testing' : exitPath)}
-          >
+      <QuestionScreen subject="rc" top={WAITING_BAR}>
+        <div className="q-wait">
+          <p>{error}</p>
+          <button type="button" className="q-pill" data-main="true" onClick={() => navigate(error.includes('another device') ? '/testing' : exitPath)}>
             {error.includes('another device') ? 'Practice Exams' : 'Go to Reading Comprehension'}
           </button>
         </div>
-      </OfficialDrillFrame>
+      </QuestionScreen>
     );
   }
 
   if (answerLoadError) {
     return (
-      <OfficialDrillFrame notepadEnabled={false}>
-        <div className="flex flex-1 flex-col items-center justify-center gap-4 p-10">
-          <p role="alert" className="text-[15px] text-slate-600">Your saved answers could not be loaded. The clock and questions are paused.</p>
-          <Button onClick={retryAnswerLoad}>Retry loading answers</Button>
+      <QuestionScreen subject="rc" top={WAITING_BAR}>
+        <div className="q-wait">
+          <p role="alert">Your saved answers could not be loaded. The clock and questions are paused.</p>
+          <button type="button" className="q-pill" data-main="true" onClick={retryAnswerLoad}>Retry loading answers</button>
         </div>
-      </OfficialDrillFrame>
+      </QuestionScreen>
     );
   }
 
   if (!passages || !item || loadingAnswers) {
-    return (
-      <OfficialDrillFrame notepadEnabled={false}>
-        <div className="flex flex-1 items-center justify-center p-10">
-          <p className="text-[15px] text-slate-600">{passages ? 'Loading your saved answers…' : 'Loading the passage…'}</p>
-        </div>
-      </OfficialDrillFrame>
-    );
+    return <AppLoading label={passages ? 'Loading your saved answers…' : 'Loading the passage…'} />;
   }
 
   // `revealed`, `reattemptMode` and `awaitingReattempt` are declared above the
@@ -1227,27 +1234,13 @@ function RcPlayerRunner() {
     return pick ? 'answered' : 'unanswered';
   };
 
-  /** Pill colors for a pager entry that is not the current question. */
-  const pillState = (entry: RcPagerEntry): string => {
-    if (entry.kind !== 'question' || entry.questionId == null) return '';
-    switch (pillStatus(entry)) {
-      case 'correct':
-        return 'border-green-600 bg-green-50 text-green-700';
-      case 'incorrect':
-        return 'border-red-500 bg-red-50 text-red-700';
-      case 'answered':
-        return 'border-slate-400 bg-slate-100 text-slate-700';
-      default:
-        return 'border-slate-300 bg-white text-slate-600 hover:bg-slate-100';
-    }
-  };
-
   /** Label and handler for the footer's primary pill, per reveal mode. */
   const primary = (() => {
     if (reviewOnly) return null;
     if (config.reveal === 'per_question') {
       return {
         label: 'Confirm',
+        checks: `${sessionId}:question:${questionId}`,
         disabled: !selected || revealed,
         onClick: async () => {
           // Reveal is the reward for a recorded answer, so it waits for one.
@@ -1268,7 +1261,9 @@ function RcPlayerRunner() {
       if (!passageReviewed) {
         return {
           label: 'Check passage',
+          checks: `${sessionId}:passage:${item.passage.passageId}`,
           disabled: !passageDone,
+          title: passageDone ? undefined : 'Answer every question on this passage first',
           onClick: () => recordPassage(item.passage.passageId),
         };
       }
@@ -1278,122 +1273,141 @@ function RcPlayerRunner() {
       return nextPassageItem === -1
         ? { label: 'Finish drill', disabled: false, onClick: handleSubmit }
         : {
-            label: 'Continue to next passage',
+            label: 'Next passage',
             disabled: false,
             onClick: () => goTo(nextPassageItem),
           };
     }
     return { label: 'Submit', disabled: false, onClick: () => setModal('submit') };
   })();
+  const isChecking = !!primary?.checks && checking === primary.checks;
+  const runPrimary = async () => {
+    if (!primary) return;
+    const { checks } = primary;
+    if (!checks) { await primary.onClick(); return; }
+    setChecking(checks);
+    try { await primary.onClick(); } finally { setChecking((current) => (current === checks ? null : current)); }
+  };
 
-  const breadcrumbs = [
+  // The passage, not the question's number on the real test: a "Q7" up here beside a question numbered 1 reads as a mistake.
+  const crumbs = [
     { label: 'Reading Comprehension', onClick: () => navigate(exitPath) },
-    { label: `The Official LSAT PrepTest ${item.passage.preptest}` },
     {
-      label: `Section ${item.passage.section} · Passage ${item.passage.setNumber} · Question ${item.question.position} (${item.number} of ${state.items.length})`,
+      label: `PrepTest ${item.passage.preptest} · Section ${item.passage.section} · Passage ${item.passage.setNumber}`,
+      short: `PT${item.passage.preptest} · Section ${item.passage.section} · Passage ${item.passage.setNumber}`,
     },
   ];
 
+  const shownEvidence = revealed && !reattemptMode && evidence?.questionId === questionId ? evidence : null;
+
+  // Only results that are already out: before that, naming a miss would answer it.
+  const missed = reviewOnly ? state.items.flatMap((entry, index) => {
+    const id = entry.question.questionId;
+    return reviewResultsVisible && isRevealed(state, config.reveal, entry) && !awaitingReattempt(id)
+      && (reattemptPicks.get(id) ?? state.answers.get(id) ?? null) !== entry.question.correctAnswer ? [index] : [];
+  }) : [];
+  const nextMissed = missed.find((index) => index > state.currentIndex) ?? missed.find((index) => index < state.currentIndex);
+
+  const reviewBusy = reviewSaving || !!pendingReviewRef.current;
+  const savedReviews = reviewOnly && !protectedReview ? priorReviewAttempts.get(questionId) ?? [] : [];
+  const reviewHistory = savedReviews.length > 0 && (
+    <div className="q-history">
+      {/* While the student answers again, what they picked before stays out of sight. */}
+      {!awaitingReattempt(questionId) && <>
+        <h3>Saved review answers</h3>
+        <ul>{savedReviews.map((attempt, index) => <li key={attempt.id ?? index}>Review {index + 1}: {attempt.selected}{attempt.createdAt ? ` · ${attempt.createdAt.slice(0, 10)}` : ''}</li>)}</ul>
+      </>}
+      <button type="button" className="q-pill" disabled={reviewBusy} onClick={() => {
+        if (reviewWriteBusyRef.current || pendingReviewRef.current) return;
+        if (awaitingReattempt(questionId)) setReattemptPicks(previous => new Map(previous).set(questionId, savedReviews.at(-1)!.selected!));
+        else {
+          setReattemptPicks(previous => { const next = new Map(previous); next.delete(questionId); return next; });
+          setSkippedReattempt(previous => { const next = new Set(previous); next.delete(questionId); return next; });
+        }
+      }}>{awaitingReattempt(questionId) ? 'Use latest saved review answer' : 'Answer again blind'}</button>
+    </div>
+  );
+
+  const hasCrossOuts = (state.eliminations.get(questionId)?.length ?? 0) > 0;
+  const clearCrossOuts = () => {
+    if (navigationInFlightRef.current || submitting || state.paused) return;
+    changedCrossOuts.current.add(questionId);
+    for (const letter of state.eliminations.get(questionId) ?? []) dispatch({ type: 'toggleElimination', questionId, letter });
+  };
+  const bookmarkList = {
+    bookmarks: listBookmarks(studyTools.state, 'rc').map((b) => ({
+      key: studyQuestionKey(b),
+      label: b.label,
+      href: bookmarkHref(b, () => ''),
+      isCurrent: b.id === String(questionId),
+    })),
+    onRemoveBookmark: (key: string) => {
+      const b = studyTools.state.bookmarks[key];
+      if (b) studyTools.update((s) => removeBookmark(s, b));
+    },
+    deviceSaved: studyTools.deviceSaved,
+    notice: studyTools.notice,
+  };
+
+  const marksStatus = highlights.statusForPassage(item.passage.passageId);
+  const marksUnsaved = marksStatus === 'error' || marksStatus === 'recovered';
+  const flagStatus = flagPersistence.statusForQuestion(questionId);
+  // A flag waits on the device until its answer is recorded. Only after that is an unsaved one a failure.
+  const flagUnsaved = (flagStatus === 'error' || flagStatus === 'recovered') && state.recorded.has(questionId);
+
   return (
     <>
-      {protectedReview && <p role="status" className="border-b bg-muted px-4 py-3 text-sm">This protected section keeps its saved answers and flags unchanged. Personal highlights and reading preferences are separate from the original attempt. Return to Practice to start separate practice.</p>}
-      <div className="flex flex-wrap gap-3 border-b bg-white px-4 py-2 text-sm text-slate-900">
-        {highlights.loadError ? <span role="alert">Passage marks could not be loaded. Editing is unavailable. <button type="button" onClick={highlights.retryLoad}>Retry loading marks</button></span> : !highlights.loaded ? <span role="status">Loading passage marks…</span> : (() => {
-          const status = highlights.statusForPassage(item.passage.passageId);
-          return status === 'idle' ? null : <span role="status">Passage marks: {status === 'saving' ? 'Saving…' : status === 'saved' ? 'Saved' : status === 'recovered' ? 'Recovered, not saved' : 'Not saved'}{(status === 'error' || status === 'recovered') && <button type="button" className="ml-2 underline" onClick={() => highlights.retrySave(item.passage.passageId)}>Retry saving marks</button>}</span>;
-        })()}
-        {(() => {
-          const status = flagPersistence.statusForQuestion(questionId);
-          return status === 'idle' ? null : <span role="status">Flag: {status === 'saved' ? 'Saved' : status === 'saving' ? 'Saving…' : status === 'recovered' && !state.recorded.has(questionId) ? 'Pending until this answer is recorded' : 'Not saved'}{(status === 'error' || status === 'recovered') && state.recorded.has(questionId) && <button type="button" className="ml-2 underline" onClick={() => flagPersistence.retry(questionId)}>Retry saving flag</button>}</span>;
-        })()}
-        {flagPersistence.recoveryError && <span role="alert">{flagPersistence.recoveryError}</span>}
-      </div>
-      <OfficialDrillFrame
-        fillViewport
-        maxWidthClassName={passageOnly ? 'max-w-none' : undefined}
-        notepadEnabled={false}
+      <QuestionScreen
+        subject="rc"
         isPaused={state.paused}
         onResume={saveError ? () => { void retryAccountSave(); } : () => dispatch({ type: 'setPaused', paused: false })}
         pauseNoun="Drill"
-        header={
-          <OfficialSessionStrip
-            breadcrumbs={breadcrumbs}
-            isPaused={state.paused}
-            /* Review has no clock and nothing to pause — the work is already
+        top={
+          <QuestionTopBar
+            crumbs={crumbs}
+            mode={highlightMode}
+            setMode={(mode) => setHighlightMode(mode as RcHighlightMode)}
+            search={findQuery}
+            setSearch={setFindQuery}
+            matches={find.matches}
+            fontScale={a11y.fontScale}
+            setFontScale={(n) => a11y.update({ fontSize: Math.round(n * 100) })}
+            directions={RC_DIRECTIONS}
+            passageOnly={{ on: passageOnly, onToggle: () => setPassageOnly((v) => !v) }}
+            display={{
+              label: 'Text and display',
+              content: (
+                <RcDisplayMenu
+                  size={{ value: a11y.settings.fontSize, options: TEXT_SIZES, onChange: (fontSize) => a11y.update({ fontSize }) }}
+                  spacing={{ value: a11y.settings.lineHeight, options: RC_LINE_HEIGHTS, onChange: (lineHeight) => a11y.update({ lineHeight }) }}
+                  scheme={a11y.settings.scheme}
+                  onScheme={(scheme) => a11y.update({ scheme })}
+                  paragraphFocus={a11y.settings.paragraphFocus}
+                  onParagraphFocus={(paragraphFocus) => a11y.update({ paragraphFocus })}
+                />
+              ),
+            }}
+            toolsDisabled={state.paused}
+            /* No clock in review. A stopwatch running while you read your own
+               explanations counts nothing and reads as pressure. */
+            clock={reviewOnly ? undefined : {
+              kind: budget != null ? 'remaining' : 'elapsed',
+              value: `${overBudget ? '+' : ''}${formatClock(Math.abs(clockSeconds))}`,
+              over: overBudget,
+              left: budget ? Math.min(1, Math.max(0, clockSeconds / budget)) : undefined,
+            }}
+            /* Review has no clock and nothing to pause: the work is already
                done. Pausing a review only puts a scrim over your own answers. */
-            onTogglePause={
-              reviewOnly
-                ? undefined
-                : () => dispatch({ type: 'setPaused', paused: !state.paused })
-            }
-            onComplete={reviewOnly ? undefined : () => setModal('submit')}
+            pause={reviewOnly ? undefined : {
+              paused: state.paused,
+              label: state.paused ? 'Resume Drill' : 'Pause Drill',
+              onToggle: () => dispatch({ type: 'setPaused', paused: !state.paused }),
+            }}
+            finish={reviewOnly ? undefined : { label: 'Complete Drill', onClick: () => setModal('submit') }}
             onOpenHelp={() => setHelpOpen(true)}
-            pauseNoun="Drill"
-            completeLabel="Complete Drill"
-          />
-        }
-      >
-        <OfficialDrillToolbar
-          directions={RC_DIRECTIONS}
-          highlightMode={highlightMode}
-          setHighlightMode={(mode) => setHighlightMode(mode as RcHighlightMode)}
-          searchTerm={findQuery}
-          setSearchTerm={(v) => {
-            setFindQuery(v);
-            setFindIndex(0);
-          }}
-          fontScale={a11y.fontScale}
-          setFontScale={(n) => a11y.update({ fontSize: Math.round(n * 100) })}
-          fontScaleOptions={RC_FONT_SCALE_OPTIONS}
-          displayLabel="Display"
-          a11yExtraSections={<RcTextSettings settings={a11y.settings} onChange={a11y.update} />}
-          timerLabel={`${budget != null && clockSeconds < 0 ? '+' : ''}${formatClock(Math.abs(clockSeconds))}`}
-          /* No timer in review. A stopwatch running while you read your own
-             explanations counts nothing and reads as pressure. */
-          timerMode={reviewOnly ? undefined : budget != null ? 'countdown' : 'stopwatch'}
-          timerOverBudget={overBudget}
-          /*
-           * Find used to collect a match count nothing read and an index
-           * nothing advanced, so searching a 500-word passage jumped to the
-           * first hit and stopped there. The count and the index were already
-           * wired all the way to the paint layer; only the controls were
-           * missing. This is also the slot the prop docs always claimed RC
-           * used and never did.
-           */
-          rightTools={
-            <>
-              {findCount > 0 ? (
-                <>
-                  <span className="px-1 text-[13px] tabular-nums text-slate-700">
-                    {Math.min(findIndex, findCount - 1) + 1} of {findCount}
-                  </span>
-                  <RcToolbarIcon
-                    label="Previous match"
-                    onClick={() => setFindIndex((i) => (i - 1 + findCount) % findCount)}
-                  >
-                    <ChevronUp size={18} />
-                  </RcToolbarIcon>
-                  <RcToolbarIcon
-                    label="Next match"
-                    onClick={() => setFindIndex((i) => (i + 1) % findCount)}
-                  >
-                    <ChevronDown size={18} />
-                  </RcToolbarIcon>
-                </>
-            ) : findQuery.trim().length >= 2 ? <span className="px-1 text-[13px] tabular-nums text-slate-700" role="status">0/0 · No matches</span> : null}
-            </>
-          }
-          /* No REVIEW badge here. The toolbar's left group is where the
-             section's tools live, and the breadcrumb plus the absent clock
-             already say what this is. LR carries no such badge in any mode. */
-          leftTools={
-            <RcToolbarButton aria-pressed={passageOnly} onClick={() => setPassageOnly((v) => !v)}>
-              Passage only
-            </RcToolbarButton>
-          }
-          studyTools={
-            studyAidsEnabled ? (
+            extraTools={studyAidsEnabled && (
               <StudyAidsControls
+                menu={false}
                 bookmarked={isStudyBookmarked(studyTools.state, { family: 'rc', id: String(questionId) })}
                 onToggleBookmark={() =>
                   studyTools.update((s) =>
@@ -1405,61 +1419,85 @@ function RcPlayerRunner() {
                     }),
                   )
                 }
-                bookmarks={listBookmarks(studyTools.state, 'rc').map((b) => ({
-                  key: studyQuestionKey(b),
-                  label: b.label,
-                  href: bookmarkHref(b, () => ''),
-                  isCurrent: b.id === String(questionId),
-                }))}
-                onRemoveBookmark={(key) => {
-                  const b = studyTools.state.bookmarks[key];
-                  if (b) studyTools.update((s) => removeBookmark(s, b));
-                }}
-                onClearMarks={!reviewOnly && !state.recorded.has(questionId) ? () => {
-                  if (navigationInFlightRef.current || submitting || state.paused) return;
-                  changedCrossOuts.current.add(questionId);
-                  for (const letter of state.eliminations.get(questionId) ?? []) dispatch({ type: 'toggleElimination', questionId, letter });
-                } : undefined}
-                clearMarksLabel="Clear cross-outs on this question"
-                bookmarkNavigationNotice="Bookmarks open a new practice session in another tab."
-                hasMarks={(state.eliminations.get(questionId)?.length ?? 0) > 0}
-                deviceSaved={studyTools.deviceSaved}
-                notice={studyTools.notice}
+                {...bookmarkList}
+                hasMarks={hasCrossOuts}
               />
-            ) : undefined
-          }
-        />
-
-        {playerExposure.error && <div role="alert" className="border-b bg-white p-2 text-sm text-slate-900">This passage is shown, but its exposure has not reached your account. Freshness is unknown.<button type="button" className="min-h-11 px-3 underline" onClick={playerExposure.retry}>Retry exposure save</button></div>}
+            )}
+            more={[
+              ...(studyAidsEnabled && !reviewOnly && !state.recorded.has(questionId) ? [{
+                label: 'Clear cross-outs on this question', disabled: !hasCrossOuts || state.paused || submitting, onSelect: clearCrossOuts,
+              }] : []),
+              ...(studyAidsEnabled ? [{ label: 'Bookmarks', disabled: state.paused || submitting, onSelect: () => setModal('bookmarks') }] : []),
+              { label: 'Question details', disabled: state.paused || submitting, onSelect: () => setModal('details') },
+            ]}
+          />
+        }
+        foot={
+          <QuestionFoot
+            end={{ label: reviewOnly ? 'Exit review' : 'Save and exit', onClick: () => { void handleSaveExit(); }, disabled: state.paused || submitting }}
+            pager={
+              <RcPager
+                entries={pagerEntries(state)}
+                currentIndex={state.currentIndex}
+                pillStatus={pillStatus}
+                isFlagged={(entry) =>
+                  entry.kind === 'question' && entry.questionId != null
+                    ? state.flagged.has(entry.questionId)
+                    : false
+                }
+                onNavigate={goTo}
+                onPrev={() => goTo(Math.max(0, state.currentIndex - 1))}
+                onNext={() => goTo(Math.min(state.items.length - 1, state.currentIndex + 1))}
+                canPrev={state.currentIndex > 0}
+                canNext={state.currentIndex < state.items.length - 1}
+              />
+            }
+            progress={!reviewOnly && isSmartPassage(config) ? <SmartDrillProgress key={sessionId} area="RC" /> : undefined}
+            // Black only when it can be pressed, so the bar shows when a passage is ready to check.
+            actions={primary ? [{
+              label: isChecking ? 'Checking…' : primary.label,
+              title: primary.title,
+              main: !primary.disabled,
+              disabled: primary.disabled || isChecking || state.paused || submitting,
+              onClick: () => { void runPrimary(); },
+            }] : nextMissed != null ? [{
+              label: 'Next missed', ariaLabel: `Next missed question, question ${nextMissed + 1}`, disabled: reviewBusy, onClick: () => { void goTo(nextMissed); },
+            }] : []}
+          />
+        }
+      >
+        {/* Routine saves are announced, not shown: a line that comes and goes would move the question under the student. */}
+        <div className="sr-only">
+          {!highlights.loadError && !highlights.loaded && <span role="status">Loading passage marks…</span>}
+          {(marksStatus === 'saving' || marksStatus === 'saved') && <span role="status">Passage marks: {marksStatus === 'saving' ? 'Saving…' : 'Saved'}</span>}
+          {flagStatus !== 'idle' && !flagUnsaved && <span role="status">Flag: {flagStatus === 'saved' ? 'Saved' : flagStatus === 'saving' ? 'Saving…' : 'Pending until this answer is recorded'}</span>}
+        </div>
+        {protectedReview && <p role="status" className="q-notice">This protected section keeps its saved answers and flags unchanged. Personal highlights and reading preferences are separate from the original attempt. Return to Practice to start separate practice.</p>}
+        {highlights.loadError && <div role="alert" className="q-notice"><p>Passage marks could not be loaded. Editing is unavailable.</p><button type="button" className="q-pill" onClick={highlights.retryLoad}>Retry loading marks</button></div>}
+        {marksUnsaved && <div role="alert" className="q-notice"><p>Passage marks: {marksStatus === 'recovered' ? 'Recovered, not saved' : 'Not saved'}</p><button type="button" className="q-pill" onClick={() => highlights.retrySave(item.passage.passageId)}>Retry saving marks</button></div>}
+        {flagUnsaved && <div role="alert" className="q-notice"><p>Flag: Not saved</p><button type="button" className="q-pill" onClick={() => flagPersistence.retry(questionId)}>Retry saving flag</button></div>}
+        {flagPersistence.recoveryError && <p role="alert" className="q-notice">{flagPersistence.recoveryError}</p>}
+        {playerExposure.error && <div role="alert" className="q-notice"><p>This passage didn't save as seen to your account.</p><button type="button" className="q-pill" onClick={playerExposure.retry}>Try again</button></div>}
         <RcLearningStatus training={training} />
-        {reviewOnly && !protectedReview && (priorReviewAttempts.get(questionId)?.length ?? 0) > 0 && <div className="border-b bg-white p-2 text-slate-900">
-          <details><summary className="cursor-pointer text-sm">Saved review answers</summary>
-            <ul className="text-sm">{priorReviewAttempts.get(questionId)!.map((attempt, index) => <li key={attempt.id ?? index}>Review {index + 1}: {attempt.selected}{attempt.createdAt ? ` · ${attempt.createdAt.slice(0, 10)}` : ''}</li>)}</ul>
-          </details>
-          <button type="button" className="min-h-11 rounded border px-3 text-sm" disabled={reviewSaving || !!pendingReviewRef.current} onClick={() => {
-            if (reviewWriteBusyRef.current || pendingReviewRef.current) return;
-            if (awaitingReattempt(questionId)) setReattemptPicks(previous => new Map(previous).set(questionId, priorReviewAttempts.get(questionId)!.at(-1)!.selected!));
-            else { setReattemptPicks(previous => { const next = new Map(previous); next.delete(questionId); return next; }); setSkippedReattempt(previous => { const next = new Set(previous); next.delete(questionId); return next; }); }
-          }}>{awaitingReattempt(questionId) ? 'Use latest saved review answer' : 'Answer again blind'}</button>
-        </div>}
         <RcExamPane
-          onPaneMode={paneObservation.setPane}
-          passageFocusKey={findQuery.trim().length >= 2 ? `${findQuery}:${findIndex}` : ''}
+          passageFocusKey={shownEvidence ? `evidence:${shownEvidence.id}` : find.focusKey}
+          asking={{ number: item.number, stem: item.question.prompt }}
+          step={{ passageId: item.passage.passageId, questionId }}
           responsive
           schemeClassName={a11y.className}
           passageOnly={passageOnly}
           passage={
             <RcPassagePane
+              evidence={shownEvidence}
+              numbered={reviewOnly || revealed}
               onContentShown={playerExposure.onShown}
-              paragraphLimit={!presentation.lineByLine && training.enabled && training.segmented ? training.paragraphLimit : undefined}
               sentenceLimit={presentation.lineByLine ? presentation.sentenceLimit : undefined}
               onSentenceCount={presentation.setSentenceCount}
-              onParagraphCount={training.setParagraphCount}
-              readingControls={<>{presentation.lineByLine && <div className="mb-4 flex flex-wrap items-center gap-2 rounded border border-slate-300 p-2 text-sm" aria-label="Line-by-line reading">
+              readingControls={presentation.lineByLine && <div className="q-reading" role="group" aria-label="One sentence at a time">
                 <span role="status">Sentence {Math.min(presentation.sentenceLimit, presentation.sentenceCount || 1)} of {presentation.sentenceCount || '…'}</span>
-                <button type="button" className="min-h-11 rounded border px-3" disabled={state.paused || presentation.sentenceLimit >= presentation.sentenceCount} onClick={presentation.nextSentence}>Next sentence</button>
-                {presentation.sentenceLimit < presentation.sentenceCount && <button type="button" className="min-h-11 px-2 underline" disabled={state.paused} onClick={presentation.showPassage}>Show full passage</button>}
-              </div>}{!presentation.lineByLine && <RcParagraphTrainingControls training={training} findActive={findQuery.trim().length >= 2} />}<RcEvidenceNotes key={`${user?.id}:${sessionId}:${item.passage.passageId}:${questionId}`} training={training} source={item.passage.text} /></>}
+                <button type="button" className="q-pill" disabled={state.paused || presentation.sentenceLimit >= presentation.sentenceCount} onClick={presentation.nextSentence}>Next sentence</button>
+                {presentation.sentenceLimit < presentation.sentenceCount && <button type="button" className="q-pill q-quiet" disabled={state.paused} onClick={presentation.showPassage}>Show full passage</button>}
+              </div>}
               paragraphFocus={a11y.settings.paragraphFocus}
               annotationsDisabled={!highlights.loaded}
               passage={item.passage}
@@ -1477,8 +1515,8 @@ function RcPlayerRunner() {
               }
               highlightMode={highlightMode}
               findQuery={findQuery}
-              findIndex={findIndex}
-              onFindCount={setFindCount}
+              findIndex={find.findIndex}
+              onFindCount={find.onFindCount}
               scrollTop={
                 scrollTops.get(`${item.passage.passageId}:${passageOnly}`) ??
                 scrollTops.get(`${item.passage.passageId}:${!passageOnly}`) ??
@@ -1499,11 +1537,19 @@ function RcPlayerRunner() {
             </RcPassagePane>
           }
           question={
+            <RcEvidenceProvider passage={item.passage} onShow={(target) => {
+              // One set of marks at a time, so the line asked for is the one that stands out.
+              setFindQuery('');
+              if (passageOnly) setPassageOnly(false);
+              evidenceCount.current += 1;
+              setEvidence({ id: evidenceCount.current, questionId, target });
+            }}>
             <RcQuestionPane
               actorId={user?.id}
               choicesHidden={choicesHidden}
-              choicesHiddenMessage={presentation.choicesHidden ? 'Anticipate the answer, then reveal the choices when you are ready.' : undefined}
-              trainingControls={<>{presentation.choicesHidden && <button type="button" className="my-3 min-h-11 rounded border border-slate-400 px-4 text-sm font-medium" disabled={state.paused || savingNavigation || submitting || reviewSaving} onClick={presentation.showChoices}>Show answer choices</button>}<RcTrainingPanel training={training} questionId={questionId} canPredict={canPredict} allowReflection={revealed && !reattemptMode} />{!reviewOnly && <RcPaneObservationControl training={training} snapshot={paneObservation.snapshot} />}</>}
+              trainingControls={presentation.choicesHidden
+                ? <button type="button" className="q-pill" disabled={state.paused || savingNavigation || submitting || reviewSaving} onClick={presentation.showChoices}>Show answer choices</button>
+                : <>{reviewOnly && revealed && !reattemptMode && <RcSavedNotes training={training} />}{reviewHistory}</>}
               annotationsDisabled={!highlights.loaded}
               item={item}
               selected={selected}
@@ -1530,6 +1576,7 @@ function RcPlayerRunner() {
                 dispatch({ type: 'toggleElimination', questionId, letter });
               }}
               onSkipToAnswer={() => { if (!reviewWriteBusyRef.current && !pendingReviewRef.current) setSkippedReattempt((prev) => new Set(prev).add(questionId)); }}
+              onShowAll={() => { if (!reviewWriteBusyRef.current && !pendingReviewRef.current) setSkippedReattempt(new Set(state.items.map((entry) => entry.question.questionId))); }}
               highlights={highlights.forPassage(item.passage.passageId)}
               color={highlights.color}
               onColorChange={highlights.setColor}
@@ -1544,6 +1591,7 @@ function RcPlayerRunner() {
                 highlights.removeRange(item.passage.passageId, target, start, end)
               }
             />
+            </RcEvidenceProvider>
           }
         />
 
@@ -1567,42 +1615,10 @@ function RcPlayerRunner() {
             )}
           </div>
         )}
-
-        <OfficialSmartDrillBar
-          primaryAction="submit"
-          primaryVisible={!!primary}
-          primaryLabel={primary?.label}
-          primaryDisabled={primary?.disabled || submitting}
-          onSubmit={() => primary?.onClick()}
-          onNext={() => undefined}
-          endLabel={reviewOnly ? 'Exit review' : 'Save and exit'}
-          onEnd={() => { void handleSaveExit(); }}
-          menuLabel="Question details"
-          onOpenMenu={() => setModal('details')}
-          disabled={state.paused || submitting}
-          pager={
-            <RcPager
-              entries={pagerEntries(state)}
-              currentIndex={state.currentIndex}
-              pillState={pillState}
-              pillStatus={pillStatus}
-              isFlagged={(entry) =>
-                entry.kind === 'question' && entry.questionId != null
-                  ? state.flagged.has(entry.questionId)
-                  : false
-              }
-              onNavigate={goTo}
-              onPrev={() => goTo(Math.max(0, state.currentIndex - 1))}
-              onNext={() => goTo(Math.min(state.items.length - 1, state.currentIndex + 1))}
-              canPrev={state.currentIndex > 0}
-              canNext={state.currentIndex < state.items.length - 1}
-            />
-          }
-        />
-      </OfficialDrillFrame>
+      </QuestionScreen>
 
       <AlertDialog open={!!saveError && !reviewOnly}>
-        <AlertDialogContent>
+        <AlertDialogContent className={surface}>
           <AlertDialogHeader>
             <AlertDialogTitle>Saving paused this section</AlertDialogTitle>
             <AlertDialogDescription>
@@ -1611,9 +1627,9 @@ function RcPlayerRunner() {
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <Button onClick={() => { void retryAccountSave(); }} disabled={retryingSave}>
+            <button type="button" className="q-pill" data-main="true" onClick={() => { void retryAccountSave(); }} disabled={retryingSave}>
               {retryingSave ? 'Trying to save…' : 'Retry save'}
-            </Button>
+            </button>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
@@ -1627,6 +1643,8 @@ function RcPlayerRunner() {
           onClose={() => setModal(null)}
         />
       )}
+
+      {modal === 'bookmarks' && <RcBookmarks {...bookmarkList} onClose={() => setModal(null)} />}
 
       {modal === 'submit' && (
         <RcSubmitConfirm

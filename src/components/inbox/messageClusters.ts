@@ -1,4 +1,4 @@
-import { format, isSameDay, isToday, isYesterday } from 'date-fns';
+import { format, isSameDay, isThisYear, isToday, isYesterday } from 'date-fns';
 import type { Message, Participant } from '@/hooks/useInbox';
 import { formatParticipantName } from '@/lib/displayName';
 import { initialsFromName } from './inboxDisplay';
@@ -12,6 +12,8 @@ export interface MessageCluster {
   isOwn: boolean;
   showAvatar: boolean;
   createdAt: string;
+  /** The first message this reader had not seen when they opened the thread is at the top of this cluster. */
+  startsNew?: boolean;
   messages: Message[];
 }
 
@@ -28,7 +30,7 @@ export const CLUSTER_GAP_MS = 15 * 60 * 1000;
 function dayLabel(date: Date) {
   if (isToday(date)) return 'Today';
   if (isYesterday(date)) return 'Yesterday';
-  return format(date, 'MMM d, yyyy');
+  return format(date, isThisYear(date) ? 'EEEE, MMMM d' : 'MMMM d, yyyy');
 }
 
 function resolveSpeaker(participant: Participant | undefined) {
@@ -59,6 +61,7 @@ export function buildDaySections(
   messages: Message[],
   participants: Participant[],
   ownId: string,
+  firstNewId?: string | null,
 ): DaySection[] {
   const sections: DaySection[] = [];
   const participantById = new Map(participants.map((participant) => [participant.user_id, participant]));
@@ -88,7 +91,7 @@ export function buildDaySections(
       isSameDay(new Date(previous.created_at), created) &&
       created.getTime() - new Date(previous.created_at).getTime() < CLUSTER_GAP_MS;
 
-    if (!sameSenderAsPrevious || !currentCluster) {
+    if (!sameSenderAsPrevious || !currentCluster || message.id === firstNewId) {
       const participant = participantById.get(message.sender_id);
       const speaker = resolveSpeaker(participant);
 
@@ -101,6 +104,7 @@ export function buildDaySections(
         isOwn: message.sender_id === ownId,
         showAvatar: true,
         createdAt: message.created_at,
+        ...(message.id === firstNewId ? { startsNew: true } : {}),
         messages: [],
       };
       currentSection!.clusters.push(currentCluster);

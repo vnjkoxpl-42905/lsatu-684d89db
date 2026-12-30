@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { useStudentDesign } from '@/components/student693/StudentDesign';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -6,6 +7,8 @@ import { ChevronDown, ChevronUp, CheckCircle, XCircle, Clock, ArrowLeft } from '
 import type { DrillSession } from '@/types/drill';
 import { questionBank } from '@/lib/questionLoader';
 import { cn } from '@/lib/utils';
+
+const QuestionMessage = React.lazy(() => import('@/components/student693/QuestionMessage'));
 
 interface PracticeSetResultsProps {
   session: DrillSession;
@@ -37,6 +40,10 @@ export function PracticeSetResults({
   retryLabel = 'Start a fresh attempt',
   subtitle,
 }: PracticeSetResultsProps) {
+  const student = useStudentDesign();
+  const [outcome,setOutcome] = React.useState<'all'|'missed'|'blank'>('all')
+  const [revealed,setShowAnswers] = React.useState(false)
+  const showAnswers = !student || revealed
   const [expandedRows, setExpandedRows] = React.useState<Set<string>>(new Set());
   
   // Calculate stats
@@ -99,7 +106,7 @@ export function PracticeSetResults({
   const wrongCount = stats.questionStats.filter(s => s.answered && !s.correct).length;
   
   return (
-    <div className="min-h-screen bg-background p-4">
+    <div className={cn("min-h-screen bg-background p-4",student && "s-results-page")}>
       <div className="max-w-5xl mx-auto space-y-6">
         {/* Header */}
         <div className="flex items-center justify-between">
@@ -152,7 +159,7 @@ export function PracticeSetResults({
         </Card>
         
         {/* Review Actions */}
-        <div className="flex gap-3 justify-center">
+        <div className="flex flex-wrap gap-3 justify-center">
           {onReviewWrong && (
             <Button onClick={onReviewWrong} disabled={wrongCount === 0}>
               Review Wrong ({wrongCount})
@@ -166,21 +173,29 @@ export function PracticeSetResults({
           {onRetry && <Button onClick={onRetry}>{retryLabel}</Button>}
         </div>
         
+        {student && <div className="s-review-filters" role="group" aria-label="Question outcomes">
+          <button aria-pressed={outcome==='all'} onClick={()=>setOutcome('all')}>All {stats.total}</button>
+          <button aria-pressed={outcome==='missed'} disabled={!wrongCount} onClick={()=>setOutcome('missed')}>Missed {wrongCount}</button>
+          <button aria-pressed={outcome==='blank'} disabled={stats.total===stats.answered} onClick={()=>setOutcome('blank')}>Unanswered {stats.total-stats.answered}</button>
+          <label><input type="checkbox" role="switch" checked={showAnswers} onChange={()=>setShowAnswers(!showAnswers)}/> Show answers</label>
+        </div>}
         {/* Question List */}
         <Card className="divide-y">
           {stats.questionStats.map((stat, index) => {
-            if (!stat.question) return null;
+            if (!stat.question || (outcome==='missed' && (!stat.answered||stat.correct)) || (outcome==='blank'&&stat.answered)) return null;
             const isExpanded = expandedRows.has(stat.qid);
             
             return (
-              <div key={stat.qid} className="p-4">
+              <div key={stat.qid} className="p-4" data-status={!stat.answered?'blank':stat.correct?'right':'missed'}>
                 <div 
-                  className="flex items-center gap-4 cursor-pointer hover:bg-accent/50 -m-4 p-4 rounded-md transition-colors"
+                  role="button" tabIndex={0} aria-expanded={isExpanded}
+                  onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();toggleRow(stat.qid)}}}
+                  className={cn("flex items-center gap-4 cursor-pointer hover:bg-accent/50 -m-4 p-4 rounded-md transition-colors", student && "s-review-item")}
                   onClick={() => toggleRow(stat.qid)}
                 >
                   {/* Question Number */}
                   <div className="text-sm font-mono text-muted-foreground w-8">
-                    {index + 1}.
+                    {index + 1}.<span className="sr-only">{!stat.answered?'Unanswered':stat.correct?'Correct':'Missed'}</span>
                   </div>
                   
                   {/* Status Icon */}
@@ -211,17 +226,18 @@ export function PracticeSetResults({
                   
                   {/* Answer & Time */}
                   <div className="flex items-center gap-4 text-sm">
+                    {(student || stat.attempt) && !stat.answered && showAnswers && <span>Correct answer {stat.question.correctAnswer}</span>}
                     {stat.attempt && (
                       <>
-                        <div className="flex items-center gap-2">
-                          <span className="text-muted-foreground">Your:</span>
+                        {showAnswers && stat.answered && <div className="flex items-center gap-2">
+                          <span className="text-muted-foreground">Your answer</span>
                           <Badge variant={stat.correct ? "default" : "destructive"}>
                             {stat.attempt.selectedAnswer}
                           </Badge>
-                        </div>
-                        {!stat.correct && (
+                        </div>}
+                        {showAnswers && stat.answered && !stat.correct && (
                           <div className="flex items-center gap-2">
-                            <span className="text-muted-foreground">Correct:</span>
+                            <span className="text-muted-foreground">Correct answer</span>
                             <Badge variant="outline">
                               {stat.question.correctAnswer}
                             </Badge>
@@ -252,6 +268,12 @@ export function PracticeSetResults({
                 </div>
                 
                 {/* Expanded Details */}
+                {isExpanded && student && <div className="mt-4">
+                  <React.Suspense fallback={null}>
+                    <QuestionMessage address={`PT ${stat.question.pt} · S${stat.question.section} · Q${stat.question.qnum} · LR`}
+                      answer={showAnswers ? stat.attempt?.selectedAnswer ?? undefined : undefined} />
+                  </React.Suspense>
+                </div>}
                 {isExpanded && stat.attempt && (
                   <div className="mt-4 pl-16 space-y-2 text-sm">
                     {stat.attempt.switchCount !== undefined && stat.attempt.switchCount > 0 && (

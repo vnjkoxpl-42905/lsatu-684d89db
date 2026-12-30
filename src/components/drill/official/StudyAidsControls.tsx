@@ -25,6 +25,67 @@ interface Props {
   deviceSaved: boolean;
   /** Plain explanation when saving is degraded (unreadable, newer-version, or failed store). */
   notice?: string | null;
+  /** Extra classes for the menu, for a screen with its own light and dark skin. */
+  menuClassName?: string;
+  /** Off where the list and Clear marks live in the screen's own menu, leaving the one button. */
+  menu?: boolean;
+}
+
+/** The saved questions, each opening in a new tab. */
+export function BookmarkList({ bookmarks, onRemoveBookmark }: Pick<Props, "bookmarks" | "onRemoveBookmark">) {
+  return (
+    <>
+      {bookmarks.length === 0 ? (
+        <p className="mt-2 text-[14px] text-slate-600">
+          No bookmarks yet. Use the bookmark button to save this question.
+        </p>
+      ) : (
+        <ul className="mt-2 space-y-1">
+          {bookmarks.map((b) => (
+            <li key={b.key} className="flex items-center gap-1">
+              {b.href && !b.isCurrent ? (
+                <a
+                  href={b.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex-1 min-w-0 inline-flex items-center gap-1 rounded-sm px-2 py-1 text-[14px] text-sky-800 underline-offset-2 hover:underline hover:bg-slate-50"
+                >
+                  <span className="truncate">{b.label}</span>
+                  <ExternalLink aria-hidden className="w-3.5 h-3.5 shrink-0" />
+                  <span className="sr-only">(opens in a new tab)</span>
+                </a>
+              ) : (
+                <span className="flex-1 min-w-0 truncate px-2 py-1 text-[14px] text-slate-700">
+                  {b.label}
+                  {b.isCurrent ? " (this question)" : ""}
+                </span>
+              )}
+              <button
+                type="button"
+                onClick={() => onRemoveBookmark(b.key)}
+                aria-label={`Remove bookmark ${b.label}`}
+                title="Remove bookmark"
+                className="p-1 rounded-sm text-slate-500 hover:text-slate-900 hover:bg-slate-100"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  );
+}
+
+export function StorageNote({ deviceSaved, notice }: Pick<Props, "deviceSaved" | "notice">) {
+  return (
+    <p className="mt-3 text-[12px] text-slate-500">
+      {notice ??
+        (deviceSaved
+          ? "Bookmarks and marks are saved in this browser only. They do not sync to other devices. Storage is limited; remove unused bookmarks and clear marks when needed."
+          : "This browser could not save them. They stay on this page until you leave it.")}
+    </p>
+  );
 }
 
 /**
@@ -43,6 +104,8 @@ export default function StudyAidsControls({
   hasMarks,
   deviceSaved,
   notice = null,
+  menuClassName,
+  menu = true,
 }: Props) {
   const [open, setOpen] = React.useState(false);
   return (
@@ -62,7 +125,7 @@ export default function StudyAidsControls({
       >
         <Bookmark className={cn("w-5 h-5", bookmarked && "fill-current")} />
       </button>
-      <Popover open={open} onOpenChange={setOpen}>
+      {menu && <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
           <button
             type="button"
@@ -81,47 +144,10 @@ export default function StudyAidsControls({
         <PopoverContent
           align="end"
           sideOffset={6}
-          className="w-72 p-3 bg-white text-slate-900 border border-slate-200 shadow-lg rounded-md max-h-[70vh] overflow-y-auto"
+          className={cn("w-72 p-3 bg-white text-slate-900 border border-slate-200 shadow-lg rounded-md max-h-[70vh] overflow-y-auto", menuClassName)}
         >
           <h2 className="text-[13px] font-semibold uppercase tracking-wide text-slate-600">Bookmarks</h2>
-          {bookmarks.length === 0 ? (
-            <p className="mt-2 text-[14px] text-slate-600">
-              No bookmarks yet. Use the bookmark button to save this question.
-            </p>
-          ) : (
-            <ul className="mt-2 space-y-1">
-              {bookmarks.map((b) => (
-                <li key={b.key} className="flex items-center gap-1">
-                  {b.href && !b.isCurrent ? (
-                    <a
-                      href={b.href}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="flex-1 min-w-0 inline-flex items-center gap-1 rounded-sm px-2 py-1 text-[14px] text-sky-800 underline-offset-2 hover:underline hover:bg-slate-50"
-                    >
-                      <span className="truncate">{b.label}</span>
-                      <ExternalLink aria-hidden className="w-3.5 h-3.5 shrink-0" />
-                      <span className="sr-only">(opens in a new tab)</span>
-                    </a>
-                  ) : (
-                    <span className="flex-1 min-w-0 truncate px-2 py-1 text-[14px] text-slate-700">
-                      {b.label}
-                      {b.isCurrent ? " (this question)" : ""}
-                    </span>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => onRemoveBookmark(b.key)}
-                    aria-label={`Remove bookmark ${b.label}`}
-                    title="Remove bookmark"
-                    className="p-1 rounded-sm text-slate-500 hover:text-slate-900 hover:bg-slate-100"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
+          <BookmarkList bookmarks={bookmarks} onRemoveBookmark={onRemoveBookmark} />
           {bookmarkNavigationNotice && <p className="mt-2 text-[12px] text-slate-500">{bookmarkNavigationNotice}</p>}
           {onClearMarks && (
             <div className="mt-3 border-t border-slate-200 pt-3">
@@ -135,14 +161,9 @@ export default function StudyAidsControls({
               </button>
             </div>
           )}
-          <p className="mt-3 text-[12px] text-slate-500">
-            {notice ??
-              (deviceSaved
-                ? "Bookmarks and marks are saved in this browser only. They do not sync to other devices. Storage is limited; remove unused bookmarks and clear marks when needed."
-                : "This browser could not save them. They stay on this page until you leave it.")}
-          </p>
+          <StorageNote deviceSaved={deviceSaved} notice={notice} />
         </PopoverContent>
-      </Popover>
+      </Popover>}
       {(!deviceSaved || notice) && (
         <span role="status" title={notice ?? undefined} className="px-1 text-[12px] text-amber-800 whitespace-nowrap">
           {deviceSaved ? "Some saved marks set aside" : "Marks not saved"}

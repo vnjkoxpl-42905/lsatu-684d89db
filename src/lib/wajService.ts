@@ -1,6 +1,7 @@
 import { supabase } from '@/integrations/supabase/client';
 import type { Json } from '@/integrations/supabase/types';
 import { brSealedSittingIds } from '@/lib/sectionRelease';
+import { practiceTestLegWindows, savedDuringLeg, type PracticeTestLegWindow } from '@/lib/releasedLrAnswers';
 
 export interface WAJHistoryItem {
   attempt_at_iso: string;
@@ -189,6 +190,17 @@ export async function logCorrectAnswer(params: {
   if (error) throw error;
 }
 
+/** When each LR section of this student's unfinished practice tests was being sat. Throws on a failed read. */
+async function unfinishedTestWindows(studentId: string): Promise<PracticeTestLegWindow[]> {
+  const { data, error } = await supabase
+    .from('practice_test_runs')
+    .select('pt,legs')
+    .eq('user_id', studentId)
+    .eq('status', 'in-progress');
+  if (error) throw error;
+  return practiceTestLegWindows((data ?? []) as Array<{ pt: number | null; legs: unknown }>);
+}
+
 export async function getWAJEntries(class_id: string, filters?: {
   qtype?: string;
   level?: number;
@@ -221,6 +233,12 @@ export async function getWAJEntries(class_id: string, filters?: {
     if (page.length < pageSize) break;
   }
 
+  if (entries.length === 0) return entries;
+  // A practice test section journals its misses without a sitting id, so match
+  // them by when that section was being sat. A miss on the same question from
+  // any other day stays visible.
+  const openTests = await unfinishedTestWindows(class_id);
+
   const sittingIds = Array.from(
     new Set(
       entries.flatMap((entry) =>
@@ -233,7 +251,7 @@ export async function getWAJEntries(class_id: string, filters?: {
     ),
   );
   const matchesStatus = (entry: WAJEntry) => !filters?.last_status || entry.last_status === filters.last_status;
-  if (sittingIds.length === 0) return entries.filter(matchesStatus);
+  if (sittingIds.length === 0 && openTests.length === 0) return entries.filter(matchesStatus);
 
   let sealedSittings: Set<string>;
   try {
@@ -243,13 +261,14 @@ export async function getWAJEntries(class_id: string, filters?: {
     console.error('[wajService] seal lookup failed; hiding sitting-linked events', err);
     sealedSittings = new Set(sittingIds);
   }
-  if (sealedSittings.size === 0) return entries.filter(matchesStatus);
+  if (sealedSittings.size === 0 && openTests.length === 0) return entries.filter(matchesStatus);
 
   const filtered: WAJEntry[] = [];
   for (const entry of entries) {
     const history = Array.isArray(entry.history_json) ? entry.history_json : [];
     const visible = history.filter(
-      (item) => !(typeof item?.sitting_id === 'string' && sealedSittings.has(item.sitting_id)),
+      (item) => !(typeof item?.sitting_id === 'string' && sealedSittings.has(item.sitting_id))
+        && !savedDuringLeg(openTests, { pt: entry.pt, section: entry.section, at: item?.attempt_at_iso ?? null }),
     );
     if (history.length > 0 && visible.length === 0) continue;
     if (visible.length === history.length) {

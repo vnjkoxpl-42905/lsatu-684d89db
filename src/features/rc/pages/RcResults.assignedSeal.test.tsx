@@ -30,11 +30,12 @@ vi.mock('../lib/rcBank', () => ({ loadPassages: async () => {
     questions: [10, 20].map((questionId, index) => ({ questionId, position: index + 1, correctAnswer: 'A', questionType: 'Main point', difficulty: 3,
       choices: [{ letter: 'A', text: 'Right' }, { letter: 'B', text: 'Wrong' }] })) }];
 } }));
+import { StudentDesign } from '@/components/student693/StudentDesign';
 import RcResults from './RcResults';
 
-const open = () => render(<MemoryRouter initialEntries={['/rc/results/assigned-child']}><Routes><Route path="/rc/results/:sessionId" element={<RcResults />} /></Routes></MemoryRouter>);
+describe.each([['current design', false], ['redesign', true]])('assigned RC results are sealed until blind review (B7), %s', (_name, redesign) => {
+  const open = () => render(<StudentDesign.Provider value={redesign}><MemoryRouter initialEntries={['/rc/results/assigned-child']}><Routes><Route path="/rc/results/:sessionId" element={<RcResults />} /></Routes></MemoryRouter></StudentDesign.Provider>);
 
-describe('assigned RC results are sealed until blind review (B7)', () => {
   beforeEach(() => { saved.navigate.mockClear(); saved.attempts.mockClear(); saved.passages.mockClear(); });
 
   it('shows only the way into blind review, and loads no result, before the review is finished', async () => {
@@ -52,7 +53,25 @@ describe('assigned RC results are sealed until blind review (B7)', () => {
     open();
     expect((await screen.findAllByText('First answers')).length).toBeGreaterThan(0);
     expect(screen.getByText('Blind review won back 1')).toBeInTheDocument();
+    expect(screen.getByText('You answered 2 of 2 again')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Blind review' })).not.toBeInTheDocument();
+  });
+
+  it('keeps the timed result of a question left alone in blind review', async () => {
+    saved.seal = { assigned: true, review: { sittingId: 'sitting-1', answers: [{ questionId: 10, letter: 'A' }], completedAt: '2026-11-29T01:00:00Z' } };
+    open();
+    expect(await screen.findByText('Blind review won back 1')).toBeInTheDocument();
+    expect(screen.getByText('You answered 1 of 2 again')).toBeInTheDocument();
+    // Question 20 was right and left alone: it is right after review, and it was not changed.
+    expect(screen.getByText(/2 after review/)).toBeInTheDocument();
+    expect(screen.queryByText('Review: left blank')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Changed in review/ })).toHaveTextContent('1');
+  });
+
+  it('counts a right answer changed to a wrong one in blind review as wrong', async () => {
+    saved.seal = { assigned: true, review: { sittingId: 'sitting-1', answers: [{ questionId: 20, letter: 'B' }], completedAt: '2026-11-29T01:00:00Z' } };
+    open();
+    expect(await screen.findByText('Blind review lost 1')).toBeInTheDocument();
   });
 
   it('leaves a manual section exactly as before', async () => {

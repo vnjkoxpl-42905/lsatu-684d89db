@@ -235,7 +235,7 @@ function RcBlindReviewReader({ owner, sessionId, onReload }: { owner: string; se
   return <div className="light flex min-h-screen flex-col bg-white text-slate-900">
     <header className="flex flex-wrap items-center gap-3 border-b px-4 py-3">
       <strong>Blind review</strong>
-      <span className="text-sm text-muted-foreground">{selfChosen ? 'Your timed choices are selected. Revisit any question and change any answer before you finish.' : 'Untimed. Answer each question again. Your score opens when you finish.'}</span>
+      <span className="text-sm text-muted-foreground">{selfChosen ? 'Your timed choices are selected. Revisit any question and change any answer before you finish.' : 'Untimed. Answer the questions again. Any you leave alone keep their timed answer. Your score opens when you finish.'}</span>
       {selfChosen && <Button variant="outline" size="sm" disabled={finishing} onClick={() => void finish(true)}>Save and leave review</Button>}
       <label className="ml-auto text-sm">Marker{' '}
         <select aria-label="Marker" value={marker} onChange={event => setMarker(event.target.value as HighlightMode)}>
@@ -274,7 +274,7 @@ function RcBlindReviewReader({ owner, sessionId, onReload }: { owner: string; se
       {!finishing && <Button size="sm" variant="outline" onClick={() => accrueAndSave()}>Try saving again</Button>}
     </div>}
     {confirming && <div role="dialog" aria-label="Finish blind review" className="flex flex-wrap items-center gap-3 border-t px-4 py-3">
-      <p>{selfChosen ? 'Finish blind review and see your results? Your timed answers count for questions you left unchanged.' : `${answered} of ${items.length} answered. Finish blind review?`}</p>
+      <p>{selfChosen ? 'Finish blind review and see your results? Your timed answers count for questions you left unchanged.' : `${answered} of ${items.length} answered.${answered < items.length ? ' The rest keep their timed answer.' : ''} Finish blind review?`}</p>
       <Button disabled={finishing} onClick={() => void finish()}>{finishing ? 'Saving…' : 'Finish'}</Button>
       <Button variant="outline" disabled={finishing} onClick={() => setConfirming(false)}>Keep reviewing</Button>
     </div>}

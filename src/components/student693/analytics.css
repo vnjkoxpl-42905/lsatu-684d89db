@@ -1,0 +1,79 @@
+/* The Analytics pages: Overview, Strengths & weaknesses, To review and History share one heading, one row of tabs and one material. */
+:is([data-student693],[data-teacher693]).classroom-root {
+ .review-hub-page {
+   /* The older warm line and grey still win here, so point them at the neutral ones. */
+   --classroom-line:var(--line693);--classroom-meta-text:var(--muted693);
+   .student-destination-heading{padding-bottom:0}
+   .student-destination-heading p{font-size:15.5px}
+   .student-destination-tabs{margin-block:18px 20px;font-size:15px}
+   .student-destination-tabs .student-destination-tab{font-size:15px}
+ }
+ .review-hub-utilities{margin:-6px 0 18px!important;gap:6px 22px!important;font-size:14.5px!important}
+ .review-hub-utilities :is(a,span){min-height:44px!important}
+ .review-hub-utilities a{color:var(--ink693);text-decoration:underline;text-decoration-color:var(--line693)}
+ .review-hub-utilities a:hover{text-decoration-color:currentColor}
+ .review-hub-utilities a[aria-current]{font-weight:600;text-decoration-color:currentColor}
+
+ .review-queue{
+   .review-queue-intro{align-items:baseline;margin-bottom:4px}
+   .review-queue-intro h2{font:460 26px/1.2 var(--serif693);letter-spacing:-.02em}
+   .review-queue-count{font:450 15px var(--ui693);color:var(--msg-meta)}
+   .review-queue-controls{margin:12px 0 16px;gap:12px}
+   :is(.review-queue-search input,.review-queue-select select,.review-queue-view){min-height:46px;border:0;border-radius:14px;padding-inline:15px;font:450 15px var(--ui693);color:var(--msg-ink);background-color:var(--msg-panel);box-shadow:var(--msg-raise-paper)}
+   .review-queue-search input::placeholder{color:var(--msg-meta);opacity:1}
+   .review-queue-select{font-size:14px}
+   .review-queue-filters{border:0;border-radius:15px;padding:4px;background:var(--msg-well);box-shadow:inset 0 0 0 1px var(--msg-edge),inset 0 2px 4px -2px #10141733}
+   .review-queue-filters button{min-height:42px;padding-inline:15px;border-radius:11px;font:520 14.5px var(--ui693);color:var(--msg-meta);box-shadow:none}
+   .review-queue-filters button[aria-pressed=true]{color:var(--msg-bubble-ink-text);background:var(--msg-bubble-ink);box-shadow:var(--msg-raise-ink)}
+   /* Each question waits as its own slip in the tray. */
+   .review-queue-list{display:grid;gap:10px;padding:12px;border-radius:22px;background:var(--msg-well);box-shadow:inset 0 0 0 1px var(--msg-edge),inset 0 3px 7px -3px #10141742}
+   .review-queue-list li+li{border-top:0}
+   .review-queue-card{align-items:center;padding:16px 18px;border-radius:16px;background:var(--msg-bubble-paper);box-shadow:var(--msg-raise-paper);transition:transform .15s,box-shadow .15s}
+   .review-queue-card:hover{background:var(--msg-bubble-paper);transform:translateY(-1px);box-shadow:var(--msg-raise-float)}
+   .review-queue-card-main strong{font:570 16.5px/1.35 var(--ui693)}
+   .review-queue-card-main>span{font-size:14.5px;color:var(--msg-meta)}
+   .review-queue-reason{padding:3px 10px;border-color:var(--msg-edge);border-radius:8px;background:none;font-size:13.5px}
+   .review-queue-open{font-size:14.5px;font-weight:550;color:var(--msg-ink)}
+   .review-queue-selected{box-shadow:0 0 0 2px var(--msg-ink)}
+   :is(.review-queue-state,.review-queue-error){border:0;border-radius:20px;background:var(--msg-panel);box-shadow:var(--msg-raise-paper);font-size:15px}
+   .review-queue-state h3{font:460 22px var(--serif693)}
+   .review-queue-state p{font-size:15px}
+   .review-queue-table-wrap{border:0;border-radius:18px;background:var(--msg-panel);box-shadow:var(--msg-raise-paper)}
+   .review-queue-table{font-size:14px}
+   .review-queue-coverage,.review-queue-coverage p{font-size:14px}
+   .review-queue-coverage summary{min-height:44px}
+   .review-queue-clear{min-height:44px;font-size:14.5px}
+ }
+
+ /* The two shared tables keep their markup and take this page's ink. */
+ .s-analytics-panel{--lsatu-canvas:var(--msg-panel);color:var(--msg-ink);font-family:var(--ui693);
+   & :is(h3,h4){font:460 24px/1.2 var(--serif693);letter-spacing:-.02em;color:inherit}
+   & h4{font-size:20px}
+   & :is([class*=text-slate-],[class*=text-sky-],[class*=text-red-],[class*=text-emerald-]){color:inherit}
+   & :is(.text-slate-500,.text-slate-600,.text-slate-400){color:var(--msg-meta)}
+   & :is([class*=border-black],[class*=border-slate],[class*=divide-slate]>*){border-color:var(--msg-line)}
+   & :is(.border-2,.border-b-2,.border-r-2){border-width:1px}
+   & .border-b-2{border-width:0 0 1px}
+   & :is(.bg-white,.bg-slate-50,[class*="bg-slate-50/"],[class*=bg-\[var]){background:var(--msg-panel)}
+   & :is(.bg-pink-600,.bg-sky-800,.bg-slate-600){background:var(--msg-ink)}
+   & :is(.bg-pink-200,.bg-slate-200){background:color-mix(in srgb,var(--msg-ink) 17%,transparent)}
+   & button:not([aria-pressed=true]):hover{background:var(--msg-hover)}
+   & :is(button,[role=button])[aria-pressed=true]{color:var(--msg-bubble-ink-text);background:var(--msg-bubble-ink);border-color:transparent}
+   & :is(input,select){min-height:46px;color:var(--msg-ink);background-color:var(--msg-panel)}
+   & :is(button,input,select):focus-visible{outline:2px solid var(--msg-ink);outline-offset:2px}
+   & input::placeholder{color:var(--msg-meta);opacity:1}
+   & th{font-size:13.5px;letter-spacing:0;text-transform:none}
+ }
+ /* Four names do not fit across a phone, so they sit two by two and none is hidden. */
+ @media(max-width:520px){
+   .review-hub-page .student-destination-tabs{display:grid;grid-template-columns:2fr 3fr;gap:4px;padding:4px;border:0;border-radius:16px;background:#1014170f;box-shadow:inset 0 0 0 1px var(--line693),inset 0 2px 4px -2px #10141733}
+   .review-hub-page .student-destination-tabs .student-destination-tab{justify-content:center;min-height:44px;padding:8px;border-radius:12px;text-align:center}
+   /* One search box across, then the filters in pairs. */
+   .s-analytics-panel section[aria-label="Questions and explanations"]>div:first-child{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+   .s-analytics-panel section[aria-label="Questions and explanations"]>div:first-child>:is(label,input,select){width:100%;min-width:0;max-width:none}
+   .s-analytics-panel section[aria-label="Questions and explanations"]>div:first-child>label{grid-column:1/-1}
+   .s-analytics-panel section[aria-label="Questions and explanations"]>div:first-child>label input{width:100%}
+   .review-hub-page .student-destination-tabs .student-destination-tab-active{color:var(--paper693);background:var(--ink693);box-shadow:0 6px 12px -8px #1014177a}
+ }
+ @media(prefers-reduced-motion:reduce){.review-queue .review-queue-card{transition:none;transform:none}}
+}

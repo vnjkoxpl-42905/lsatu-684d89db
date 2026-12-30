@@ -35,7 +35,7 @@ describe("HomeProgressCard", () => {
     const onOpen = vi.fn();
     render(<HomeProgressCard onOpen={onOpen} />);
     fireEvent.click(screen.getByRole("button", { name: /^Flaw: 20 percent/ }));
-    expect(onOpen).toHaveBeenCalledWith("/review/progress?mode=types&progressType=Flaw");
+    expect(onOpen).toHaveBeenCalledWith("/review/strengths?progressType=Flaw");
   });
 
   it("puts the weakest type first and offers it as the next practice", () => {

@@ -185,8 +185,6 @@ export interface ClassroomHomeModel {
   /** Calendar days until the student's test date; absent for null or past dates. */
   daysToTest: number | null;
   dueTodayCount: number;
-  /** Omitted while assignment sources are loading or incomplete. */
-  workSummary?: { open: number; inProgress: number } | null;
   workFailed?: boolean;
   hero: HomeHero | null;
   rows: HomeRow[];
@@ -340,6 +338,18 @@ export function stripKind(meta: string, kind: HomeKind): string {
   const parts = meta.split(" · ");
   if (parts.length > 1 && parts[0] === KIND_LABEL[kind]) return parts.slice(1).join(" · ");
   return meta;
+}
+
+/**
+ * A drill's card leads with its name. Its kind and due day sit above the name,
+ * so this keeps only what neither says, such as the day it was assigned. The
+ * number of questions goes.
+ */
+export function drillDetail(meta: string, kind: HomeKind): string {
+  return meta
+    .split(/ [·|] /)
+    .filter((part) => part !== KIND_LABEL[kind] && !/^(?:due|overdue)\b|^\S+ (?:questions?|prompts?|items?)$/i.test(part))
+    .join(" · ");
 }
 
 /**

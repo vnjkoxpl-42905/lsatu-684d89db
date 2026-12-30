@@ -1,6 +1,9 @@
 import * as React from 'react';
 import { cn } from '@/lib/utils';
 import { DrillSplit } from '@/components/drill/DrillSplit';
+import { useOnQuestionScreen } from '@/components/drill/question/questionSurface';
+import { RcPaneMemoryContext, type RcPaneMemory } from './rcPaneMemory';
+import '../rcQuestion.css';
 
 /**
  * The RC exam body: the shared DrillSplit primitive at the passage-weighted
@@ -19,15 +22,20 @@ interface Props {
   passageFocusKey?: string;
   /** Narrow screens: start on the question, and return to it whenever this changes. */
   questionFocusKey?: string;
-  onPaneMode?: (mode: 'passage' | 'question' | 'shared') => void;
+  /** The question being worked, and the passage it belongs to. On a narrow screen a new passage opens on its text, and any other move opens on the question. */
+  step?: { passageId: number; questionId: number };
   /** Passage Only View: the passage takes the full width and reflows. */
   passageOnly: boolean;
   passage: React.ReactNode;
   question: React.ReactNode;
+  /** The question being worked, kept in sight under the passage on a narrow screen. */
+  asking?: { number: number; stem: string | null };
 }
 
-export function RcExamPane({ schemeClassName, passageOnly, passage, question, responsive = false, passageFocusKey = '', questionFocusKey = '', onPaneMode }: Props) {
+export function RcExamPane({ schemeClassName, passageOnly, passage, question, responsive = false, passageFocusKey = '', questionFocusKey = '', step, asking }: Props) {
+  const onScreen = useOnQuestionScreen();
   const container = React.useRef<HTMLDivElement>(null);
+  const memory = React.useRef<RcPaneMemory>({});
   const [compact, setCompact] = React.useState(() => typeof window !== 'undefined' && window.innerWidth < 900);
   const [focusedPane, setFocusedPane] = React.useState<'passage' | 'question'>(questionFocusKey ? 'question' : 'passage');
   React.useEffect(() => {
@@ -39,9 +47,38 @@ export function RcExamPane({ schemeClassName, passageOnly, passage, question, re
   }, [responsive]);
   React.useEffect(() => { if (passageFocusKey) setFocusedPane('passage'); }, [passageFocusKey]);
   React.useEffect(() => { if (questionFocusKey) setFocusedPane('question'); }, [questionFocusKey]);
+  const lastStep = React.useRef(step);
+  React.useEffect(() => {
+    const last = lastStep.current;
+    lastStep.current = step;
+    if (!step || !last || (last.passageId === step.passageId && last.questionId === step.questionId)) return;
+    setFocusedPane(last.passageId === step.passageId ? 'question' : 'passage');
+  }, [step]);
   const paneButton = cn('min-h-11 rounded border px-3', questionFocusKey && 'flex-1 text-sm font-semibold aria-pressed:border-[var(--rc-fg)] aria-pressed:bg-[var(--rc-fg)] aria-pressed:text-[var(--rc-bg)]');
   const compactLayout = responsive && compact && !passageOnly;
-  React.useEffect(() => { onPaneMode?.(passageOnly ? 'passage' : compactLayout ? focusedPane : 'shared'); }, [passageOnly, compactLayout, focusedPane, onPaneMode]);
+  if (onScreen) {
+    const single = passageOnly || compactLayout;
+    return (
+      <RcPaneMemoryContext.Provider value={memory}>
+      <div ref={container} className={cn('rc-exam', schemeClassName)}>
+        {compactLayout && <div role="group" aria-label="Reader pane" className="q-switch">
+          <button type="button" aria-pressed={focusedPane === 'passage'} onClick={() => setFocusedPane('passage')}>Passage</button>
+          <button type="button" aria-pressed={focusedPane === 'question'} onClick={() => setFocusedPane('question')}>Question</button>
+        </div>}
+        <div className="q-split q-rc" data-panes={single ? 1 : 2}>
+          {compactLayout && focusedPane === 'question' ? question : passage}
+          {!single && question}
+        </div>
+        {asking && compactLayout && focusedPane === 'passage' && (
+          <button type="button" className="q-asking" onClick={() => setFocusedPane('question')}>
+            <b>{asking.number}</b>
+            <span>{asking.stem?.replace(/[*_]/g, '').trim() || 'Go to the question'}</span>
+          </button>
+        )}
+      </div>
+      </RcPaneMemoryContext.Provider>
+    );
+  }
   return (
     <div ref={container} className={cn('rc-exam relative flex h-full min-h-0 flex-col', schemeClassName)}>
       {compactLayout && <div role="group" aria-label="Reader pane" className="flex gap-2 border-b bg-[var(--rc-bg)] p-2 text-[var(--rc-fg)]">
@@ -97,6 +134,22 @@ export function rcTypeStyles(fontScale: number, extraLeading: number): RcTypeSty
     },
     choiceText: { fontSize: `${base}px` },
     choiceBadge: { fontSize: `${base * 0.78}px` },
+  };
+}
+
+/**
+ * The same four sizes on the question screen, drawn from Logical Reasoning's:
+ * its base grows with the height of the window, Newsreader is set a little
+ * larger than the choices because it draws small, and the student's own size
+ * multiplies both.
+ */
+export function rcScreenTypeStyles(fontScale: number, extraLeading: number): RcTypeStyles {
+  const base = `${fontScale} * clamp(16px, 2.2vh, 19px)`;
+  return {
+    passage: { fontSize: `calc(${base} * 1.1)`, lineHeight: 1.58 + extraLeading },
+    question: { fontSize: `calc(${base} * 0.97)`, lineHeight: 1.45 + extraLeading },
+    choiceText: {},
+    choiceBadge: {},
   };
 }
 

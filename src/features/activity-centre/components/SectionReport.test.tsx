@@ -146,7 +146,7 @@ describe("waiting for the Report Card", () => {
     // where the card turns up. "Your run is saved and your Report Card will be
     // here when you come back to it" promised a screen she had no way back to.
     expect(screen.getByText(/marking carries on whether or not you stay/i)).toBeInTheDocument();
-    expect(screen.getByText(/Activity Centre when it lands/i)).toBeInTheDocument();
+    expect(screen.getByText(/on this section when it lands/i)).toBeInTheDocument();
   });
 
   it("says how long it has been, so a long wait is a fact rather than a feeling", async () => {
@@ -209,7 +209,7 @@ describe("waiting for the Report Card", () => {
     inRouter(<SectionReport assignmentId="a1" onDone={onDone} />);
     // "Done" read as dismissing a Report Card she had not been shown.
     expect(screen.queryByRole("button", { name: "Done" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Back to the Activity Centre" }));
+    fireEvent.click(screen.getByRole("button", { name: "Go back" }));
     expect(onDone).toHaveBeenCalled();
   });
 });

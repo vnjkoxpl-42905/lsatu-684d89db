@@ -8,7 +8,7 @@ export default function AssignedReadingCenterLink({ onNavigate, label = 'Reading
   const permissions = useUserPermissions();
   const access = useReadingCenterAccess(!permissions.is_admin);
   if (permissions.loading || permissions.is_admin || !access.allowed) return null;
-  return <button type="button" className="classroom-nav" onClick={() => {
+  return <button type="button" className="classroom-button" onClick={() => {
     onNavigate?.();
     navigate(READING_CENTER_PATH);
   }}>{label}</button>;

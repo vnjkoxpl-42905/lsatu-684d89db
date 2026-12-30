@@ -63,7 +63,7 @@ export default function DeskTodaySurface() {
   // `main` does the scrolling. Letting the sections flex-shrink collapsed the
   // list and painted its cards over the section below it.
   return (
-    <div className="flex flex-col gap-6 px-5 py-6 sm:px-6">
+    <div className="teacher-today flex flex-col gap-6 px-5 py-6 sm:px-6">
       <section aria-label="Today overview">
         <h2 className="font-display text-2xl">Today</h2>
         <p className="mt-1 text-sm text-black/55">Messages, sessions, payments, and student work needing your attention.</p>

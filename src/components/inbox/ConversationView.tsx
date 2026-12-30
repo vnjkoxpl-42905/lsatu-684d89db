@@ -1,4 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useStudentDesign } from '@/components/student693/StudentDesign'
+import { useSavedMessages } from '@/components/student693/useSavedMessages'
+import { TutorHeader } from '@/components/student693/TutorHeader';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDown, ArrowLeft, ChevronDown, Clock3, RotateCcw } from 'lucide-react';
 import { toast } from 'sonner';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
@@ -8,6 +11,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/integrations/supabase/client';
 import { useConversationMessages, type Conversation, type Message, type MessageAttachment } from '@/hooks/useInbox';
+import { useMessageReactions } from '@/hooks/useMessageReactions';
 import { useTypingIndicator } from '@/hooks/useTypingIndicator';
 import { MessageBubble } from './MessageBubble';
 import { MessageComposer, type ComposerSeed, type PendingHandlers } from './MessageComposer';
@@ -20,6 +24,9 @@ import { buildDaySections } from './messageClusters';
 import { ReplyQuote } from './ReplyQuote';
 import { replyPreviewText, resolveReplyQuote, type ReplyDraft, type ReplyQuoteData } from './replyUtils';
 import { isParticipantOnline } from './inboxPresence';
+import { useSentWork } from './useSentWork';
+import { readWorkMessage } from './workMessage';
+import { isVisibleHelpAttachment } from '@/lib/inboxAttachments';
 import './inbox-thread.css';
 
 interface Props {
@@ -48,6 +55,9 @@ const JOSHUA_ROBOT_AVATAR_SRC = '/mainhub/joshua-robot-avatar.png';
 /** Distance (px) from the bottom within which we treat the reader as "caught
  *  up" and keep auto-scrolling on new messages. */
 const NEAR_BOTTOM_PX = 120;
+
+/** What the drawer shows of the thread: everything, only the work Joshua sent, or only files. */
+type Lens = 'all' | 'work' | 'files';
 
 interface PendingMessage {
   localId: string;
@@ -93,7 +103,7 @@ function TypingIndicatorRow({ name }: { name: string }) {
         <span className="msgs-typing-dot h-1.5 w-1.5 rounded-full bg-[var(--msg-meta)]" />
         <span className="msgs-typing-dot h-1.5 w-1.5 rounded-full bg-[var(--msg-meta)]" />
       </div>
-      <span className="text-[11px] font-semibold text-[var(--msg-meta)]">{name} is typing…</span>
+      <span className="text-[12px] font-medium text-[var(--msg-meta)]">{name} is typing…</span>
     </div>
   );
 }
@@ -125,7 +135,10 @@ export function ConversationView({
   const nearBottomRef = useRef(true);
   const [readerAtBottom, setReaderAtBottom] = useState(true);
   const [readerVisible, setReaderVisible] = useState(false);
-  const { messages, loading, error: threadError, refresh, deleteMessage } = useConversationMessages(conversation.id, readerVisible && readerAtBottom);
+  const [lens, setLensState] = useState<Lens>('all');
+  const lensRef = useRef<Lens>('all');
+  // Looking at the work or the files is not reading the conversation, so nothing is marked read from there.
+  const { messages, loading, error: threadError, refresh, deleteMessage } = useConversationMessages(conversation.id, readerVisible && readerAtBottom && lens === 'all');
   useEffect(() => {
     const element = scrollRef.current;
     if (!element) return;
@@ -133,6 +146,7 @@ export function ConversationView({
     observer.observe(element);
     return () => observer.disconnect();
   }, [conversation.id, user?.id]);
+  const reactions = useMessageReactions(conversation.id);
   const prevCountRef = useRef(0);
   const [showScrollPill, setShowScrollPill] = useState(false);
   const [newWhileAway, setNewWhileAway] = useState(0);
@@ -140,15 +154,22 @@ export function ConversationView({
   const [pending, setPending] = useState<PendingMessage[]>([]);
   const [composerSeed, setComposerSeed] = useState<ComposerSeed | null>(null);
   const [replyTo, setReplyTo] = useState<ReplyDraft | null>(null);
+  const jumpAfterLens = useRef<string | null>(null);
+
+  const setLens = useCallback((next: Lens) => {
+    lensRef.current = next;
+    setLensState(next);
+  }, []);
 
   useEffect(() => {
     setReplyTo(null);
+    setLens('all');
     nearBottomRef.current = true;
     prevCountRef.current = 0;
     setReaderAtBottom(true);
     setShowScrollPill(false);
     setNewWhileAway(0);
-  }, [conversation.id, user?.id]);
+  }, [conversation.id, user?.id, setLens]);
 
   const { otherTyping, broadcastTyping, broadcastStopped } = useTypingIndicator(
     conversation.id,
@@ -209,14 +230,20 @@ export function ConversationView({
     (messageId: string) => {
       const root = scrollRef.current;
       const target = root?.querySelector<HTMLElement>(`[data-message-id="${messageId}"]`);
-      if (!target) return;
+      if (!target) {
+        // It is in the conversation but not in this view of it.
+        if (lensRef.current === 'all') return;
+        jumpAfterLens.current = messageId;
+        setLens('all');
+        return;
+      }
       target.scrollIntoView({ block: 'center', behavior: reducedMotion ? 'auto' : 'smooth' });
       target.classList.remove('msgs-jump-flash');
       void target.offsetWidth; // restart the animation if it is already running
       target.classList.add('msgs-jump-flash');
       window.setTimeout(() => target.classList.remove('msgs-jump-flash'), 1400);
     },
-    [reducedMotion],
+    [reducedMotion, setLens],
   );
 
   const handleScroll = useCallback(() => {
@@ -226,7 +253,7 @@ export function ConversationView({
     nearBottomRef.current = nearBottom;
     setReaderAtBottom(nearBottom);
     setShowScrollPill(!nearBottom);
-    if (nearBottom) setNewWhileAway(0);
+    if (nearBottom && lensRef.current === 'all') setNewWhileAway(0);
   }, []);
 
   const scrollToBottom = useCallback(
@@ -234,7 +261,7 @@ export function ConversationView({
       const el = scrollRef.current;
       if (!el) return;
       el.scrollTo({ top: el.scrollHeight, behavior: smooth && !reducedMotion ? 'smooth' : 'auto' });
-      setNewWhileAway(0);
+      if (lensRef.current === 'all') setNewWhileAway(0);
       nearBottomRef.current = true;
       setReaderAtBottom(true);
     },
@@ -247,12 +274,34 @@ export function ConversationView({
     const firstLoad = prevCountRef.current === 0;
     const grew = messages.length > prevCountRef.current;
     prevCountRef.current = messages.length;
-    if (nearBottomRef.current || firstLoad) {
+    if (lensRef.current === 'all' && (nearBottomRef.current || firstLoad)) {
       scrollToBottom(!firstLoad);
     } else if (grew) {
       setNewWhileAway((n) => n + 1);
     }
   }, [messages.length, pending.length, otherTyping, scrollToBottom]);
+
+  // A card that gains its due date, or a picture that loads, must not leave the last message out of sight.
+  const threadRef = useRef<HTMLDivElement>(null);
+  const hasThread = !loading && !threadError && messages.length + pending.length > 0;
+  useEffect(() => {
+    if (!hasThread || !threadRef.current || !scrollRef.current || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(() => { if (nearBottomRef.current) scrollToBottom(false); });
+    observer.observe(threadRef.current);
+    observer.observe(scrollRef.current);
+    return () => observer.disconnect();
+  }, [hasThread, scrollToBottom]);
+
+  // Each view of the thread opens at its newest entry, unless a quote asked for one message.
+  const shownLens = useRef(lens);
+  useEffect(() => {
+    if (shownLens.current === lens) return;
+    shownLens.current = lens;
+    const wanted = jumpAfterLens.current;
+    jumpAfterLens.current = null;
+    if (wanted) jumpToMessage(wanted);
+    else scrollToBottom(false);
+  }, [lens, jumpToMessage, scrollToBottom]);
 
   // Reconcile optimistic sends: once the real row shows up in the fetched
   // thread, drop the matching pending bubble.
@@ -275,6 +324,7 @@ export function ConversationView({
   const pendingHandlers = useMemo<PendingHandlers>(
     () => ({
       onPendingStart: ({ localId, body, replyToId }) => {
+        setLens('all');
         setPending((prev) => [
           ...prev,
           { localId, body, replyToId: replyToId ?? null, createdAtMs: Date.now(), status: 'sending' },
@@ -287,7 +337,7 @@ export function ConversationView({
         );
       },
     }),
-    [],
+    [setLens],
   );
 
   const retryPending = useCallback(
@@ -318,9 +368,31 @@ export function ConversationView({
     [pending, user, conversation.id, refresh, onMessageSent],
   );
 
+  // Where the reader left off, kept from the moment the thread opened. Opening it marks everything read.
+  const opened = useRef<{ thread: string; at: number; readTo: number | null } | null>(null);
+  if (opened.current?.thread !== conversation.id) {
+    const read = conversation.participants.find((p) => p.user_id === user?.id)?.last_read_at;
+    opened.current = { thread: conversation.id, at: Date.now(), readTo: read ? new Date(read).getTime() : null };
+  }
+  const firstNewId = useMemo(() => {
+    const { at, readTo } = opened.current!;
+    if (readTo === null) return null;
+    return messages.find((m) => {
+      const sent = new Date(m.created_at).getTime();
+      return m.sender_id !== user?.id && sent > readTo && sent <= at;
+    })?.id ?? null;
+  }, [messages, user?.id]);
+
+  const workIds = useMemo(() => new Set(messages.filter((m) => readWorkMessage(m.body ?? '')).map((m) => m.id)), [messages]);
+  const fileCount = useMemo(() => messages.reduce((n, m) => n + m.attachments.filter(isVisibleHelpAttachment).length, 0), [messages]);
+  const shown = useMemo(
+    () => lens === 'work' ? messages.filter((m) => workIds.has(m.id))
+      : lens === 'files' ? messages.filter((m) => m.attachments.some(isVisibleHelpAttachment)) : messages,
+    [lens, messages, workIds],
+  );
   const sections = useMemo(
-    () => (user ? buildDaySections(messages, conversation.participants, user.id) : []),
-    [messages, conversation.participants, user],
+    () => (user ? buildDaySections(shown, conversation.participants, user.id, firstNewId) : []),
+    [shown, conversation.participants, user, firstNewId],
   );
 
   const others = user
@@ -346,6 +418,12 @@ export function ConversationView({
     .filter((n) => n && n !== 'User');
 
   const adminView = is_admin && !studentFacing;
+  const redesign = useStudentDesign();
+  const newHeader = redesign && !adminView && stageLayout && !hideHeader;
+  const bookmarks=useSavedMessages(newHeader?user?.id:undefined,conversation.id)
+  /** The student's own view of the thread: their messages on the right, in ink. */
+  const studentStage = newHeader || (redesign && !adminView && compact);
+  const workState = useSentWork();
 
   const headerName = adminView
     ? formattedNames.join(', ') || conversation.subject || 'Conversation'
@@ -362,11 +440,26 @@ export function ConversationView({
 
   if (!user) return null;
 
-  const ownSideIsInstructor = is_admin;
+  // A message on its way sits where it will land.
+  const ownRight = studentStage || is_admin;
 
   return (
-    <div className={cn('msgs-scope flex h-full flex-col', stageLayout ? 'msgs-stage-paper' : 'bg-[var(--msg-page)]')}>
-      {!hideHeader && (
+    <div className={cn('msgs-scope flex h-full flex-col', studentStage ? 'msg-stage' : stageLayout ? 'msgs-stage-paper' : 'bg-[var(--msg-page)]')}>
+      {studentStage && compact && hideHeader && (
+        <div className="msg-cap">
+          <p><strong>Joshua</strong><span data-online={participantOnline || undefined}>{participantOnline ? 'Online now' : 'Away'}</span></p>
+          {workIds.size > 0 || fileCount > 0 ? (
+            <div className="msg-lens" role="group" aria-label="Show in this conversation">
+              <button type="button" aria-pressed={lens === 'all'} onClick={() => setLens('all')}>All</button>
+              {workIds.size > 0 ? <button type="button" aria-pressed={lens === 'work'} onClick={() => setLens('work')}>Work <span>{workIds.size}</span></button> : null}
+              {fileCount > 0 ? <button type="button" aria-pressed={lens === 'files'} onClick={() => setLens('files')}>Files <span>{fileCount}</span></button> : null}
+            </div>
+          ) : null}
+        </div>
+      )}
+      {!hideHeader && newHeader && <TutorHeader key={conversation.id} messages={messages} online={!!participantOnline} jump={jumpToMessage} saved={bookmarks.saved}/>}
+      {newHeader && bookmarks.failure && <p role="alert">Saved messages are unavailable in this browser. Your conversation is still here.</p>}
+      {!hideHeader && !newHeader && (
         <div className="flex shrink-0 flex-col border-b border-[var(--msg-line)] bg-[var(--msg-panel)]">
           <div className={cn('flex items-center gap-4 px-4 py-3.5', stageLayout ? 'sm:px-6' : 'sm:px-6 lg:px-8')}>
             {onBack && (
@@ -481,15 +574,15 @@ export function ConversationView({
         </div>
       )}
 
-      <div className="relative flex-1 min-h-0">
+      <div className={cn('relative flex-1 min-h-0', studentStage && 'msg-well')}>
         <div
           ref={scrollRef}
           onScroll={handleScroll}
           className={cn(
             // overflow-x-hidden: a message pulled right for a reply may travel
             // into the page padding and must never add a sideways scrollbar.
-            'flex h-full flex-col overflow-y-auto overflow-x-hidden scrollbar-thin scrollbar-thumb-border',
-            compact ? 'px-4 py-5' : stageLayout ? 'px-4 py-8 sm:px-8' : 'px-6 py-8 lg:px-10',
+            'msg-scroll flex h-full flex-col overflow-y-auto overflow-x-hidden scrollbar-thin scrollbar-thumb-border',
+            compact ? 'px-4 pt-3 pb-5' : stageLayout ? 'px-4 py-8 sm:px-8' : 'px-6 py-8 lg:px-10',
           )}
         >
           {loading ? (
@@ -504,22 +597,11 @@ export function ConversationView({
           ) : messages.length === 0 && pending.length === 0 ? (
             studentFacing || !adminView ? (
               <div className={cn('mx-auto my-auto w-full max-w-md text-center', compact ? 'py-10' : 'py-16')}>
-                <div className="mx-auto flex h-16 w-16 items-center justify-center overflow-hidden rounded-full bg-[#070b11] shadow-[var(--msg-shadow-deep)] ring-1 ring-black/10">
-                  <img
-                    src={JOSHUA_ROBOT_AVATAR_SRC}
-                    alt=""
-                    draggable={false}
-                    onError={(event) => {
-                      event.currentTarget.style.display = 'none';
-                    }}
-                    className="h-full w-full object-cover"
-                  />
-                </div>
-                <div className="mt-5 text-lg font-black tracking-tight text-[var(--msg-ink)]">
+                <div className="text-[22px] leading-tight text-[var(--msg-ink)] [font-family:var(--serif693)]">
                   Start the conversation with Joshua
                 </div>
-                <p className="mt-1.5 text-sm font-medium text-[var(--msg-meta)]">
-                  Questions, homework, screenshots of your work — everything lives in this one thread.
+                <p className="mt-1.5 text-sm text-[var(--msg-meta)]">
+                  Keep your questions, homework and screenshots together here.
                 </p>
                 <div className="mt-6 flex flex-col items-center gap-2">
                   {STUDENT_PROMPTS.map((prompt) => (
@@ -527,7 +609,7 @@ export function ConversationView({
                       key={prompt}
                       type="button"
                       onClick={() => setComposerSeed({ text: prompt, nonce: Date.now() })}
-                      className="rounded-full border border-[var(--msg-line)] bg-[var(--msg-panel)] px-4 py-2 text-[13px] font-semibold text-[var(--msg-ink)] shadow-[var(--msg-shadow)] transition hover:border-[var(--msg-accent)] hover:text-[var(--msg-accent)]"
+                      className="msg-prompt"
                     >
                       {prompt}
                     </button>
@@ -540,22 +622,27 @@ export function ConversationView({
               </div>
             )
           ) : (
-            <div className={cn(
+            <div ref={threadRef} className={cn(
               'mx-auto mt-auto w-full',
               compact ? 'space-y-5 max-w-none' : 'space-y-8',
               !compact && (adminView ? 'max-w-4xl' : 'max-w-3xl'),
             )}>
               {sections.map((section) => (
                 <div key={section.key} className="space-y-5">
-                  <div className={cn('flex justify-center', compact ? 'my-5' : 'my-8')}>
-                    <span className="rounded-full border border-[var(--msg-line)] bg-[var(--msg-panel)] px-3.5 py-1 text-[10px] font-black uppercase tracking-[0.18em] text-[var(--msg-meta)] shadow-[var(--msg-shadow)]">
+                  <div className={cn('flex justify-center', studentStage ? 'msg-day' : compact ? 'my-5' : 'my-8')}>
+                    <span className={studentStage ? undefined : 'rounded-full border border-[var(--msg-line)] bg-[var(--msg-panel)] px-3.5 py-1 text-[12px] font-semibold text-[var(--msg-meta)] shadow-[var(--msg-shadow)]'}>
                       {section.label}
                     </span>
                   </div>
-                  {section.clusters.map((cluster) => (
+                  {section.clusters.map((cluster, index) => (
+                    <Fragment key={`${section.key}-${cluster.senderId}-${cluster.createdAt}`}>
+                    {cluster.startsNew ? <div className="msg-new" role="separator" aria-label="New messages">New</div> : null}
                     <MessageBubble
-                      key={`${section.key}-${cluster.senderId}-${cluster.createdAt}`}
+                      studentStage={studentStage}
+                      bookmarks={newHeader?bookmarks:undefined}
+                      workState={studentStage ? workState : undefined}
                       cluster={cluster}
+                      follows={section.clusters[index - 1]}
                       onPreviewAttachment={setPreviewAttachment}
                       canDeleteMessage={canDeleteMessage}
                       onDeleteMessage={handleDeleteMessage}
@@ -564,7 +651,10 @@ export function ConversationView({
                       onReply={handleReply}
                       resolveQuote={resolveQuote}
                       onJumpToMessage={jumpToMessage}
+                      reactions={reactions.ready ? (message) => reactions.of(message.id).map(({ userId, emoji }) => ({ emoji, mine: userId === user?.id, name: authorOf(userId) })) : undefined}
+                      onReact={(message, emoji) => reactions.react(message.id, emoji)}
                     />
+                    </Fragment>
                   ))}
                 </div>
               ))}
@@ -577,15 +667,14 @@ export function ConversationView({
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0 }}
                     transition={{ duration: 0.18, ease: 'easeOut' }}
-                    className={cn('flex w-full', ownSideIsInstructor ? 'justify-end' : 'justify-start')}
+                    className={cn('flex w-full', ownRight ? 'justify-end' : 'justify-start')}
                   >
-                    <div className={cn('flex max-w-[520px] flex-col gap-1', ownSideIsInstructor ? 'items-end' : 'items-start')}>
+                    <div className={cn('flex max-w-[520px] flex-col gap-1', ownRight ? 'items-end' : 'items-start')}>
                       <div
+                        data-tone={ownRight ? 'ink' : 'paper'}
                         className={cn(
-                          'break-words whitespace-pre-wrap px-[18px] py-[13px] text-[15px] leading-[1.6]',
-                          ownSideIsInstructor
-                            ? 'rounded-[18px] rounded-br-[5px] bg-[var(--msg-bubble-ink)] text-[var(--msg-bubble-ink-text)]'
-                            : 'rounded-[18px] rounded-bl-[5px] border border-[var(--msg-line)] bg-[var(--msg-bubble-paper)] text-[var(--msg-bubble-paper-text)]',
+                          'msg-bubble break-words whitespace-pre-wrap px-[18px] py-[13px] text-[15px] leading-[1.6]',
+                          ownRight ? 'rounded-[18px] rounded-br-[5px]' : 'rounded-[18px] rounded-bl-[5px]',
                           p.status === 'sending' && 'opacity-70',
                         )}
                       >
@@ -594,7 +683,7 @@ export function ConversationView({
                           return pendingQuote ? (
                             <ReplyQuote
                               quote={pendingQuote}
-                              tone={ownSideIsInstructor ? 'ink' : 'paper'}
+                              tone={ownRight ? 'ink' : 'paper'}
                               onJump={jumpToMessage}
                             />
                           ) : null;
@@ -602,7 +691,7 @@ export function ConversationView({
                         {p.body}
                       </div>
                       {p.status === 'sending' ? (
-                        <span className="flex items-center gap-1 pr-1 text-[10px] font-semibold text-[var(--msg-meta)]">
+                        <span className="flex items-center gap-1 pr-1 text-[12px] font-medium text-[var(--msg-meta)]">
                           <Clock3 className="h-3 w-3 animate-pulse" aria-hidden="true" />
                           Sending…
                         </span>
@@ -610,10 +699,10 @@ export function ConversationView({
                         <button
                           type="button"
                           onClick={() => void retryPending(p.localId)}
-                          className="flex items-center gap-1 pr-1 text-[10px] font-bold text-red-600 transition hover:text-red-700"
+                          className="flex min-h-[44px] items-center gap-1.5 pr-1 text-[13px] font-semibold text-[var(--msg-ink)] underline underline-offset-2"
                         >
                           <RotateCcw className="h-3 w-3" aria-hidden="true" />
-                          Not sent — tap to retry
+                          Not sent. Tap to try again
                         </button>
                       )}
                     </div>
@@ -627,28 +716,30 @@ export function ConversationView({
         </div>
 
         <AnimatePresence>
-          {showScrollPill && (
+          {(showScrollPill || (lens !== 'all' && newWhileAway > 0)) && (
             <motion.button
               type="button"
               initial={reducedMotion ? false : { opacity: 0, y: 6 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: 6 }}
               transition={{ duration: 0.16 }}
-              onClick={() => scrollToBottom(true)}
-              className="absolute bottom-4 left-1/2 z-10 flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-[var(--msg-accent)] px-3.5 py-2 text-[12px] font-bold text-white shadow-[var(--msg-shadow-deep)] transition hover:brightness-110"
+              onClick={() => { if (lens !== 'all' && newWhileAway > 0) setLens('all'); else scrollToBottom(true); }}
+              className="msg-latest"
               aria-label="Jump to latest messages"
             >
               <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
-              {newWhileAway > 0 ? `${newWhileAway} new` : 'Latest'}
+              {newWhileAway > 0 ? `${newWhileAway} new` : null}
             </motion.button>
           )}
         </AnimatePresence>
       </div>
 
-      <div className="shrink-0 border-t border-[var(--msg-line)] bg-[var(--msg-panel)]/95 backdrop-blur-md">
+      <div className={cn('shrink-0', studentStage ? 'msg-dock' : 'border-t border-[var(--msg-line)] bg-[var(--msg-panel)]/95 backdrop-blur-md')}>
         <MessageComposer
+          key={JSON.stringify([user?.id, conversation.id])}
           contextDraft={contextDraft}
           conversationId={conversation.id}
+          onPartialSave={() => { refresh(); onMessageSent?.(); }}
           onSent={() => { refresh(); onMessageSent?.(); }}
           studentFacing={studentFacing}
           seed={composerSeed}

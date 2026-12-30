@@ -62,7 +62,7 @@ import {
   type HomeMessage,
   type HomeRow,
 } from "./homeModel";
-import { manualCompletionAllowed, workSummary } from "./homeNextAction";
+import { manualCompletionAllowed } from "./homeNextAction";
 
 const RECAP_WINDOW_DAYS = 21;
 
@@ -578,7 +578,6 @@ export function useClassroomHome(): {
       return Number.isFinite(delta) && delta >= 0 ? delta : null;
     })(),
     dueTodayCount,
-    workSummary: assignedLoading || assignedFailed ? null : workSummary(workRows),
     workFailed: assignedFailed,
     hero,
     rows: listRows,

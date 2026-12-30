@@ -165,6 +165,17 @@ export function pagerEntries(s: RcSessionState): RcPagerEntry[] {
   return entries;
 }
 
+/** How the question numbers divide into passages, in the order they are worked. */
+export function passageGroups(items: readonly RcSessionItem[]): { label: string; size: number }[] {
+  const groups: { passageId: number; label: string; size: number }[] = [];
+  for (const { passage } of items) {
+    const last = groups[groups.length - 1];
+    if (last?.passageId === passage.passageId) last.size += 1;
+    else groups.push({ passageId: passage.passageId, label: `Passage ${groups.length + 1}`, size: 1 });
+  }
+  return groups.map(({ label, size }) => ({ label, size }));
+}
+
 /* ---------------------------------------------------------------- reduction */
 
 export type RcSessionAction =

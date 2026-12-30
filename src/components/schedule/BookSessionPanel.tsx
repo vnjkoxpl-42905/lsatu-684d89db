@@ -8,11 +8,12 @@ import { toast } from "sonner";
 import { CalendarClock, CheckCircle2, ChevronLeft, ChevronRight, Loader2, Video } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useStudentBooking } from "@/hooks/useStudentBooking";
+import { STUDENT_BOOKING_FUNCTION } from "@/lib/studentBookingFunction";
 
 type Slot = { start_at: string; end_at: string };
 
 const invoke = async (action: string, extra: Record<string, unknown> = {}) => {
-  const { data, error } = await supabase.functions.invoke("student-booking", {
+  const { data, error } = await supabase.functions.invoke(STUDENT_BOOKING_FUNCTION, {
     body: { action, ...extra },
   });
   if (error) throw new Error(error.message);

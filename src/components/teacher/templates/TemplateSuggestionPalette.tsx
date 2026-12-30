@@ -44,7 +44,7 @@ export function TemplateSuggestionPalette({
 
   return (
     <div
-      className="absolute bottom-full left-0 right-0 z-40 mb-2 overflow-hidden rounded-lg border border-zinc-800 bg-zinc-900 shadow-xl"
+      className="absolute bottom-full left-0 right-0 z-40 mb-2 overflow-hidden rounded-lg border border-border bg-card shadow-xl"
       role="listbox"
       aria-label="Saved templates"
       onMouseDown={(event) => event.preventDefault()}
@@ -61,22 +61,22 @@ export function TemplateSuggestionPalette({
                 onClick={() => onSelect(template)}
                 className={cn(
                   'flex w-full items-start gap-2.5 px-3 py-2 text-left transition-colors',
-                  active ? 'bg-zinc-800' : 'bg-transparent hover:bg-zinc-800/60',
+                  active ? 'bg-muted' : 'bg-transparent hover:bg-accent',
                 )}
               >
                 <span
                   className={cn(
                     'mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md',
-                    active ? 'bg-zinc-700 text-zinc-100' : 'bg-zinc-800 text-zinc-300',
+                    active ? 'bg-muted text-foreground' : 'bg-muted text-foreground',
                   )}
                 >
                   <Icon className="h-3.5 w-3.5" aria-hidden />
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[13px] font-medium text-zinc-100">
+                  <span className="block truncate text-[13px] font-medium text-foreground">
                     {template.title}
                   </span>
-                  <span className="block truncate text-[11px] text-zinc-400">
+                  <span className="block truncate text-[11px] text-muted-foreground">
                     {template.subject || template.body}
                   </span>
                 </span>
@@ -85,8 +85,8 @@ export function TemplateSuggestionPalette({
           );
         })}
       </ul>
-      <div className="flex items-center gap-3 border-t border-zinc-800 px-3 py-1.5 text-[10px] text-zinc-500">
-        <button type="button" onMouseDown={onClose} className="ml-auto text-zinc-400 hover:text-zinc-200">
+      <div className="flex items-center gap-3 border-t border-border px-3 py-1.5 text-[10px] text-muted-foreground">
+        <button type="button" onMouseDown={onClose} className="ml-auto text-muted-foreground hover:text-foreground">
           Dismiss
         </button>
       </div>

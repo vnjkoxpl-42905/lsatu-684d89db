@@ -1,4 +1,5 @@
-import { useState, useEffect, useMemo, useRef } from 'react';
+import { CustomDrill } from "@/components/student693/CustomDrill";
+import { useState, useEffect, useMemo, useRef, type ReactNode } from 'react';
 import './lr-builder.css';
 import {
   parseSpec,
@@ -67,6 +68,8 @@ function FilterMenuHeader({
 }
 
 interface QuestionPickerProps {
+  student?:boolean;
+  onSmart?:()=>void;
   manifest: QuestionManifest;
   onStartDrill: (config: TypeDrillConfig) => void;
   onCancel: () => void;
@@ -124,7 +127,26 @@ function getSearchMode(value: string): 'text' | 'exact' | 'range' {
   return 'text';
 }
 
-export function QuestionPicker({ manifest, onStartDrill, onCancel }: QuestionPickerProps) {
+function SetupPanel({ compact, open, title, close, children, returnTo }: {
+  compact: boolean; open: boolean; title: string; close: () => void; children: ReactNode;
+  returnTo: () => HTMLElement | null
+}) {
+  if (!compact) return <>{children}</>
+  return <Dialog open={open} onOpenChange={next=>{if(!next)close()}}>
+    <DialogContent className="drill-edit-panel" aria-describedby={undefined}
+      onCloseAutoFocus={event=>{event.preventDefault();returnTo()?.focus({preventScroll:true})}}>
+      <DialogTitle>{title}</DialogTitle>
+      <div className="drill-edit-body drill-observatory-root">
+        <div className="lr-builder">{children}</div>
+      </div>
+      <Button type="button" onClick={close}>Done</Button>
+    </DialogContent>
+  </Dialog>
+}
+
+export function QuestionPicker({ manifest, onStartDrill, onCancel, student=false, onSmart }: QuestionPickerProps) {
+  const [optionsOpen,setOptionsOpen]=useState(false);
+  const editTrigger = useRef<HTMLButtonElement | null>(null);
   const { user } = useAuth();
   const { toast } = useToast();
   
@@ -148,7 +170,7 @@ export function QuestionPicker({ manifest, onStartDrill, onCancel }: QuestionPic
   const pageSize = 25;
 
   // Target set size for Generate
-  const [setSize, setSetSize] = useState<number>(manifest.totalQuestions >= 10 ? 10 : 5);
+  const [setSize, setSetSize] = useState<number>(student ? 5 : manifest.totalQuestions >= 10 ? 10 : 5);
   const setSizeOptions = [5, 10, 15, 25];
 
   // Materialized preview of a generated set (exact qids that would launch),
@@ -420,7 +442,7 @@ export function QuestionPicker({ manifest, onStartDrill, onCancel }: QuestionPic
       return;
     }
     launchingRef.current = false;
-    pendingPreviewFocusRef.current = true;
+    pendingPreviewFocusRef.current = !student;
     setPreviewSnapshot({ key: compositionKey, qids: sample.map((q) => q.qid) });
   };
 
@@ -513,16 +535,65 @@ export function QuestionPicker({ manifest, onStartDrill, onCancel }: QuestionPic
   
   // Before preview, these are candidate-pool statistics, not a promised mix.
   const selectedDifficultyLabels = DIFFICULTY_GROUPS.filter((group) => group.values.some((value) => filters.difficulties.includes(value))).map((group) => group.label);
+  const savingPreview = useRef(false);
+  const savePreview = async () => {
+    const name = saveDialogName.trim();
+    if (!name || savingPreview.current || saveSetMut.isPending) return;
+    if (!previewedQids?.length) {
+      toast({ title: 'Nothing to save', description: 'Select or generate questions first.' });
+      return;
+    }
+    savingPreview.current = true;
+    try {
+      await saveSetMut.mutateAsync({ name, filter_state: encodeLRFilterState(filters), question_ids: previewedQids });
+      toast({ title: 'Set saved', description: name + ' is now in My Sets.' });
+      setSaveDialogOpen(false);
+      setSaveDialogName('');
+    } catch {
+      toast({title:"Couldn't confirm the save", description:'Check Saved sets before trying again.',variant:'destructive'});
+    } finally {
+      savingPreview.current = false;
+    }
+  };
+
   const hasPreview = !!previewedQids && previewedQids.length > 0;
 
   return (
-    <div className="lr-builder @container flex flex-col h-full">
+    <div className="lr-builder @container flex flex-col h-full" data-custom={student?true:undefined} data-options={optionsOpen} data-selection={specificQuestionsOpen}>
+      {student && <CustomDrill area="LR"
+        description={[
+          filters.questionTypes.length ? filters.questionTypes.join(', ') : 'All question types',
+          ...filters.reasoningTypes, ...filters.questionFeatures,
+          filters.prepTests.length ? 'PT ' + filters.prepTests.join(', ') : '',
+          filters.sections.length ? 'Section ' + filters.sections.join(', ') : '',
+          filters.questionNumbers.length ? 'Question ' + filters.questionNumbers.join(', ') : '',
+        ].filter(Boolean).join(' / ')}
+        levels={filters.difficulties} changeLevels={difficulties=>{setFilters(prev=>({...prev,difficulties}));setCurrentPage(1)}}
+        count={setSize} changeCount={setSetSize} disabled={!canGenerate} hint={generateHint}
+        filtersOpen={optionsOpen}
+        onFilters={event=>{editTrigger.current=event.currentTarget;setOptionsOpen(true)}}
+        onPick={event=>{editTrigger.current=event.currentTarget;setSpecificQuestionsOpen(true)}}
+        previewRef={viewQuestionsRef}
+        onPreview={()=>{
+          if (!hasPreview) handleGeneratePreview()
+          setPreviewDialogOpen(true)
+        }}
+        onSmart={onSmart}
+        extras={<>
+          {selectedQids.size > 0 && <button type="button" onClick={clearSelection}>Clear added questions</button>}
+          <button type="button" disabled={!canGenerate} onClick={()=>{
+          if(!hasPreview)handleGeneratePreview();
+          setSaveDialogName('');setSaveDialogOpen(true)
+        }}><Bookmark size={16}/> Save set</button></>}/>}
+
       <header className="lr-builder-header">
         <h1>Build an LR drill</h1>
         <Button variant="ghost" onClick={onCancel} className="gap-2"><ArrowLeft className="h-4 w-4" aria-hidden /> Back to practice</Button>
       </header>
       <div className="lr-builder-layout">
-        <Card className="lr-builder-filters">
+        <SetupPanel compact={student} title="Filters" open={optionsOpen}
+          close={()=>setOptionsOpen(false)} returnTo={()=>editTrigger.current}>
+        <Card className="lr-builder-filters" id={student?"student-lr-filters":undefined} tabIndex={student?-1:undefined}>
           <div className="lr-builder-section-heading">
             <h2>Choose your questions</h2>
             {hasAnyFilter && <Button variant="ghost" size="sm" onClick={clearAllFilters}>Reset options</Button>}
@@ -793,8 +864,10 @@ export function QuestionPicker({ manifest, onStartDrill, onCancel }: QuestionPic
               ))}
 
             </div>
-          )}        </Card>
-        <aside className="lr-builder-summary" data-testid="summary-rail" aria-label="Your drill">
+          )}
+        </Card>
+        </SetupPanel>
+        {!student && <aside className="lr-builder-summary" data-testid="summary-rail" aria-label="Your drill">
           <Card className="lr-builder-summary-card">
             <h2>Your drill{hasPreview ? ' is ready' : ''}</h2>
             <div className="lr-builder-count">
@@ -802,7 +875,7 @@ export function QuestionPicker({ manifest, onStartDrill, onCancel }: QuestionPic
               <Select value={setSize.toString()} onValueChange={(value) => setSetSize(Number(value))}>
                 <SelectTrigger id="drill-set-size" className="w-24" aria-label="Number of questions"><SelectValue /></SelectTrigger>
                 <SelectContent className="drill-observatory-launcher-panel lr-builder-panel">
-                  {setSizeOptions.map((number) => <SelectItem key={number} value={String(number)}>{number}</SelectItem>)}
+                  {(setSizeOptions.includes(setSize)?setSizeOptions:[setSize,...setSizeOptions]).map((number) => <SelectItem key={number} value={String(number)}>{number}</SelectItem>)}
                 </SelectContent>
               </Select>
             </div>
@@ -821,7 +894,9 @@ export function QuestionPicker({ manifest, onStartDrill, onCancel }: QuestionPic
             ) : <Button onClick={handleGeneratePreview} disabled={!canGenerate} className="w-full">Preview drill</Button>}
             {generateHint && <p className="lr-builder-note" role="status">{generateHint}</p>}
           </Card>
-        </aside>
+        </aside>}
+        <SetupPanel compact={student} title="Pick questions" open={specificQuestionsOpen}
+          close={()=>setSpecificQuestionsOpen(false)} returnTo={()=>editTrigger.current}>
         <section className="lr-builder-specific">
           <button type="button" className="lr-builder-disclosure" aria-expanded={specificQuestionsOpen} aria-controls="lr-specific-questions" onClick={() => setSpecificQuestionsOpen((open) => !open)}>
             <span>Add specific questions</span><ChevronDown className="h-4 w-4" aria-hidden />
@@ -1169,6 +1244,7 @@ export function QuestionPicker({ manifest, onStartDrill, onCancel }: QuestionPic
       </Card>
           </div>}
         </section>
+        </SetupPanel>
       </div>
       {/* Question Preview Drawer */}
       <Sheet open={!!drawerQid} onOpenChange={(open) => !open && setDrawerQid(null)}>
@@ -1289,7 +1365,7 @@ export function QuestionPicker({ manifest, onStartDrill, onCancel }: QuestionPic
       </Sheet>
 
       <Dialog open={previewDialogOpen} onOpenChange={setPreviewDialogOpen}>
-        <DialogContent onCloseAutoFocus={(event) => { event.preventDefault(); viewQuestionsRef.current?.focus(); }} className="drill-observatory-launcher-panel lr-builder-panel max-w-3xl max-h-[85vh] overflow-y-auto flex flex-col [&>button]:right-1 [&>button]:top-1 [&>button]:flex [&>button]:h-11 [&>button]:w-11 [&>button]:items-center [&>button]:justify-center">
+        <DialogContent onCloseAutoFocus={(event) => { event.preventDefault(); (student && specificQuestionsOpen ? questionSearchRef.current : viewQuestionsRef.current)?.focus(); }} className="drill-observatory-launcher-panel lr-builder-panel max-w-3xl max-h-[85vh] overflow-y-auto flex flex-col [&>button]:right-1 [&>button]:top-1 [&>button]:flex [&>button]:h-11 [&>button]:w-11 [&>button]:items-center [&>button]:justify-center">
           <DialogHeader>
             <DialogTitle>Your drill</DialogTitle>
             <DialogDescription className="sr-only">
@@ -1302,7 +1378,16 @@ export function QuestionPicker({ manifest, onStartDrill, onCancel }: QuestionPic
           <div className="flex min-h-[10rem] flex-1 flex-col">
             <LrQuestionInspectList qids={previewedQids ?? []} />
           </div>
-          <DialogFooter>
+          <DialogFooter className={student ? "flex-wrap gap-2" : undefined}>
+            {student && <>
+              <Button type="button" variant="ghost" onClick={handleGeneratePreview}>Choose again</Button>
+              <Button type="button" variant="ghost" onClick={() => {
+                setPreviewDialogOpen(false)
+                handleEditPreview()
+                editTrigger.current = viewQuestionsRef.current
+                setSpecificQuestionsOpen(true)
+              }}>Edit questions</Button>
+            </>}
             <Button type="button" variant="outline" onClick={() => setPreviewDialogOpen(false)}>Back to setup</Button>
             <Button type="button" onClick={handleLaunch}>Start drill</Button>
           </DialogFooter>
@@ -1312,7 +1397,7 @@ export function QuestionPicker({ manifest, onStartDrill, onCancel }: QuestionPic
       {/* Item N (Wave 4) — Save Set dialog. Captures a name + persists the
           current set's question_ids + filter_state to user_saved_sets via
           the savedSets service. Saved sets surface in /practice/sets. */}
-      <Dialog open={saveDialogOpen} onOpenChange={setSaveDialogOpen}>
+      <Dialog open={saveDialogOpen} onOpenChange={next=>{if(!savingPreview.current)setSaveDialogOpen(next)}}>
         <DialogContent className="drill-observatory-launcher-panel lr-builder-panel">
           <DialogHeader>
             <DialogTitle>Save this set</DialogTitle>
@@ -1325,68 +1410,21 @@ export function QuestionPicker({ manifest, onStartDrill, onCancel }: QuestionPic
             onChange={(e) => setSaveDialogName(e.target.value)}
             placeholder="e.g. Hard flaw questions"
             autoFocus
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') {
-                e.preventDefault();
-                void (async () => {
-                  const name = saveDialogName.trim();
-                  if (!name) return;
-                  const ids = previewedQids ?? [];
-                  if (ids.length === 0) {
-                    toast({ title: 'Nothing to save', description: 'Select or generate questions first.' });
-                    return;
-                  }
-                  try {
-                    await saveSetMut.mutateAsync({
-                      name,
-                      filter_state: encodeLRFilterState(filters),
-                      question_ids: ids,
-                    });
-                    toast({ title: 'Set saved', description: `${name} is now in My Sets.` });
-                    setSaveDialogOpen(false);
-                    setSaveDialogName('');
-                  } catch {
-                    toast({
-                      title: "Couldn't save set",
-                      description: 'Please try again.',
-                      variant: 'destructive',
-                    });
-                  }
-                })();
+            disabled={saveSetMut.isPending}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" && !event.nativeEvent.isComposing) {
+                event.preventDefault();
+                void savePreview();
               }
             }}
           />
           <DialogFooter>
-            <Button variant="ghost" onClick={() => setSaveDialogOpen(false)}>
+            <Button variant="ghost" disabled={saveSetMut.isPending} onClick={() => setSaveDialogOpen(false)}>
               Cancel
             </Button>
             <Button
               disabled={!saveDialogName.trim() || saveSetMut.isPending}
-              onClick={async () => {
-                const name = saveDialogName.trim();
-                if (!name) return;
-                const ids = previewedQids ?? [];
-                if (ids.length === 0) {
-                  toast({ title: 'Nothing to save', description: 'Select or generate questions first.' });
-                  return;
-                }
-                try {
-                  await saveSetMut.mutateAsync({
-                    name,
-                    filter_state: encodeLRFilterState(filters),
-                    question_ids: ids,
-                  });
-                  toast({ title: 'Set saved', description: `${name} is now in My Sets.` });
-                  setSaveDialogOpen(false);
-                  setSaveDialogName('');
-                } catch {
-                  toast({
-                    title: "Couldn't save set",
-                    description: 'Please try again.',
-                    variant: 'destructive',
-                  });
-                }
-              }}
+              onClick={() => void savePreview()}
             >
               {saveSetMut.isPending ? 'Saving…' : 'Save'}
             </Button>

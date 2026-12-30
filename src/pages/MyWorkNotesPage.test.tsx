@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, cleanup } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, cleanup } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -16,6 +16,46 @@ function renderPage(url = "/my-work/notes") {
   return render(<QueryClientProvider client={client}><MemoryRouter initialEntries={[url]}><MyWorkNotesPage /></MemoryRouter></QueryClientProvider>);
 }
 describe("My Work notebook", () => {
+  it("finds old and new quick notes by source and body, with safe links and no archived or foreign results", async () => {
+    mocks.listPages.mockResolvedValue([
+      note({title:"Author", properties:{origin:"my_work_note",source:"/practice/drills?section=rc&start=1"}, body:{type:"doc",content:[{type:"paragraph",content:[{type:"text",text:"Conditional clue"}]}]}}),
+      note({id:"two",title:"General"}),
+      note({id:"other",user_id:"someone",title:"Hidden",properties:{origin:"my_work_note",source:"/inbox"}}),
+      note({id:"archived",is_archived:true,title:"Old"}),
+      note({id:"three",title:"Unsafe link",properties:{origin:"my_work_note",source:"https://example.com"}}),
+    ]);
+    renderPage("/my-work/notes?view=mine");
+    await screen.findByText("General");
+    expect(screen.queryByText("Hidden")).toBeNull();
+    expect(screen.queryByText("Old")).toBeNull();
+    fireEvent.click(screen.getByRole("button",{name:"Quick notes"}));
+    expect(screen.queryByText("General")).toBeNull();
+    fireEvent.click(screen.getByText("Unsafe link"));
+    expect(screen.queryByRole("link")).toBeNull();
+    const search = screen.getByRole("searchbox");
+    fireEvent.change(search,{target:{value:"clue reading"}});
+    expect(screen.queryByText("Unsafe link")).toBeNull();
+    fireEvent.click(screen.getByText("Author"));
+    expect(screen.getByRole("link",{name:"Reading Comprehension"})).toHaveAttribute("href","/practice/drills?section=rc");
+    fireEvent.change(search,{target:{value:"imaginary"}});
+    fireEvent.click(screen.getByText("Clear filters"));
+    expect(screen.getByText("General")).toBeInTheDocument();
+  });
+  it("only retires the confirmed draft when a save finishes after leaving", async () => {
+    for (const keepNewer of [false,true]) {
+      let complete!: () => void;
+      mocks.createPage.mockImplementationOnce(()=>new Promise(resolve=>{complete=()=>resolve(note({title:"Original"}));}));
+      const view=renderPage("/my-work/notes?view=mine&note=new");
+      fireEvent.change(await screen.findByRole("textbox",{name:"Title"}),{target:{value:"Original"}});
+      fireEvent.click(screen.getByRole("button",{name:"Save note"}));
+      await waitFor(()=>expect(complete).toBeDefined());
+      view.unmount();
+      const key="my-work-note-draft:student-1:new";
+      if(keepNewer)sessionStorage.setItem(key,"newer");
+      await act(async()=>complete());
+      expect(sessionStorage.getItem(key)).toBe(keepNewer?"newer":null);
+    }
+  });
   beforeEach(() => { vi.clearAllMocks(); sessionStorage.clear(); mocks.user = "student-1"; mocks.listPages.mockResolvedValue([note()]); vi.spyOn(window, "confirm").mockReturnValue(true); });
   afterEach(() => { cleanup(); vi.restoreAllMocks(); });
   it("defaults to teaching notes with a secondary personal notebook", async () => {
@@ -51,6 +91,26 @@ describe("My Work notebook", () => {
     fireEvent.click(screen.getByRole("button", { name: "Replace account version with my draft" }));
     await waitFor(() => expect(mocks.updateMyNotePage).toHaveBeenCalledWith("note-1", "Draft", expect.anything(), "2026-10-01T00:00:00Z"));
     expect(await screen.findByText("Saved to your account.")).toBeInTheDocument(); expect(sessionStorage.length).toBe(0);
+  });
+  it("retains every rich text node on a title-only save", async () => {
+    const body: JournalPage['body'] = {type:'doc',content:[{type:'paragraph',content:[{type:'text',text:'Main point',marks:[{type:'bold'}]}]},{type:'image',attrs:{src:'lesson.png'}}]};
+    mocks.listPages.mockResolvedValue([note({body})]);
+    mocks.updateMyNotePage.mockResolvedValue(note({body,title:"New name"}));
+    renderPage("/my-work/notes?note=note-1");
+    fireEvent.change(await screen.findByRole("textbox", { name: "Title" }), { target: { value: "New name" } });
+    fireEvent.click(screen.getByRole("button", {name:"Save note"}));
+    await screen.findByText("Saved to your account.");
+    expect(mocks.updateMyNotePage).toHaveBeenCalledWith("note-1","New name",body,note().updated_at);
+  });
+  it("creates a separate copy when rewriting a formatted note", async () => {
+    const original = note({body:{type:"doc",content:[{type:"heading",content:[{type:"text",text:"Original"}]}]}});
+    mocks.listPages.mockResolvedValue([original]);
+    mocks.createPage.mockImplementation(async input=>note({...input,id:"copy"}));
+    renderPage("/my-work/notes?note=note-1");
+    fireEvent.change(await screen.findByRole("textbox",{name:"Note"}),{target:{value:"Reworded"}});
+    fireEvent.click(screen.getByRole("button",{name:"Save a copy"}));
+    await waitFor(()=>expect(mocks.createPage).toHaveBeenCalledWith(expect.objectContaining({expectedOwnerId:"student-1",title:"My first note (copy)"})));
+    expect(mocks.updateMyNotePage).not.toHaveBeenCalled();
   });
   it("clears the new-note draft sentinel after creation", async () => {
     mocks.createPage.mockImplementation(async (input) => note({ title: input.title, body: input.body }));

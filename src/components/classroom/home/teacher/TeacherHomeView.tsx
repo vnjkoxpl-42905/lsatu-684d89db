@@ -1,5 +1,4 @@
-import { createPortal } from "react-dom";
-import { PanelRightOpen } from "lucide-react";
+import { ToolbarAction } from "@/components/student693/Toolbar";
 import * as React from "react";
 import { useHomeFeedback } from "../useHomeFeedback";
 import QuestionFinder from "@/components/questionfinder/QuestionFinder";
@@ -10,9 +9,8 @@ import { TeacherScheduleSheet } from "./TeacherScheduleSheet";
 import { EclipseStage } from "./EclipseStage";
 import "./eclipse.css";
 import "./observatory.css";
-import { MessageFaces, SevenDayStrip } from "./ObservatoryWidgets";
+import { MessageFaces } from "./ObservatoryWidgets";
 import { StudentAccessTable } from "./StudentAccessTable";
-import { TeacherDock } from "./TeacherDock";
 import { TeacherStudentsFolder } from "./TeacherStudentsFolder";
 import "./teacher-home-layout.css";
 import "./teacherTaskBoard.css";
@@ -79,16 +77,14 @@ function TeacherDeskContent({
   };
   const [access, setAccess] = React.useState<ManagedUser | null>(null);
   const railEditTrigger = React.useRef<HTMLButtonElement>(null);
-  const railPullStart = React.useRef<number | null>(null);
-  const railPullHandled = React.useRef(false);
-  const openAccessRail = (trigger: HTMLButtonElement, section: typeof railSection = "access") => {
+  const openAccessRail = React.useCallback((trigger: HTMLButtonElement, section: typeof railSection = "access") => {
     accountTrigger.current = trigger;
     setAccess(null);
     railEditTrigger.current = null;
     setRailSection(section);
     setAccessRail(true);
     setAccessOpen(true);
-  };
+  }, []);
   const closeAccess = () => {
     setAccess(null);
     setAccessOpen(false);
@@ -247,7 +243,7 @@ function TeacherDeskContent({
   );
   const [obsTick, setObsTick] = React.useState(() => Date.now());
   React.useEffect(() => {
-    const id = window.setInterval(() => setObsTick(Date.now()), 60_000);
+    const id = window.setInterval(() => setObsTick(Date.now()), 30_000);
     return () => window.clearInterval(id);
   }, []);
   const obsNow = React.useMemo(() => new Date(obsTick), [obsTick]);
@@ -258,44 +254,39 @@ function TeacherDeskContent({
       data-motion-skip
       data-role-home="teacher"
       data-home-treatment="eclipse"
+      data-home-layout="focus"
       data-work-state={quietWork ? "quiet" : "active"}
     >
-      <header className="home-desk-masthead obs-greet">
-        <div>
-          <h1>
-            {model.greeting}
-            {firstName ? `, ${firstName}.` : "."}
-          </h1>
-          <p className="obs-date">{model.dateline}</p>
-        </div>
-        <div className="obs-acts">
-          <div className="teacher-home-question-finder">
-            <QuestionFinder actorId={desk.actorId} returnTo="/classroom" />
-          </div>
-        </div>
+      <header className="home-desk-masthead classroom-home-masthead">
+        <p className="classroom-home-dateline"><span>{model.dateline}</span></p>
+        <h1 className="classroom-home-title">
+          {model.greeting}{firstName ? <>, <span>{firstName}.</span></> : "."}
+        </h1>
       </header>
-      <div className="obs-top">
-        <EclipseStage agenda={desk.agenda} onOpen={onOpen} />
+      <ToolbarAction id="teacher-tools" icon="book" title="Teacher tools" label="Open Teacher tools"
+        tip="Student access, messages, calendar and email" onPress={openAccessRail} />
+      <EclipseStage agenda={desk.agenda} now={obsNow} onOpen={onOpen}
+        tools={<QuestionFinder actorId={desk.actorId} returnTo="/classroom" />} />
+      <MessageFaces home unread={model.unread} onOpen={onOpen} onRetry={onRetryInbox} />
+
+      <div className="teacher-home-work">
+        <MyList
+          key={desk.actorId}
+          desk={desk}
+          students={students}
+          additionalTasks={additionalTasks}
+          historyRevision={taskHistoryRevision}
+          onAll={(includeDone, trigger) => {
+            taskHistoryTrigger.current = trigger;
+            setTaskHistory(includeDone ? "handled" : "active");
+          }}
+        />
         <StudentAccessTable region={desk.access} onOpenRail={openAccessRail} onEdit={(person, trigger) => {
           accountTrigger.current = trigger;
           setAccess(person);
           setAccessOpen(true);
         }} />
       </div>
-      <SevenDayStrip agenda={desk.agenda} now={obsNow} onOpen={onOpen} />
-      <MessageFaces unread={model.unread} onOpen={onOpen} onRetry={onRetryInbox} />
-
-      <MyList
-        key={desk.actorId}
-        desk={desk}
-        students={students}
-        additionalTasks={additionalTasks}
-        historyRevision={taskHistoryRevision}
-        onAll={(includeDone, trigger) => {
-          taskHistoryTrigger.current = trigger;
-          setTaskHistory(includeDone ? "handled" : "active");
-        }}
-      />
 
       <div className="eclipse-zone">
         <section className="classroom-home-region home-desk-students">
@@ -390,52 +381,6 @@ function TeacherDeskContent({
           </details>
         </section>
       </div>
-      {createPortal(
-        <button
-          type="button"
-          className="obs-access-edge-tab"
-          aria-label="Open Teacher tools"
-          aria-haspopup="dialog"
-          title="Teacher tools"
-          onClick={(event) => {
-            if (event.detail !== 0 && railPullHandled.current) {
-              railPullHandled.current = false;
-              return;
-            }
-            openAccessRail(event.currentTarget);
-          }}
-          onPointerDown={(event) => {
-            if (!event.isPrimary || event.button !== 0) return;
-            railPullHandled.current = false;
-            railPullStart.current = event.clientX;
-            event.currentTarget.setPointerCapture(event.pointerId);
-          }}
-          onPointerUp={(event) => {
-            if (!event.isPrimary) return;
-            const start = railPullStart.current;
-            railPullStart.current = null;
-            if (start !== null && start - event.clientX >= 32) {
-              railPullHandled.current = true;
-              openAccessRail(event.currentTarget);
-            } else if (start !== null && Math.abs(start - event.clientX) >= 32) {
-              railPullHandled.current = true;
-            }
-          }}
-          onPointerCancel={() => { railPullStart.current = null; }}
-        >
-          <PanelRightOpen size={17} aria-hidden="true" />
-        </button>,
-        document.body,
-      )}
-      <TeacherDock
-        actorId={desk.actorId}
-        students={students}
-        rosterReady={model.roster.state === "ready"}
-        unread={model.unread.rows}
-        unreadTotal={model.unread.state === "ready" ? model.unread.total : null}
-        events={desk.agenda.state === "ready" ? (desk.agenda.data?.events ?? []) : undefined}
-        onOpen={onOpen}
-      />
       {taskHistory && (
         <AllTasksSheet
           key={desk.actorId}

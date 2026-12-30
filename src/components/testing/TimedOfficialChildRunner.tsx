@@ -2,14 +2,20 @@ import * as React from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { Button } from '@/components/ui/button';
-import OfficialDrillFrame from '@/components/drill/official/OfficialDrillFrame';
-import OfficialQuestionPane from '@/components/drill/official/OfficialQuestionPane';
+import DrillNotepad from '@/components/drill/DrillNotepad';
+import QuestionFoot from '@/components/drill/question/QuestionFoot';
+import QuestionPane from '@/components/drill/question/QuestionPane';
+import QuestionScreen from '@/components/drill/question/QuestionScreen';
+import QuestionTopBar, { TIMED_FONT_SCALES } from '@/components/drill/question/QuestionTopBar';
 import { TimedWorkClient, type TimedLetter, type TimedObject } from '@/lib/timedWorkClient';
 import { TimedChildController, type TimedChildAnswer, type TimedChildState } from '@/lib/timedChildController';
 import { getPracticeTestDeviceId } from '@/lib/practiceTestStore';
 import { captureSelectionAcross, eraseRange, replaceOverlappingHighlights, type Highlight, type HighlightMode } from '@/lib/highlightUtils';
 import { RcTimedReader } from '@/components/timed/RcTimedReader';
 import { validateRcTimedMarks } from '@/components/timed/rcTimedReaderStorage';
+import { useRcFind } from '@/features/rc/hooks/useRcFind';
+import { RC_DIRECTIONS_TIMED } from '@/features/rc/lib/rcDirections';
+import { passageGroups } from '@/features/rc/lib/rcSession';
 import type { RcHighlight, RcHighlightColor } from '@/features/rc/lib/rcTypes';
 import '@/features/rc/rc.css';
 import '@/features/rc/player.css';
@@ -35,7 +41,7 @@ export default function TimedOfficialChildRunner({ kind, controllerFactory = def
   const [error, setError] = React.useState<string | null>(null); const errorRef = React.useRef<string | null>(null);
   const [loading, setLoading] = React.useState(true); const [loadRevision, retryLoad] = React.useReducer(value => value + 1, 0);
   const [, tick] = React.useReducer(value => value + 1, 0); const lastElapsed = React.useRef(0);
-  const [fontScale, setFontScale] = React.useState(1); const [find, setFind] = React.useState(''); const [directions, setDirections] = React.useState(false);
+  const [fontScale, setFontScale] = React.useState(1); const [find, setFind] = React.useState('');
   const [finishConfirm, setFinishConfirm] = React.useState(false); const [passageOnly, setPassageOnly] = React.useState(false);
   const [marker, setMarker] = React.useState<HighlightMode>('none');
   const [highlights, setHighlights] = React.useState<Record<string, Highlight[]>>({});
@@ -43,6 +49,7 @@ export default function TimedOfficialChildRunner({ kind, controllerFactory = def
   const [color, setColor] = React.useState<RcHighlightColor>('yellow'); const [scrollTops, setScrollTops] = React.useState<Record<string, number>>({});
   const telemetry = React.useRef<{ visits: Record<string, number>; trail: Record<string, { answer: string; atMs: number }[]> }>({ visits: {}, trail: {} });
   const regulation = React.useRef<string[] | undefined>(undefined); const regulationAcknowledged = React.useRef(false);
+  const rcFind = useRcFind(find, state?.view && 'state' in state.view ? state.view.state.items[state.currentIndex]?.passage.passageId : undefined);
   const validRcHighlights = React.useMemo(() => validateRcTimedMarks(rcHighlights, state?.passages ?? []), [rcHighlights, state?.passages]);
   const [markersReady, setMarkersReady] = React.useState<string | null>(null);
   const [localMarkerError, setLocalMarkerError] = React.useState<string | null>(null);
@@ -212,45 +219,46 @@ export default function TimedOfficialChildRunner({ kind, controllerFactory = def
   const rcView = state.view && 'state' in state.view ? state.view : null; const rcItem = rcView?.state.items[state.currentIndex];
   const rcMarks = rcItem && markersReady === markerKey ? validRcHighlights[String(rcItem.passage.passageId)] ?? [] : [];
   const updateRcMarks = (next: RcHighlight[]) => { if (rcItem && !blocked && !busyRef.current && markersReady === markerKey) setRcHighlights(previous => ({ ...previous, ...validateRcTimedMarks({ [rcItem.passage.passageId]: next }, [rcItem.passage]) })); };
-  return <div className="light text-slate-900"><OfficialDrillFrame isPaused={paused} onResume={() => void perform('resume')} header={<div className="flex flex-wrap items-center gap-3">
-    <span className="font-semibold">PrepTest {state.snapshot.parent.pt} · {kind.toUpperCase()} section</span><span aria-label="Section time remaining">{kind === 'lr' && clock?.remainingMs === 0 && regulationAcknowledged.current ? `Overtime +${format(clock.elapsedMs - (state.snapshot.parent.section_seconds ?? 0) * 1000)}` : format(clock?.remainingMs ?? null)}</span>
-    <Button size="sm" variant="outline" disabled={busy} onClick={() => void perform('exit')}>PrepTest</Button>
-  </div>}>
-    <div className="flex flex-wrap items-center gap-2 border-b p-2">
-      <Button size="sm" variant="outline" disabled={blocked} onClick={() => void perform('pause')}>Pause</Button>
-      <Button size="sm" variant="outline" disabled={busy} onClick={() => setDirections(value => !value)}>Directions</Button>
-      <label className="text-sm">Text size <select aria-label="Text size" value={fontScale} onChange={event => setFontScale(Number(event.target.value))}><option value={1}>Standard</option><option value={1.15}>Large</option><option value={1.3}>Larger</option></select></label>
-      <label className="text-sm">Marker <select aria-label="Marker" value={marker} onChange={event => setMarker(event.target.value as HighlightMode)}><option value="none">Select</option><option value="yellow">Yellow</option><option value="pink">Pink</option><option value="orange">Orange</option><option value="underline">Underline</option><option value="erase">Erase</option></select></label>
-      <input aria-label="Find in passage" className="border rounded px-2 w-36" value={find} onChange={event => setFind(event.target.value)} placeholder="Find in passage" />
-      {kind === 'rc' && <Button size="sm" variant="outline" onClick={() => setPassageOnly(value => !value)}>{passageOnly ? 'Show questions' : 'Passage only'}</Button>}
-      <span role="status" className="text-xs ml-auto">{busy ? 'Saving to your account…' : 'Account save acknowledged'}</span>
-    </div>
-    {localMarkerError && <div role="alert" className="border-b p-2"><p>{localMarkerError}</p><Button size="sm" variant="outline" onClick={() => setMarkerRetry(value => value + 1)}>Retry saving marks</Button></div>}
-    {directions && <div className="border-b p-3 text-sm">Choose the best answer to each question. You can revisit questions and change your answers before finishing. Answers and explanations appear after the PrepTest is complete.</div>}
-    {finishConfirm && <div role="dialog" aria-label="Finish section" className="border-b p-3 flex flex-wrap gap-3 items-center"><p>{state.questions.filter(value => !answers[value.qid]?.selected).length} unanswered. Finish this section?</p><Button disabled={busy} onClick={() => { setFinishConfirm(false); void perform('finish'); }}>Confirm finish</Button><Button variant="outline" onClick={() => setFinishConfirm(false)}>Keep working</Button></div>}
-    <div className="flex-1 min-h-0 flex flex-col">
-      {kind === 'lr' && question && answer && <OfficialQuestionPane key={question.qid} question={{ ...question, stimulus: question.stimulus ?? '' }} displayNumber={state.currentIndex + 1}
-        selectedAnswer={answer.selected ?? ''} eliminatedAnswers={new Set(answer.eliminations)} isFlagged={answer.flagged} interactionLocked={blocked}
-        highlights={highlights[question.qid] ?? []} highlightMode={marker} searchTerm={find} fontScale={fontScale}
-        onAnswerSelect={value => select(value as TimedLetter)} onEliminate={value => toggleElimination(value as TimedLetter)} onToggleFlag={() => mutate(previous => ({ ...previous, flagged: !previous.flagged }))}
-        onTextSelection={regions => { if (blocked || busyRef.current || markersReady !== markerKey || marker === 'none') return false; const captured = captureSelectionAcross(regions); if (!captured.length) return false;
-          // Same overlap rules as the drill: a new mark cuts away what it covers, so the passage text is never drawn twice.
-          setHighlights(previous => ({ ...previous, [question.qid]: captured.reduce((marks, value) => marker === 'erase'
-            ? eraseRange(marks, value.section, value.start, value.end)
-            : replaceOverlappingHighlights(marks, { ...value, id: crypto.randomUUID(), color: marker }), previous[question.qid] ?? []) })); window.getSelection()?.removeAllRanges(); return true; }}
-        onHighlightClick={id => { if (!blocked && !busyRef.current && markersReady === markerKey && marker === 'erase') setHighlights(previous => ({ ...previous, [question.qid]: (previous[question.qid] ?? []).filter(value => value.id !== id) })); }} />}
-      {kind === 'rc' && rcItem && answer && <RcTimedReader item={rcItem} answer={answer} blocked={blocked} annotationsDisabled={markersReady !== markerKey} fontScale={fontScale} find={find} marker={marker}
-        color={color} onColorChange={setColor} passageOnly={passageOnly} marks={rcMarks} onMarksChange={updateRcMarks}
-        scrollTop={scrollTops[rcItem.passage.passageId] ?? 0} onScrollTop={top => setScrollTops(previous => ({ ...previous, [rcItem.passage.passageId]: top }))}
-        onSelect={select} onToggleElimination={toggleElimination} onToggleFlag={() => mutate(previous => ({ ...previous, flagged: !previous.flagged }))} />}
-    </div>
-    <div className="border-t p-2 flex flex-wrap items-center gap-2">
-      <Button variant="outline" size="sm" disabled={blocked || state.currentIndex === 0} onClick={() => jump(state.currentIndex - 1)}>Previous</Button>
-      <div className="flex flex-wrap gap-1 flex-1" aria-label="Section questions">{state.questions.map((value, index) => <button key={value.qid} type="button" aria-label={`Question ${index + 1}${answers[value.qid]?.flagged ? ', flagged' : ''}`} aria-current={index === state.currentIndex ? 'step' : undefined}
-        disabled={blocked} onClick={() => jump(index)} className={`border rounded px-2 py-1 text-xs ${index === state.currentIndex ? 'border-slate-900 font-bold' : ''} ${answers[value.qid]?.selected ? 'bg-slate-200' : ''}`}>
-        {index + 1}{answers[value.qid]?.flagged ? ' ⚑' : ''}</button>)}</div>
-      <Button variant="outline" size="sm" disabled={blocked || state.currentIndex === state.questions.length - 1} onClick={() => jump(state.currentIndex + 1)}>Next</Button>
-      <Button size="sm" disabled={blocked} onClick={() => setFinishConfirm(true)}>Finish section</Button>
-    </div>
-  </OfficialDrillFrame></div>;
+  const unanswered = state.questions.filter(value => !answers[value.qid]?.selected).length;
+  const lr = kind === 'lr';
+  const budgetMs = (state.snapshot.parent.section_seconds ?? 0) * 1000;
+  // Reading Comprehension closes at time. Logical Reasoning keeps going and counts the overtime.
+  const overtime = lr && clock?.remainingMs === 0 && regulationAcknowledged.current;
+  return <QuestionScreen subject={lr ? 'lr' : 'rc'} isPaused={paused} onResume={() => void perform('resume')}
+    top={<QuestionTopBar
+      crumbs={[{ label: `PrepTest ${state.snapshot.parent.pt}`, onClick: () => void perform('exit'), disabled: busy }, { label: lr ? 'Logical Reasoning' : 'Reading Comprehension' }]}
+      mode={marker} setMode={setMarker} search={find} setSearch={setFind} fontScale={fontScale} setFontScale={setFontScale} fontScaleOptions={TIMED_FONT_SCALES}
+      {...(lr ? {} : { directions: RC_DIRECTIONS_TIMED, matches: rcFind.matches, passageOnly: { on: passageOnly, onToggle: () => setPassageOnly(value => !value) } })}
+      toolsDisabled={paused} extraTools={<DrillNotepad />}
+      clock={{ kind: 'remaining', over: overtime, value: overtime ? `Overtime +${format(clock.elapsedMs - budgetMs)}` : format(clock?.remainingMs ?? null),
+        left: budgetMs && clock?.remainingMs != null ? Math.min(1, clock.remainingMs / budgetMs) : undefined }}
+      pause={{ paused, label: paused ? 'Resume section' : 'Pause', onToggle: () => void perform(paused ? 'resume' : 'pause'), disabled: paused ? busy : blocked }}
+      finish={{ label: 'Finish section', onClick: () => setFinishConfirm(true), disabled: blocked }} />}
+    foot={<QuestionFoot
+      numbers={{ questionQueue: state.questions.map(value => value.qid), currentIndex: state.currentIndex, jumpEnabled: !blocked, onJumpTo: jump,
+        passages: rcView ? passageGroups(rcView.state.items) : undefined,
+        answeredQids: new Set(state.questions.filter(value => answers[value.qid]?.selected).map(value => value.qid)),
+        flaggedQids: new Set(state.questions.filter(value => answers[value.qid]?.flagged).map(value => value.qid)) }}
+      actions={[{ label: 'Previous', disabled: blocked || state.currentIndex === 0, onClick: () => jump(state.currentIndex - 1) },
+        { label: 'Next', main: true, disabled: blocked || state.currentIndex === state.questions.length - 1, onClick: () => jump(state.currentIndex + 1) }]} />}>
+    {/* A failed save stops the section on its own screen, so the routine state is only announced. */}
+    <span role="status" className="sr-only">{busy ? 'Saving to your account…' : 'Account save acknowledged'}</span>
+    {localMarkerError && <div role="alert" className="q-notice"><p>{localMarkerError}</p><button type="button" className="q-pill" onClick={() => setMarkerRetry(value => value + 1)}>Retry saving marks</button></div>}
+    {finishConfirm && <div role="dialog" aria-label="Finish section" className="q-notice"><p>{unanswered} unanswered. Finish this section?</p><button type="button" className="q-pill" onClick={() => setFinishConfirm(false)}>Keep working</button><button type="button" className="q-pill" data-main="true" disabled={busy} onClick={() => { setFinishConfirm(false); void perform('finish'); }}>Confirm finish</button></div>}
+    {lr && question && answer && <QuestionPane key={question.qid} question={{ ...question, stimulus: question.stimulus ?? '' }} displayNumber={state.currentIndex + 1}
+      selectedAnswer={answer.selected ?? ''} eliminatedAnswers={new Set(answer.eliminations)} isFlagged={answer.flagged} interactionLocked={blocked}
+      highlights={highlights[question.qid] ?? []} highlightMode={marker} searchTerm={find} fontScale={fontScale}
+      onAnswerSelect={value => select(value as TimedLetter)} onEliminate={value => toggleElimination(value as TimedLetter)} onToggleFlag={() => mutate(previous => ({ ...previous, flagged: !previous.flagged }))}
+      onTextSelection={regions => { if (blocked || busyRef.current || markersReady !== markerKey || marker === 'none') return false; const captured = captureSelectionAcross(regions); if (!captured.length) return false;
+        // Same overlap rules as the drill: a new mark cuts away what it covers, so the passage text is never drawn twice.
+        setHighlights(previous => ({ ...previous, [question.qid]: captured.reduce((marks, value) => marker === 'erase'
+          ? eraseRange(marks, value.section, value.start, value.end)
+          : replaceOverlappingHighlights(marks, { ...value, id: crypto.randomUUID(), color: marker }), previous[question.qid] ?? []) })); window.getSelection()?.removeAllRanges(); return true; }}
+      onHighlightClick={id => { if (!blocked && !busyRef.current && markersReady === markerKey && marker === 'erase') setHighlights(previous => ({ ...previous, [question.qid]: (previous[question.qid] ?? []).filter(value => value.id !== id) })); }} />}
+    {rcView && rcItem && answer && <RcTimedReader item={rcItem} answer={answer} blocked={blocked} annotationsDisabled={markersReady !== markerKey} fontScale={fontScale}
+      find={find} findIndex={rcFind.findIndex} onFindCount={rcFind.onFindCount} findFocusKey={rcFind.focusKey} marker={marker}
+      color={color} onColorChange={setColor} passageOnly={passageOnly} marks={rcMarks} onMarksChange={updateRcMarks}
+      scrollTop={scrollTops[rcItem.passage.passageId] ?? 0} onScrollTop={top => setScrollTops(previous => ({ ...previous, [rcItem.passage.passageId]: top }))}
+      onSelect={select} onToggleElimination={toggleElimination} onToggleFlag={() => mutate(previous => ({ ...previous, flagged: !previous.flagged }))} />}
+  </QuestionScreen>;
 }

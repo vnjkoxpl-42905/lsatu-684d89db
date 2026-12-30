@@ -585,10 +585,10 @@ function PersonRow({
         <div className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-black/15 bg-white/25">
           <User className="h-4 w-4 text-black/45" strokeWidth={1.5} />
           {student?.has_unread_from_student && (
-            <span aria-label="Unread message" className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-sky-500 ring-2 ring-[#c3cace]" />
+            <span aria-label="Unread message" className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-sky-500 ring-2 ring-card" />
           )}
           {isOnline && (
-            <span aria-label="Online on LSAT U" className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-emerald-500 ring-2 ring-[#c3cace]" />
+            <span aria-label="Online on LSAT U" className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-emerald-500 ring-2 ring-card" />
           )}
         </div>
         <div className="min-w-0">

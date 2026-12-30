@@ -345,7 +345,7 @@ describe('the gate', () => {
       search: '?drill=bootcamp-day&day=3&part=homework',
     });
 
-    expect(await screen.findByText('Opening your drill…')).toBeTruthy();
+    await waitFor(() => expect(document.querySelector('[data-app-loading]')).not.toBeNull());
     await waitFor(() => expect(resolveDrillLaunch).not.toHaveBeenCalled());
   });
 

@@ -1,6 +1,7 @@
 import { CreditCard, ExternalLink, CalendarDays, PackagePlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
+import { STUDENT_BOOKING_FUNCTION } from "@/lib/studentBookingFunction";
 import { Link } from "react-router-dom";
 
 export type BookingOffer = {
@@ -56,7 +57,7 @@ export default function BookingOfferHub({
   const logOfferClick = (offerId: string) => {
     // Telemetry is deliberately best-effort. A slow or unavailable function
     // must never sit between a student and a booking or checkout link.
-    void supabase.functions.invoke("student-booking", {
+    void supabase.functions.invoke(STUDENT_BOOKING_FUNCTION, {
       body: { action: "offer_click", offer_id: offerId },
     });
   };

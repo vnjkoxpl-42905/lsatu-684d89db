@@ -5,7 +5,7 @@ import {
   Image as ImageIcon,
   Paperclip,
   Reply,
-  Send,
+  ArrowUp,
   Smile,
   Sparkles,
   Wand2,
@@ -21,6 +21,9 @@ import {
 } from '@/components/ui/popover';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { supabase } from '@/integrations/supabase/client';
+import { QuestionCitation } from '@/components/student693/QuestionCitation';
+import { roleReady } from '@/components/student693/role';
+import { useStudentDesign } from '@/components/student693/StudentDesign';
 import { useAuth } from '@/contexts/AuthContext';
 import { useUserPermissions } from '@/hooks/useUserPermissions';
 import { toast } from 'sonner';
@@ -38,15 +41,9 @@ import {
   validateInboxAttachment,
 } from '@/lib/inboxAttachments';
 import type { ReplyDraft } from './replyUtils';
+import { QUICK_EMOJIS } from './emojis';
 import './inbox-thread.css';
 import { appendQuestionContext, seedQuestionContext } from '@/lib/inboxQuestionContext';
-
-const QUICK_EMOJIS = [
-  '😀', '😁', '😂', '🙂', '😊', '😍', '😎', '🤔',
-  '👍', '👏', '🙌', '🙏', '💪', '🔥', '✨', '🎉',
-  '✅', '❌', '⭐', '💡', '📚', '📝', '⏰', '🚀',
-  '❤️', '💯', '😅', '😬', '😴', '🤝', '👀', '🎯',
-];
 
 /** Text handed to the composer from outside (e.g. empty-state prompt chips).
  *  `nonce` forces re-application when the same text is picked twice. */
@@ -65,11 +62,13 @@ export interface PendingHandlers {
 interface MessageComposerProps {
   conversationId: string | null;
   onSent?: () => void;
+  onPartialSave?: () => void;
   onResolveConversation?: () => Promise<string>;
   onConversationResolved?: (conversationId: string) => void;
   studentFacing?: boolean;
   seed?: ComposerSeed | null;
   contextDraft?: string | null;
+  draftTopic?: string;
   pendingHandlers?: PendingHandlers;
   onTyping?: () => void;
   onTypingStop?: () => void;
@@ -114,11 +113,13 @@ function ToolButton({
 export function MessageComposer({
   conversationId,
   onSent,
+  onPartialSave,
   onResolveConversation,
   onConversationResolved,
   studentFacing = false,
   seed = null,
   contextDraft = null,
+  draftTopic,
   pendingHandlers,
   onTyping,
   onTypingStop,
@@ -127,7 +128,30 @@ export function MessageComposer({
 }: MessageComposerProps) {
   const { user } = useAuth();
   const permissions = useUserPermissions();
-  const [body, setBody] = useState('');
+  const studentDesign = useStudentDesign();
+  const ready = roleReady(permissions, user?.id);
+  const modern = studentDesign && ready && !permissions.is_admin;
+  const blocked = studentDesign && (!modern || !permissions.has_chat_access);
+  const [partialSave, setPartialSave] = useState(false);
+  const draftKey = modern && user?.id && conversationId ? 'lsatu.draft.' + user.id + '.' + conversationId + (draftTopic ? '.' + draftTopic : '') : '';
+  const [body, setBody] = useState(() => {
+    try { return draftKey ? sessionStorage.getItem(draftKey) ?? '' : ''; }
+    catch { return ''; }
+  });
+  const savedBody = useRef(body);
+  const [draftError, setDraftError] = useState(false);
+  const sendLock = useRef(false);
+  // Parents remount the composer when either identity changes. An older send
+  // must never erase a newer draft written after reopening the conversation.
+  useEffect(() => {
+    if (!draftKey || body === savedBody.current) return;
+    try {
+      if (body) sessionStorage.setItem(draftKey, body);
+      else if (sessionStorage.getItem(draftKey) === savedBody.current) sessionStorage.removeItem(draftKey);
+      savedBody.current = body;
+      setDraftError(false);
+    } catch { setDraftError(true); }
+  }, [body, draftKey]);
   const [file, setFile] = useState<File | null>(null);
   const [driveAttachments, setDriveAttachments] = useState<DriveFileRow[]>([]);
   const [sending, setSending] = useState(false);
@@ -165,9 +189,15 @@ export function MessageComposer({
     el.style.overflowY = el.scrollHeight > 128 ? 'auto' : 'hidden';
   };
 
-  const isAdmin = !studentFacing && !permissions.loading && permissions.is_admin;
+  const isAdmin = !studentFacing && ready && permissions.is_admin;
   const showPolish = isAdmin;
   const showDrive = isAdmin;
+  const canCite = modern && !draftTopic && permissions.has_drill_access;
+  useEffect(() => {
+    if (!modern || !body) return;
+    const frame = requestAnimationFrame(adjustHeight);
+    return () => cancelAnimationFrame(frame);
+  }, [modern, body]);
 
   const templateQuery = slashTemplateQuery(body);
   const filteredTemplates = useMemo(
@@ -178,7 +208,7 @@ export function MessageComposer({
   // Apply seeded text (empty-state prompt chips) and put the caret at the end.
   useEffect(() => {
     if (!seed) return;
-    setBody(seed.text);
+    setBody(current => modern ? appendQuestionContext(current, seed.text) : seed.text);
     setPolished(null);
     requestAnimationFrame(() => {
       adjustHeight();
@@ -191,8 +221,9 @@ export function MessageComposer({
   }, [seed?.nonce]);
 
   useEffect(() => {
-    if (contextDraft) setBody(current => seedQuestionContext(current, contextDraft));
-  }, [contextDraft]);
+    if (contextDraft) setBody(current => draftTopic && contextDraft !== draftTopic
+      ? appendQuestionContext(current, contextDraft) : seedQuestionContext(current, contextDraft));
+  }, [contextDraft, draftTopic]);
 
   const addDriveFiles = (picks: DriveFileRow[]) => {
     setDriveAttachments((prev) => {
@@ -313,6 +344,7 @@ export function MessageComposer({
   };
 
   const resetComposer = () => {
+    setPartialSave(false);
     setBody('');
     clearAttachment();
     setDriveAttachments([]);
@@ -324,7 +356,7 @@ export function MessageComposer({
   };
 
   const send = async () => {
-    if (!user) return;
+    if (!user || blocked || sendLock.current) return;
     const text = body.trim();
     if (!text && !file && driveAttachments.length === 0) return;
     onTypingStop?.();
@@ -334,7 +366,7 @@ export function MessageComposer({
     // composer immediately and render a local pending bubble. Attachment sends
     // keep the blocking flow so a failure doesn't lose the picked file.
     const optimistic =
-      !!pendingHandlers && !!conversationId && !!text && !file && driveAttachments.length === 0;
+      !modern && !!pendingHandlers && !!conversationId && !!text && !file && driveAttachments.length === 0;
     const localId =
       typeof crypto !== 'undefined' && 'randomUUID' in crypto
         ? crypto.randomUUID()
@@ -344,9 +376,11 @@ export function MessageComposer({
       resetComposer();
       onCancelReply?.();
     } else {
+      sendLock.current = true;
       setSending(true);
     }
 
+    let accepted = false;
     try {
       let resolvedConversationId = conversationId;
       if (!resolvedConversationId) {
@@ -368,6 +402,13 @@ export function MessageComposer({
         .select()
         .single();
       if (msgErr || !msg) throw msgErr ?? new Error('Failed to send');
+      accepted = true;
+      if (draftKey) {
+        try {
+          if (sessionStorage.getItem(draftKey) === body) sessionStorage.removeItem(draftKey);
+          savedBody.current = '';
+        } catch { setDraftError(true); }
+      }
 
       if (file) {
         const safeName = file.name.replace(/[^\w.\-() ]+/g, '_');
@@ -446,10 +487,16 @@ export function MessageComposer({
     } catch (e: unknown) {
       if (optimistic) {
         pendingHandlers.onPendingResolve(localId, false);
+      } else if (modern && accepted) {
+        setBody('');
+        onCancelReply?.();
+        setPartialSave(true);
+        onPartialSave?.();
       } else {
         toast.error(errorMessage(e, 'Failed to send message'));
       }
     } finally {
+      sendLock.current = false;
       if (!optimistic) setSending(false);
     }
   };
@@ -486,18 +533,20 @@ export function MessageComposer({
     }
     // Enter sends; Shift+Enter inserts a newline. Cmd/Ctrl+Enter still sends
     // for muscle memory.
-    if (e.key === 'Enter' && !e.shiftKey) {
+    if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
       e.preventDefault();
       send();
     }
   };
 
   return (
-    <div className={cn('msgs-scope shrink-0 bg-transparent', isAdmin ? 'px-3 py-3 sm:px-5' : 'px-4 py-4 sm:px-6')}>
+    <div className={cn('msgs-scope shrink-0 bg-transparent', draftTopic ? 'py-1' : isAdmin ? 'px-3 py-3 sm:px-5' : 'px-4 py-4 sm:px-6')}>
       <div className={cn('mx-auto space-y-3', isAdmin ? 'max-w-5xl' : 'max-w-3xl')}>
+      {partialSave && <p role="alert">Your message was saved, but the file could not be confirmed. Check Messages before sending the file again.</p>}
+      {draftError && <p role="alert">This tab cannot keep your draft. Copy the text before leaving.</p>}
       {contextDraft && !body.includes(contextDraft) && <div className="rounded border p-3 text-sm" role="status">
         Your existing draft has been kept. Add the question details when you are ready.
-        <Button type="button" variant="outline" size="sm" className="ml-2" onClick={() => setBody(current => appendQuestionContext(current, contextDraft))}>Insert question context</Button>
+        <Button type="button" variant="outline" size="sm" className="ml-2" disabled={sending} onClick={() => setBody(current => appendQuestionContext(current, contextDraft))}>Insert question context</Button>
       </div>}
       {replyTo ? (
         <div
@@ -603,7 +652,7 @@ export function MessageComposer({
                 setPolished(null);
               }}
               disabled={sending || polishing}
-              className="h-8 rounded-lg bg-[var(--msg-accent)] px-4 text-xs font-bold text-white hover:brightness-110"
+              className="h-8 rounded-lg bg-[var(--msg-accent)] px-4 text-xs font-bold text-[var(--msg-accent-ink)] hover:brightness-110"
             >
               Apply this
             </Button>
@@ -637,7 +686,7 @@ export function MessageComposer({
         onChange={(e) => pickFile(e.target.files?.[0] ?? null)}
       />
       <div
-        className="relative overflow-hidden rounded-[22px] border border-[var(--msg-line)] bg-[var(--msg-panel)] shadow-[var(--msg-shadow)] transition-all focus-within:border-[var(--msg-accent)] focus-within:shadow-[var(--msg-shadow-deep)] focus-within:ring-2 focus-within:ring-[var(--msg-accent-soft)]"
+        className="msg-composer relative overflow-hidden rounded-[22px] border border-[var(--msg-line)] bg-[var(--msg-panel)] shadow-[var(--msg-shadow)] transition-all focus-within:border-[var(--msg-accent)] focus-within:shadow-[var(--msg-shadow-deep)] focus-within:ring-2 focus-within:ring-[var(--msg-accent-soft)]"
       >
         <TemplateSuggestionPalette
           open={templatePaletteOpen}
@@ -650,15 +699,17 @@ export function MessageComposer({
         <Textarea
           ref={textareaRef}
           value={body}
+          disabled={sending}
           onChange={(e) => setBodyAndResize(e.target.value)}
           onPaste={handlePaste}
           onKeyDown={handleKeyDown}
           onBlur={() => onTypingStop?.()}
-          placeholder={isAdmin ? 'Message this student...' : 'Ask Joshua a question or send study context'}
+          aria-label={isAdmin?'Message this student':'Message Joshua'}
+          placeholder={isAdmin ? 'Message this student...' : 'Message Joshua'}
           className="w-full resize-none border-0 bg-transparent px-5 py-3.5 text-[15px] font-medium text-[var(--msg-ink)] shadow-none placeholder:text-[var(--msg-meta-soft)] focus-visible:ring-0"
           style={{ height: '54px', overflowY: 'hidden', transition: 'height 160ms ease' }}
         />
-        <div className="flex items-center gap-1.5 border-t border-[var(--msg-line)] px-3 py-2">
+        <div className="msg-composer-tools flex items-center gap-1.5 border-t border-[var(--msg-line)] px-3 py-2">
           <ToolButton
             label="Attach a PDF or screenshot"
             onClick={() => fileRef.current?.click()}
@@ -714,19 +765,23 @@ export function MessageComposer({
             </PopoverContent>
           </Popover>
           <div className="flex-1" />
+          {canCite && <QuestionCitation disabled={sending} insert={text=>{
+            setBodyAndResize(appendQuestionContext(body,text))
+            requestAnimationFrame(()=>textareaRef.current?.focus())
+          }}/>}
           <Button
             onClick={send}
-            disabled={sending || !canSend || (!conversationId && !onResolveConversation)}
+            disabled={blocked || sending || !canSend || (!conversationId && !onResolveConversation)}
             aria-label="Send message"
             className={cn(
               'h-9 rounded-full px-4 text-[13px] font-bold transition-all active:scale-95',
               canSend
-                ? 'bg-[var(--msg-accent)] text-white shadow-[var(--msg-shadow)] hover:brightness-110'
+                ? 'bg-[var(--msg-accent)] text-[var(--msg-accent-ink)] shadow-[var(--msg-shadow)] hover:brightness-110'
                 : 'bg-[var(--msg-hover)] text-[var(--msg-meta-soft)] hover:bg-[var(--msg-hover)]',
             )}
           >
             Send
-            <Send className="ml-1.5 w-4 h-4" />
+            <ArrowUp className="ml-1.5 w-4 h-4" />
           </Button>
         </div>
       </div>

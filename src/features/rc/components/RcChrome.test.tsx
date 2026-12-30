@@ -8,7 +8,7 @@ const entries: RcPagerEntry[] = [
   { kind: 'divider', passageId: 20, index: -1, label: '' },
   { kind: 'question', passageId: 20, questionId: 202, index: 1, label: '2', sourceLabel: 'PT 111 · Section 2 · Passage 1 · Question 6', passageLabel: 'PT 111 · Section 2 · Passage 1 · Law' },
 ];
-const props = () => ({ entries, currentIndex: 0, pillState: () => '', pillStatus: () => 'answered' as const,
+const props = () => ({ entries, currentIndex: 0, pillStatus: () => 'answered' as const,
   isFlagged: (entry: RcPagerEntry) => entry.questionId === 202, onNavigate: vi.fn(), onPrev: vi.fn(), onNext: vi.fn(), canPrev: false, canNext: true });
 
 describe('RC passage-grouped question navigation', () => {

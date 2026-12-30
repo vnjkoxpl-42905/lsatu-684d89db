@@ -1,3 +1,12 @@
+import { useStudentDesign } from '@/components/student693/StudentDesign'
+import { ArrowUp } from "lucide-react";
+import { HomeFolio } from "./HomeFolio";
+import { Meridian } from "@/components/student693/Meridian";
+import { openStudentTool } from "@/components/student693/openTool";
+import { WorkPager } from "@/components/student693/WorkPager";
+import { DeskIcon, type DeskIconName } from "@/components/student693/DeskIcon";
+import { Tip } from "@/components/student693/Tip";
+import { rcSmartDrill } from "@/components/student693/navPeeks";
 import { HomeDockChat } from "./HomeDockChat";
 import { useSearchParams } from "react-router-dom";
 import { HomePrototypeSwitcher, StudentEclipse, StudentPreviewDock } from "./StudentHomePrototype";
@@ -18,6 +27,7 @@ import { HomePrototypeSwitcher, StudentEclipse, StudentPreviewDock } from "./Stu
  */
 
 import * as React from "react";
+import { flushSync } from "react-dom";
 import {
   ArrowRightIcon,
   ReloadIcon,
@@ -30,7 +40,7 @@ import type {
 import type { SectionBriefing as SectionBriefingData } from "@/lib/sectionBriefing";
 import { SectionBriefing } from "./SectionBriefing";
 import { markReportCardSeen } from "./reportCardSeen";
-import { pickContinueWork } from "./homeModel";
+import { drillDetail, KIND_LABEL, pickContinueWork } from "./homeModel";
 import { nextActionFor } from "./homeNextAction";
 import { useHomeFeedback } from "./useHomeFeedback";
 import { HomeWeekStrip } from "./HomeWeekStrip";
@@ -96,6 +106,16 @@ function KindGlyph({ kind }: { kind: HomeRow["kind"] }) {
   }
 }
 
+/** The redesign's object for each kind of work. A timed section is known by its clock, whatever it was assigned as. */
+const KIND_OBJECT: Record<HomeRow["kind"], DeskIconName> = {
+  guided: "drill", ta: "drill", homework: "sheet", practice_test: "timer", recap: "book", note: "book", link: "book",
+  bootcamp: "steps", plan: "steps", activity: "piece",
+};
+const objectFor = (row: HomeRow): DeskIconName => row.briefing ? "timer" : KIND_OBJECT[row.kind];
+
+/** In the redesign a drill is known by its name, so its number of questions is left out. */
+const isDrill = (row: HomeRow) => row.kind === "guided" || row.kind === "activity";
+
 function WorkRow({
   row,
   index,
@@ -109,6 +129,7 @@ function WorkRow({
   onMarkDone?: (key: string) => void;
   completing?: boolean;
 }) {
+  const redesign = useStudentDesign();
   // The row is one button, so the "Mark done" control sits beside it rather
   // than inside it. Clearing work is a real write, so it never rides along
   // with a navigation click.
@@ -126,7 +147,8 @@ function WorkRow({
   // metadata, so the eye lands on the title first.
   const metaParts = row.meta.split(" · ");
   const kindLabel = metaParts.length > 1 ? metaParts[0] : null;
-  const metaRest = metaParts.length > 1 ? metaParts.slice(1) : metaParts;
+  const rest = (metaParts.length > 1 ? metaParts.slice(1) : metaParts).join(" · ");
+  const metaRest = redesign && isDrill(row) ? drillDetail(rest, row.kind) : rest;
   const statusTone = row.overdue || row.dueToday
     ? "urgent"
     : row.workStatus === "in_progress"
@@ -145,12 +167,12 @@ function WorkRow({
           </span>
         ) : null}
         <span className={`classroom-home-row-glyph classroom-home-row-glyph-${row.tone}`} aria-hidden="true">
-          <KindGlyph kind={row.kind} />
+          {redesign ? <DeskIcon name={objectFor(row)} size={56} /> : <KindGlyph kind={row.kind} />}
         </span>
         <span className="classroom-home-row-text">
           {kindLabel ? <span className="classroom-home-row-kind">{kindLabel}</span> : null}
           <span className="classroom-home-row-title">{row.title}</span>
-          <span className="classroom-home-row-meta">{metaRest.join(" · ")}</span>
+          {metaRest ? <span className="classroom-home-row-meta">{metaRest}</span> : null}
         </span>
         {status ? (
           <span
@@ -181,7 +203,7 @@ function WorkRow({
 }
 
 
-function HeroProgress({ progress }: { progress: NonNullable<HomeHero["progress"]> }) {
+function HeroProgress({ progress, plain }: { progress: NonNullable<HomeHero["progress"]>; plain?: boolean }) {
   return (
     <aside className="classroom-home-progress" aria-label="Progress">
       <span className="classroom-home-progress-count">
@@ -189,7 +211,7 @@ function HeroProgress({ progress }: { progress: NonNullable<HomeHero["progress"]
         <span>
           {progress.completed === null
             ? progress.unit
-            : `of ${progress.total} ${progress.unit}`}
+            : `of ${progress.total} ${plain ? "done" : progress.unit}`}
         </span>
       </span>
       {progress.completed !== null ? (
@@ -269,13 +291,21 @@ export function ClassroomHomeView({
   const preview = import.meta.env.DEV ? searchParams.get("variant") : null;
   const variant = preview === "focus" || preview === "score" || preview === "agenda" ? preview : "focus";
   const rootRef = React.useRef<HTMLDivElement>(null);
+  const cardRef = React.useRef<HTMLDivElement>(null);
   useHomeFeedback(rootRef);
   const finderRef = React.useRef<QuestionFinderHandle>(null);
-  const continueRow = pickContinueWork(
+  const modern = useStudentDesign() && !model.isAdmin && !preview;
+  const [choice,setChoice]=React.useState<{actor?:string;key:string}|null>(null)
+  const defaultRow = pickContinueWork(
     model.continueRow !== undefined ? (model.continueRow ? [model.continueRow] : []) : model.rows,
     model.access,
     model.isAdmin,
   );
+  const choices = Array.from(new Map([defaultRow,model.hero?.row,...model.rows]
+    .filter((r):r is HomeRow=>!!r).map(r=>[r.key,r])).values())
+  const eligible = modern ? choices.filter(row=>row.key===model.hero?.row.key || !!pickContinueWork([row],model.access,model.isAdmin)) : []
+  const selected = modern && choice && choice.actor===(actorId??undefined) ? eligible.find(r=>r.key===choice.key) : null
+  const continueRow = selected ?? defaultRow
   const showWork = !loading && !model.workFailed;
   /*
    * One featured item. Continue (the earliest real deadline) wins; the hero is
@@ -283,12 +313,12 @@ export function ClassroomHomeView({
    * can add its prose and progress to it. Either way the featured key is left
    * out of the list below, so no assignment is offered twice.
    */
-  const featuredContinue = showWork ? continueRow : null;
+  const featuredContinue = showWork && !(selected && selected.key===model.hero?.row.key) ? continueRow : null;
   const heroForContinue =
     featuredContinue && model.hero && model.hero.row.key === featuredContinue.key ? model.hero : null;
   const featuredHero = showWork && !featuredContinue ? model.hero : null;
   const featuredKey = featuredContinue?.key ?? featuredHero?.row.key ?? null;
-  const upNext = model.rows.filter((row) => row.key !== featuredKey);
+  const upNext = (modern ? choices : model.rows).filter((row) => row.key !== featuredKey);
   const remainingNew = Math.max(0, model.newCount - ((featuredContinue ?? featuredHero?.row)?.isNew ? 1 : 0));
   const [briefing, setBriefing] = React.useState<SectionBriefingData | null>(null);
 
@@ -328,10 +358,27 @@ export function ClassroomHomeView({
     [handleOpen],
   );
 
+  /** Brings another assignment onto the main card, the way a page turns. */
+  const turnTo = (key: string, way: -1 | 1) => {
+    flushSync(() => setChoice({ actor: actorId ?? undefined, key }));
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    for (const part of cardRef.current?.children ?? []) {
+      if (!part.classList.contains("classroom-home-focus-actions"))
+        part.animate?.([{ opacity: 0, transform: `translateX(${way * 18}px)` }, { opacity: 1, transform: "none" }], { duration: 260, easing: "cubic-bezier(.2,.8,.2,1)" });
+    }
+  };
+
   const nextAction = featuredContinue ? nextActionFor(featuredContinue) : null;
   const featuredRow = featuredContinue ?? featuredHero?.row ?? null;
   const featuredHeroData = heroForContinue ?? featuredHero;
 
+  // A drill is known by its name. Its label moves above the name and its length goes.
+  const drill = modern && !!featuredRow && isDrill(featuredRow);
+  const detail = drill ? drillDetail(featuredHeroData?.meta ?? featuredRow.meta, featuredRow.kind) : "";
+
+  const scene = modern ? <Meridian /> : <StudentEclipse />;
+  // The toolbar answers in place. Without one, the inbox page still works.
+  const openMessages = (route: string) => { if (!openStudentTool("messages")) handleOpen(route); };
   const questionFinder = (
     permissionsResolved && model.access.drill ? <div className="classroom-home-finderbar">
               <QuestionFinder key={actorId ?? "guest"} ref={finderRef} enabled={permissionsResolved && model.access.drill} actorId={actorId} returnTo="/classroom" />
@@ -339,15 +386,16 @@ export function ClassroomHomeView({
   );
   const weekStrip = (
     <HomeWeekStrip
+        compact={modern}
         days={model.week}
         range={model.weekLabel}
         onDayOpen={model.access.schedule ? () => handleOpen("/schedule") : undefined}
-        emptyLabel={loading ? "Loading…" : model.workFailed ? "Unavailable" : "No items shown"}
+        emptyLabel={loading ? "Loading…" : model.workFailed ? "Unavailable" : modern ? "None" : "No items shown"}
       />
   );
 
   return (
-    <div ref={rootRef} data-motion-skip data-role-home="student" className="classroom-home classroom-home-student" data-student-variant={variant ?? undefined}>
+    <div ref={rootRef} data-motion-skip data-role-home="student" data-home-layout={variant} className="classroom-home classroom-home-student" data-student-variant={variant ?? undefined}>
       {briefing ? (
         <SectionBriefing
           briefing={briefing}
@@ -376,11 +424,12 @@ export function ClassroomHomeView({
           ) : null}
         </header>
         <div className="student-home-scene">
+          {modern && permissionsResolved && model.access.drill && <Tip label="RC Smart Drill" detail="One passage, picked from your answers" side="top"><button type="button" className="s-rc-action" aria-label="Start RC Smart Drill" onClick={()=>handleOpen(rcSmartDrill)}>RC</button></Tip>}
           {permissionsResolved && model.access.drill ? (
-            previewRating
-              ? <HomeOrbitRating result={previewRating} onOpen={handleOpen}><StudentEclipse /></HomeOrbitRating>
-              : <HomeRatingCard onOpen={handleOpen}><StudentEclipse /></HomeRatingCard>
-          ) : <StudentEclipse />}
+            !modern && previewRating
+              ? <HomeOrbitRating result={previewRating} onOpen={handleOpen}>{scene}</HomeOrbitRating>
+              : <HomeRatingCard overall={modern} onOpen={handleOpen}>{scene}</HomeRatingCard>
+          ) : scene}
         </div>
       </section>
 
@@ -398,8 +447,10 @@ export function ClassroomHomeView({
                   className="classroom-home-focus classroom-home-feature"
                   aria-label={featuredContinue ? "Next assignment" : "Pick up where you left off"}
                 >
-                  <div className="classroom-home-feature-main">
+                  {modern && <HomeFolio />}
+                  <div className="classroom-home-feature-main" ref={cardRef}>
                     <span className="classroom-home-feature-eyebrow">
+                      {drill ? <b>{KIND_LABEL[featuredRow.kind]}</b> : null}
                       {featuredContinue
                         ? featuredContinue.overdue
                           ? "Overdue"
@@ -410,9 +461,9 @@ export function ClassroomHomeView({
                               : "Next assignment"
                         : featuredHero!.eyebrow}
                     </span>
-                    <h2>{featuredRow.title}</h2>
-                    <p className="classroom-home-feature-meta">
-                      {featuredHeroData ? (
+                    <h2 className={drill ? "s-drill-name" : undefined}>{featuredRow.title}</h2>
+                    {!drill || detail ? <p className="classroom-home-feature-meta">
+                      {drill ? detail : featuredHeroData ? (
                         <>
                           <span className="classroom-home-tag">{featuredHeroData.kindLabel.toLowerCase().replace(/^./, (letter) => letter.toUpperCase())}</span>
                           {featuredHeroData.meta}
@@ -420,8 +471,8 @@ export function ClassroomHomeView({
                       ) : (
                         featuredRow.meta
                       )}
-                    </p>
-                    {nextAction && !featuredHeroData?.prose && !featuredContinue?.dueToday && !featuredContinue?.overdue ? <p className="classroom-home-feature-reason">{nextAction.reason}</p> : null}
+                    </p> : null}
+                    {nextAction && !selected && !featuredHeroData?.prose && !featuredContinue?.dueToday && !featuredContinue?.overdue ? <p className="classroom-home-feature-reason">{nextAction.reason}</p> : null}
                     {featuredHeroData?.prose ? (
                       <p className="classroom-home-feature-prose">{featuredHeroData.prose}</p>
                     ) : null}
@@ -430,10 +481,10 @@ export function ClassroomHomeView({
                         <button
                           type="button"
                           className="classroom-home-cta"
-                          aria-label={`${nextAction?.label ?? "Open"} assigned work`}
+                          aria-label={`${selected?.actionLabel ?? nextAction?.label ?? "Open"} assigned work`}
                           onClick={() => handleOpenRow(featuredContinue)}
                         >
-                          {nextAction?.label ?? "Open"}
+                          {selected ? selected.actionLabel : nextAction?.label ?? "Open"}
                           <ArrowRightIcon aria-hidden="true" />
                         </button>
                       ) : (
@@ -459,18 +510,21 @@ export function ClassroomHomeView({
                       ) : null}
                     </div>
                   </div>
-                  {featuredHeroData?.progress ? <HeroProgress progress={featuredHeroData.progress} /> : null}
+                  {modern && eligible.length > 1 ? <WorkPager items={eligible} value={featuredRow.key} onTurn={turnTo} /> : null}
+                  {featuredHeroData?.progress ? <HeroProgress progress={featuredHeroData.progress} plain={drill} /> : null}
                 </section>
               ) : null}
 
               <section className="classroom-home-region classroom-home-upnext" aria-labelledby="classroom-home-upnext-title">
                 <header className="classroom-home-region-head">
                   <h2 id="classroom-home-upnext-title">{featuredRow ? "Up next" : "Assigned to you"}</h2>
+                  {modern && model.access.schedule && <Tip label="Open your schedule"><button type="button" className="s-schedule" onClick={()=>handleOpen('/schedule')}>Plan week</button></Tip>}
+                  {modern && model.assignedWorkRoute && <button type="button" className="s-schedule" onClick={()=>handleOpen(model.assignedWorkRoute!)}>View all work</button>}
                   {!model.workFailed && remainingNew > 0 ? (
                     <span className="classroom-home-badge">{remainingNew} new</span>
                   ) : null}
                   {onRefresh ? (
-                    <button
+                    <Tip label="Check for new work"><button
                       type="button"
                       className="classroom-home-quiet-button classroom-home-region-action"
                       onClick={onRefresh}
@@ -478,7 +532,7 @@ export function ClassroomHomeView({
                     >
                       <ReloadIcon aria-hidden="true" />
                       {refreshing ? "Refreshing" : "Refresh"}
-                    </button>
+                    </button></Tip>
                   ) : null}
                 </header>
                 {upNext.length ? (
@@ -508,7 +562,7 @@ export function ClassroomHomeView({
                     ) : null}
                   </div>
                 )}
-                {model.assignedWorkRoute ? (
+                {!modern && model.assignedWorkRoute ? (
                   <footer className="classroom-home-region-foot">
                     <button type="button" className="classroom-home-more" onClick={() => onOpen(model.assignedWorkRoute!)}>
                       View all assigned work
@@ -519,16 +573,20 @@ export function ClassroomHomeView({
               </section>
             </>
           )}
-          {!model.workFailed && model.workSummary?.open > 0 && (
-            <p className="classroom-home-work-summary">
-              {model.workSummary.open} open {model.workSummary.open === 1 ? "assignment" : "assignments"}
-              {" · "}{model.workSummary.inProgress} with saved work
-            </p>
-          )}
         </section>
       </div>
       {variant !== "agenda" && weekStrip}
-      {variant && (
+      {modern && model.access.messages && model.message && <button className="s-letter" type="button" onClick={()=>openMessages(model.message!.route)}>
+        <span className="s-letter-from">
+          <span className="s-initial" aria-hidden="true">J</span>
+          <span><strong>Joshua</strong> <small>{model.message.unread?'New message':'Last message'}, {model.message.timeLabel}</small></span>
+          {model.message.unread && <i aria-hidden="true" />}
+        </span>
+        <span className="s-letter-body">{model.message.body}</span>
+        <span className="s-letter-reply">Reply to Joshua<ArrowUp size={16} aria-hidden="true" /></span>
+      </button>}
+      {/* The redesign has one bar, the toolbar. It and the top bar already open everything this dock did. */}
+      {variant && !modern && (
         <StudentPreviewDock
           onOpen={handleOpen}
           drill={permissionsResolved && Boolean(model.access.drill)}

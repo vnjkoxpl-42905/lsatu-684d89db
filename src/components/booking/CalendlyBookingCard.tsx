@@ -74,6 +74,16 @@ function UpcomingSessions({ bookings }: { bookings: UpcomingBooking[] }) {
   );
 }
 
+/** The slot a link asked for: the exact time if it is still free, else the first time that day. */
+function findAskedSlot(slots: BookingSlot[], startAt?: string): { slot?: BookingSlot; exact: boolean } {
+  if (!startAt) return { exact: false };
+  const exact = slots.find((slot) => Date.parse(slot.start_at) === Date.parse(startAt));
+  if (exact && startAt.includes("T")) return { slot: exact, exact: true };
+  const day = new Date(startAt.includes("T") ? startAt : `${startAt}T12:00:00`);
+  if (Number.isNaN(day.getTime())) return { exact: false };
+  return { slot: slots.find((slot) => dayKey(new Date(slot.start_at)) === dayKey(day)), exact: false };
+}
+
 export default function CalendlyBookingCard({
   api,
   sessionHeadingLevel = "h2",
@@ -81,12 +91,15 @@ export default function CalendlyBookingCard({
   theme = "booking",
   dayPicker = "calendar",
   bookingFor,
+  startAt,
   onConfirmationChange,
   onBookingCommitted,
 }: {
   api: BookingApi;
   dayPicker?: "calendar" | "dropdown";
   bookingFor?: { name: string; email: string };
+  /** Open on this day (yyyy-MM-dd) or this exact time. Ignored when it is no longer free. */
+  startAt?: string;
   onConfirmationChange?: (open: boolean) => void;
   onBookingCommitted?: () => void | Promise<void>;
   sessionHeadingLevel?: "h2" | "h3";
@@ -108,7 +121,7 @@ export default function CalendlyBookingCard({
   const [slotsLoading, setSlotsLoading] = useState(false);
   const [monthAnchor, setMonthAnchor] = useState<Date>(() => startOfDay(new Date()));
   const [pickedDay, setPickedDay] = useState<Date | null>(null);
-  const initialDaySelected = useRef(false);
+  const openedOn = useRef<string | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [infoError, setInfoError] = useState<string | null>(null);
@@ -163,14 +176,17 @@ export default function CalendlyBookingCard({
   }, [slots, dayPicker]);
 
   useEffect(() => {
-    if (initialDaySelected.current || slots.length === 0) return;
-    const first = new Date(dayPicker === "dropdown"
+    const asked = startAt ?? "";
+    if (openedOn.current === asked || slots.length === 0) return;
+    const wanted = findAskedSlot(slots, startAt);
+    const first = new Date(wanted.slot?.start_at ?? (dayPicker === "dropdown"
       ? Math.min(...slots.map((slot) => Date.parse(slot.start_at)))
-      : slots[0].start_at);
+      : slots[0].start_at));
     setMonthAnchor(startOfDay(new Date(first.getFullYear(), first.getMonth(), 1)));
     setPickedDay(startOfDay(first));
-    initialDaySelected.current = true;
-  }, [slots, dayPicker]);
+    setSelected(wanted.exact ? wanted.slot!.start_at : null);
+    openedOn.current = asked;
+  }, [slots, dayPicker, startAt]);
 
   const monthDays = useMemo(() => {
     return buildMonthCells(monthAnchor);
@@ -180,7 +196,7 @@ export default function CalendlyBookingCard({
 
   if (infoLoading) {
     return (
-      <div role="status" aria-live="polite" className={`${holo}flex items-center justify-center rounded-2xl border border-border bg-card p-12 text-sm text-muted-foreground`}>
+      <div role="status" aria-live="polite" className={`${holo}flex items-center justify-center rounded-2xl border border-border bg-card p-12 text-sm text-muted-foreground ${theme === "app" && dayPicker === "calendar" ? "min-h-[30rem]" : ""}`}>
         <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Loading…
       </div>
     );

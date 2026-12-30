@@ -1,5 +1,6 @@
 import * as React from 'react';
 import { Button } from '@/components/ui/button';
+import { useStudentDesign } from '@/components/student693/StudentDesign';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { CheckCircle, XCircle, ArrowRight } from 'lucide-react';
@@ -20,6 +21,7 @@ interface ProcessedResult extends BlindReviewResult {
 }
 
 export function BlindReviewResults({ session, results, onFinish }: BlindReviewResultsProps) {
+  const student = useStudentDesign();
   const processedResults: ProcessedResult[] = results.map(result => {
     let delta: BRDelta;
     if (!result.preCorrect && result.correct) {
@@ -51,8 +53,8 @@ export function BlindReviewResults({ session, results, onFinish }: BlindReviewRe
     const configs: Record<BRDelta, { label: string; variant: 'default' | 'destructive' | 'secondary' | 'outline'; className?: string }> = {
       corrected: { label: 'Corrected', variant: 'default', className: 'bg-green-600' },
       stuck: { label: 'Stuck', variant: 'destructive' },
-      regret: { label: 'Regret', variant: 'secondary', className: 'bg-orange-600' },
-      confirmed: { label: 'Confirmed', variant: 'outline', className: 'bg-blue-600 text-white' },
+      regret: { label: 'Regret', variant: 'secondary', className: student ? 'bg-red-700 text-white' : 'bg-orange-600' },
+      confirmed: { label: 'Confirmed', variant: 'outline', className: student ? 'bg-green-700 text-white' : 'bg-blue-600 text-white' },
     };
     const config = configs[delta];
     return (
@@ -63,7 +65,7 @@ export function BlindReviewResults({ session, results, onFinish }: BlindReviewRe
   };
 
   return (
-    <div className="min-h-screen p-6 bg-background">
+    <div className={(student ? "s-results-page " : "")+"min-h-screen p-6 bg-background"}>
       <div className="max-w-4xl mx-auto space-y-6">
         {/* Summary */}
         <Card className="p-6 border rounded-xl">
@@ -90,13 +92,13 @@ export function BlindReviewResults({ session, results, onFinish }: BlindReviewRe
               )}
               {regretCount > 0 && (
                 <div className="flex items-center gap-2">
-                  <div className="w-2 h-2 rounded-full bg-orange-600" />
+                  <div className={student?"w-2 h-2 rounded-full bg-red-700":"w-2 h-2 rounded-full bg-orange-600"} />
                   <span className="text-sm"><span className="font-semibold">{regretCount}</span> regret</span>
                 </div>
               )}
               {confirmedCount > 0 && (
                 <div className="flex items-center gap-2">
-                  <div className="w-2 h-2 rounded-full bg-blue-600" />
+                  <div className={student?"w-2 h-2 rounded-full bg-green-700":"w-2 h-2 rounded-full bg-blue-600"} />
                   <span className="text-sm"><span className="font-semibold">{confirmedCount}</span> confirmed</span>
                 </div>
               )}
@@ -123,7 +125,7 @@ export function BlindReviewResults({ session, results, onFinish }: BlindReviewRe
                 </div>
 
                 {/* Answer Comparison */}
-                <div className="flex items-center gap-4 py-3 px-4 bg-accent/20 rounded-lg border">
+                <div className="flex flex-wrap items-center gap-4 py-3 px-4 bg-accent/20 rounded-lg border">
                   <div className="flex items-center gap-2">
                     <span className="text-xs text-muted-foreground w-12">Before</span>
                     <Badge variant={result.preCorrect ? 'default' : 'destructive'} className="font-mono">

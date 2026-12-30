@@ -29,7 +29,7 @@ function PresenceHeartbeatMount() {
 import SavedSets from "./pages/SavedSets";
 // Shared with the rail's hover prefetch (src/lib/routePreload.ts) so both
 // resolve the same module id and pull the same chunk.
-import { loadDrillHub, loadTestingCentre } from "@/lib/routePreload";
+import { loadDrillHub, loadDrillLaunchGate, loadDrillRunner, loadRcPlayer, loadTestingCentre } from "@/lib/routePreload";
 import { safeLazy } from "@/lib/safeLazy";
 const AcademyMainhub = safeLazy(loadDrillHub);
 const DrillSetupPreview = React.lazy(() => import('./dev/DrillSetupPreview'));
@@ -43,10 +43,9 @@ const LrQuestionPage = React.lazy(() => import('./pages/LrQuestionPage'));
 const ConditionalOpeningPreview = import.meta.env.DEV
   ? safeLazy(() => import('./dev/ConditionalOpeningPreview'))
   : () => null;
-const Drill = safeLazy(() => import("./pages/Drill"));
-const DrillLaunchGate = safeLazy(() => import("./components/drill/DrillLaunchGate"));
+const Drill = safeLazy(loadDrillRunner);
+const DrillLaunchGate = safeLazy(loadDrillLaunchGate);
 const ImportedWorkPage = safeLazy(() => import("./pages/ImportedWorkPage"));
-const Analytics = safeLazy(() => import("./pages/Analytics"));
 const DrillRuns = safeLazy(() => import("./pages/DrillRuns"));
 const ActivityReviewDetail = safeLazy(() => import("./pages/ActivityReviewDetail"));
 const SectionReviewDetail = safeLazy(() => import("./pages/SectionReviewDetail"));
@@ -55,10 +54,9 @@ const IntroLrReviewDetail = safeLazy(() => import("./pages/IntroLrReviewDetail")
 const HardSentencesReviewDetail = safeLazy(() => import("./pages/HardSentencesReviewDetail"));
 const NativeLabReviewDetail = safeLazy(() => import("./pages/NativeLabReviewDetail"));
 const ProgressPage = safeLazy(() => import("./components/analytics/ProgressPage"));
-const StrengthsWeaknessesPage = safeLazy(() => import("./components/analytics/StrengthsWeaknessesPage"));
 const RcRedirect = safeLazy(() => import("./features/rc/pages/RcRedirect"));
 const RcQuestionPreview = safeLazy(() => import("./features/rc/pages/RcQuestionPreview"));
-const RcPlayer = safeLazy(() => import("./features/rc/pages/RcPlayer"));
+const RcPlayer = safeLazy(loadRcPlayer);
 const RcResults = safeLazy(() => import("./features/rc/pages/RcResults"));
 const RcAssignedBlindReview = safeLazy(() => import("./features/rc/pages/RcAssignedBlindReview"));
 const RcSearch = safeLazy(() => import("./features/rc/pages/RcSearch"));
@@ -77,11 +75,13 @@ import ResetPassword from "./pages/ResetPassword";
 import ClassroomAccountView from "./components/classroom/AccountView";
 import Classroom from "./pages/Classroom";
 import AdmissionsPage from "./pages/classroom/AdmissionsPage";
-import ClassroomLayout, { ReviewIndexList } from "./components/classroom/shell/ClassroomLayout";
-import { DestinationIndex, DestinationLinks, StudentDestination } from "./pages/StudentDestination";
-import StudentLibraryLessons from "./pages/StudentLibraryLessons";
+import { StudentClassroomRoute, StudentReportRoute } from './components/student693/StudentRoutes';
+import { ReviewIndexList } from "./components/classroom/shell/ClassroomLayout";
+import { DestinationIndex, StudentDestination } from "./pages/StudentDestination";
 import MyWorkPage from "./pages/MyWorkPage";
+import MyWorkCoursesPage from "./pages/MyWorkCoursesPage";
 import MyWorkNotesPage from "./pages/MyWorkNotesPage";
+import ClosedLibraryRedirect from "@/components/ClosedLibraryRedirect";
 import ReviewQueuePage from "./pages/ReviewQueuePage";
 import {
   ClassroomAssignmentView,
@@ -103,9 +103,7 @@ const CausationStation = safeLazy(() => import("./pages/CausationStation"));
 // a single mount with no nested children.
 const AbstractBootcamp = safeLazy(() => import("./topics/abstract"));
 
-import Schedule from "./pages/Schedule";
 import Booking from "./pages/Booking";
-import Bootcamps from "./pages/Bootcamps";
 const IntroToLrBootcamp = safeLazy(() => import("./pages/IntroToLrBootcamp"));
 const ConditionalBootcamp = safeLazy(() => import("./pages/ConditionalBootcamp"));
 const PrincipleFlawBootcamp = safeLazy(() => import("./pages/PrincipleFlawBootcamp"));
@@ -128,7 +126,6 @@ const AdminIntroLr = safeLazy(() => import("./pages/admin/IntroLr"));
 const AdminInspector = safeLazy(() => import("./pages/admin/Inspector"));
 const LsatKnowledgeImport = safeLazy(() => import("./pages/LsatKnowledgeImport"));
 const GuidedDrillStart = safeLazy(() => import("./pages/GuidedDrillStart"));
-const ActivityCentre = safeLazy(() => import("./pages/ActivityCentre"));
 const ConditionalPractice = safeLazy(() => import("./features/activity-centre/conditionals/ConditionalPractice"));
 const ConditionalPracticeLab = safeLazy(() => import("./features/activity-centre/conditionals/ConditionalPractice").then(module => ({ default: module.ConditionalPracticeLab })));
 const ConditionalIndicatorsRefresher = safeLazy(() => import("./features/conditional-refresher/ConditionalIndicatorsRefresher"));
@@ -136,6 +133,7 @@ const UnlessDrillPage = safeLazy(() => import("./features/quick-drills/unless-dr
 const ActivityRunner = safeLazy(() => import("./features/activity-centre/components/ActivityRunner"));
 
 import AdminErrorBoundary from "./components/AdminErrorBoundary";
+import AppLoading from "./components/common/AppLoading";
 const TeacherWorkspaceShell = safeLazy(() => import("./pages/teacher/shell/TeacherWorkspaceShell"));
 const TeacherReadingCenter = safeLazy(() => import("./pages/teacher/tools/TeacherReadingCenter"));
 const ReadingCenterApp = safeLazy(() => import("./features/reading-center"));
@@ -247,7 +245,7 @@ function RedirectLegacyExamDetail() {
 function RedirectLegacyDrill() {
   const { search } = useLocation();
   const stage = new URLSearchParams(search).get("stage");
-  return <RedirectWithSearch to={stage === "full-section" ? "/practice/exams" : stage === "analytics" ? "/review/progress" : "/practice/drills"} />;
+  return <RedirectWithSearch to={stage === "full-section" ? "/practice/exams" : stage === "analytics" ? "/review/strengths" : "/practice/drills"} />;
 }
 
 function RedirectSmartboardToWhiteboard() {
@@ -308,7 +306,7 @@ const App = () => {
               module scope (Drill, Auth, Mainhub, Practice, Analytics,
               CausationStation, IntroToLr). Nested per-route Suspense boundaries
               still apply for their own fallbacks. COMPREHENSIVEAUDIT Phase 3. */}
-          <React.Suspense fallback={<div className="min-h-screen bg-background" />}>
+          <React.Suspense fallback={<AppLoading />}>
           <StudentAccessNoticeGate>
           <Routes>
             {/* Auth route - NO question bank needed */}
@@ -442,7 +440,7 @@ const App = () => {
             <Route path="/admin/guided-drills" element={
               <ProtectedRoute requireAdmin>
                 <AdminErrorBoundary routeLabel="/admin/guided-drills">
-                  <React.Suspense fallback={<div className="min-h-screen bg-background" />}>
+                  <React.Suspense fallback={<AppLoading />}>
                     <QuestionBankProvider>
                       <AdminGuidedDrills />
                     </QuestionBankProvider>
@@ -453,7 +451,7 @@ const App = () => {
             <Route path="/admin/lsat-knowledge-import" element={
               <ProtectedRoute requireAdmin>
                 <AdminErrorBoundary routeLabel="/admin/lsat-knowledge-import">
-                  <React.Suspense fallback={<div className="min-h-screen bg-background" />}>
+                  <React.Suspense fallback={<AppLoading />}>
                     <LsatKnowledgeImport />
                   </React.Suspense>
                 </AdminErrorBoundary>
@@ -462,7 +460,7 @@ const App = () => {
             <Route path="/admin/bootcamp-reference-lab" element={
               <ProtectedRoute requireAdmin>
                 <AdminErrorBoundary routeLabel="/admin/bootcamp-reference-lab">
-                  <React.Suspense fallback={<div className="min-h-screen bg-background" />}>
+                  <React.Suspense fallback={<AppLoading />}>
                     <BootcampReferenceLab />
                   </React.Suspense>
                 </AdminErrorBoundary>
@@ -471,7 +469,7 @@ const App = () => {
             <Route path="/admin/intro-lr" element={
               <ProtectedRoute requireAdmin>
                 <AdminErrorBoundary routeLabel="/admin/intro-lr">
-                  <React.Suspense fallback={<div className="min-h-screen bg-background" />}>
+                  <React.Suspense fallback={<AppLoading />}>
                     <AdminIntroLr />
                   </React.Suspense>
                 </AdminErrorBoundary>
@@ -484,18 +482,18 @@ const App = () => {
                 A drill, classroom or bootcamp door is enough to run one. */}
             <Route path="/guided/:assignmentId" element={
               <ProtectedRoute flag={["has_drill_access", "has_classroom_access", "has_bootcamp_access"]}>
-                <React.Suspense fallback={<div className="min-h-screen bg-background" />}>
+                <React.Suspense fallback={<AppLoading />}>
                   <QuestionBankProvider>
-                    <GuidedDrillStart />
+                    <StudentReportRoute><GuidedDrillStart /></StudentReportRoute>
                   </QuestionBankProvider>
                 </React.Suspense>
               </ProtectedRoute>
             } />
             <Route path="/guided-drills/:slug" element={
               <ProtectedRoute flag={["has_drill_access", "has_classroom_access", "has_bootcamp_access"]}>
-                <React.Suspense fallback={<div className="min-h-screen bg-background" />}>
+                <React.Suspense fallback={<AppLoading />}>
                   <QuestionBankProvider>
-                    <GuidedDrillStart />
+                    <StudentReportRoute><GuidedDrillStart /></StudentReportRoute>
                   </QuestionBankProvider>
                 </React.Suspense>
               </ProtectedRoute>
@@ -511,7 +509,7 @@ const App = () => {
 
                   <Route path="/reading-center/rrc/attempt/:assignmentId" element={
                     <ActivityAssignmentGate rrcOnly>
-                      <React.Suspense fallback={<div className="min-h-screen bg-background" />}>
+                      <React.Suspense fallback={<AppLoading />}>
                         <ActivityRunner />
                       </React.Suspense>
                     </ActivityAssignmentGate>
@@ -520,7 +518,7 @@ const App = () => {
                   {/* Full-screen takeovers: actual LSAT question-doing + activity
                       runner stay OUTSIDE the persistent student shell. */}
                   <Route path="/drill" element={
-                    <DrillAssignmentGate><DrillLaunchGate><Drill /></DrillLaunchGate></DrillAssignmentGate>
+                    <DrillAssignmentGate><DrillLaunchGate><StudentReportRoute><Drill /></StudentReportRoute></DrillLaunchGate></DrillAssignmentGate>
                   } />
                   <Route path="/testing/test/:runId/lr/:legIndex" element={
                     <PracticeTestRunGate><TimedOfficialChildRunner kind="lr" /></PracticeTestRunGate>
@@ -556,7 +554,7 @@ const App = () => {
                     <DrillAssignmentGate><RcPlayer /></DrillAssignmentGate>
                   } />
                   <Route path="/rc/results/:sessionId" element={
-                    <ProtectedRoute allowSignedIn><RcResults /></ProtectedRoute>
+                    <ProtectedRoute allowSignedIn><StudentReportRoute><RcResults /></StudentReportRoute></ProtectedRoute>
                   } />
                   <Route path="/rc/blind-review/:sessionId" element={
                     <ProtectedRoute allowSignedIn><RcAssignedBlindReview /></ProtectedRoute>
@@ -575,14 +573,14 @@ const App = () => {
                       in a production bundle. */}
                   {import.meta.env.DEV && (
                     <Route path="/activity-lab" element={
-                      <React.Suspense fallback={<div className="min-h-screen bg-background" />}>
+                      <React.Suspense fallback={<AppLoading />}>
                         <ActivityLab />
                       </React.Suspense>
                     } />
                   )}
                   {import.meta.env.DEV && (
                     <Route path="/conditional-lab" element={
-                      <React.Suspense fallback={<div className="min-h-screen bg-background" />}>
+                      <React.Suspense fallback={<AppLoading />}>
                         <ConditionalPracticeLab />
                       </React.Suspense>
                     } />
@@ -592,7 +590,7 @@ const App = () => {
                       the teacher's own "Assigned to you" list. Admin only. */}
                   <Route path="/activities/preview/:activityId" element={
                     <ProtectedRoute requireAdmin>
-                      <React.Suspense fallback={<div className="min-h-screen bg-background" />}>
+                      <React.Suspense fallback={<AppLoading />}>
                         <ActivityRunner preview />
                       </React.Suspense>
                     </ProtectedRoute>
@@ -607,14 +605,14 @@ const App = () => {
                   } />
                   <Route path="/activities/:assignmentId" element={
                     <ActivityAssignmentGate>
-                      <React.Suspense fallback={<div className="min-h-screen bg-background" />}>
+                      <React.Suspense fallback={<AppLoading />}>
                         <ActivityRunner />
                       </React.Suspense>
                     </ActivityAssignmentGate>
                   } />
                   <Route path="/activities/conditionals" element={
                     <ActivityLibraryGate activityId="7946f46b-e7f8-4c60-b405-4ece9c409deb">
-                      <React.Suspense fallback={<div className="min-h-screen bg-background" />}>
+                      <React.Suspense fallback={<AppLoading />}>
                         <ConditionalPractice />
                       </React.Suspense>
                     </ActivityLibraryGate>
@@ -630,7 +628,7 @@ const App = () => {
                       Each branch keeps its own guard, so /flagged still needs
                       has_flagged_access and nothing about who can reach what
                       has changed. */}
-                  <Route element={<ClassroomLayout />}>
+                  <Route element={<StudentClassroomRoute />}>
                     <Route path="/classroom" element={
                       <ProtectedRoute flag="has_classroom_access" allowSignedIn><Outlet /></ProtectedRoute>
                     }>
@@ -647,9 +645,9 @@ const App = () => {
                           Coursework does not ride on that: notes, recaps and
                           assigned work are what has_classroom_access buys. */}
                       <Route path="recaps" element={<RedirectWithSearch to="/my-work/notes" />} />
-                      {/* Admissions is unfinished. Keep the rail entry visible,
-                          but only Joshua and admins can open the page. */}
-                      <Route path="admissions" element={<RedirectWithSearch to="/library/admissions" />} />
+                      {/* Admissions is unfinished, so only Joshua and admins
+                          can open it and nothing in a student's menu offers it. */}
+                      <Route path="admissions" element={<ProtectedRoute requireAdmin><AdmissionsPage /></ProtectedRoute>} />
                       <Route path="item/:itemId" element={
                         <ProtectedRoute flag="has_classroom_access"><ClassroomItemView /></ProtectedRoute>
                       } />
@@ -664,6 +662,7 @@ const App = () => {
                     <Route path="/my-work" element={<ProtectedRoute allowSignedIn><StudentDestination destination="my-work" /></ProtectedRoute>}>
                       <Route index element={<DestinationIndex destination="my-work" />} />
                       <Route path="to-do" element={<MyWorkGate><MyWorkPage completed={false} /></MyWorkGate>} />
+                      <Route path="courses" element={<ProtectedRoute flag="has_classroom_access"><MyWorkCoursesPage /></ProtectedRoute>} />
                       <Route path="completed" element={<MyWorkGate><MyWorkPage completed /></MyWorkGate>} />
                       <Route path="notes" element={<ProtectedRoute flag="has_classroom_access"><MyWorkNotesPage /></ProtectedRoute>} />
                     </Route>
@@ -682,9 +681,8 @@ const App = () => {
                     <Route path={REVIEW_HUB_ROUTES.root.path} element={<ProtectedRoute allowSignedIn={REVIEW_HUB_ROUTES.root.allowSignedIn}><StudentDestination destination="review" /></ProtectedRoute>}>
                       <Route index element={<DestinationIndex destination="review" />} />
                       <Route element={<ProtectedRoute flag={REVIEW_HUB_ROUTES.analyticsFlag}><ReviewProgressSnapshotBoundary /></ProtectedRoute>}>
-                        <Route path={REVIEW_HUB_ROUTES.progress.path} element={<ProgressPage view="overview" />} />
                         <Route path={REVIEW_HUB_ROUTES.history.path} element={<ProgressPage view="history" />} />
-                        <Route path={REVIEW_HUB_ROUTES.strengths.path} element={<StrengthsWeaknessesPage />} />
+                        <Route path={REVIEW_HUB_ROUTES.strengths.path} element={<ProgressPage view="overview" />} />
                         <Route path={REVIEW_HUB_ROUTES.analytics.path} element={<MyAnalytics />} />
                       </Route>
                       <Route path={REVIEW_HUB_ROUTES.imported.path} element={<ProtectedRoute flag={[...REVIEW_HUB_ROUTES.imported.flags]}><ImportedWorkPage /></ProtectedRoute>} />
@@ -701,13 +699,14 @@ const App = () => {
                     <Route path="/review/section/:historyId/:qid" element={<ProtectedRoute allowSignedIn><OwnedWorkReviewGate kind="section"><SectionReviewDetail /></OwnedWorkReviewGate></ProtectedRoute>} />
                     {REVIEW_HUB_ALIASES.map(({path, to}) => <Route key={path} path={path} element={<RedirectWithSearch to={to} />} />)}
 
-                    <Route path="/library" element={<ProtectedRoute allowSignedIn><StudentDestination destination="library" /></ProtectedRoute>}>
-                      <Route index element={<DestinationIndex destination="library" />} />
-                      <Route path="lessons" element={<ProtectedRoute flag={["has_activity_access", "has_bootcamp_access", "has_drill_access", "has_analytics_access"]}><StudentLibraryLessons /></ProtectedRoute>} />
-                      <Route path="activities" element={<ProtectedRoute flag="has_classroom_access"><ActivityCentre /></ProtectedRoute>} />
-                      <Route path="bootcamps" element={<ProtectedRoute flag="has_classroom_access"><Bootcamps /></ProtectedRoute>} />
-                      <Route path="admissions" element={<ProtectedRoute requireAdmin><AdmissionsPage /></ProtectedRoute>} />
-                    </Route>
+                    {/* Library closed on 2026-12-29: everything in it was already
+                        assigned work. Old notifications, emails and bookmarks
+                        still carry these addresses, so each one forwards. */}
+                    <Route path="/library" element={<ClosedLibraryRedirect page="library" />} />
+                    <Route path="/library/bootcamps" element={<ClosedLibraryRedirect page="courses" />} />
+                    <Route path="/library/activities" element={<ClosedLibraryRedirect page="activities" />} />
+                    <Route path="/library/lessons" element={<ClosedLibraryRedirect page="lessons" />} />
+                    <Route path="/library/admissions" element={<RedirectWithSearch to="/classroom/admissions" />} />
 
                     {/* The Testing Centre sits inside the classroom frame on
                         purpose: choosing a section is still classroom time, and
@@ -767,7 +766,7 @@ const App = () => {
                         each page's own header on top. They are ordinary stage
                         content like everything else here now. */}
                     <Route path="/sets" element={<RedirectWithSearch to="/practice/drills/saved" />} />
-                    <Route path="/activities" element={<RedirectWithSearch to="/library/activities" />} />
+                    <Route path="/activities" element={<ClosedLibraryRedirect page="activities" />} />
                     {/* Teaching content, so it closes with the doors that
                         teach: the Activities and Drill flags. Any signed-in
                         user used to pass, which meant a revoked account could
@@ -784,15 +783,12 @@ const App = () => {
                     } />
                     <Route path={REVIEW_HISTORY_ALIAS} element={<RedirectLegacyHistory />} />
                     <Route path="/schedule" element={
-                      <ProtectedRoute flag="has_schedule_access" allowSignedIn><Schedule /></ProtectedRoute>
+                      <ProtectedRoute flag="has_schedule_access" allowSignedIn><Booking tab="schedule" /></ProtectedRoute>
                     } />
                     <Route path="/booking" element={
                       <ProtectedRoute allowSignedIn><Booking /></ProtectedRoute>
                     } />
-                    {/* The rail padlocks Bootcamps on has_bootcamp_access, so
-                        the route has to enforce it too. Unguarded, the padlock
-                        was decorative and the URL opened anyway. */}
-                    <Route path="/bootcamps" element={<RedirectWithSearch to="/library/bootcamps" />} />
+                    <Route path="/bootcamps" element={<ClosedLibraryRedirect page="courses" />} />
                     {/* The teacher workspace rooms use real nested routes
                         (spec D1/D3), rendering into the shell's <Outlet/> so
                         room-to-room navigation is real browser history.
@@ -1047,12 +1043,12 @@ const App = () => {
                       <CausationStation />
                     </BootcampGate>
                   } />
-                  {/* Retired bootcamp slugs. Bounce back to the bootcamp index so the
+                  {/* Retired bootcamp slugs. Bounce back to the course list so the
                       old "Structure" name can never be confused with the active bootcamp. */}
-                  <Route path="/bootcamp/structure" element={<RedirectWithSearch to="/library/bootcamps" />} />
-                  <Route path="/bootcamp/structure/*" element={<RedirectWithSearch to="/library/bootcamps" />} />
-                  <Route path="/bootcamp/structure-v2" element={<RedirectWithSearch to="/library/bootcamps" />} />
-                  <Route path="/bootcamp/structure-v2/*" element={<RedirectWithSearch to="/library/bootcamps" />} />
+                  <Route path="/bootcamp/structure" element={<ClosedLibraryRedirect page="courses" />} />
+                  <Route path="/bootcamp/structure/*" element={<ClosedLibraryRedirect page="courses" />} />
+                  <Route path="/bootcamp/structure-v2" element={<ClosedLibraryRedirect page="courses" />} />
+                  <Route path="/bootcamp/structure-v2/*" element={<ClosedLibraryRedirect page="courses" />} />
                   {/* Retired legacy Abstraction slug. New v2 topic lives at /topics/abstract. */}
                   <Route path="/bootcamp/abstraction" element={<Navigate to="/topics/abstract" replace />} />
                   <Route path="/bootcamp/abstraction/*" element={<Navigate to="/topics/abstract" replace />} />
@@ -1063,7 +1059,7 @@ const App = () => {
                       legacyRoutePaths={["/bootcamp/abstraction"]}
                       title="Abstract"
                     >
-                      <React.Suspense fallback={<div className="min-h-screen bg-background" />}>
+                      <React.Suspense fallback={<AppLoading />}>
                         <AbstractBootcamp />
                       </React.Suspense>
                     </BootcampGate>

@@ -1,20 +1,20 @@
+import { teacherRooms } from "@/lib/teacherRooms";
+import { roleKnown } from "@/components/student693/role";
+import { ToolbarScope } from "@/components/student693/Toolbar";
+import { StudentDesign, TeacherDesign } from "@/components/student693/StudentDesign";
+import { StudentHeader, type Entry } from "@/components/student693/StudentHeader";
+import { assignmentDetail } from "@/components/student693/searchGroups";
+import { navPeeks } from "@/components/student693/navPeeks";
+import "@/components/student693/student.css";
+import "@/components/student693/surfaces.css";
+import "@/components/student693/material.css";
+import "@/components/student693/analytics.css";
 import { reviewRailLanding } from '@/lib/railCatalog';
 import { notesArchiveOrigin, notesDetailRoute, validateNotesReturnTo } from "@/lib/myWorkNotesNavigation";
 import * as React from "react";
 import { useMotionValue } from "framer-motion";
 import NotificationBell from "@/components/notifications/NotificationBell";
-import {
-  ChevronsUpDown,
-  Lock,
-  CornerDownRight,
-  LogOut,
-  Menu,
-  Moon,
-  Settings,
-  Sun,
-  UserRound,
-  X,
-} from "lucide-react";
+import { X } from "lucide-react";
 import { toast } from "sonner";
 import {
   Outlet,
@@ -32,17 +32,13 @@ import { useUnreadMessageCount } from "@/hooks/useUnreadMessageCount";
 import { useNotifications } from "@/hooks/useNotifications";
 import { useUserPermissions } from "@/hooks/useUserPermissions";
 import { useRailPrefs } from "@/hooks/useRailPrefs";
-import { useClassroomRailMotion } from "@/hooks/useClassroomRailMotion";
 import { useClassroomOverlayMotion } from "@/hooks/useClassroomOverlayMotion";
 import { resolveRailGroups, type RailItem } from "@/lib/railCatalog";
-import { destinationLandingPath, railItemLocked } from "@/lib/destinationAccess";
+import { destinationLandingPath, practiceExamLandingPath } from "@/lib/destinationAccess";
+import { groupAssignedCourses } from "@/components/my-work/assignedCourses";
 import { preloadDrillHub, preloadTestingCentre } from "@/lib/routePreload";
 import { flagLabel } from "@/lib/flaggedService";
 import { reviewReturnTo } from "@/components/review/ReviewReturnLink";
-import {
-  useStudentAssignments,
-  useStudentTAAssignments,
-} from "@/hooks/useStudentAssignments";
 import {
   groupNotes,
   isNoteUnread,
@@ -52,12 +48,13 @@ import {
   useAssignedTodoFeed,
   routeWithReturnTo,
 } from "@/hooks/useAssignedTodoFeed";
+import AppLoading, { AppNotice } from "@/components/common/AppLoading";
+import OpeningDrill, { startsRcDrill } from "@/components/common/OpeningDrill";
+import { ErrorBoundary } from "@/components/common/ErrorBoundary";
 import { useDialogOverlay } from "@/components/classroom/shell/useDialogOverlay";
-import AssignedReadingCenterLink from '@/components/classroom/AssignedReadingCenterLink';
 import { useReadingCenterAccess } from '@/hooks/useReadingCenterAccess';
 import "@/components/classroom/classroom.css";
 import "@/styles/classroom-motion.css";
-import "@/styles/classroom-rail-motion.css";
 import { ClassroomMotionContent } from "./ClassroomMotionContent";
 import { useNoteReaderTransition } from '@/hooks/useNoteReaderTransition';
 import { ClassroomLayoutContext, type ClassroomSection } from "./classroomLayoutContext";
@@ -112,32 +109,30 @@ function PanelWash() {
   );
 }
 
-function ClassroomSidebar({
+/** The bar across the top of every classroom page, with what this account can open. */
+function ClassroomHeader({
+  teacher,
   displayName,
   activeSection,
   onHome,
-  onNavigate,
 }: {
+  teacher: boolean;
   displayName: string;
   activeSection: ClassroomSection | null;
   onHome: () => void;
-  onNavigate?: () => void;
 }) {
   const navigate = useNavigate();
   const location = useLocation();
   const { theme, setTheme } = useTheme();
   const { user, signOut } = useAuth();
   const permissions = useUserPermissions();
-  const readingCenter = useReadingCenterAccess(!permissions.is_admin);
-  const readingCenterAssigned = !permissions.loading && !permissions.is_admin && readingCenter.allowed;
+  const readingCenter = useReadingCenterAccess(!teacher);
+  const readingCenterAssigned = !teacher && readingCenter.allowed;
   const destinationPermissions = { ...permissions, readingCenterAssigned,
-    readingCenterChecking: !permissions.is_admin && readingCenter.isPending };
+    readingCenterChecking: !teacher && readingCenter.isPending };
   const unreadMessages = useUnreadMessageCount();
   const workFeed = useAssignedTodoFeed();
   const sidebarNotes = useClassroomItems();
-  const unreadWork = workFeed.loading || workFeed.failed ? 0 : workFeed.rows.filter(row => row.status !== "completed" && row.isUnread && (row.sourceTable === "reading_center" ? readingCenterAssigned : permissions.is_admin || permissions.has_classroom_access)).length;
-  const unreadTeachingNotes = sidebarNotes.isLoading || sidebarNotes.isError || !(permissions.is_admin || permissions.has_classroom_access) ? 0 : groupNotes(sidebarNotes.data ?? []).unread.length;
-  const unreadMyWork = unreadWork + unreadTeachingNotes;
   const bellMouseX = useMotionValue(Infinity);
   const { notifications, markSignupNotificationsRead } = useNotifications();
   const unreadStudentSignups = React.useMemo(
@@ -148,40 +143,12 @@ function ClassroomSidebar({
     [notifications],
   );
   const { prefs: railPrefs } = useRailPrefs();
-  const [menuOpen, setMenuOpen] = React.useState(false);
-  const profileRef = React.useRef<HTMLDivElement>(null);
-  const triggerRef = React.useRef<HTMLButtonElement>(null);
-  const navigationRef = React.useRef<HTMLElement>(null);
-  useClassroomRailMotion(navigationRef, `${location.pathname}|${activeSection ?? ""}`);
-
-  React.useEffect(() => {
-    if (!menuOpen) return;
-    const onPointerDown = (event: PointerEvent) => {
-      if (!profileRef.current?.contains(event.target as Node)) {
-        setMenuOpen(false);
-      }
-    };
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        setMenuOpen(false);
-        triggerRef.current?.focus();
-      }
-    };
-    document.addEventListener("pointerdown", onPointerDown);
-    document.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.removeEventListener("pointerdown", onPointerDown);
-      document.removeEventListener("keydown", onKeyDown);
-    };
-  }, [menuOpen]);
 
   const go = (path: string) => {
-    onNavigate?.();
     React.startTransition(() => navigate(path));
   };
 
   const handleSignOut = () => {
-    onNavigate?.();
     void signOut({ keepSavedEmail: true }).then(({ error }) => {
       if (error) toast.error("Sign out failed. Please try again.");
     });
@@ -205,61 +172,22 @@ function ClassroomSidebar({
     unreadStudentSignups,
   ]);
 
-  const navClass = (active: boolean) =>
-    `classroom-nav${active ? " classroom-nav-active" : ""}`;
-
-  // One predicate, matching what ProtectedRoute actually enforces. Anything
-  // else and the rail draws a padlock the route does not honour (or the
-  // reverse), which the student discovers by typing the URL.
-  //
-  // `loading` is "unknown", never "denied": every flag reads false until the
-  // permission fetch lands, so treating that as denial padlocks the whole rail
-  // for a beat on every cold load.
-  //
-  // Rail destinations do not use this: their routes admit any signed-in
-  // account and explain locked sections themselves (see railItemLocked).
-  const canAccess = (item: Pick<RailItem, "flags" | "allowSignedIn" | "requireAdmin">) =>
-    item.requireAdmin
-      ? permissions.is_admin
-      : permissions.loading ||
-        permissions.is_admin ||
-        item.flags.length === 0 ||
-        (item.allowSignedIn && !!user) ||
-        item.flags.some((flag) => permissions[flag]);
-
-  // `onPrefetch` (below) fires on hover and keyboard focus, not on click: the
-  // point is to have the route's chunk parsed before the click lands, so the
-  // student never sees the stage fallback at all.
-
   // An assigned tool belongs beside My Work. Preserve all other customized
   // entries; this temporarily restores its parent destination without saving prefs.
   const displayedRailPrefs = readingCenterAssigned
     ? { ...railPrefs, hidden: railPrefs.hidden.filter((id) => id !== 'my-work') }
     : railPrefs;
   const personalAnalyticsPath = "/review/analytics";
-  const showPersonalAnalytics = !permissions.loading && !permissions.is_admin && permissions.has_analytics_access;
+  const showPersonalAnalytics = !teacher && permissions.has_analytics_access;
   const personalAnalyticsActive = location.pathname === personalAnalyticsPath;
-  const personalAnalyticsLink = showPersonalAnalytics ? (
-    <button type="button" className={navClass(personalAnalyticsActive)}
-      aria-current={personalAnalyticsActive ? "page" : undefined} onClick={() => go(personalAnalyticsPath)}>
-      Analytics
-    </button>
-  ) : null;
   const testingActive = location.pathname.startsWith("/practice/exams") || location.pathname.startsWith("/testing");
-  const testingOverview = location.pathname === "/practice/exams";
-  const [testingOverride, setTestingOverride] = React.useState<boolean | null>(null);
-  const testingOpen = testingOverride ?? testingActive;
-  React.useEffect(() => {
-    if (!testingActive) setTestingOverride(null);
-  }, [testingActive]);
-  const testingMenuId = React.useId();
   const railGroups = resolveRailGroups(displayedRailPrefs).map((group) => ({
     ...group,
-    items: group.items.filter((item) => (item.id !== "schedule" && item.id !== "my-work") || !permissions.is_admin),
+    items: group.items.filter((item) => (item.id !== "schedule" && item.id !== "my-work") || !teacher),
   }));
 
   // Behavior stays here (it needs closures over routing + section state); the
-  // catalog owns what the rail contains and in what order.
+  // catalog owns which pages exist and in what order.
   const railBehavior = (
     item: RailItem,
   ): { active: boolean; onClick: () => void; onPrefetch?: () => void } => {
@@ -267,46 +195,35 @@ function ClassroomSidebar({
       case "home":
         return {
           active: location.pathname === "/classroom" && !activeSection,
-          onClick: () => {
-            onNavigate?.();
-            onHome();
-          },
+          onClick: onHome,
         };
       case "my-work":
         return {
           active: location.pathname.startsWith("/my-work") || activeSection === "notes" || activeSection === "work",
-          onClick: () => go(permissions.loading ? "/my-work" : destinationLandingPath("my-work", destinationPermissions)),
+          onClick: () => go(destinationLandingPath("my-work", destinationPermissions)),
         };
       case "practice":
         return {
           active: (location.pathname.startsWith("/practice") && !location.pathname.startsWith("/practice/exams")) || location.pathname === "/classroom/drill" || location.pathname === "/sets",
           // Drills first when the account has them; practice-only accounts land on their exams.
-          onClick: () => go(permissions.loading ? "/practice" : destinationLandingPath("practice", permissions)),
+          onClick: () => go(destinationLandingPath("practice", permissions)),
           onPrefetch: preloadDrillHub,
         };
       case "testing":
         return {
-          active: testingOverview,
+          active: testingActive,
           onPrefetch: preloadTestingCentre,
-          onClick: () => {
-            setTestingOverride(!testingOpen);
-            if (!testingOpen && !testingOverview) React.startTransition(() => navigate("/practice/exams"));
-          },
+          onClick: () => go(practiceExamLandingPath(permissions)),
         };
       case "review":
         return {
           active: (location.pathname.startsWith("/review") && !(showPersonalAnalytics && personalAnalyticsActive)) || location.pathname.startsWith("/progress") || location.pathname === "/analytics" || location.pathname === "/history" || activeSection === "journal" || activeSection === "flagged",
-          onClick: () => go(permissions.loading ? "/review" : reviewRailLanding(railPrefs, permissions.is_admin || permissions.has_analytics_access)),
+          onClick: () => go(reviewRailLanding(railPrefs, teacher || permissions.has_analytics_access)),
         };
       case "progress":
         return {
           active: location.pathname.startsWith("/progress") || location.pathname.startsWith("/analytics") || location.pathname.startsWith("/history"),
-          onClick: () => go(permissions.loading ? "/progress" : destinationLandingPath("progress", permissions)),
-        };
-      case "library":
-        return {
-          active: location.pathname.startsWith("/library") || location.pathname.startsWith("/bootcamps") || location.pathname.startsWith("/activities") || location.pathname === "/classroom/admissions",
-          onClick: () => go(permissions.loading ? "/library" : destinationLandingPath("library", permissions)),
+          onClick: () => go(destinationLandingPath("progress", permissions)),
         };
       case "schedule":
         // The student Schedule and Book tabs share this rail destination.
@@ -318,291 +235,60 @@ function ClassroomSidebar({
     }
   };
 
-  return (
-    <div className="classroom-sidebar-card">
-      <PanelWash />
-      <div className="classroom-panel-inner">
-        <div className="classroom-brand-row">
-        <button
-          type="button"
-          className="classroom-brand"
-          onClick={() => { onNavigate?.(); onHome(); }}
-        >
-          <i>LS</i>
-          <span>LSAT U</span>
-        </button>
-        <NotificationBell mouseX={bellMouseX} quiet />
-        </div>
-
-        <nav aria-label="Classroom navigation" className="classroom-rail-motion" ref={navigationRef}>
-          <span className="classroom-rail-marker" data-rail-marker aria-hidden="true" />
-          {railGroups.map((group) => (
-            <div className="classroom-nav-group" key={group.id}>
-              <b>{group.title}</b>
-              {group.items.map((item) => {
-                const { active, onClick, onPrefetch } = railBehavior(item);
-                // Every destination route admits a signed-in account and
-                // explains its own locked sections, so the rail never disables
-                // one. A padlock marks a destination with nothing open yet;
-                // clicking it still leads to the page that says why.
-                const locked = railItemLocked(item.id, destinationPermissions);
-                return (
-                  <React.Fragment key={item.id}>
-                  <button
-                    type="button"
-                    className={`${navClass(active)}${locked ? " classroom-nav-dimmed" : ""}`}
-                    onClick={onClick}
-                    onMouseEnter={onPrefetch}
-                    onFocus={onPrefetch}
-                    aria-current={active ? "page" : undefined}
-                    aria-expanded={item.id === "testing" ? testingOpen : undefined}
-                    aria-controls={item.id === "testing" ? testingMenuId : undefined}
-                    title={locked ? `${item.label} is locked for your account` : undefined}
-                  >
-                    {item.label}
-                    {item.id === "my-work" && !locked && unreadMyWork > 0 ? <span className="classroom-nav-badge">{unreadMyWork > 99 ? "99+" : unreadMyWork}<span className="sr-only"> unread notes and assignments</span></span> : null}
-                    {locked ? (
-                      <>
-                        <Lock className="classroom-nav-lock" aria-hidden="true" />
-                        <span className="sr-only"> (locked)</span>
-                      </>
-                    ) : null}
-                  </button>
-                  {item.id === "testing" && (
-                    <div id={testingMenuId} aria-hidden={!testingOpen}
-                      className={`grid transition-[grid-template-rows,opacity] duration-150 ease-out motion-reduce:transition-none ${testingOpen ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"}`}>
-                      <div className="min-h-0 overflow-hidden">
-                        {[
-                          { path: "/practice/exams/attempts", label: "Attempts" },
-                          { path: "/practice/exams/all", label: "All Exams" },
-                        ].map(({ path, label }) => {
-                          const current = location.pathname === path
-                            || (label === "All Exams" && /^\/practice\/exams\/\d+$/.test(location.pathname));
-                          return (
-                            <button key={path} type="button"
-                              className={`${navClass(current)} group`}
-                              aria-current={current ? "page" : undefined}
-                              tabIndex={testingOpen ? undefined : -1}
-                              onClick={() => go(path)}>
-                              <span className="flex items-center gap-2 text-xs">
-                                <CornerDownRight aria-hidden="true" className={`size-4 shrink-0 ${current ? "" : "opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100"}`} />
-                                {label}
-                              </span>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  )}
-                  {item.id === "review" ? personalAnalyticsLink : null}
-                  {item.id === 'my-work' && readingCenterAssigned ? <AssignedReadingCenterLink onNavigate={onNavigate} /> : null}
-                  </React.Fragment>
-                );
-              })}
-              {!group.items.some((item) => item.id === "review") ? personalAnalyticsLink : null}
-            </div>
-          ))}
-
-          {!permissions.loading && permissions.is_admin ? (
-            <div className="classroom-nav-group">
-              <button
-                type="button"
-                className={navClass(location.pathname.startsWith('/reading-center'))}
-                aria-current={location.pathname.startsWith('/reading-center') ? 'page' : undefined}
-                onClick={() => go('/reading-center')}
-              >Reading Center</button>
-            </div>
-          ) : null}
-
-          <div className="classroom-nav-group classroom-nav-shortcuts">
-            <b>Quick access</b>
-            {/* aria-disabled rather than disabled: a disabled button drops out
-                of the tab order, so a keyboard student never reaches the
-                explanation of why it is locked. */}
-            {[
-              { label: "Messages", path: "/inbox", flag: "has_chat_access" as const, active: location.pathname.startsWith("/inbox"), badge: unreadMessages },
-            ].map((shortcut) => {
-              const open = canAccess({ flags: [shortcut.flag] });
-              return (
-                <button
-                  key={shortcut.path}
-                  type="button"
-                  className={`${navClass(shortcut.active && open)}${open ? "" : " classroom-nav-locked"}`}
-                  aria-disabled={open ? undefined : true}
-                  aria-current={shortcut.active && open ? "page" : undefined}
-                  title={open ? undefined : `${shortcut.label} is locked for your account`}
-                  onClick={open ? () => go(shortcut.path) : undefined}
-                >
-                  {shortcut.label}
-                  {open && shortcut.badge > 0 ? <span className="classroom-nav-badge">{shortcut.badge > 9 ? "9+" : shortcut.badge}<span className="sr-only"> unread messages</span></span> : null}
-                  {!open ? (
-                    <>
-                      <Lock className="classroom-nav-lock" aria-hidden="true" />
-                      <span className="sr-only"> (locked for your account)</span>
-                    </>
-                  ) : null}
-                </button>
-              );
-            })}
-            {!permissions.loading && (!canAccess({ flags: ["has_chat_access"] }) || !canAccess({ flags: ["has_drill_access"] })) ? (
-              <p className="classroom-rail-shortcut-note">
-                Locked shortcuts aren't available to your account.
-                {permissions.has_chat_access || permissions.is_admin ? " Message Joshua about access." : null}
-              </p>
-            ) : null}
-          </div>
-
-          {permissions.is_admin ? (
-            <div className="classroom-nav-group">
-              <b>Teaching</b>
-              <button
-                type="button"
-                className={`classroom-nav${
-                  location.pathname.startsWith("/teacher/") &&
-                  !location.pathname.startsWith("/teacher/whiteboard")
-                    ? " classroom-nav-active-white"
-                    : ""
-                }`}
-                onClick={() => go("/teacher/today")}
-              >
-                Teacher Workspace
-              </button>
-              <button
-                type="button"
-                className={`classroom-nav${
-                  location.pathname.startsWith("/student-analytics")
-                    ? " classroom-nav-active-white"
-                    : ""
-                }`}
-                onClick={openStudents}
-              >
-                Students
-                {unreadStudentSignups > 0 ? (
-                  <span className="classroom-nav-badge">
-                    {unreadStudentSignups > 9 ? "9+" : unreadStudentSignups}
-                    <span className="sr-only"> new student signups</span>
-                  </span>
-                ) : null}
-              </button>
-              <button
-                type="button"
-                className={`classroom-nav${
-                  location.pathname.startsWith("/teacher/whiteboard")
-                    ? " classroom-nav-active-white"
-                    : ""
-                }`}
-                onClick={() => go("/teacher/whiteboard")}
-              >
-                Whiteboard
-              </button>
-            </div>
-          ) : null}
-        </nav>
-
-        <div className="classroom-profile" ref={profileRef}>
-          {menuOpen ? (
-            <div
-              className="classroom-profile-menu"
-              role="menu"
-              aria-label="Account menu"
-            >
-              <div className="classroom-profile-menu-header">
-                <span>{displayName}</span>
-                {user?.email ? <small>{user.email}</small> : null}
-              </div>
-              <button
-                type="button"
-                role="menuitem"
-                className="classroom-profile-menu-item"
-                onClick={() => {
-                  setMenuOpen(false);
-                  go("/classroom/account");
-                }}
-              >
-                <UserRound size={14} aria-hidden="true" />
-                Account
-              </button>
-              <button
-                type="button"
-                role="menuitem"
-                className="classroom-profile-menu-item"
-                onClick={() => {
-                  setMenuOpen(false);
-                  go("/classroom/account?section=layout");
-                }}
-              >
-                <Settings size={14} aria-hidden="true" />
-                Customize layout
-              </button>
-              <div className="classroom-profile-menu-appearance">
-                <span>Appearance</span>
-                <div
-                  className="classroom-profile-menu-segment"
-                  role="group"
-                  aria-label="Appearance"
-                >
-                  <button
-                    type="button"
-                    className={theme === "light" ? "classroom-segment-active" : ""}
-                    aria-pressed={theme === "light"}
-                    onClick={() => setTheme("light")}
-                  >
-                    <Sun size={13} aria-hidden="true" />
-                    Light
-                  </button>
-                  <button
-                    type="button"
-                    className={theme === "dark" ? "classroom-segment-active" : ""}
-                    aria-pressed={theme === "dark"}
-                    onClick={() => setTheme("dark")}
-                  >
-                    <Moon size={13} aria-hidden="true" />
-                    Dark
-                  </button>
-                </div>
-              </div>
-              <button
-                type="button"
-                role="menuitem"
-                className="classroom-profile-menu-item classroom-profile-menu-signout"
-                onClick={() => {
-                  setMenuOpen(false);
-                  handleSignOut();
-                }}
-              >
-                <LogOut size={14} aria-hidden="true" />
-                Log Out
-              </button>
-            </div>
-          ) : null}
-          <button
-            type="button"
-            ref={triggerRef}
-            className="classroom-profile-trigger"
-            onClick={() => setMenuOpen((open) => !open)}
-            aria-haspopup="menu"
-            aria-expanded={menuOpen}
-          >
-            <div className="classroom-avatar" aria-hidden="true">
-              {displayName.trim().charAt(0).toUpperCase()}
-            </div>
-            <div className="classroom-profile-copy">
-              <span>{displayName}</span>
-              <small>{permissions.is_admin ? "Teacher" : "Student"}</small>
-            </div>
-            <ChevronsUpDown
-              className="classroom-profile-chevron"
-              size={14}
-              aria-hidden="true"
-            />
-          </button>
-          <button type="button" className="classroom-signout" onClick={handleSignOut}>
-            Log Out
-          </button>
-        </div>
-      </div>
-    </div>
-  );
+  const routes: Entry[] = railGroups.flatMap(group=>group.items.map(item=>({
+    id:item.id,label:item.label,...railBehavior(item),
+    ...(item.id==="testing"?{searchText:"testing centre full sections and practice tests"}:{}),
+    ...(item.id==="my-work"?{searchText:"my work courses bootcamps activities assigned library"}:{}),
+  })))
+  if (teacher) {
+    const path = location.pathname;
+    const whiteboard = path.startsWith("/teacher/whiteboard");
+    const teaching: Entry[] = [
+      { id: "workspace", label: "Teacher Workspace", active: path.startsWith("/teacher/") && !whiteboard, onClick: () => go("/teacher/today") },
+      { id: "students", label: "Students", count: unreadStudentSignups, active: path.startsWith("/student-analytics"), onClick: openStudents },
+      { id: "whiteboard", label: "Whiteboard", active: whiteboard, onClick: () => go("/teacher/whiteboard") },
+    ];
+    // The student catalogue closed with Library. Joshua opens all of it here.
+    const items = [...teaching, ...routes,
+      { id: "library", label: "Library", searchText: "library bootcamps courses activities", active: false, onClick: () => go("/teacher/library/bootcamps") },
+      { id: "admissions", label: "Admissions", active: path === "/classroom/admissions", onClick: () => go("/classroom/admissions") },
+    ];
+    if (routes.some(item => item.id === "testing")) {
+      items.push(
+        { id: "attempts", label: "Attempts", onClick: () => go("/practice/exams/attempts") },
+        { id: "exams", label: "All Exams", onClick: () => go("/practice/exams/all") },
+      );
+    }
+    return <StudentHeader key={user?.id} teacher actorId={user?.id} notesAllowed={false}
+      name={displayName || "Teacher"} email={user?.email} items={items} reading chat drill
+      unread={unreadMessages} dark={theme === "dark"} onTheme={() => setTheme(theme === "dark" ? "light" : "dark")}
+      onSignOut={handleSignOut} bell={<NotificationBell mouseX={bellMouseX} quiet />} go={go}
+      index={teacherRooms.map(({ label, to }) => ({ id: to, label: "Workspace · " + label, onClick: () => go(to) }))} />;
+  }
+  const assignments=(workFeed.failed || workFeed.loading?[]:workFeed.rows).filter(row=>
+    row.sourceTable==="reading_center"?readingCenterAssigned:permissions.has_classroom_access)
+  // A direct guided assignment can be opened with drill or bootcamp access
+  // even when the full classroom work list is unavailable.
+  const directGuided = !permissions.has_classroom_access && (permissions.has_drill_access || permissions.has_bootcamp_access)
+    && !workFeed.loading && !workFeed.failed
+    ? workFeed.rows.filter(row=>row.sourceTable==="guided_drill_assignments" && row.route.startsWith("/guided/"))
+    : []
+  const work=routes.find(x=>x.id==="my-work")
+  const openWork=assignments.filter(r=>r.status!=="completed")
+  if(work) work.count=openWork.length
+  const workEntry=(row:typeof assignments[number]):Entry=>({id:"work:"+row.key,label:row.title,detail:assignmentDetail(row),onClick:()=>go(routeWithReturnTo(row.route,location.pathname))})
+  // Dated work first, soonest at the top.
+  const nextWork=[...openWork].sort((a,b)=>(a.dueAt??"9").localeCompare(b.dueAt??"9")).slice(0,3).map(workEntry)
+  const notes=groupNotes(permissions.has_classroom_access&&!sidebarNotes.isError?sidebarNotes.data??[]:[])
+  if(showPersonalAnalytics)routes.push({id:"analytics",label:"Analytics",active:personalAnalyticsActive,onClick:()=>go(personalAnalyticsPath)})
+  return <StudentHeader key={user?.id} actorId={user?.id} notesAllowed={permissions.has_classroom_access} name={displayName} email={user?.email} items={routes} reading={readingCenterAssigned}
+    chat={permissions.has_chat_access} unread={unreadMessages} drill={permissions.has_drill_access}
+    dark={theme==="dark"} onTheme={()=>setTheme(theme==="dark"?"light":"dark")} onSignOut={handleSignOut}
+    bell={<NotificationBell mouseX={bellMouseX} quiet/>} go={go} peeks={navPeeks(destinationPermissions,openWork.length,groupAssignedCourses(assignments).length)} nextWork={nextWork}
+    index={[
+      ...[...assignments,...directGuided].map(workEntry),
+      ...[...notes.unread,...notes.read].map(n=>({id:"note:"+n.id,label:n.title,onClick:()=>go(notesDetailRoute(n.id, "/my-work/notes"))})),
+    ]}/>
 }
 
 function StateSkeleton() {
@@ -627,8 +313,6 @@ function StandardSectionList({
   const navigate = useNavigate();
   const { pathname, search, state: navigationState } = useLocation();
   const itemsQuery = useClassroomItems();
-  const homeworkQuery = useStudentAssignments();
-  const taQuery = useStudentTAAssignments();
   const flaggedPermissions = useUserPermissions();
   const flaggedQuery = useFlagged({ enabled: !flaggedPermissions.loading && (flaggedPermissions.is_admin || flaggedPermissions.has_flagged_access) });
   const [flagFilter, setFlagFilter] = React.useState("");
@@ -636,14 +320,6 @@ function StandardSectionList({
   const retainedItems = useRetainedValue(
     itemsQuery.data ?? [],
     !itemsQuery.error,
-  );
-  const retainedHomework = useRetainedValue(
-    homeworkQuery.assignments,
-    !homeworkQuery.error,
-  );
-  const retainedTa = useRetainedValue(
-    taQuery.assignments,
-    !taQuery.error,
   );
 
   // Unread first, then read, each newest first. Same ordering as the Notes and
@@ -660,7 +336,7 @@ function StandardSectionList({
   // own rows from classroom_items + homework + TA, which left the two lists
   // disjoint: Home showed guided drills and activities this panel never had,
   // and this panel showed bootcamp modules Home never had.
-  const { rows: feedRows } = useAssignedTodoFeed();
+  const { rows: feedRows, loading: feedLoading, failed: feedFailed, retry: retryFeed } = useAssignedTodoFeed();
   const workRows = React.useMemo<ClassroomWorkRow[]>(
     () =>
       feedRows.map((row) => ({
@@ -690,24 +366,21 @@ function StandardSectionList({
       ? itemsQuery.isLoading
       : section === "flagged"
         ? flaggedQuery.isLoading
-        : itemsQuery.isLoading || homeworkQuery.loading || taQuery.loading;
+        : feedLoading;
   const error =
     section === "notes"
       ? itemsQuery.error
       : section === "flagged"
         ? flaggedQuery.error
-        : itemsQuery.error || homeworkQuery.error || taQuery.error;
+        : feedFailed && !feedRows.length;
 
   const retry = () => {
     if (section === "flagged") {
       void flaggedQuery.refetch();
       return;
     }
-    void itemsQuery.refetch();
-    if (section === "work") {
-      void homeworkQuery.refresh();
-      void taQuery.refresh();
-    }
+    if (section === "work") retryFeed();
+    else void itemsQuery.refetch();
   };
 
   const openRow = (route: string) => {
@@ -822,7 +495,7 @@ function StandardSectionList({
 
         {/* Every section owes an empty state. Flagged and the journal had one;
             notes and work did not, so a student with nothing yet saw a heading
-            over blank space in the rail and the same in the stage beside it. */}
+            over blank space in the list and the same in the stage beside it. */}
         {section === "notes" && !loading && !error && noteRows.length === 0 ? (
           <p className="classroom-panel-empty">
             Notes and recaps from your sessions with Joshua will show up here.
@@ -971,10 +644,7 @@ function SectionList({
   );
 }
 
-// The canonical Review tabs need their own list in the stage. The legacy
-// index pages expected the old secondary rail, which disappears on the new
-// routes and at narrower widths.
-// eslint-disable-next-line react-refresh/only-export-components
+// The Review tabs show their list in the page itself.
 export function ReviewIndexList({ section }: { section: "journal" | "flagged" }) {
   return <div className="student-destination-review-list"><SectionList section={section} activeId={undefined} /></div>;
 }
@@ -991,6 +661,28 @@ function StageFallback() {
   </div>;
 }
 
+/** One page that fails to draw must not take the header, and the way to every other page, with it. */
+function Stage({ context }: { context: React.ContextType<typeof ClassroomLayoutContext> }) {
+  const { key, search } = useLocation();
+  return (
+    <ErrorBoundary resetKey={key} onError={reportToWindow} fallback={(retry) => (
+      <div className="classroom-stage-failed" role="alert">
+        <h1>This page did not load</h1>
+        <p>Your work is safe. Try again, or open another page from the bar above.</p>
+        <button type="button" onClick={retry}>Try again</button>
+      </div>
+    )}>
+      <React.Suspense fallback={startsRcDrill(search) ? <OpeningDrill /> : <StageFallback />}>
+        <ClassroomMotionContent><Outlet context={context} /></ClassroomMotionContent>
+      </React.Suspense>
+    </ErrorBoundary>
+  );
+}
+
+// main.tsx reloads once when a page's file is gone after a deploy. It listens on
+// window, where a caught error never arrives by itself.
+const reportToWindow = (error: Error) => window.reportError?.(error);
+
 export default function ClassroomLayout() {
   const { user, authReady } = useAuth();
   const permissions = useUserPermissions();
@@ -1003,9 +695,15 @@ export default function ClassroomLayout() {
   const [profileReady, setProfileReady] = React.useState(false);
   const [displayName, setDisplayName] = React.useState("");
   const [testDate, setTestDate] = React.useState<string | null>(null);
+  const [onboarded, setOnboarded] = React.useState(false);
+  // Kept with its owner, so a second account on this device never inherits the first one's answer.
+  const [tour, setTour] = React.useState<{ id: string; seen: boolean } | null>(null);
+  const userId = user?.id;
+  // The same answer keeps the same object, so reading the profile again redraws nothing.
+  const saveTour = React.useCallback((id: string, seen: boolean) => setTour((was) => was?.id === id && was.seen === seen ? was : { id, seen }), []);
+  const setTourSeen = React.useCallback((seen: boolean) => { if (userId) saveTour(userId, seen); }, [userId, saveTour]);
   const [selectedSection, setSelectedSection] =
     React.useState<ClassroomSection | null>(null);
-  const [mobileMenuOpen, setMobileMenuOpen] = React.useState(false);
   const [sectionOverlayOpen, setSectionOverlayOpen] = React.useState(false);
 
   React.useEffect(() => {
@@ -1016,15 +714,10 @@ export default function ClassroomLayout() {
   }, [theme]);
 
   React.useEffect(() => {
-    if (!authReady) return;
-    if (!user) {
-      navigate("/auth");
-      return;
-    }
-
+    if (!authReady || !user) return;
     let cancelled = false;
     void (async () => {
-      const { data: profile } = await supabase
+      const { data: profile, error } = await supabase
         .from("profiles")
         .select("*")
         .eq("class_id", user.id)
@@ -1032,18 +725,21 @@ export default function ClassroomLayout() {
       if (cancelled) return;
       // A brand-new signup has no profile row and no name yet: they land here
       // anyway and pick the name up as step one of the orientation card. The
-      // sidebar falls back to their email until the card writes a real name.
+      // header falls back to their email until the card writes a real name.
       const profileWithTestDate = profile as typeof profile & {
         test_date?: string | null;
       };
       setDisplayName(profile?.display_name ?? "");
       setTestDate(profileWithTestDate?.test_date ?? null);
+      setOnboarded(!!profile?.onboarding_completed_at);
+      // A failed read says nothing about the tour, so it does not start one.
+      if (!error) saveTour(user.id, !!profile?.has_seen_tour);
       setProfileReady(true);
     })();
     return () => {
       cancelled = true;
     };
-  }, [authReady, navigate, user]);
+  }, [authReady, user, saveTour]);
 
   const pathSection = sectionFromPath(location.pathname);
   const drillHub = location.pathname === "/classroom/drill" || location.pathname === "/practice/drills";
@@ -1051,18 +747,15 @@ export default function ClassroomLayout() {
     : location.pathname.startsWith("/practice") ? "Practice"
     : location.pathname.startsWith("/review") ? "Review"
     : location.pathname.startsWith("/progress") ? "Review"
-    : location.pathname.startsWith("/library") ? "Library"
     : location.pathname.startsWith("/testing") ? "Testing Centre"
     : null;
-  // Messages owns the whole stage beside the rail: no section list, and none of
+  // Messages owns the whole stage: no section list, and none of
   // the reading-column padding. Like the drill hub it also has to suppress a
   // remembered section, or arriving from Notes would leave that list open.
   const messagesStage =
     location.pathname === "/inbox" || location.pathname.startsWith("/inbox/");
-  // The teacher workspace is a room the rail opens INTO, not a page it leaves
-  // for: it draws its own room rail and surfaces inside this stage while the
-  // classroom rail stays mounted beside it. Same deal as Messages — full height,
-  // no reading column, no section list.
+  // The teacher workspace draws its own section list inside this stage. Same
+  // deal as Messages: full height, no reading column, no section list here.
   const workspaceStage =
     location.pathname === "/teacher" || location.pathname.startsWith("/teacher/");
   const studentsStage =
@@ -1076,18 +769,6 @@ export default function ClassroomLayout() {
       (!permissions.loading && (permissions.is_admin || permissions.has_classroom_access)))
     ? requestedSection : null;
 
-  const closeMobileMenu = React.useCallback(() => setMobileMenuOpen(false), []);
-  const mobileMenuTrigger = React.useRef<HTMLButtonElement>(null);
-  React.useEffect(() => {
-    if (!mobileMenuOpen) return;
-    const dismiss = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || event.defaultPrevented || sectionOverlayOpen) return;
-      closeMobileMenu();
-      mobileMenuTrigger.current?.focus();
-    };
-    document.addEventListener("keydown", dismiss);
-    return () => document.removeEventListener("keydown", dismiss);
-  }, [closeMobileMenu, mobileMenuOpen, sectionOverlayOpen]);
   const closeSectionOverlay = React.useCallback(() => setSectionOverlayOpen(false), []);
   const sectionOverlayMotion = useClassroomOverlayMotion(Boolean(activeSection) && sectionOverlayOpen, "right");
   const overlaySection = useRetainedValue(activeSection, Boolean(activeSection));
@@ -1140,7 +821,21 @@ export default function ClassroomLayout() {
     }
   }, []);
 
-  if (!authReady || !user || !profileReady) return null;
+  // Nothing is drawn until this account's role is known: a guess would show a
+  // teacher the student page, or either of them a frame that is about to change.
+  if (!authReady || !user) return <AppLoading />;
+  if (!roleKnown(permissions, user.id)) {
+    if (!permissions.isError) return <AppLoading label="Opening your classroom" />;
+    return (
+      <AppNotice alert title="Your classroom did not load">
+        <p>Your account and your work are safe. Check your connection and try again.</p>
+        <div className="app-notice-actions">
+          <button type="button" onClick={permissions.retry}>Try again</button>
+        </div>
+      </AppNotice>
+    );
+  }
+  if (!profileReady) return <AppLoading label="Opening your classroom" />;
 
   const activeId = params.itemId ?? params.assignmentId ?? params.qid;
   const contextValue = {
@@ -1149,38 +844,18 @@ export default function ClassroomLayout() {
     testDate,
     setTestDate,
     openSection,
+    onboarded,
+    tourSeen: tour?.id === userId ? tour?.seen : undefined,
+    setTourSeen,
   };
-  // Until the orientation card captures a name, the sidebar shows the address
+  // Until the orientation card captures a name, the header shows the address
   // they signed up with rather than an empty row and a blank avatar.
-  const sidebarName = displayName || user.email || "";
+  const headerName = displayName || user.email || "";
   const journalDetail = /^\/journal\/[^/]+$/.test(location.pathname);
   const reviewFromQueue = /^\/(?:journal|flagged)\/[^/]+$/.test(location.pathname) && !!reviewReturnTo(location.search);
-  // Home is a dashboard, not a reading column: it needs the whole stage beside
-  // the rail rather than the 720px measure every other reading surface uses.
+  // Home is a dashboard, not a reading column: it needs the whole stage
+  // rather than the 720px measure every other reading surface uses.
   const homeStage = location.pathname === "/classroom";
-  // The menu button used to be position: fixed, so on a phone it rode over the
-  // page once the student scrolled: at 375 it sat on top of "Build targeted
-  // set" on the drill hub. It now lives in a sticky bar that takes its own
-  // space in the flow, with the name of the room beside it so the button is
-  // not a lone glyph floating on the page.
-  const mobileBarLabel = studentsStage ? "Students" : location.pathname === "/review/analytics" ? "Analytics" : activeSection
-    ? activeSection === "journal" || activeSection === "flagged"
-      ? "Review"
-      : SECTION_TITLES[activeSection]
-    : drillHub
-      ? "Drill"
-      : messagesStage
-        ? "Messages"
-        : workspaceStage
-          ? "Teacher Workspace"
-          : scheduleStage
-            ? "Schedule"
-            : destinationName
-              ? destinationName
-            : homeStage
-              ? "Home"
-              : "Classroom";
-
   const rootClass = studentsStage ? "classroom-root classroom-root-students"
     : activeSection === "journal"
       ? `classroom-root classroom-root-journal${
@@ -1200,55 +875,16 @@ export default function ClassroomLayout() {
                 ? "classroom-root classroom-root-schedule"
                 : "classroom-root";
 
+  const teacher = permissions.is_admin;
   return (
+    <TeacherDesign.Provider value={teacher}>
+    <StudentDesign.Provider value={!teacher}>
+    <ToolbarScope>
     <ClassroomLayoutContext.Provider value={contextValue}>
-      <div ref={transitionRoot} data-note-transition-mode={location.pathname.startsWith('/classroom/item/') ? 'reader' : location.pathname === '/my-work/notes' ? 'archive' : undefined} className={`${rootClass}${mobileMenuOpen ? " classroom-root-nav-open" : ""}${reviewFromQueue ? " classroom-root-review-return" : ""}`}>
-        <div className="classroom-mobile-bar">
-          <button
-            type="button"
-            ref={mobileMenuTrigger}
-            className="classroom-mobile-menu-button"
-            onClick={() => setMobileMenuOpen((open) => !open)}
-            aria-label={mobileMenuOpen ? "Close classroom menu" : "Open classroom menu"}
-            aria-controls="classroom-navigation-rail"
-            aria-expanded={mobileMenuOpen}
-          >
-            <Menu size={19} />
-          </button>
-          {/* On a detail route the bar's own label IS the way back to the
-              list. It already prints the section's real name, and the bar is
-              sticky, so the control stays reachable through a long note
-              instead of scrolling away like the old in-column trigger did.
-              Two controls that both read as "the notes thing" collapse into
-              one that says the room and one that says what is in it.
-
-              An index route keeps the plain label: the list is already on the
-              page, and a button that opens a copy of what is on screen is the
-              no-op this shell has removed once before. `activeId` is the
-              detail/index signal the router already carries. */}
-          {activeSection && activeId ? (
-            <button
-              type="button"
-              className="classroom-mobile-bar-trigger"
-              onClick={() => setSectionOverlayOpen(true)}
-              aria-haspopup="dialog"
-              aria-expanded={sectionOverlayOpen}
-            >
-              <span>{mobileBarLabel}</span>
-              <em aria-hidden="true">›</em>
-            </button>
-          ) : (
-            <span className="classroom-mobile-bar-label">{mobileBarLabel}</span>
-          )}
-        </div>
-
-        <aside id="classroom-navigation-rail" className="classroom-sidebar">
-          <ClassroomSidebar
-            displayName={sidebarName}
-            activeSection={activeSection}
-            onHome={goHome}
-            onNavigate={mobileMenuOpen ? closeMobileMenu : undefined}
-          />
+      <div ref={transitionRoot} data-note-transition-mode={location.pathname.startsWith('/classroom/item/') ? 'reader' : location.pathname === '/my-work/notes' ? 'archive' : undefined} data-teacher693={teacher ? "" : undefined} data-student693={teacher ? undefined : ""} className={`${rootClass}${reviewFromQueue ? " classroom-root-review-return" : ""}`}>
+        {activeSection && activeId && <button type="button" className="s-open-list" aria-haspopup="dialog" aria-expanded={sectionOverlayOpen} onClick={()=>setSectionOverlayOpen(true)}>All {SECTION_TITLES[activeSection].toLowerCase()}</button>}
+        <aside className="classroom-sidebar">
+          <ClassroomHeader teacher={teacher} displayName={headerName} activeSection={activeSection} onHome={goHome} />
         </aside>
 
         {activeSection && !reviewFromQueue ? (
@@ -1257,31 +893,14 @@ export default function ClassroomLayout() {
           </aside>
         ) : null}
 
-        {journalDetail ? (
-          <React.Suspense fallback={<StageFallback />}>
-            <ClassroomMotionContent><Outlet context={contextValue} /></ClassroomMotionContent>
-          </React.Suspense>
-        ) : messagesStage ? (
-          <main className="classroom-messages-stage">
-            <React.Suspense fallback={<StageFallback />}>
-              <ClassroomMotionContent><Outlet context={contextValue} /></ClassroomMotionContent>
-            </React.Suspense>
-          </main>
-        ) : workspaceStage ? (
-          <main className="classroom-workspace-stage">
-            <React.Suspense fallback={<StageFallback />}>
-              <ClassroomMotionContent><Outlet context={contextValue} /></ClassroomMotionContent>
-            </React.Suspense>
-          </main>
-        ) : (
-          <main data-note-transition-stage className="classroom-stage">
-            <div className="classroom-column">
-              <React.Suspense fallback={<StageFallback />}>
-                <ClassroomMotionContent><Outlet context={contextValue} /></ClassroomMotionContent>
-              </React.Suspense>
-            </div>
-          </main>
-        )}
+        {journalDetail ? <Stage context={contextValue} />
+          : messagesStage ? <main className="classroom-messages-stage"><Stage context={contextValue} /></main>
+          : workspaceStage ? <main className="classroom-workspace-stage"><Stage context={contextValue} /></main>
+          : (
+            <main data-note-transition-stage className="classroom-stage">
+              <div className="classroom-column"><Stage context={contextValue} /></div>
+            </main>
+          )}
 
         {overlaySection && sectionOverlayMotion.present ? (
           <div className="classroom-section-overlay" ref={sectionOverlayMotion.ref} style={{ overflow: "hidden" }}>
@@ -1303,6 +922,9 @@ export default function ClassroomLayout() {
         ) : null}
       </div>
     </ClassroomLayoutContext.Provider>
+    </ToolbarScope>
+    </StudentDesign.Provider>
+    </TeacherDesign.Provider>
   );
 }
 

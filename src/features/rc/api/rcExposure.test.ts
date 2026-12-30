@@ -22,8 +22,8 @@ it('retries the same event without a duplicate insert and records passage/source
 });
 it('does not treat a missing exposure table as empty history or a successful reveal', async () => {
   store.unavailable = true;
-  await expect(getRcExposureHistory('actor')).rejects.toThrow('unknown');
-  await expect(recordRcPassageExposure(createRcExposureRequest('actor', 7, 'preview'))).rejects.toThrow('unavailable');
+  await expect(getRcExposureHistory('actor')).rejects.toThrow("couldn't check which passages");
+  await expect(recordRcPassageExposure(createRcExposureRequest('actor', 7, 'preview'))).rejects.toThrow("couldn't check whether you've seen this passage");
   expect(store.insert).not.toHaveBeenCalled();
 });
 it('paginates all exposures beyond one thousand and rejects an account mismatch', async () => {
@@ -36,6 +36,6 @@ it('paginates all exposures beyond one thousand and rejects an account mismatch'
 it('rejects a replay UUID that identifies different passage work', async () => {
   const request = createRcExposureRequest('actor', 7, 'preview');
   store.rows = [{ id: request.id, user_id: 'actor', question_id: 'rc:v1:passage:9:preview' }];
-  await expect(recordRcPassageExposure(request)).rejects.toThrow('did not match');
+  await expect(recordRcPassageExposure(request)).rejects.toThrow("couldn't confirm this passage was marked as seen");
   expect(store.insert).not.toHaveBeenCalled();
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { manualCompletionAllowed, nextActionFor, workSummary } from './homeNextAction';
+import { manualCompletionAllowed, nextActionFor } from './homeNextAction';
 import type { HomeRow } from './homeModel';
 
 const row = (overrides: Partial<HomeRow> = {}): HomeRow => ({
@@ -17,14 +17,6 @@ describe('Home next action', () => {
   it('explains a deadline without changing the saved-work label', () => {
     expect(nextActionFor(row({ dueToday: true })).reason).toBe('This assignment is due today.');
     expect(nextActionFor(row({ overdue: true, workStatus: 'in_progress' }))).toEqual({ label: 'Continue', reason: 'This assignment is overdue.' });
-  });
-
-  it('counts the full visible work ledger, including repeated assignments', () => {
-    expect(workSummary([
-      row({ key: 'guided:a1', workStatus: 'assigned' }),
-      row({ key: 'guided:a2', workStatus: 'in_progress' }),
-      row({ key: 'guided:a3', workStatus: 'in_progress' }),
-    ])).toEqual({ open: 3, inProgress: 2 });
   });
 
   it('never exposes manual completion for practice work', () => {

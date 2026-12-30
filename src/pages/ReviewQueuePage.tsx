@@ -31,6 +31,16 @@ import {
 import "./reviewQueue.css";
 
 type ReasonFilter = "all" | ReviewReason;
+/** The page is headed "To review", so this says which of them are showing. */
+const REASON_HEADING: Record<ReasonFilter, string> = {
+  all: "Everything waiting for you",
+  missed: "Questions you missed",
+  flagged: "Questions you flagged",
+  skipped: "Questions you left blank",
+  teacher_selected: "Chosen by your teacher",
+  regret: "Right first, then changed to wrong",
+  br_changed: "Changed in blind review",
+};
 const reviewSources: ReviewSource[] = [
   "wrong_answer_journal",
   "flagged_questions",
@@ -367,18 +377,17 @@ export default function ReviewQueuePage() {
   return (
     <section
       data-motion-group
-      className="review-queue"
+      className="review-queue s-material"
       aria-label="Work to review"
     >
       <div data-motion-item className="review-queue-intro">
         <div>
-          <h2>Work to review</h2>
-          <p>Revisit saved answers, flags and teacher-selected work.</p>
+          <h2>{REASON_HEADING[reason]}</h2>
         </div>
         <span className="review-queue-count" aria-live="polite">
           {loading
             ? "Loading…"
-            : `${partialQueue ? "At least " : ""}${visibleItems.length} ${visibleItems.length === 1 ? "item" : "items"}`}
+            : partialQueue && !visibleItems.length ? "" : `${partialQueue ? "At least " : ""}${visibleItems.length} ${visibleItems.length === 1 ? "item" : "items"}`}
         </span>
       </div>
       <div data-motion-item className="review-queue-controls">

@@ -1,7 +1,7 @@
 import type { PermissionFlag } from "@/hooks/useUserPermissions";
 
 export type RailGroupId = "classroom";
-export type RailItemId = "home" | "my-work" | "practice" | "testing" | "review" | "progress" | "library" | "schedule";
+export type RailItemId = "home" | "my-work" | "practice" | "testing" | "review" | "progress" | "schedule";
 
 export interface RailItem {
   id: RailItemId;
@@ -26,7 +26,6 @@ export const RAIL_CATALOG: RailItem[] = [
   { id: "practice", label: "Practice", group: "classroom", flags: ["has_drill_access", "has_practice_access"], allowSignedIn: true },
   { id: "testing", label: "Testing Centre", group: "classroom", flags: ["has_practice_access"], allowSignedIn: true },
   { id: "review", label: "Review", group: "classroom", flags: ["has_journal_access", "has_flagged_access"], allowSignedIn: true },
-  { id: "library", label: "Library", group: "classroom", flags: ["has_activity_access", "has_bootcamp_access"], allowSignedIn: true },
   { id: "schedule", label: "Schedule", group: "classroom", flags: ["has_schedule_access"], allowSignedIn: true },
 ];
 
@@ -54,10 +53,9 @@ const LEGACY_DESTINATION: Record<string, RailItemId> = {
   analytics: "progress",
   progress: "progress",
   history: "progress",
-  bootcamps: "library",
-  library: "library",
-  activities: "library",
-  admissions: "library",
+  // Library closed on 2026-12-29. Courses and activities live inside My Work.
+  bootcamps: "my-work",
+  activities: "my-work",
   schedule: "schedule",
 };
 
@@ -81,12 +79,11 @@ const LEGACY_ORDER: Record<string, string[]> = {
   support: ["messages", "schedule"],
 };
 const OLD_MEMBERS: Partial<Record<RailItemId, string[]>> = {
-  "my-work": ["work", "notes"],
+  "my-work": ["work", "notes", "bootcamps", "activities"],
   practice: ["drill"],
   testing: ["testing"],
   review: ["review"],
   progress: ["analytics", "history"],
-  library: ["bootcamps", "activities", "admissions"],
   schedule: ["schedule"],
 };
 
@@ -142,5 +139,5 @@ export function projectReviewRailPrefs(raw: RailPrefs): RailPrefs {
 
 export function reviewRailLanding(prefs: RailPrefs, analyticsAllowed: boolean): string {
   return !prefs.reviewHub && prefs.hidden.includes('review') && !prefs.hidden.includes('progress') && analyticsAllowed
-    ? '/review/progress' : '/review/to-review';
+    ? '/review/strengths' : '/review/to-review';
 }

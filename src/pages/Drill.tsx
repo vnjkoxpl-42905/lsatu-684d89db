@@ -5,7 +5,8 @@ import { validateHubOriginOrOrdinary } from '@/lib/reviewHubReturn';
 import * as React from "react";
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
-import { loadLrRatingAnswers, lrRatingQuestion, ratingAnswersWithinDeadline } from '@/lib/practiceRatingSources';
+import { lrRatingQuestion, ratingAnswersWithinDeadline } from '@/lib/practiceRatingSources';
+import { smartDrillExposures, smartDrillRating, smartDrillRuns, smartDrillUsage, startSmartDrillReads } from '@/lib/smartDrillOpen';
 import type { GradedQuestionAnswer } from '@/lib/firstAnswerProgress';
 import { replayPracticeRating, type RatingProfile } from '@/lib/practiceRating';
 import { useUserPermissions } from '@/hooks/useUserPermissions';
@@ -13,11 +14,12 @@ import { AdminQuestionNotes } from '@/components/drill/AdminQuestionNotes';
 import { useUserSettings } from '@/contexts/UserSettingsContext';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import AppLoading from '@/components/common/AppLoading';
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Label } from '@/components/ui/label';
-import OfficialDrillFrame from '@/components/drill/official/OfficialDrillFrame';
+import { SmartDrillProgress, scoreSmartAnswer } from '@/components/drill/SmartDrillProgress';
 import type {
   DrawerTab,
   DrillDetailsMeta,
@@ -32,14 +34,12 @@ import SectionReviewWalk from '@/components/drill/SectionReviewWalk';
 import { SectionReviewViewer } from '@/components/section-report/SectionReviewViewer';
 import type { SectionHistoryRow } from '@/lib/sectionHistory';
 import HelpSheet from '@/components/help/HelpSheet';
-import OfficialSessionStrip from '@/components/drill/official/OfficialSessionStrip';
-import OfficialDrillToolbar from '@/components/drill/official/OfficialDrillToolbar';
 import { SectionDirectionsView } from '@/components/drill/official/SectionDirectionsCard';
 import { SECTION_DIRECTIONS } from '@/lib/sectionDirections';
-import OfficialQuestionPane from '@/components/drill/official/OfficialQuestionPane';
-import OfficialAnswerNavigator from '@/components/drill/official/OfficialAnswerNavigator';
-import OfficialSmartDrillBar from '@/components/drill/official/OfficialSmartDrillBar';
-import AnswerOvals from '@/components/drill/official/AnswerOvals';
+import QuestionFoot from '@/components/drill/question/QuestionFoot';
+import QuestionPane from '@/components/drill/question/QuestionPane';
+import QuestionScreen, { useQuestionSurface } from '@/components/drill/question/QuestionScreen';
+import QuestionTopBar from '@/components/drill/question/QuestionTopBar';
 import { TutorChatModal } from '@/components/drill/TutorChatModal';
 import { resolveTutorLaunch, resolveTutorMode, type TutorMode } from '@/components/drill/tutorBehavior';
 import { AI_TUTOR_ENABLED } from '@/components/drill/aiTutorFlag';
@@ -404,15 +404,15 @@ function DrillContent() {
 
   // ── Dark reading surface while the clock runs ──
   // Everything after the section (prediction, Section complete, blind review,
-  // the read-back walk, the score report) is light; the effect after
-  // `postSectionScreen` handles that. On leaving the page the root class is
-  // put back exactly as it was found.
-  React.useEffect(() => {
+  // the read-back walk, the score report) is light; the effect after `opening`
+  // handles that. On leaving the page the root class is put back exactly as it
+  // was found.
+  const foundLight = React.useRef(false);
+  React.useLayoutEffect(() => {
     const root = document.documentElement;
-    const wasLight = root.classList.contains('light');
-    root.classList.remove('light');
+    foundLight.current = root.classList.contains('light');
     return () => {
-      root.classList.toggle('light', wasLight);
+      root.classList.toggle('light', foundLight.current);
     };
   }, []);
 
@@ -433,6 +433,7 @@ function DrillContent() {
   }, []);
 
   const [session, setSession] = React.useState<DrillSession | null>(null);
+  const openingExposures = React.useRef<Promise<Set<string>> | null>(null);
   const ratingLedger = React.useRef<{ actorId: string; answers: Promise<GradedQuestionAnswer[] | null> } | null>(null);
   const [currentQuestion, setCurrentQuestion] = React.useState<LRQuestion | null>(null);
   const [selectedAnswer, setSelectedAnswer] = React.useState<string>('');
@@ -544,6 +545,16 @@ function DrillContent() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [studyRef, seedHighlights]);
   const [isFlagged, setIsFlagged] = React.useState(false);
+  // Flags seen or set this visit, for the question numbers. The account's
+  // flagged_questions rows stay the record; this only remembers what they said.
+  const [flaggedQids, setFlaggedQids] = React.useState<ReadonlySet<string>>(() => new Set());
+  const rememberFlag = React.useCallback((qid: string, flagged: boolean) => setFlaggedQids((prev) => {
+    if (prev.has(qid) === flagged) return prev;
+    const next = new Set(prev);
+    if (flagged) next.add(qid); else next.delete(qid);
+    return next;
+  }), []);
+  const questionSurface = useQuestionSurface();
   const [showExitDialog, setShowExitDialog] = React.useState(false);
   /**
    * Complete Section asks first. A section ends once, and a student who meant
@@ -596,17 +607,9 @@ function DrillContent() {
   const [isRetryAfterWrong, setIsRetryAfterWrong] = React.useState(false);
   const [correctExplanation, setCorrectExplanation] = React.useState<string>('');
   const [showReviewButton, setShowReviewButton] = React.useState(false);
-  const [isEndingBootcampPracticeDrill, setIsEndingBootcampPracticeDrill] = React.useState(false);
   
   // New post-section flow states
   const [postSectionScreen, setPostSectionScreen] = React.useState<'predict' | 'complete' | 'review' | 'review-walk' | 'score-report' | null>(null);
-  // Post-section screens, blind review included, are light like the rest of
-  // the classroom. Only the timed reading surface stays dark (Joshua,
-  // 2026-12-05: "it should not be black").
-  React.useEffect(() => {
-    const afterSection = postSectionScreen !== null || showBRSelection || showBRFlow;
-    document.documentElement.classList.toggle('light', afterSection);
-  }, [postSectionScreen, showBRSelection, showBRFlow]);
   // The saved section_history row for a standalone section closed out
   // atomically. Null on every other path (results screen saves as before).
   const [sectionHistoryId, setSectionHistoryId] = React.useState<string | null>(null);
@@ -661,12 +664,29 @@ function DrillContent() {
   const [bootError, setBootError] = React.useState<string | null>(null);
   const [bootLoadFailed, setBootLoadFailed] = React.useState(false);
   const [handoffLost, setHandoffLost] = React.useState(false);
+  // No question on screen does not mean the drill ended. The account reads behind
+  // the session, the Smart Drill pick, and the one render between a queue arriving
+  // and its question are all still opening.
+  const opening = session
+    ? !currentQuestion && (session.mode === 'adaptive' || !!questionBank.getQuestion(session.questionQueue[session.currentIndex]))
+    : !bootError;
+  // Post-section screens, blind review included, are light like the rest of
+  // the classroom. Only the timed reading surface stays dark (Joshua,
+  // 2026-12-05: "it should not be black"). While the drill opens the page keeps
+  // the look it arrived with, so the loading screen does not change colour.
+  React.useLayoutEffect(() => {
+    const afterSection = postSectionScreen !== null || showBRSelection || showBRFlow;
+    document.documentElement.classList.toggle('light', afterSection || (opening && foundLight.current));
+  }, [postSectionScreen, showBRSelection, showBRFlow, opening]);
   const [sectionSaveError, setSectionSaveError] = React.useState(false);
   const [sectionRevisionConflict, setSectionRevisionConflict] = React.useState(false);
   const [retryingSectionSave, setRetryingSectionSave] = React.useState(false);
   const [adaptiveHydrationStatus, setAdaptiveHydrationStatus] = React.useState<'idle' | 'loading' | 'ready' | 'failed'>('idle');
   const { classId, loading: classIdLoading } = useClassId();
   const [advanceToken, setAdvanceToken] = React.useState(0);
+  // The last advanceToken that put a question on the page. Each one gets one
+  // question, so a change in history status cannot swap the question on screen.
+  const answeredTokenRef = React.useRef(0);
   // Smart Drill: questions skipped (advanced without answering). Excluded from
   // the adaptive selector so a skipped question is not immediately re-served.
   const [skippedQids, setSkippedQids] = React.useState<Set<string>>(new Set());
@@ -804,6 +824,13 @@ function DrillContent() {
       sessionInitKeyRef.current = initKey;
 
       const mode = state.mode === 'practice-set' ? 'type-drill' : state.mode;
+      // Everything the Smart Drill asks the account for goes out together, unless
+      // the press on Home already sent it.
+      if (mode === 'adaptive' && user) {
+        startSmartDrillReads(user.id, adaptiveEngine, { resuming: !!state.savedStandaloneRun || !!requestedStandaloneRunId });
+        openingExposures.current = smartDrillExposures(user.id);
+        openingExposures.current.catch(() => undefined);
+      }
       let questionQueue: string[] = [];
       let rawQuestions: LRQuestion[] = [];
 
@@ -888,7 +915,9 @@ function DrillContent() {
         // to an empty usage map (repeats possible) but tell the student why.
         let usage: Map<string, QuestionUsage> = new Map();
         try {
-          usage = await QuestionPoolService.getQuestionUsage(classId, mode);
+          usage = mode === 'adaptive' && user
+            ? await smartDrillUsage(user.id, classId)
+            : await QuestionPoolService.getQuestionUsage(classId, mode);
         } catch (err) {
           console.error('Failed to load question history for dedupe:', err);
           toast.error("Couldn't check your question history; some questions may repeat.");
@@ -1130,7 +1159,7 @@ function DrillContent() {
         const ownedRun = state.savedStandaloneRun ?? (requestedStandaloneRunId
           ? await loadStandaloneDrillRun(user.id, requestedStandaloneRunId)
           : mode === 'adaptive'
-            ? (await listStandaloneDrillRuns(user.id)).find((run) => run.source_key === standaloneSourceKey && run.session.status === 'in_progress') ?? null
+            ? (await smartDrillRuns(user.id)).find((run) => run.source_key === standaloneSourceKey && run.session.status === 'in_progress') ?? null
             : null);
         if ((requestedStandaloneRunId && !ownedRun) || (ownedRun && ownedRun.source_key !== standaloneSourceKey)) {
           setBootError('This saved drill run could not be found in your account.');
@@ -1795,7 +1824,7 @@ function DrillContent() {
     const actorId = user.id;
     ratingLedger.current = {
       actorId,
-      answers: loadLrRatingAnswers(actorId).catch(() => null),
+      answers: smartDrillRating(actorId).catch(() => null),
     };
   }, [user?.id, session?.mode]);
 
@@ -1805,6 +1834,7 @@ function DrillContent() {
   // the picked qid back to question_exposures so subsequent picks see it.
   React.useEffect(() => {
     if (!session || session.mode !== 'adaptive') return;
+    if (answeredTokenRef.current === advanceToken) return;
     if (adaptiveHydrationStatus === 'idle' || adaptiveHydrationStatus === 'loading') return;
 
     let cancelled = false;
@@ -1812,7 +1842,7 @@ function DrillContent() {
       let excludedQids = new Set<string>();
       if (user?.id) {
         try {
-          excludedQids = await getRecentExposureSet(user.id, 500);
+          excludedQids = await (openingExposures.current ?? getRecentExposureSet(user.id, 500));
         } catch (e) {
           console.error('[Drill] getRecentExposureSet failed; falling back to no exclusion', e);
         }
@@ -1888,6 +1918,9 @@ function DrillContent() {
         return;
       }
 
+      // Good for the first question only: every later pick must see the ones since.
+      openingExposures.current = null;
+      answeredTokenRef.current = advanceToken;
       setCurrentQuestion(nextQuestion);
       resetPerQuestionState();
 
@@ -2045,6 +2078,7 @@ function DrillContent() {
       }
       
       setIsFlagged(!!data);
+      rememberFlag(currentQuestion.qid, !!data);
     } catch (err) {
       console.error('Error checking flag:', err);
       setIsFlagged(false);
@@ -2620,6 +2654,13 @@ function DrillContent() {
     return newAttempts;
   };
 
+  function scoreAdaptiveAnswer(qid: string, correct: boolean) {
+    if (user && session?.mode === 'adaptive' && !session.attempts.has(qid)) {
+      // Retries and double clicks on this presentation share a single score change.
+      scoreSmartAnswer(user.id, 'LR', 'lr:' + qid + ':' + (performance.timeOrigin + questionStartTime), correct);
+    }
+  }
+
   const handleSubmit = async (options?: { advanceAfterSubmit?: boolean }) => {
     if (!currentQuestion || !selectedAnswer || !session) return;
 
@@ -2650,6 +2691,7 @@ function DrillContent() {
       await flushReplay(currentQuestion.qid, session.mode);
       if (currentViewId.current) QuestionPoolService.markViewAnswered(currentViewId.current);
 
+      scoreAdaptiveAnswer(currentQuestion.qid, false);
       // Update session
       const newAttempts = new Map(session.attempts);
       newAttempts.set(currentQuestion.qid, {
@@ -2724,6 +2766,7 @@ function DrillContent() {
         }
         if (session.mode === 'adaptive') return;
       }
+      if (saved.ok) scoreAdaptiveAnswer(currentQuestion.qid, correct);
       await flushReplay(currentQuestion.qid, session.mode);
       if (currentViewId.current) QuestionPoolService.markViewAnswered(currentViewId.current);
 
@@ -2904,6 +2947,7 @@ function DrillContent() {
 
       const newAttempts = new Map(session.attempts);
       newAttempts.set(qid, committedAttempt);
+      scoreAdaptiveAnswer(qid, correct);
 
       adaptiveEngine.recordAttempt({
         qid,
@@ -3789,6 +3833,7 @@ function DrillContent() {
         
         if (error) throw error;
         setIsFlagged(false);
+        rememberFlag(currentQuestion.qid, false);
         markSectionFlag(currentQuestion.qid, 'button', false);
         toast.success("Question unflagged");
       } else {
@@ -3810,6 +3855,7 @@ function DrillContent() {
           throw error;
         }
         setIsFlagged(true);
+        rememberFlag(currentQuestion.qid, true);
         markSectionFlag(currentQuestion.qid, 'button', true);
         // Flag -> journal bridge: surface this question in the Wrong Answer
         // Journal too, recording the current attempt if one was made. Failure
@@ -4189,6 +4235,7 @@ function DrillContent() {
         // The flags and cross-offs as the section saved them (B3).
         sittingMarks={sittingStats}
         recommendations={recommendations}
+        sealed={sealed}
         onComplete={async (results: DrillBlindReviewResult[]) => {
           if (sectionHistoryId) {
             // Its own record, graded on the server from the saved answer key.
@@ -4356,37 +4403,6 @@ function DrillContent() {
     );
   }
 
-  // Adaptive: currentQuestion null while session exists = hydration/selection
-  // chain still loading. Keep this truthful instead of showing a blank page.
-  if (session?.mode === 'adaptive' && !currentQuestion) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-background">
-        <Card className="p-6 text-center">
-          <h2 className="text-lg font-semibold mb-2">Preparing Smart Drill…</h2>
-          <p className="text-sm text-muted-foreground">
-            {adaptiveHydrationStatus === 'loading' || adaptiveHydrationStatus === 'idle'
-              ? 'Loading your attempt history.'
-              : 'Selecting your next question.'}
-          </p>
-        </Card>
-      </div>
-    );
-  }
-
-  // Initial loading — class id, question bank, or session not yet ready.
-  // Must come BEFORE the "session ended" branch so we don't render
-  // "Session Complete" while we're actually still booting.
-  if (!session && !bootError && (classIdLoading || qbLoading)) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-background">
-        <Card className="p-6 text-center">
-          <h2 className="text-lg font-semibold mb-2">Preparing your drill…</h2>
-          <p className="text-sm text-muted-foreground">Loading question bank.</p>
-        </Card>
-      </div>
-    );
-  }
-
   // Initialization failed truthfully (pool exhausted, empty bank, etc.) —
   // show a real message instead of the misleading completion card.
   if (!session && bootError) {
@@ -4408,10 +4424,12 @@ function DrillContent() {
     return renderSectionFinish();
   }
 
+  if (opening) return <AppLoading label="Opening your drill" />;
+
   // Handle session completion with BR (old flow)
-  if (!session || !currentQuestion) {
+  if (!currentQuestion) {
     // Check if we should show BR selection
-    if (session && brEnabled && brMarked.size > 0 && !showBRSelection && !showBRFlow) {
+    if (brEnabled && brMarked.size > 0 && !showBRSelection && !showBRFlow) {
       setShowBRSelection(true);
     }
 
@@ -4470,18 +4488,9 @@ function DrillContent() {
         <Card className="p-8 max-w-2xl">
           <h2 className="text-2xl font-bold mb-4">Session Complete</h2>
           <p className="text-muted-foreground mb-6">
-            {session ? (
-              <>
-                You answered {session.attempts.size} questions.
-                <br />
-                Correct: {Array.from(session.attempts.values()).filter(a => a.correct).length} / {session.attempts.size}
-              </>
-            ) : (
-              // Defensive: should be unreachable after the loading and
-              // bootError guards above. If we still hit this, send the
-              // user back to the hub rather than trapping them.
-              'Returning to hub…'
-            )}
+            You answered {session.attempts.size} questions.
+            <br />
+            Correct: {Array.from(session.attempts.values()).filter(a => a.correct).length} / {session.attempts.size}
           </p>
           <div className="flex gap-3">
             <Button onClick={() => navigate(drillReturnTo || '/classroom')}>
@@ -4949,10 +4958,6 @@ function DrillContent() {
     const isGuidedDrillRunner =
       !isMcPractice &&
       (!!guidedAssignmentId || !!state.isGuidedDrill || (!!returnTo && returnTo.startsWith('/guided')));
-    // Student-facing LSAT question screens share the same action chrome: notes,
-    // End/Explanation/Skip/Submit footer, and no top "Complete Section" pill.
-    // Question semantics still follow `mode`; this flag only changes the chrome.
-    const usesSmartChrome = true;
     const sectionTimer = session.fullSectionConfig?.timer;
     let totalMs: number | undefined;
     if (sectionTimer) {
@@ -5234,17 +5239,8 @@ function DrillContent() {
         label: [sectionLabel, questionLabel].filter(Boolean).join(' · ')
       },
     ];
-    const handleEndBootcampPracticeDrill = async () => {
-      if (isEndingBootcampPracticeDrill) return;
-      setIsEndingBootcampPracticeDrill(true);
-      try {
-        await handleFinishSection(undefined, { returnToAfterFinish: bootcampPracticeReturnTo });
-      } catch (err) {
-        console.error('[drill:intro-to-lr-practice:end] finish failed', err);
-        setIsEndingBootcampPracticeDrill(false);
-      }
-    };
-    const officialIsPaused = (!!timer?.isPaused || sectionSaveError) && !isEndingBootcampPracticeDrill;
+    const officialIsPaused = !!timer?.isPaused || sectionSaveError;
+    const showSubmit = reviewPolicy !== 'fixed' && !currentAttempted && !currentUnscored;
 
     return (
       <>
@@ -5441,116 +5437,71 @@ function DrillContent() {
           </AlertDialogContent>
         </AlertDialog>
 
-        <OfficialDrillFrame
+        <QuestionScreen
           isPaused={officialIsPaused}
           onResume={sectionSaveError ? () => { void retrySectionSave(); } : timer?.resume}
           pauseNoun={isFullSection ? 'Section' : 'Question'}
-          notesPanelEnabled={usesSmartChrome}
-          notesPanelOpen={notesOpen}
-          onNotesPanelClose={() => setNotesOpen(false)}
-          notesPanelMeta={drawerMeta}
-          notesPanelExplanation={drawerExplanation}
-          notesPanelSimilar={drawerSimilar}
-          notesPanelTab={drawerTab}
-          onNotesPanelTabChange={setDrawerTab}
-          tutorToggleVisible={false}
-          tutorMode={tutorMode}
-          onTutorModeChange={(next) => {
-            setTutorMode(next);
-            if (!next) {
-              setTutorChatOpen(false);
-            }
+          notes={{
+            open: notesOpen,
+            panel: {
+              onClose: () => setNotesOpen(false),
+              meta: drawerMeta,
+              explanation: drawerExplanation,
+              similar: drawerSimilar,
+              activeTab: drawerTab,
+              onTabChange: setDrawerTab,
+            },
           }}
-          header={<>
-            <OfficialSessionStrip
-              breadcrumbs={officialBreadcrumbs}
-              isPaused={officialIsPaused}
-              onTogglePause={handleTogglePauseClick}
-              pauseNoun={isFullSection ? 'Section' : 'Question'}
-              completeLabel={isMcPractice ? 'End Drill' : undefined}
-              onComplete={
-                // A section's bottom bar is the navigator, which has no End —
-                // so the way out of a section is this pill, as on LawHub. Every
-                // other mode keeps its End in the bottom bar and hides this.
-                isFullSection
-                  ? () => setSubmitConfirmOpen(true)
-                  : usesSmartChrome
-                  ? undefined
-                  : isMcPractice
-                  ? () => { void handleEndBootcampPracticeDrill(); }
-                  : () => handleFinishSection()
-              }
-              // Answer and Explanation live up here, not in the bottom bar.
-              // The strip sits OUTSIDE the card that OfficialDrillFrame blurs
-              // when paused, so both must fold in the paused check themselves.
-              // A timed full section also keeps its old gate: revealing
-              // mid-section is not an escape hatch there, it defeats the
-              // exercise. (Adaptive mode never hits it — the two session modes
-              // are mutually exclusive.)
-              showAnswerVisible={!revealSealed}
-              onShowAnswer={
-                revealSealed
-                  ? undefined
-                  : reviewControlsAvailable
-                  ? toggleAnswerPill
-                  : () => toggleAnswerReveal(currentAttempted, currentRevealed)
-              }
-              showAnswerActive={currentRevealed}
-              showAnswerDisabled={
-                !!timer?.isPaused || actionInFlight || (isFullSection && !currentAttempted)
-              }
-              // Explanation no longer waits on a separate reveal press: it is
-              // the one control that opens the whole breakdown — correct letter,
-              // every choice's explanation inline, drawer up — and pressing it
-              // again collapses all of it back to an untouched question. A timed
-              // section keeps the old gate, where revealing early is not a study
-              // move but an escape hatch.
-              onExplanation={
-                revealSealed
-                  ? undefined
-                  : reviewControlsAvailable
-                  ? toggleExplanationPill
-                  : () =>
-                      toggleExplanation(currentAttempted, currentRevealed, explanationOpen)
-              }
-              explanationActive={explanationOpen}
-              explanationDisabled={
-                !!timer?.isPaused || actionInFlight || (isFullSection && !currentRevealed)
-              }
-              onOpenHelp={() => setHelpOpen(true)}
-            />
-          </>}
-        >
-          {isFullSection && directionsViewOpen ? (
-            // LawHub does not pop the directions over the question; it turns
-            // the page into the directions screen, clock still counting, with
-            // Questions top-left and GO TO QUESTIONS underneath to come back.
-            <SectionDirectionsView
-              sectionNumber={session.fullSectionConfig?.section ?? 1}
-              minutes={totalMs ? totalMs / 60000 : null}
-              questionCount={session.questionQueue.length}
-              directions={SECTION_DIRECTIONS.lr}
-              timerLabel={overtimeLabel ?? timer?.label ?? ""}
-              timerOverBudget={!!overtimeLabel}
-              onBackToQuestions={() => setDirectionsViewOpen(false)}
-            />
-          ) : (
-          <>
-          <OfficialDrillToolbar
-            highlightMode={highlightMode}
-            setHighlightMode={setHighlightMode}
-            timerLabel={overtimeLabel ?? timer?.label ?? ""}
-            timerMode={timer?.mode}
-            timerProgress={timerProgress}
-            searchTerm={officialSearchTerm}
-            setSearchTerm={setOfficialSearchTerm}
+          top={
+          <QuestionTopBar
+            crumbs={officialBreadcrumbs}
+            mode={highlightMode}
+            setMode={setHighlightMode}
+            search={officialSearchTerm}
+            setSearch={setOfficialSearchTerm}
             fontScale={officialFontScale}
             setFontScale={setOfficialFontScale}
-            notesButtonVisible={usesSmartChrome}
-            notesOpen={notesOpen}
-            onToggleNotes={toggleNotesPanel}
+            // LawHub does not pop the directions over the question; it turns
+            // the page into the directions screen, clock still counting.
             onOpenDirections={isFullSection ? () => setDirectionsViewOpen(true) : undefined}
-            studyTools={
+            toolsDisabled={officialIsPaused || (isFullSection && directionsViewOpen)}
+            notes={{ on: notesOpen, onToggle: toggleNotesPanel }}
+            onOpenHelp={() => setHelpOpen(true)}
+            clock={timer ? {
+              kind: timer.mode === 'countdown' ? 'remaining' : 'elapsed',
+              value: overtimeLabel ?? timer.label,
+              over: !!overtimeLabel,
+              left: timerProgress,
+            } : undefined}
+            pause={handleTogglePauseClick && {
+              paused: officialIsPaused,
+              label: `${officialIsPaused ? 'Resume' : 'Pause'} ${isFullSection ? 'Section' : 'Question'}`,
+              onToggle: handleTogglePauseClick,
+            }}
+            // A section has no End in its footer, so the way out is up here,
+            // as on LawHub. Every other mode ends from the footer.
+            finish={isFullSection ? { label: 'Complete Section', onClick: () => setSubmitConfirmOpen(true) } : undefined}
+            // The bar sits outside the area the pause screen covers, so both
+            // fold in the paused check themselves. A timed full section also
+            // keeps its gate: revealing before answering is not an escape
+            // hatch there, it defeats the exercise.
+            answer={revealSealed ? undefined : {
+              on: currentRevealed,
+              onToggle: reviewControlsAvailable
+                ? toggleAnswerPill
+                : () => toggleAnswerReveal(currentAttempted, currentRevealed),
+              disabled: !!timer?.isPaused || actionInFlight || (isFullSection && !currentAttempted),
+            }}
+            // Explanation is the one control that opens the whole breakdown,
+            // and pressing it again puts all of it away.
+            explanation={revealSealed ? undefined : {
+              on: explanationOpen,
+              onToggle: reviewControlsAvailable
+                ? toggleExplanationPill
+                : () => toggleExplanation(currentAttempted, currentRevealed, explanationOpen),
+              disabled: !!timer?.isPaused || actionInFlight || (isFullSection && !currentRevealed),
+            }}
+            extraTools={
               studyRef ? (
                 <StudyAidsControls
                   bookmarked={isStudyBookmarked(studyTools.state, studyRef)}
@@ -5579,11 +5530,154 @@ function DrillContent() {
                   }
                   deviceSaved={studyTools.deviceSaved}
                   notice={studyTools.notice}
+                  menuClassName={questionSurface}
                 />
               ) : undefined
             }
           />
-          <OfficialQuestionPane
+          }
+          foot={isAdaptiveMode ? (
+            <QuestionFoot
+              progress={<SmartDrillProgress area="LR" />}
+              end={{ label: 'End', onClick: () => handleNavigation('/classroom'), disabled: !!timer?.isPaused }}
+              actions={currentAttempted || currentUnscored ? [
+                { label: 'Next', main: true, onClick: () => { void handleNext(); }, disabled: !!timer?.isPaused },
+              ] : [
+                {
+                  label: 'Skip',
+                  onClick: () => {
+                    setSkippedQids(prev => new Set(prev).add(currentQuestion.qid));
+                    setAdvanceToken(t => t + 1);
+                  },
+                  disabled: !!timer?.isPaused,
+                },
+                {
+                  label: 'Submit',
+                  main: true,
+                  onClick: () => {
+                    void commitCurrentAdaptiveAnswer({
+                      revealAfterSave: autoReveal,
+                      advanceAfterSave: false,
+                    });
+                  },
+                  disabled: !selectedAnswer || !!timer?.isPaused,
+                },
+              ]}
+            />
+          ) : isFullSection ? (
+            // A real timed section is not a submit-one-at-a-time drill: the
+            // answer commits the moment it is selected, so there is no Skip or
+            // Submit. Leaving runs through Complete Section in the top bar.
+            <QuestionFoot
+              numbers={{
+                questionQueue: session.questionQueue,
+                currentIndex: session.currentIndex,
+                answeredQids: attemptedQids,
+                flaggedQids,
+                useOfficialQuestionNumbers: true,
+                jumpEnabled: jumpEnabled && !directionsViewOpen,
+                jumpDisabledReason: timer?.isPaused ? 'Paused, resume to navigate' : undefined,
+                onJumpTo: handleJumpTo,
+              }}
+              reveal={revealSealed ? undefined : { on: sectionRevealEnabled, onChange: setSectionRevealEnabled }}
+              actions={[
+                {
+                  label: 'Previous',
+                  ariaLabel: 'Previous question',
+                  onClick: officialPrev,
+                  disabled: session.currentIndex <= 0 || !!timer?.isPaused || directionsViewOpen,
+                },
+                {
+                  label: 'Next',
+                  ariaLabel: 'Next question',
+                  main: true,
+                  onClick: () => { void officialNext(); },
+                  disabled: officialNextDisabled || directionsViewOpen || session.currentIndex >= session.questionQueue.length - 1,
+                  title: timer?.isPaused
+                    ? 'Paused, resume to navigate'
+                    : session.currentIndex >= session.questionQueue.length - 1
+                    ? 'Last question. Use Complete Section to finish.'
+                    : undefined,
+                },
+              ]}
+            />
+          ) : (
+            // The fixed queue a student built or was assigned. It walks both
+            // ways and jumps anywhere, and every way of leaving a question
+            // commits the answer on it first.
+            <QuestionFoot
+              end={{ label: 'End', onClick: () => handleNavigation('/classroom/drill'), disabled: !!timer?.isPaused || actionInFlight }}
+              numbers={{
+                questionQueue: session.questionQueue,
+                currentIndex: session.currentIndex,
+                answeredQids: attemptedQids,
+                flaggedQids,
+                jumpEnabled: !timer?.isPaused && !actionInFlight,
+                jumpDisabledReason: timer?.isPaused ? 'Paused, resume to navigate' : undefined,
+                onJumpTo: (index) => { void commitThenNavigate({ jumpTo: index }); },
+              }}
+              actions={[
+                {
+                  label: 'Previous',
+                  onClick: () => { void commitThenNavigate('prev'); },
+                  disabled: session.currentIndex <= 0 || !!timer?.isPaused || actionInFlight,
+                },
+                {
+                  label: 'Next',
+                  onClick: () => { void commitThenNavigate('advance'); },
+                  disabled: !!timer?.isPaused || actionInFlight,
+                  main: !showSubmit,
+                },
+                // A reviewed drill never shows Submit: leaving the question
+                // already commits. Elsewhere it goes once the question is
+                // answered, or revealed unscored.
+                ...(showSubmit ? [{
+                  label: 'Submit',
+                  main: true,
+                  onClick: () => {
+                    void (async () => {
+                      const submitted = selectedAnswer;
+                      await handleSubmitNonAdaptive(submitted);
+                      if (autoReveal) {
+                        setShowAnswerRevealed(prev => new Map(prev).set(currentQuestion.qid, true));
+                      }
+                      // Pop the AI tutor (post-answer when revealed) on a wrong answer
+                      // so the student gets a specific, back-and-forth explanation
+                      // instead of the old dead "ANALYSIS VALID" placeholder.
+                      const tutorLaunch = resolveTutorLaunch({
+                        flagEnabled: AI_TUTOR_ENABLED,
+                        tutorModeEnabled: tutorMode,
+                        correct: submitted === currentQuestion.correctAnswer,
+                        answerRevealed: autoReveal,
+                      });
+                      if (tutorLaunch.shouldOpen) {
+                        setAnswerLocked(true);
+                        setTutorQuestionSnapshot(currentQuestion);
+                        setTutorUserAnswerSnapshot(submitted);
+                        setTutorChatMode(tutorLaunch.mode);
+                        setTutorChatOpen(true);
+                      }
+                    })();
+                  },
+                  disabled: !selectedAnswer || !!timer?.isPaused || actionInFlight,
+                }] : []),
+              ]}
+            />
+          )}
+        >
+          {isFullSection && directionsViewOpen ? (
+            <SectionDirectionsView
+              sectionNumber={session.fullSectionConfig?.section ?? 1}
+              minutes={totalMs ? totalMs / 60000 : null}
+              questionCount={session.questionQueue.length}
+              directions={SECTION_DIRECTIONS.lr}
+              // The clock stays in the bar above.
+              timerLabel=""
+              onBackToQuestions={() => setDirectionsViewOpen(false)}
+            />
+          ) : (
+          <>
+          <QuestionPane
             question={{
               qid: currentQuestion.qid,
               qnum: currentQuestion.qnum,
@@ -5654,129 +5748,9 @@ function DrillContent() {
             }
           />
           {renderVoiceCoachChip()}
-          {isAdaptiveMode ? (
-            <OfficialSmartDrillBar
-              primaryAction={currentAttempted || currentUnscored ? 'next' : 'submit'}
-              primaryDisabled={!selectedAnswer || !!timer?.isPaused}
-              onSubmit={() => {
-                void commitCurrentAdaptiveAnswer({
-                  revealAfterSave: autoReveal,
-                  advanceAfterSave: false,
-                });
-              }}
-              onNext={() => { void handleNext(); }}
-              onSkip={() => {
-                setSkippedQids(prev => new Set(prev).add(currentQuestion.qid));
-                setAdvanceToken(t => t + 1);
-              }}
-              skipDisabled={currentAttempted || !!timer?.isPaused}
-              onEnd={() => handleNavigation('/classroom')}
-              disabled={!!timer?.isPaused}
-            />
-          ) : isFullSection ? (
-            // A real timed section is not a submit-one-at-a-time drill: the
-            // answer commits the moment it is selected, so Skip and Submit have
-            // nothing to do. What the section needs is the official navigator —
-            // the oval strip for the whole queue and prev/next arrows in the
-            // bottom-right corner, exactly where the paper-and-LawHub interface
-            // puts them. Leaving the section runs through Complete Section in
-            // the header strip.
-            <OfficialAnswerNavigator
-              questionQueue={session.questionQueue}
-              currentIndex={session.currentIndex}
-              attemptedQids={attemptedQids}
-              jumpEnabled={jumpEnabled}
-              jumpDisabledReason={timer?.isPaused ? 'Paused — resume to navigate' : undefined}
-              showQuestionList
-              prevDisabled={session.currentIndex <= 0 || !!timer?.isPaused}
-              nextDisabled={
-                officialNextDisabled ||
-                session.currentIndex >= session.questionQueue.length - 1
-              }
-              nextDisabledReason={
-                timer?.isPaused
-                  ? 'Paused — resume to navigate'
-                  : session.currentIndex >= session.questionQueue.length - 1
-                  ? 'Last question — use Complete Section to finish'
-                  : undefined
-              }
-              onJumpTo={handleJumpTo}
-              onPrev={officialPrev}
-              onNext={() => { void officialNext(); }}
-              revealEnabled={revealSealed ? false : sectionRevealEnabled}
-              onRevealEnabledChange={revealSealed ? undefined : setSectionRevealEnabled}
-            />
-          ) : (
-            // Same chrome as the adaptive Smart Drill, but driven by the fixed
-            // queue the student hand-picked from the Smart LR Drill card. Submit
-            // saves and reveals in place; Next
-            // walks the queue via the shared officialNext; Skip advances past the
-            // answer gate; End finishes the section.
-            <OfficialSmartDrillBar
-              primaryAction={currentAttempted || currentUnscored ? 'next' : 'submit'}
-              primaryDisabled={!selectedAnswer || !!timer?.isPaused || actionInFlight}
-              onSubmit={() => {
-                void (async () => {
-                  const submitted = selectedAnswer;
-                  await handleSubmitNonAdaptive(submitted);
-                  if (autoReveal) {
-                    setShowAnswerRevealed(prev => new Map(prev).set(currentQuestion.qid, true));
-                  }
-                  // Pop the AI tutor (post-answer when revealed) on a wrong answer
-                  // so the student gets a specific, back-and-forth explanation
-                  // instead of the old dead "ANALYSIS VALID" placeholder.
-                  const tutorLaunch = resolveTutorLaunch({
-                    flagEnabled: AI_TUTOR_ENABLED,
-                    tutorModeEnabled: tutorMode,
-                    correct: submitted === currentQuestion.correctAnswer,
-                    answerRevealed: autoReveal,
-                  });
-                  if (tutorLaunch.shouldOpen) {
-                    setAnswerLocked(true);
-                    setTutorQuestionSnapshot(currentQuestion);
-                    setTutorUserAnswerSnapshot(submitted);
-                    setTutorChatMode(tutorLaunch.mode);
-                    setTutorChatOpen(true);
-                  }
-                })();
-              }}
-              onNext={() => { void officialNext(); }}
-              // A built set is a fixed list, so it walks both ways. Skip only
-              // ever went forward, and only before the question was answered,
-              // which left no way back to a question already worked — the one
-              // thing reviewing a set is for.
-              onPrev={() => { void commitThenNavigate('prev'); }}
-              prevDisabled={session.currentIndex <= 0 || !!timer?.isPaused || actionInFlight}
-              onAdvance={() => { void commitThenNavigate('advance'); }}
-              advanceDisabled={!!timer?.isPaused || actionInFlight}
-              // A fixed drill never shows the Submit pill: the arrows and ovals
-              // already commit on the way out, and the review controls live in
-              // the strip. Elsewhere Submit is only ever the commit action, and
-              // once the question is answered (or deliberately revealed
-              // unscored) the Next pill carries the student on.
-              primaryVisible={reviewPolicy === 'fixed' ? false : !currentAttempted && !currentUnscored}
-              // A built set is a fixed, known list, so it navigates like a
-              // section: every question gets an oval, and any of them can be
-              // clicked. Jumping commits whatever is selected first, for the
-              // same reason Previous does — leaving a question must never be
-              // the thing that loses the answer on it.
-              pager={
-                <AnswerOvals
-                  questionQueue={session.questionQueue}
-                  currentIndex={session.currentIndex}
-                  attemptedQids={attemptedQids}
-                  jumpEnabled={!timer?.isPaused && !actionInFlight}
-                  jumpDisabledReason={timer?.isPaused ? 'Paused — resume to navigate' : undefined}
-                  onJumpTo={(index) => { void commitThenNavigate({ jumpTo: index }); }}
-                />
-              }
-              onEnd={() => handleNavigation('/classroom/drill')}
-              disabled={!!timer?.isPaused || actionInFlight}
-            />
-          )}
           </>
           )}
-        </OfficialDrillFrame>
+        </QuestionScreen>
         {renderSectionFinish()}
         {helpOpen && <HelpSheet open={helpOpen} onOpenChange={setHelpOpen} />}
         {renderVoiceCoachModal()}
@@ -6063,6 +6037,8 @@ function DrillContent() {
                   open={teachingNotesOpen}
                   onOpenChange={setTeachingNotesOpen}
                 />
+
+                {session.mode === 'adaptive' && <SmartDrillProgress area="LR" />}
 
                 {/* Show Answer button for practice-set mode */}
                 {isPracticeSetMode && selectedAnswer && !showSolution && (

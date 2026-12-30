@@ -8,7 +8,7 @@ import type { RcPagerEntry } from '../lib/rcSession';
 const api = vi.hoisted(() => ({
   getSession: vi.fn(), getSessionAttempts: vi.fn(), recordAttempt: vi.fn(),
   saveSessionClock: vi.fn(), completeSession: vi.fn(),
-  setAttemptFlag: vi.fn(),
+  setAttemptFlag: vi.fn(), createSession: vi.fn(),
 }));
 const parentRelease = vi.hoisted(() => ({ check: vi.fn() }));
 const loadReviewSeal = vi.hoisted(() => vi.fn(async () => ({ assigned: false, selfChosen: false, review: null })));
@@ -17,35 +17,32 @@ vi.mock('../api/rcAssignedReview', async importOriginal => ({
   loadAssignedRcSeal: loadReviewSeal,
 }));
 vi.mock('../api/rcProtectedRelease', () => ({ assertRcParentReleased: parentRelease.check }));
-vi.mock('../api/rcProgress', () => ({ ...api, createSession: vi.fn() }));
+vi.mock('../api/rcProgress', () => ({ ...api }));
 vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: { id: 'student-one' } }) }));
 vi.mock('../lib/rcBank', () => ({ loadPassages: async () => loadedPassages, loadPassage: vi.fn() }));
-vi.mock('../hooks/useRcA11y', () => ({ RC_FONT_SIZES: [100], useRcA11y: () => ({ settings: {}, fontScale: 1, update: vi.fn() }) }));
+vi.mock('../hooks/useRcA11y', () => ({ RC_FONT_SIZES: [100], RC_LINE_HEIGHTS: [], useRcA11y: () => ({ settings: {}, fontScale: 1, update: vi.fn() }) }));
 vi.mock('../hooks/useRcHighlights', () => ({ useRcHighlights: () => ({ forPassage: () => [], loaded: true, loadError: null, statusForPassage: () => 'idle' }) }));
-vi.mock('@/components/drill/official/OfficialDrillFrame', () => ({
-  default: ({ children, header, maxWidthClassName }: { children: ReactNode; header: ReactNode; maxWidthClassName?: string }) => <div data-testid="player-frame" data-width={maxWidthClassName}>{header}{children}</div>,
-}));
-vi.mock('@/components/drill/official/OfficialSessionStrip', () => ({
-  default: ({ onComplete, breadcrumbs, onTogglePause, isPaused }: { onComplete?: () => void; breadcrumbs: { label: string }[]; onTogglePause?: () => void; isPaused: boolean }) => <div>
-    <p data-testid="source-breadcrumb">{breadcrumbs.map((entry) => entry.label).join(' / ')}</p>
-    {onComplete && <button onClick={onComplete}>Complete Drill</button>}
-    {onTogglePause && <button onClick={onTogglePause}>{isPaused ? 'Resume Drill' : 'Pause Drill'}</button>}
+vi.mock('@/components/drill/question/QuestionTopBar', () => ({
+  default: ({ crumbs, clock, pause, finish, passageOnly, extraTools, more }: { crumbs: { label: string }[]; clock?: { value: string }; pause?: { label: string; onToggle: () => void }; finish?: { label: string; onClick: () => void }; passageOnly: { on: boolean; onToggle: () => void }; extraTools: ReactNode; more: { label: string; onSelect: () => void; disabled?: boolean }[] }) => <div>
+    <p data-testid="source-breadcrumb">{crumbs.map((entry) => entry.label).join(' / ')}</p>
+    <output data-testid="clock">{clock?.value}</output>
+    {finish && <button onClick={finish.onClick}>{finish.label}</button>}
+    {pause && <button onClick={pause.onToggle}>{pause.label}</button>}
+    <button aria-pressed={passageOnly.on} onClick={passageOnly.onToggle}>Passage only</button>
+    {extraTools}
+    {more.map((entry) => <button key={entry.label} disabled={entry.disabled} onClick={entry.onSelect}>{entry.label}</button>)}
   </div>,
 }));
-vi.mock('@/components/drill/official/OfficialDrillToolbar', () => ({
-  default: ({ timerLabel, leftTools }: { timerLabel: string; leftTools: ReactNode }) => <div>{leftTools}<output data-testid="clock">{timerLabel}</output></div>,
-}));
-vi.mock('@/components/drill/official/OfficialSmartDrillBar', () => ({
-  default: ({ pager, onOpenMenu, menuLabel, onEnd, endLabel, primaryVisible, primaryLabel, primaryDisabled, onSubmit }: { pager: ReactNode; onOpenMenu: () => void; menuLabel: string; onEnd: () => void; endLabel: string; primaryVisible: boolean; primaryLabel: string; primaryDisabled: boolean; onSubmit: () => void }) => <div>{pager}<button onClick={onOpenMenu}>{menuLabel}</button><button onClick={onEnd}>{endLabel}</button>{primaryVisible && <button disabled={primaryDisabled} onClick={onSubmit}>{primaryLabel}</button>}</div>,
-}));
 vi.mock('../components/RcExamPane', () => ({
-  rcTypeStyles: () => ({}),
+  rcScreenTypeStyles: () => ({}),
   RcExamPane: ({ question, passageOnly }: { question: ReactNode; passageOnly: boolean }) => <div>{passageOnly ? <p>Full passage view</p> : question}</div>,
 }));
 vi.mock('../components/RcQuestionPane', () => ({
-  RcQuestionPane: ({ item, selected, onSelect, onToggleFlag, interactionDisabled, reattemptMode, onSkipToAnswer }: {
-    item: { number: number }; selected: string; onSelect: (letter: string) => void; onToggleFlag(): void; interactionDisabled: boolean; reattemptMode: boolean; onSkipToAnswer(): void;
+  RcQuestionPane: ({ item, selected, onSelect, onToggleFlag, interactionDisabled, reattemptMode, onSkipToAnswer, onShowAll, trainingControls }: {
+    item: { number: number }; selected: string; onSelect: (letter: string) => void; onToggleFlag(): void; interactionDisabled: boolean; reattemptMode: boolean; onSkipToAnswer(): void; onShowAll?(): void; trainingControls?: ReactNode;
   }) => <div>
+    {trainingControls}
+    {reattemptMode && <button onClick={onShowAll}>Show all answers</button>}
     <p>Question {item.number}: {selected ?? 'blank'}</p>
     <button disabled={interactionDisabled} onClick={() => onSelect('B')}>Choose B</button>
     <button disabled={interactionDisabled} onClick={() => onSelect('C')}>Choose C</button>
@@ -55,7 +52,6 @@ vi.mock('../components/RcQuestionPane', () => ({
 }));
 vi.mock('../components/RcChrome', () => ({
   formatClock: (seconds: number) => String(seconds),
-  RcToolbarButton: ({ children, ...props }: React.ButtonHTMLAttributes<HTMLButtonElement>) => <button {...props}>{children}</button>, RcToolbarIcon: () => null,
   RcPager: ({ onNext, onPrev, onNavigate, entries, pillStatus }: { onNext: () => void; onPrev: () => void; onNavigate: (index: number) => void; entries: RcPagerEntry[]; pillStatus: (entry: RcPagerEntry) => string }) => <div>
     <output data-testid="pager-statuses">{entries.filter((entry) => entry.kind === 'question').map((entry) => `${entry.sourceLabel} · Drill ${entry.label}: ${pillStatus(entry)}`).join(' / ')}</output>
     <button onClick={onNext}>Next question</button>
@@ -68,10 +64,11 @@ vi.mock('../components/RcPassageSummary', () => ({ RcPassageSummary: () => null 
 vi.mock('../components/RcModals', () => ({
   RcQuestionDetails: ({ number, passage: source }: { number: number; passage: RcPassage }) => <div role="dialog" aria-label="Question details">PT {source.preptest} Section {source.section} Passage {source.setNumber} Question {number}</div>,
   RcSubmitConfirm: ({ onConfirm }: { onConfirm: () => void }) => <button onClick={onConfirm}>Confirm submission</button>,
-  RcTextSettings: () => null, RcLineSpacingMenu: () => null,
 }));
 vi.mock('@/components/help/HelpSheet', () => ({ default: () => null }));
 
+import { forgetRcSmartDrillReads, openRcDrillBeforeSaved } from '../lib/rcSmartDrillOpen';
+import { forgetUnsavedRcDrills } from '../lib/rcUnsavedDrills';
 import RcPlayer from './RcPlayer';
 
 const passage: RcPassage = {
@@ -106,6 +103,9 @@ function LocationProbe() {
 }
 beforeEach(() => {
   localStorage.clear();
+  forgetRcSmartDrillReads();
+  forgetUnsavedRcDrills();
+  sessionStorage.clear();
   vi.clearAllMocks();
   parentRelease.check.mockReset().mockImplementation(async (value: RcDrillSession) => {
     if (value.config.practiceTestRunId) throw new Error('Parent release must be supplied by this test.');
@@ -130,11 +130,23 @@ describe('RC account save safety', () => {
     expect(api.recordAttempt).not.toHaveBeenCalled();
     expect(screen.getByTestId('pager-statuses')).not.toHaveTextContent('correct');
     fireEvent.click(screen.getByRole('button', { name: 'Answer again blind' }));
+    expect(screen.queryByText(/Review 1: C/)).toBeNull();
     expect(screen.getByRole('button', { name: 'Show saved answer' })).toBeInTheDocument();
     expect(screen.getByText('Question 1: B')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Choose B' }));
     await waitFor(() => expect(api.recordAttempt).toHaveBeenCalledWith(expect.objectContaining({ isFirstAttempt: false, selected: 'B' })));
     expect(screen.getByText('Question 1: B')).toBeInTheDocument();
+  });
+  it('names no missed question until the answers are out, then steps to the next one without saving anything', async () => {
+    api.getSession.mockResolvedValue({ ...session(), status: 'completed', config: { ...session().config, resultsRevealedAt: '2026-10-17T12:00:00Z' } });
+    api.getSessionAttempts.mockResolvedValue([attempt, { ...attempt, id: 'second', questionId: 2, selected: null }]);
+    mount('&review=1&q=1');
+    fireEvent.click(await screen.findByRole('button', { name: 'Show all answers' }));
+    expect(screen.getByTestId('pager-statuses')).toHaveTextContent('Drill 1: incorrect');
+    fireEvent.click(screen.getByRole('button', { name: 'Next missed question, question 2' }));
+    expect(await screen.findByText('Question 2: blank')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Show all answers' })).toBeNull();
+    expect(api.recordAttempt).not.toHaveBeenCalled();
   });
   it('retains the exact second-answer command until acknowledgment and keeps blind review spoiler-free', async () => {
     api.getSession.mockResolvedValue({ ...session(), status: 'completed' });
@@ -381,7 +393,9 @@ describe('RC account save safety', () => {
     mount();
     await screen.findByText('Question 1: blank');
     fireEvent.click(screen.getByRole('button', { name: 'Pause Drill' }));
-    expect(screen.getByRole('button', { name: 'Choose B' })).toBeDisabled();
+    // Behind the pause screen the question is off, and out of a screen reader's reach.
+    expect(screen.queryByRole('button', { name: 'Choose B' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Choose B', hidden: true })).toBeDisabled();
     vi.useFakeTimers();
     await act(async () => { vi.advanceTimersByTime(4_000); });
     expect(screen.getByTestId('clock')).toHaveTextContent('88');
@@ -566,17 +580,49 @@ describe('RC account save safety', () => {
     expect(api.recordAttempt).toHaveBeenCalledTimes(1);
     expect(api.completeSession).not.toHaveBeenCalled();
   });
-  it('uses official Question 17 in breadcrumb and details while separately showing Question 1 of 3', async () => {
+  it('names the passage in the title and keeps the official Question 17 in details', async () => {
     loadedPassages = [{ ...passage, preptest: 140, section: 4, setNumber: 3,
       questions: passage.questions.map((question, index) => ({ ...question, position: index + 17 })) }];
     mount();
     await screen.findByText('Question 1: blank');
-    expect(screen.getByTestId('source-breadcrumb')).toHaveTextContent('Section 4 · Passage 3 · Question 17 (1 of 3)');
+    expect(screen.getByTestId('source-breadcrumb')).toHaveTextContent('PrepTest 140 · Section 4 · Passage 3');
     expect(screen.getByTestId('pager-statuses')).toHaveTextContent('PT 140 · Section 4 · Passage 3 · Question 17 · Drill 1: unanswered');
     fireEvent.click(screen.getByRole('button', { name: 'Question details' }));
     expect(screen.getByRole('dialog', { name: 'Question details' })).toHaveTextContent('PT 140 Section 4 Passage 3 Question 17');
     expect(api.recordAttempt).not.toHaveBeenCalled();
     expect(api.saveSessionClock).not.toHaveBeenCalled();
+  });
+
+  it('deducts points for each confirmed miss in Smart Drill and ignores pending picks', async () => {
+    api.getSession.mockResolvedValue(session({ source: 'adaptive', smartDrill: true, reveal: 'per_question' }));
+    mount();
+    await screen.findByText('Question 1: blank');
+    fireEvent.click(screen.getByRole('button', { name: 'Choose B' }));
+    expect(screen.getByText('50/100')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+    expect(await screen.findByText('40/100')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Next question' }));
+    await screen.findByText('Question 2: blank');
+    fireEvent.click(screen.getByRole('button', { name: 'Choose B' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+    expect(await screen.findByText('30/100')).toBeInTheDocument();
+    expect(api.recordAttempt).toHaveBeenCalledTimes(2);
+  });
+
+  it('shows that an answer is being checked, and never holds up another question', async () => {
+    api.getSession.mockResolvedValue(session({ reveal: 'per_question' }));
+    let save: () => void = () => undefined;
+    api.recordAttempt.mockImplementationOnce(() => new Promise<void>((resolve) => { save = resolve; }));
+    mount();
+    await screen.findByText('Question 1: blank');
+    fireEvent.click(screen.getByRole('button', { name: 'Choose B' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+    expect(screen.getByRole('button', { name: 'Checking…' })).toBeDisabled();
+    expect(screen.getByTestId('pager-statuses')).not.toHaveTextContent('incorrect');
+    await act(async () => { save(); });
+    expect(await screen.findByRole('button', { name: 'Confirm' })).toBeDisabled();
+    expect(screen.getByTestId('pager-statuses')).toHaveTextContent('incorrect');
+    expect(api.recordAttempt).toHaveBeenCalledTimes(1);
   });
 
   it('keeps pager correctness hidden until the configured per-question confirmation', async () => {
@@ -640,7 +686,6 @@ describe('RC account save safety', () => {
     expect(toggle).toHaveAttribute('aria-pressed', 'false');
     fireEvent.click(toggle);
     expect(toggle).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByTestId('player-frame')).toHaveAttribute('data-width', 'max-w-none');
     expect(screen.getByText('Full passage view')).toBeInTheDocument();
     fireEvent.click(toggle);
     expect(screen.getByText('Question 1: blank')).toBeInTheDocument();
@@ -769,7 +814,8 @@ describe('RC account save safety', () => {
     let resolve!: (value: RcAttempt[]) => void;
     api.getSessionAttempts.mockReturnValue(new Promise<RcAttempt[]>((done) => { resolve = done; }));
     mount();
-    expect(await screen.findByText('Loading your saved answers…')).toBeInTheDocument();
+    // The screen, not its words: the wait is counted across mounts, so a long run of tests can reach the "longer than usual" line.
+    await waitFor(() => expect(document.querySelector('[data-app-loading]')).toBeInTheDocument());
     expect(screen.queryByRole('button', { name: 'Next question' })).toBeNull();
     vi.useFakeTimers();
     await act(async () => { vi.advanceTimersByTime(10_000); });
@@ -790,6 +836,47 @@ describe('RC account save safety', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Retry loading answers' }));
     expect(await screen.findByText('Question 2: blank')).toBeInTheDocument();
     expect(api.getSessionAttempts).toHaveBeenCalledTimes(2);
+  });
+
+  describe('a drill that opened before its save', () => {
+    const open = () => openRcDrillBeforeSaved({ id: 'session-one', actorId: 'student-one', ids: [10], config: session().config });
+
+    it('shows its questions while the save is still on its way', async () => {
+      api.createSession.mockReturnValue(new Promise(() => {}));
+      open();
+      mount();
+      expect(await screen.findByText('Question 1: blank')).toBeInTheDocument();
+      expect(api.getSession).not.toHaveBeenCalled();
+      expect(api.getSessionAttempts).not.toHaveBeenCalled();
+      expect(screen.queryByText(/has not reached your account/)).toBeNull();
+    });
+
+    it('stops and says so when the save fails, then carries on with the same drill once Retry works', async () => {
+      api.createSession.mockRejectedValue(new Error('offline'));
+      api.getSession.mockResolvedValue(null);
+      open();
+      mount();
+      expect((await screen.findAllByText(/This drill has not reached your account yet\./)).length).toBeGreaterThan(0);
+      expect(JSON.parse(sessionStorage.getItem('lsatu:rc-pending-launch:v1:student-one')!).id).toBe('session-one');
+
+      api.createSession.mockResolvedValue(session());
+      // The real clock save waits for the drill's own save, as rcUnsavedDrills.wiring.test.ts shows.
+      const { rcDrillSaved } = await import('../lib/rcUnsavedDrills');
+      api.saveSessionClock.mockImplementation(async () => { await rcDrillSaved('session-one'); });
+      fireEvent.click(screen.getByRole('button', { name: 'Retry save' }));
+      await waitFor(() => expect(screen.queryByText(/has not reached your account/)).toBeNull());
+      expect(api.createSession.mock.calls.every(([, , request]) => request.id === 'session-one')).toBe(true);
+      expect(sessionStorage.getItem('lsatu:rc-pending-launch:v1:student-one')).toBeNull();
+      expect(screen.getByText('Question 1: blank')).toBeInTheDocument();
+    });
+
+    it('is still refused to another account', async () => {
+      api.createSession.mockReturnValue(new Promise(() => {}));
+      openRcDrillBeforeSaved({ id: 'session-one', actorId: 'student-two', ids: [10], config: session().config });
+      api.getSession.mockResolvedValue({ ...session(), userId: 'student-two' });
+      mount();
+      expect(await screen.findByText('This drill belongs to another account.')).toBeInTheDocument();
+    });
   });
 
   it.each(['Next question', 'Jump to question 2'])('pauses blank navigation through %s until position is acknowledged', async (control) => {

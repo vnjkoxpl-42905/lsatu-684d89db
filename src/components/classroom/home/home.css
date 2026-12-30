@@ -1029,6 +1029,17 @@ html.dark .classroom-root .classroom-home-notice {
   padding-top: 14px;
 }
 
+.classroom-root .classroom-home-pending .classroom-home-panel {
+  background: transparent;
+  padding: 0;
+}
+
+.classroom-root .classroom-home-pending .classroom-home-role-error {
+  background: var(--panel693, var(--home-plane));
+  border: 1px solid var(--line693, transparent);
+  padding: 20px;
+}
+
 .classroom-root .classroom-home-role-error {
   gap: 12px;
   margin-top: 8vh;
@@ -1065,7 +1076,7 @@ html.dark .classroom-root .classroom-home-notice {
 .classroom-root .classroom-home-skeleton-feature,
 .classroom-root .classroom-home-skeleton-line {
   /* Stable loading geometry; no repeated decorative pulse. */
-  background: var(--home-hover);
+  background: color-mix(in srgb, var(--ink693, currentColor) 7%, transparent);
   border-radius: 6px;
   display: block;
 }
@@ -1094,7 +1105,8 @@ html.dark .classroom-root .classroom-home-notice {
 }
 
 .classroom-root .classroom-home-skeleton-feature {
-  height: 184px;
+  border-radius: 18px;
+  height: 240px;
   width: 100%;
 }
 
@@ -1368,9 +1380,22 @@ html.dark .classroom-root .classroom-home-task-checks input { color-scheme: dark
 .classroom-root .home-desk-student-columns b {font-weight:400;}
 .home-desk-label,.home-desk-filters label {display:grid;gap:7px;font-size:14px;margin:12px 0;}
 .home-desk-label :is(input,select),.home-desk-filters :is(input,select),.home-desk-blocker input {min-width:0;width:100%;min-height:44px;padding:9px 11px;border:1px solid #b7b9ae;border-radius:8px;color:#252b26;background:#fffefa;font:400 14px/1.5 Outfit,sans-serif;}
-.home-desk-sheet {width:min(100%,720px)!important;max-width:720px!important;overflow-y:auto;border:0!important;background:#f7f6f0!important;color:#252b26!important;font-family:Outfit,sans-serif!important;padding:28px 24px!important;}
+/* Sheets are portals, outside the classroom's own tokens, so the shared forms inside them need their colours here. */
+.home-desk-sheet {
+  --background:0 0% 98%;--foreground:204 9% 11%;--card:0 0% 100%;--card-foreground:204 9% 11%;
+  --popover:0 0% 100%;--popover-foreground:204 9% 11%;--primary:204 9% 11%;--primary-foreground:0 0% 98%;
+  --secondary:200 7% 95%;--secondary-foreground:204 9% 11%;--muted:200 7% 94%;--muted-foreground:210 4% 36%;
+  --accent:200 7% 94%;--accent-foreground:204 9% 11%;--border:200 5% 80%;--input:200 5% 66%;--ring:204 9% 11%;
+}
+html.dark .home-desk-sheet {
+  --background:206 11% 13%;--foreground:120 3% 95%;--card:204 10% 16%;--card-foreground:120 3% 95%;
+  --popover:204 10% 16%;--popover-foreground:120 3% 95%;--primary:120 3% 95%;--primary-foreground:204 9% 11%;
+  --secondary:204 10% 20%;--secondary-foreground:120 3% 95%;--muted:204 10% 21%;--muted-foreground:210 5% 75%;
+  --accent:204 10% 21%;--accent-foreground:120 3% 95%;--border:204 7% 36%;--input:204 6% 46%;--ring:120 3% 95%;
+}
+.home-desk-sheet {width:min(100%,720px)!important;max-width:720px!important;overflow-y:auto;border:0!important;background:#fafafa!important;color:#191c1e!important;font-family:Inter693,Arial,sans-serif!important;padding:28px 24px!important;}
 .home-desk-overlay {background:#252b2670!important;}
-.home-desk-sheet>h2 {font:500 26px/1.2 Outfit,ui-sans-serif,system-ui,sans-serif;letter-spacing:-.02em;margin-bottom:8px;}
+.home-desk-sheet h2 {font:460 30px/1.15 News693,Georgia,serif;letter-spacing:-.022em;margin-bottom:8px;}
 .home-desk-sheet>p {font-size:14px;line-height:1.5;}
 .home-desk-sheet>button:last-child {width:44px;height:44px;display:flex;justify-content:center;align-items:center;}
 .home-desk-sheet .classroom-home-task-list {list-style:none;padding:0;margin:12px 0;}
@@ -1410,8 +1435,9 @@ html.dark .classroom-root .classroom-home-task-checks input { color-scheme: dark
 .classroom-root .home-desk-correspondence li small {font-size:14px;}
 .home-desk-sheet,.home-desk-overlay {animation-duration:160ms!important;transition-duration:160ms!important;}
 @container classroom-home (max-width:380px) {.classroom-root .home-desk .classroom-home-task-heading {display:grid;grid-template-columns:minmax(0,1fr);gap:4px;}.classroom-root .home-desk .classroom-home-task-heading button {justify-self:start;}}
-html.dark .home-desk-sheet {background:#222824!important;color:#efede6!important;}
-html.dark .home-desk-sheet :is(input,select) {background:#1d231f;color:#efede6;border-color:#596156;}
+html.dark .home-desk-sheet {background:#1d2124!important;color:#f1f2f1!important;}
+.home-desk-sheet :is(button,a,input,select,textarea,summary):focus-visible {outline-color:hsl(var(--ring));}
+html.dark .home-desk-sheet :is(input,select) {background:#16191b;color:#f1f2f1;border-color:#6e777c;}
 html.dark .home-desk-sheet :is(.home-desk-empty,small,.classroom-home-task-heading p,.classroom-home-task-sync,.home-desk-task-summary span) {color:#b8bdaf;}
 html.dark .home-desk-confirm {background:#363d37;}
 html.dark :is(.home-desk,.home-desk-sheet) .home-desk-primary {background:#e6e8df;color:#252b26;}
@@ -1425,8 +1451,8 @@ html.dark .home-desk-sheet input[type=checkbox] {color-scheme:dark;accent-color:
 .home-desk-sheet :is(h1,h2,h3,h4,h5,h6,label,legend,summary,p,li) {
   color: #252b26;
 }
-.home-desk-sheet :is(h1,h2,h3,h4,h5,h6) {
-  font-family: Outfit, ui-sans-serif, system-ui, sans-serif;
+.home-desk-sheet :is(h3,h4,h5,h6) {
+  font-family: Inter693, Arial, sans-serif;
 }
 .home-desk-sheet > p,
 .home-desk-sheet :is(.home-desk-empty,small,.classroom-home-task-sync) {
@@ -1444,15 +1470,15 @@ html.dark .home-desk-sheet [role="alert"] { color: #ffb4a8; }
 /* Portal form fields cannot inherit the classroom-only input palette. */
 .home-desk-sheet :is(input,select,textarea) {
   color: #252b26;
-  background-color: #fffefa;
+  background-color: #fff;
   caret-color: #252b26;
   color-scheme: light;
 }
 .home-desk-sheet :is(input,textarea)::placeholder { color:#64665e; opacity:1; }
 html.dark .home-desk-sheet :is(input,select,textarea) {
-  color: #efede6;
-  background-color: #1d231f;
-  caret-color: #efede6;
+  color: #f1f2f1;
+  background-color: #16191b;
+  caret-color: #f1f2f1;
   color-scheme: dark;
 }
 html.dark .home-desk-sheet :is(input,textarea)::placeholder { color:#b8bdaf; opacity:1; }
@@ -1987,14 +2013,6 @@ html.dark .classroom-root .classroom-home-bar[data-band="strength"] .classroom-h
   border-top: 1px solid var(--home-edge);
   margin-top: 6px;
   padding-top: 14px;
-}
-
-.classroom-root .classroom-home-work-summary {
-  color: var(--home-muted);
-  font-size: 13px;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: 0.01em;
-  padding: 0 4px;
 }
 
 @media (prefers-reduced-motion: reduce) {

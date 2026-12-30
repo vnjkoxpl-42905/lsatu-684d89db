@@ -75,7 +75,7 @@ export default function StudentNoteDialog({
         </DialogHeader>
         <div className="space-y-3">
           <div className="space-y-1.5">
-            <label className="text-sm text-zinc-400">Title</label>
+            <label className="text-sm text-muted-foreground">Title</label>
             <Input
               value={title}
               onChange={(e) => setTitle(e.target.value)}
@@ -83,7 +83,7 @@ export default function StudentNoteDialog({
             />
           </div>
           <div className="space-y-1.5">
-            <label className="text-sm text-zinc-400">Notes</label>
+            <label className="text-sm text-muted-foreground">Notes</label>
             <Textarea
               value={body}
               onChange={(e) => setBody(e.target.value)}

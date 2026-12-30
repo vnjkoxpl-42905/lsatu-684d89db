@@ -1,102 +1,151 @@
-import { ArrowRight, Clock3, Gauge, Mic } from "lucide-react";
+import { useCallback, useMemo, useRef, useState } from "react";
+import { ArrowRight } from "lucide-react";
 import { Link } from "react-router-dom";
-import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { useAuth } from "@/contexts/AuthContext";
 import { useClassroomDestinationAcknowledgment } from '@/hooks/useClassroomDestinationAcknowledgment';
+import { greetingFor, spell } from "@/components/classroom/home/homeModel";
+import { useReadingProfile } from "../hooks/useReadingCenterData";
 import { useDashboardPassages, useDashboardProgress, useDashboardSessions, useRecallDashboard } from "../hooks/useRecallDashboard";
 import { readingDashboard, recordedTime } from "../lib/dashboard";
-import { RC_LIBRARY_PATH, RC_PROFILE_PATH, RC_RRC_PATH } from "../lib/routes";
+import { lrBooks, nextBooks, openingBook, rcBooks, speedBooks, type ShelfActivity, type ShelfBook } from "../lib/shelf";
+import { RC_LIBRARY_PATH, RC_PROFILE_PATH, RC_RECALL_PATH, RC_RRC_PATH } from "../lib/routes";
 import { RcTrainingProgress } from "../components/RcTrainingProgress";
+import { useRcHistory } from "../rc-recall/useRcHistory";
+import { Counts, Figure } from "../dashboard/Figure";
+import { Shelf } from "../dashboard/Shelf";
+import { WindowView } from "../dashboard/WindowView";
+import "../dashboard/dashboard.css";
 
-const panel = { background: "var(--rc-card)", borderColor: "var(--rc-outline-2)" };
-const muted = { color: "var(--rc-text-2)" };
-const actionClass = "inline-flex min-h-11 items-center gap-2 rounded-lg px-1 text-sm font-semibold underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4";
-const dateLabel = (value: string) => {
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? "Saved activity" : date.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
-};
+const START: { activity: ShelfActivity; to: string }[] = [
+  { activity: "LR Training", to: RC_RRC_PATH }, { activity: "RC Training", to: RC_RECALL_PATH }, { activity: "Speed Reading", to: RC_LIBRARY_PATH },
+];
 
-function Trend({ title, description, unit, points, loading, failed, empty, to, retry }: {
-  title: string; description: string; unit: string; points: { label: string; date: string; value: number }[];
-  loading: boolean; failed: boolean; empty: string; to: string; retry: () => void;
-}) {
-  return <section data-motion-reveal data-motion-ready={loading ? "false" : "true"} className="min-w-0 rounded-2xl border p-5 sm:p-6" style={panel} aria-label={`${title} progress`}>
-    <div className="flex flex-wrap items-center justify-between gap-x-4">
-      <h2 className="text-lg font-semibold">{title}</h2>
-      <Link to={to} className={actionClass}>View activity <ArrowRight size={16} aria-hidden="true" /></Link>
-    </div>
-    <p className="text-sm leading-6" style={muted}>{description}</p>
-    {loading ? <p role="status" className="flex min-h-44 items-center text-sm" style={muted}>Loading your progress…</p>
-      : failed ? <div className="flex min-h-44 flex-col justify-center text-sm" style={muted}><p role="alert">This progress could not load. Your saved work has not changed.</p><button type="button" className={`${actionClass} mt-2 self-start`} onClick={retry}>Try again</button></div>
-        : !points.length ? <p className="flex min-h-44 items-center text-sm leading-6" style={muted}>{empty}</p>
-          : <>
-            <div className="mt-5 h-44 min-w-0" aria-hidden="true">
-              <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={points.map((p, index) => ({ ...p, run: index + 1 }))} margin={{ top: 8, right: 12, bottom: 0, left: -20 }}>
-                  <CartesianGrid vertical={false} stroke="var(--rc-outline-2)" />
-                  <XAxis dataKey="run" tick={{ fontSize: 11, fill: "var(--rc-text-2)" }} axisLine={false} tickLine={false} />
-                  <YAxis domain={unit === "%" ? [0, 100] : [0, "auto"]} tick={{ fontSize: 11, fill: "var(--rc-text-2)" }} axisLine={false} tickLine={false} />
-                  <Tooltip contentStyle={{ background: "var(--rc-card)", borderColor: "var(--rc-outline-2)", color: "var(--rc-text)" }} labelFormatter={(_value, payload) => payload?.[0]?.payload?.label || "Run"} formatter={(value: number) => [`${value}${unit === "%" ? "%" : " WPM"}`, unit === "%" ? "Recall coverage" : "Measured pace"]} />
-                  <Line type="linear" dataKey="value" stroke="var(--rc-accent, #494387)" strokeWidth={2} dot={{ r: 4 }} activeDot={{ r: 5 }} isAnimationActive={false} />
-                </LineChart>
-              </ResponsiveContainer>
-            </div>
-            <p className="mt-2 text-xs" style={muted}>Latest {points.length} {unit === "%" ? "graded runs" : "recorded sessions"}, oldest to newest · {unit === "%" ? "coverage (%)" : "words per minute"}</p>
-            <ol className="sr-only">{points.map((point, index) => <li key={index}>{point.label}, {dateLabel(point.date)}: {point.value}{unit === "%" ? "% recall coverage" : " words per minute"}</li>)}</ol>
-          </>}
-  </section>;
+const TONE: Record<ShelfActivity, string> = { "LR Training": "lr", "RC Training": "rc", "Speed Reading": "speed" };
+
+/** A greeting uses a first name only when the profile holds a real one, never an email address. */
+const firstName = (name: string | undefined) => (name && !name.includes("@") && name !== "Reader" ? name.trim().split(/\s+/)[0] : "");
+
+/** One sentence on where things stand, counted from the books in view. */
+function standing(books: ShelfBook[]): string {
+  const latest = openingBook(books), open = books.filter(b => b.unfinished).length;
+  if (!latest) return "";
+  if (!open) return `${latest.title} is your latest work.`;
+  if (open === 1) return `${latest.title} is unfinished. Pick it up where you left off.`;
+  const count = spell(open);
+  return `${count[0].toUpperCase()}${count.slice(1)} things on your shelves are unfinished. ${latest.title} is the most recent.`;
 }
 
 export default function ReadingCenterHome() {
   const { user } = useAuth();
+  const name = firstName(useReadingProfile().data);
   const recall = useRecallDashboard();
   const sessions = useDashboardSessions();
   const passages = useDashboardPassages();
   const progress = useDashboardProgress();
-  const dashboard = readingDashboard(user?.id ?? "", recall.data?.assignments ?? [], recall.data?.grades ?? [], sessions.data ?? [], passages.data ?? [], progress.data ?? []);
+  const rc = useRcHistory(user?.id);
+  const dashboard = useMemo(() => readingDashboard(user?.id ?? "", recall.data?.assignments ?? [], recall.data?.grades ?? [], sessions.data ?? [], passages.data ?? [], progress.data ?? []),
+    [user?.id, recall.data, sessions.data, passages.data, progress.data]);
   const recentLoading = recall.isLoading || passages.isLoading || progress.isLoading;
   const recentFailed = recall.isError || passages.isError || progress.isError;
   useClassroomDestinationAcknowledgment(!recentLoading&&!recentFailed&&!sessions.isLoading&&!sessions.isError);
 
-  const stats = [
-    { label: "LR drills completed", value: recall.isLoading ? "…" : recall.isError ? "Unavailable" : dashboard.completedLr, icon: Mic, detail: "Completed LR sections" },
-    { label: "Passages completed", value: progress.isLoading ? "…" : progress.isError ? "Unavailable" : dashboard.completedPassages, icon: Gauge, detail: "Speed Reading collection" },
-    { label: "Recorded practice", value: recall.isLoading || sessions.isLoading ? "…" : recall.isError || sessions.isError ? "Unavailable" : recordedTime(dashboard.practiceSeconds), icon: Clock3, detail: "Graded LR runs + active reading time" },
-  ];
+  const lr = useMemo(() => lrBooks(dashboard.lrRecent, recall.data?.grades ?? []), [dashboard, recall.data]);
+  const rcShelf = useMemo(() => rcBooks(rc.entries), [rc.entries]);
+  const speed = useMemo(() => speedBooks(dashboard.speedRecent, sessions.data ?? []), [dashboard, sessions.data]);
+  const books = useMemo(() => [...lr, ...rcShelf, ...speed], [lr, rcShelf, speed]);
+  const rcLoading = rc.isPending && !!user && !rc.entries.length;
+  const loading = recentLoading || sessions.isLoading || rcLoading;
 
-  return <main data-motion-group className="mx-auto w-full max-w-6xl px-5 py-7 sm:px-8 sm:py-10" style={{ color: "var(--rc-text)" }}>
-    <h1 data-motion-item className="text-3xl font-semibold tracking-tight">Your reading dashboard</h1>
-    <p data-motion-item className="mt-2 max-w-2xl text-sm leading-7" style={muted}>Pick up your practice and see how each activity is progressing.</p>
-    <div data-motion-item data-motion-ready={recall.isLoading || sessions.isLoading || progress.isLoading ? "false" : "true"} className="mt-6 grid gap-3 sm:grid-cols-3">
-      {stats.map(({ label, value, icon: StatIcon, detail }) => <section key={label} className="min-w-0 rounded-2xl border p-5" style={panel} aria-label={label}>
-        <div className="flex items-center gap-2 text-sm" style={muted}><StatIcon size={17} aria-hidden="true" />{label}</div>
-        <p className="mt-3 break-words text-3xl font-semibold tabular-nums">{value}</p>
-        <p className="mt-2 text-xs leading-5" style={muted}>{detail}</p>
-      </section>)}
+  const [chosen, setChosen] = useState<string | null>(null);
+  // Held until every shelf has answered, so the page does not open one book and then change its mind.
+  const book = books.find(b => b.id === chosen) ?? (loading ? null : openingBook(books));
+  const others = useMemo(() => (loading ? [] : nextBooks(books, book?.id ?? null)), [loading, books, book]);
+  const desk = useRef<HTMLElement>(null);
+  const open = useCallback((next: ShelfBook) => {
+    setChosen(next.id);
+    desk.current?.scrollIntoView?.({ block: "nearest", behavior: window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  }, []);
+
+  // With nothing to open, the page may only say "start" when every shelf answered. Otherwise saved work is missing from view, not absent.
+  const missing = recentFailed || rc.isError;
+  const totals = [
+    { label: "LR drills completed", value: recall.isLoading ? "…" : recall.isError ? "Unavailable" : String(dashboard.completedLr), text: "LR sections completed" },
+    { label: "Passages completed", value: progress.isLoading ? "…" : progress.isError ? "Unavailable" : String(dashboard.completedPassages), text: "Speed Reading passages finished" },
+    { label: "Recorded practice", value: recall.isLoading || sessions.isLoading ? "…" : recall.isError || sessions.isError ? "Unavailable" : recordedTime(dashboard.practiceSeconds), text: "practiced in LR and Speed Reading" },
+  ];
+  const failed = (query: { refetch: () => unknown }) => <div className="rcd-problem"><p role="alert">This progress could not load. Your saved work has not changed.</p><button type="button" className="rcd-link" onClick={() => { void query.refetch(); }}>Try again</button></div>;
+
+  return <main className="rcd" data-motion-group>
+    <div className="rcd-top">
+      <header className="rcd-hello" data-motion-item>
+        <p>Reading Center</p>
+        <h1><span>{greetingFor()}{name ? "," : "."}</span>{name && ` ${name}.`}</h1>
+        {!loading && books.length > 0 && <p className="rcd-standing">{standing(books)}</p>}
+      </header>
+
+      <section ref={desk} className="rcd-desk" aria-label="Recent practice" data-activity={book ? TONE[book.activity] : undefined} data-motion-item>
+        <WindowView />
+        <div className="rcd-paper" aria-live="polite">
+          {book && <span key={`mark-${book.id}`} className="rcd-mark" aria-hidden="true" />}
+          {book ? <div key={book.id} className="rcd-turnin">
+            <p className="rcd-from"><strong>{book.activity}</strong><span>{book.status}</span></p>
+            <h2 data-long={book.title.length > 24 || undefined}>{book.title}</h2>
+            <dl className="rcd-facts">
+              {[book.lead, ...book.facts].map(fact => <div key={fact.label}><dt>{fact.label}</dt><dd>{fact.value}</dd></div>)}
+            </dl>
+            <Link to={book.to} className="rcd-go">{book.action}<span className="sr-only">, {book.title}</span></Link>
+          </div> : loading ? <p role="status" className="rcd-meta">Loading your recent practice…</p>
+            : <div className="rcd-turnin">
+              <h2 data-long>{missing ? "Your work is still saved" : "Choose where to start"}</h2>
+              <p className="rcd-meta">{missing ? "It could not load just now. You can try again or start something new." : "Each section and passage you work on gets its own book on the shelves below."}</p>
+              <div className="rcd-starts">{START.map(({ activity, to }) => <Link key={activity} to={to} className="rcd-go">{activity}</Link>)}</div>
+            </div>}
+        </div>
+      </section>
+
+      {others.length > 0 && <section className="rcd-next" aria-labelledby="rcd-next" data-motion-item>
+        <h2 id="rcd-next">Or pick one of these</h2>
+        <ul>{others.map(other => <li key={other.id}><button type="button" data-activity={TONE[other.activity]} onClick={() => open(other)}>
+          <i aria-hidden="true" /><span><strong>{other.title}</strong><span>{other.activity}, {other.status.toLowerCase()}</span></span><ArrowRight size={18} aria-hidden="true" />
+        </button></li>)}</ul>
+      </section>}
     </div>
-    <p className="mt-3 text-xs leading-5" style={muted}>All-time totals. Practice time excludes pauses and LR runs that have not been graded.</p>
-    {(recall.isError || sessions.isError || progress.isError) && <button type="button" className={actionClass} onClick={() => { void recall.refetch(); void sessions.refetch(); void progress.refetch(); }}>Retry unavailable totals</button>}
-    <div data-motion-group className="mt-6 grid min-w-0 gap-5 xl:grid-cols-2">
-      <Trend title="LR Training" description="How much of the original detail survived in your recall." unit="%" points={dashboard.recallTrend} loading={recall.isLoading} failed={recall.isError} empty="No graded LR runs yet. Complete a section to start your recall graph." to={RC_RRC_PATH} retry={() => { void recall.refetch(); }} />
-      <Trend title="Speed Reading" description="Recorded pace, calculated from words read and active reading time." unit="WPM" points={dashboard.speedTrend} loading={sessions.isLoading} failed={sessions.isError} empty="No recorded reading sessions yet. Read a passage to start your pace graph." to={RC_LIBRARY_PATH} retry={() => { void sessions.refetch(); }} />
+    {recentFailed && <div className="rcd-problem"><p role="alert">Some recent practice could not load. Available work is shown below.</p><button type="button" className="rcd-link" onClick={() => { void recall.refetch(); void passages.refetch(); void progress.refetch(); }}>Retry recent practice</button></div>}
+
+    <div className="rcd-heading">
+      <h2>Your shelves</h2>
+      {books.length > 0 && <p>Pick a book to put it by the window.{books.some(b => b.unfinished) && " A red ribbon marks work you haven't finished."}</p>}
     </div>
-    <div className="mt-6"><RcTrainingProgress compact /></div>
-    <section data-motion-reveal data-motion-ready={recentLoading ? "false" : "true"} className="mt-6 rounded-2xl border p-5 sm:p-6" style={panel} aria-label="Recent practice">
-      <h2 className="text-lg font-semibold">Recent practice</h2>
-      <p className="mt-1 text-sm" style={muted}>Resume a drill, open its results or return to a passage.</p>
-      {recentLoading && <p role="status" className="py-4 text-sm" style={muted}>Loading your recent practice…</p>}
-      {recentFailed && <div className="py-4 text-sm" style={muted}><p role="alert">Some recent practice could not load. Available work is shown below.</p><button type="button" className={actionClass} onClick={() => { void recall.refetch(); void passages.refetch(); void progress.refetch(); }}>Retry recent practice</button></div>}
-      {dashboard.recent.length ? <ul className="mt-4 divide-y">{dashboard.recent.map(item => <li key={item.id} className="py-3" style={{ borderColor: "var(--rc-outline-2)" }}>
-            <Link to={item.to} className="flex min-h-12 flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-lg py-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">
-              <span className="min-w-0 flex-1"><span className="block break-words text-sm font-semibold">{item.title}</span><span className="mt-1 block text-xs" style={muted}>{item.activity} · {dateLabel(item.date)}</span></span>
-              <span className="inline-flex items-center gap-2 text-sm font-medium">{item.action}<ArrowRight size={16} aria-hidden="true" /></span>
-            </Link>
-          </li>)}</ul> : !recentLoading && !recentFailed ? <p className="py-8 text-sm leading-7" style={muted}>Your practice will appear here after you start an LR section or read a passage.</p> : null}
-      <div className="mt-3 flex flex-wrap gap-x-6 gap-y-1">
-        <Link to={RC_RRC_PATH} className={actionClass}>Open LR Training <ArrowRight size={16} aria-hidden="true" /></Link>
-        <Link to={RC_LIBRARY_PATH} className={actionClass}>Open Speed Reading <ArrowRight size={16} aria-hidden="true" /></Link>
-        <Link to={RC_PROFILE_PATH} className={actionClass}>Reading progress <ArrowRight size={16} aria-hidden="true" /></Link>
-      </div>
-    </section>
+    <div className="rcd-case">
+      <section className="rcd-bay" data-activity="lr" aria-label="LR Training progress">
+        <h3>LR Training</h3>
+        <Shelf label="Recent LR sections" activity="LR Training" books={lr} openId={book?.id ?? null} onOpen={open} empty={recall.isLoading || recall.isError ? null : "Your first LR section goes here"} />
+        {recall.isLoading ? <p role="status" className="rcd-note">Loading your progress…</p> : recall.isError ? failed(recall)
+          : dashboard.recallTrend.length ? <><Figure kind="line" points={dashboard.recallTrend} noun="graded run" unit="of the detail recalled" fixedTop={100} format={v => `${v}%`} />
+              <Counts rows={[["Graded runs", dashboard.lr.runs], ["Best run", dashboard.lr.best === null ? "None yet" : `${dashboard.lr.best}%`], ["Practice time", recordedTime(dashboard.lr.seconds)]]} /></>
+            : <p className="rcd-none">No graded LR runs yet. Complete a section to start your recall graph.</p>}
+        <Link to={RC_RRC_PATH} className="rcd-link">Open LR Training <ArrowRight size={16} aria-hidden="true" /></Link>
+      </section>
+      <section className="rcd-bay" data-activity="rc" aria-label="RC Training">
+        <h3>RC Training</h3>
+        <Shelf label="Recent RC attempts" activity="RC Training" books={rcShelf} openId={book?.id ?? null} onOpen={open} empty={rcLoading || rc.isError ? null : "Your first RC section goes here"} />
+        <RcTrainingProgress compact />
+      </section>
+      <section className="rcd-bay" data-activity="speed" aria-label="Speed Reading progress">
+        <h3>Speed Reading</h3>
+        <Shelf label="Recent passages" activity="Speed Reading" books={speed} openId={book?.id ?? null} onOpen={open} empty={passages.isLoading || progress.isLoading || passages.isError || progress.isError ? null : "Your first passage goes here"} />
+        {sessions.isLoading ? <p role="status" className="rcd-note">Loading your progress…</p> : sessions.isError ? failed(sessions)
+          : dashboard.speedTrend.length ? <><Figure kind="line" points={dashboard.speedTrend} noun="session" unit="words per minute" format={v => String(Math.round(v))} />
+              <Counts rows={[["Sessions", dashboard.speed.sessions], ["Words read", dashboard.speed.words.toLocaleString()], ["Reading time", recordedTime(dashboard.speed.seconds)]]} /></>
+            : <p className="rcd-none">No recorded reading sessions yet. Read a passage to start your pace graph.</p>}
+        <Link to={RC_LIBRARY_PATH} className="rcd-link">Open Speed Reading <ArrowRight size={16} aria-hidden="true" /></Link>
+      </section>
+    </div>
+    <footer className="rcd-foot" data-motion-ready={recall.isLoading || sessions.isLoading || progress.isLoading ? "false" : "true"}>
+      {totals.map(({ label, value, text }) => <section key={label} aria-label={label}><strong>{value}</strong><span>{text}</span></section>)}
+      <Link to={RC_PROFILE_PATH} className="rcd-all">See all your reading progress <ArrowRight size={17} aria-hidden="true" /></Link>
+      {(recall.isError || sessions.isError || progress.isError) && <button type="button" className="rcd-link" onClick={() => { void recall.refetch(); void sessions.refetch(); void progress.refetch(); }}>Retry unavailable totals</button>}
+      <p>Practice time leaves out pauses and LR runs that have not been graded.</p>
+    </footer>
   </main>;
 }

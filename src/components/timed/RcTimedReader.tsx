@@ -1,5 +1,6 @@
 import * as React from 'react';
-import { RcExamPane, rcTypeStyles } from '@/features/rc/components/RcExamPane';
+import { useOnQuestionScreen } from '@/components/drill/question/questionSurface';
+import { RcExamPane, rcScreenTypeStyles, rcTypeStyles } from '@/features/rc/components/RcExamPane';
 import { RcPassagePane } from '@/features/rc/components/RcPassagePane';
 import { RcQuestionPane } from '@/features/rc/components/RcQuestionPane';
 import { addRcTimedMark } from './rcTimedReaderStorage';
@@ -10,7 +11,6 @@ import type { TimedChildAnswer } from '@/lib/timedChildController';
 import type { TimedLetter } from '@/lib/timedWorkClient';
 import '@/features/rc/rc.css';
 import '@/features/rc/player.css';
-import './RcTimedReader.css';
 
 /**
  * The Reading Comprehension reader used inside protected, timed sittings:
@@ -31,6 +31,11 @@ export interface RcTimedReaderProps {
   schemeClassName?: string;
   paragraphFocus?: boolean;
   find: string;
+  /** Which match is showing, and the number found. The top bar holds both (`useRcFind`). */
+  findIndex?: number;
+  onFindCount?: (count: number) => void;
+  /** Changes when a match should be on screen; on a phone it turns to the passage. */
+  findFocusKey?: string;
   marker: HighlightMode;
   color: RcHighlightColor;
   onColorChange: (color: RcHighlightColor) => void;
@@ -46,28 +51,16 @@ export interface RcTimedReaderProps {
 }
 
 export function RcTimedReader({
-  item, answer, reviewReason, blocked, annotationsDisabled = false, fontScale, extraLeading = 0, schemeClassName = '', paragraphFocus = false, find, marker, color, onColorChange, passageOnly, marks, onMarksChange,
+  item, answer, reviewReason, blocked, annotationsDisabled = false, fontScale, extraLeading = 0, schemeClassName = '', paragraphFocus = false, find, findIndex = 0, onFindCount = () => undefined, findFocusKey, marker, color, onColorChange, passageOnly, marks, onMarksChange,
   scrollTop, onScrollTop, onSelect, onToggleElimination, onToggleFlag,
 }: RcTimedReaderProps) {
-  const type = rcTypeStyles(fontScale, extraLeading);
-  const container = React.useRef<HTMLDivElement>(null);
-  const [compact, setCompact] = React.useState(() => typeof window !== 'undefined' && window.innerWidth < 900);
-  const [compactPane, setCompactPane] = React.useState<'passage' | 'question'>('passage');
-  const [findCount, setFindCount] = React.useState(0);
-  const [findIndex, setFindIndex] = React.useState(0);
-  React.useEffect(() => { setFindIndex(0); if (find.trim().length >= 2) setCompactPane('passage'); }, [find, item.passage.passageId]);
-  React.useEffect(() => {
-    const element = container.current;
-    if (!element || typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(entries => { const width = entries[0]?.contentRect.width; if (width > 0) setCompact(width < 900); });
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, []);
+  const onScreen = useOnQuestionScreen();
+  const type = onScreen ? rcScreenTypeStyles(fontScale, extraLeading) : rcTypeStyles(fontScale, extraLeading);
   const marksBlocked = blocked || annotationsDisabled;
   const addMark = (target: RcHighlight['target'], start: number, end: number, c: RcHighlightColor, annotation: 'highlight' | 'underline') =>
     !marksBlocked && onMarksChange(addRcTimedMark(marks, { target, start, end, color: c, kind: annotation }));
   const passage = <RcPassagePane annotationsDisabled={marksBlocked} paragraphFocus={paragraphFocus} passage={item.passage} highlights={marks} color={color} onColorChange={onColorChange} highlightMode={marker as RcHighlightMode}
-      findQuery={find} findIndex={findIndex} onFindCount={setFindCount} scrollTop={scrollTop} onScroll={onScrollTop} textStyle={type.passage} passageOnly={passageOnly}
+      findQuery={find} findIndex={findIndex} onFindCount={onFindCount} scrollTop={scrollTop} onScroll={onScrollTop} textStyle={type.passage} passageOnly={passageOnly}
       onAddHighlight={(start, end, c, annotation) => addMark('passage', start, end, c, annotation)}
       onRemoveHighlight={offset => !marksBlocked && onMarksChange(marks.filter(value => value.target !== 'passage' || offset < value.start || offset >= value.end))}
       onRemoveRange={(start, end) => !marksBlocked && onMarksChange(marks.filter(value => value.target !== 'passage' || value.end <= start || value.start >= end))} />;
@@ -77,19 +70,8 @@ export function RcTimedReader({
       highlightMode={marker as RcHighlightMode} onAddHighlight={addMark}
       onRemoveHighlight={(target, offset) => !marksBlocked && onMarksChange(marks.filter(value => value.target !== target || offset < value.start || offset >= value.end))}
       onRemoveRange={(target, start, end) => !marksBlocked && onMarksChange(marks.filter(value => value.target !== target || value.end <= start || value.start >= end))} />;
-  const singlePane = passageOnly || compact;
-  return <div ref={container} className="rc-timed-reader flex min-h-0 flex-1 flex-col" data-pane-layout={singlePane ? 'single' : 'split'}>
-    {find.trim().length >= 2 && <div className="flex flex-wrap items-center gap-2 border-b p-2">
-      <span role="status" aria-live="polite">{findCount ? Math.min(findIndex + 1, findCount) : 0}/{findCount}{findCount === 0 ? ' · No matches' : ''}</span>
-      <button type="button" className="min-h-11 rounded border px-3" disabled={!findCount} onClick={() => { setCompactPane('passage'); setFindIndex(index => (index - 1 + findCount) % findCount); }}>Previous match</button>
-      <button type="button" className="min-h-11 rounded border px-3" disabled={!findCount} onClick={() => { setCompactPane('passage'); setFindIndex(index => (index + 1) % findCount); }}>Next match</button>
-    </div>}
-    {compact && !passageOnly && <div className="flex gap-2 border-b p-2" role="group" aria-label="Reader pane">
-      <button type="button" aria-pressed={compactPane === 'passage'} className="min-h-11 rounded border px-3" onClick={() => setCompactPane('passage')}>Passage</button>
-      <button type="button" aria-pressed={compactPane === 'question'} className="min-h-11 rounded border px-3" onClick={() => setCompactPane('question')}>Questions</button>
-    </div>}
-    <RcExamPane schemeClassName={schemeClassName} passageOnly={singlePane}
-      passage={compact && !passageOnly && compactPane === 'question' ? question : passage}
-      question={question} />
+  return <div className="rc-timed-reader flex min-h-0 flex-1 flex-col">
+    <RcExamPane responsive schemeClassName={schemeClassName} passageOnly={passageOnly} passageFocusKey={findFocusKey} passage={passage} question={question} asking={{ number: item.number, stem: item.question.prompt }}
+      step={onScreen ? { passageId: item.passage.passageId, questionId: item.question.questionId } : undefined} />
   </div>;
 }

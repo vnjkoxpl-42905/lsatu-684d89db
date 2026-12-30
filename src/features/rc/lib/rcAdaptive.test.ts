@@ -41,11 +41,11 @@ function makeHistory(entries: RcQuestionHistoryEntry[]): RcQuestionHistory {
 }
 
 describe('passageStatus and formatPassageStatusLabel', () => {
-  it('marks a passage with no history as not_attempted and Fresh', () => {
+  it('marks a passage with no history as not_attempted, reads New and matches Fresh', () => {
     const status = passageStatus(basePassage, [5001, 5002], new Map());
     expect(status.state).toBe('not_attempted');
     expect(status.attempted).toBe(false);
-    expect(formatPassageStatusLabel(status)).toBe('Not attempted');
+    expect(formatPassageStatusLabel(status)).toBe('New');
     expect(matchesFilters(basePassage, { ...baseFilters, status: 'fresh' }, status)).toBe(true);
   });
 

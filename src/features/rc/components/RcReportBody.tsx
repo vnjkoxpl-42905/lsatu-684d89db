@@ -4,6 +4,7 @@ import MissedTypes from '@/components/review/MissedTypes';
 import { reveal } from '@/components/review/reveal';
 import ReviewRow, { TestTakers } from '@/components/review/ReviewRow';
 import { missedTypes, reviewQueue } from '@/components/review/reviewQueue';
+import { useStudentDesign } from '@/components/student693/StudentDesign';
 import SittingMap from '@/components/review/SittingMap';
 import { clock, rcReportParts } from '../lib/rcReportParts';
 import type { RcSessionItem } from '../lib/rcSession';
@@ -19,7 +20,7 @@ const LEVELS = [
 ];
 
 /** Every RC report under its score: the map, what was missed, then each passage's questions. */
-export function RcReportBody({ passages, items, attempts, timed, reviewed, onOpen }: {
+export function RcReportBody({ passages, items, attempts, timed, reviewed, leftAlone, onOpen }: {
   passages: RcPassage[];
   items: RcSessionItem[];
   /** First attempts only, so a review re-answer never changes the report. */
@@ -28,22 +29,27 @@ export function RcReportBody({ passages, items, attempts, timed, reviewed, onOpe
   timed: boolean;
   /** Blind review answers by question. Null when there was no blind review. */
   reviewed: ReadonlyMap<number, string> | null;
+  /** Questions not answered again in blind review. They keep their timed result. */
+  leftAlone?: ReadonlySet<number>;
   onOpen: (questionId: number) => void;
 }) {
   const [filter, setFilter] = React.useState<string | null>(null);
   const [expanded, setExpanded] = React.useState<Set<number>>(new Set());
   const heading = React.useRef<HTMLHeadingElement>(null);
 
+  const student = useStudentDesign();
   const rows = items.map((item) => {
     const { question } = item;
     const attempt = attempts.get(question.questionId);
     const picked = attempt?.selected ?? null;
     const second = reviewed?.get(question.questionId) ?? null;
+    const right = attempt?.isCorrect === true;
+    const kept = leftAlone?.has(question.questionId) === true;
     return {
       item, question, attempt, picked, second,
-      right: attempt?.isCorrect === true,
-      secondRight: second !== null && second === question.correctAnswer,
-      changed: reviewed !== null && second !== picked,
+      right,
+      secondRight: kept ? right : second !== null && second === question.correctAnswer,
+      changed: reviewed !== null && !kept && second !== picked,
       type: question.questionType || UNCLASSIFIED,
       level: LEVELS.find(({ holds }) => holds(question.difficulty ?? 0))!.key,
     };
@@ -53,6 +59,7 @@ export function RcReportBody({ passages, items, attempts, timed, reviewed, onOpe
   const tests: Record<string, (row: Row) => boolean> = {
     incorrect: (row) => row.picked !== null && !row.right,
     unanswered: (row) => row.picked === null,
+    won: (row) => student && !!reviewed && !row.right && row.secondRight,
     changed: (row) => row.changed,
     flagged: (row) => row.attempt?.flagged === true,
   };
@@ -67,6 +74,7 @@ export function RcReportBody({ passages, items, attempts, timed, reviewed, onOpe
     { value: null, label: 'All questions', count: rows.length },
     { value: 'incorrect', label: 'Incorrect', count: rows.filter(tests.incorrect).length },
     { value: 'unanswered', label: 'Unanswered', count: rows.filter(tests.unanswered).length },
+    { value: 'won', label: 'Won back', count: rows.filter(tests.won).length },
     { value: 'changed', label: 'Changed in review', count: rows.filter(tests.changed).length },
     { value: 'flagged', label: 'Flagged', count: rows.filter(tests.flagged).length },
   ].filter(({ value, count }) => value === null || count > 0);

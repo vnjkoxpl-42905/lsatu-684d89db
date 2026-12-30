@@ -116,7 +116,7 @@ describe('assigned RC blind review page (B7)', () => {
     open();
     await screen.findByTestId('reader');
     fireEvent.click(screen.getByRole('button', { name: 'Finish blind review' }));
-    expect(screen.getByRole('dialog', { name: 'Finish blind review' })).toHaveTextContent('0 of 5 answered.');
+    expect(screen.getByRole('dialog', { name: 'Finish blind review' })).toHaveTextContent('0 of 5 answered. The rest keep their timed answer.');
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Finish' })));
     await waitFor(() => expect(saved.navigate).toHaveBeenCalledWith('/rc/results/assigned-child', { replace: true }));
     expect(saved.save).toHaveBeenLastCalledWith('sitting-1', [], true);

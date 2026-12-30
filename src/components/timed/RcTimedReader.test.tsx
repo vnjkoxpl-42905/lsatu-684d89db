@@ -62,17 +62,17 @@ describe('RcTimedReader', () => {
     expect(onMarksChange).not.toHaveBeenCalled();
   });
 
-  it('reports zero Find matches and navigates matching occurrences', () => {
+  it('counts Find matches and moves to the one it is told to show', () => {
     HTMLElement.prototype.scrollIntoView = vi.fn();
-    const view = render(<RcTimedReader {...props({ find: 'missing phrase' })} />);
-    expect(screen.getByRole('status')).toHaveTextContent('0/0 · No matches');
-    expect(screen.getByRole('button', { name: 'Next match' })).toBeDisabled();
-    view.rerender(<RcTimedReader {...props({ find: 'paragraph' })} />);
-    expect(screen.getByRole('status')).toHaveTextContent('1/2');
-    fireEvent.click(screen.getByRole('button', { name: 'Next match' }));
-    expect(screen.getByRole('status')).toHaveTextContent('2/2');
-    fireEvent.click(screen.getByRole('button', { name: 'Next match' }));
-    expect(screen.getByRole('status')).toHaveTextContent('1/2');
+    const onFindCount = vi.fn();
+    const view = render(<RcTimedReader {...props({ find: 'missing phrase', onFindCount })} />);
+    expect(onFindCount).toHaveBeenLastCalledWith(0);
+    view.rerender(<RcTimedReader {...props({ find: 'paragraph', onFindCount })} />);
+    expect(onFindCount).toHaveBeenLastCalledWith(2);
+    const shown = () => [...view.container.querySelectorAll('mark')].findIndex(mark => mark.classList.contains('rc-find-active'));
+    expect(shown()).toBe(0);
+    view.rerender(<RcTimedReader {...props({ find: 'paragraph', findIndex: 1, onFindCount })} />);
+    expect(shown()).toBe(1);
   });
 
   it('uses actual source comparative headings without changing annotation text offsets', () => {
@@ -106,29 +106,13 @@ describe('RcTimedReader', () => {
       disconnect() {}
     });
     try {
-      const view = render(<RcTimedReader {...props()} />);
+      render(<RcTimedReader {...props()} />);
       expect(screen.getByRole('group', { name: 'Reader pane' })).toBeInTheDocument();
       expect(screen.queryByText(/Choice alpha/)).toBeNull();
       fireEvent.click(screen.getByRole('button', { name: 'Questions' }));
       expect(screen.getByText(/Choice alpha/)).toBeInTheDocument();
-      expect(view.container.querySelector('.rc-timed-reader')).toHaveAttribute('data-pane-layout', 'single');
+      expect(screen.queryByText(/First paragraph about risk/)).toBeNull();
     } finally { vi.unstubAllGlobals(); }
-  });
-
-  it('reveals paragraph blocks reversibly while retaining the original mounted text and offsets', () => {
-    HTMLElement.prototype.scrollIntoView = vi.fn();
-    const onParagraphCount = vi.fn();
-    const pane = (limit: number | undefined, findQuery = '') => <RcPassagePane passage={passage} highlights={[]} color="yellow" onColorChange={vi.fn()}
-      highlightMode="none" findQuery={findQuery} findIndex={0} onFindCount={vi.fn()} scrollTop={0} onScroll={vi.fn()} textStyle={{}}
-      onAddHighlight={vi.fn()} onRemoveHighlight={vi.fn()} onRemoveRange={vi.fn()} paragraphLimit={limit} onParagraphCount={onParagraphCount} />;
-    const view = render(pane(1));
-    const text = view.container.querySelector('.rc-passage-text')!;
-    const original = text.textContent; const paragraphs = [...text.querySelectorAll('p')];
-    expect(onParagraphCount).toHaveBeenCalledWith(2);
-    expect(paragraphs[0]).toBeVisible(); expect(paragraphs[1]).not.toBeVisible();
-    view.rerender(pane(2)); expect(paragraphs[1]).toBeVisible(); expect(text.textContent).toBe(original);
-    view.rerender(pane(1, 'trust')); expect(paragraphs[1]).toBeVisible();
-    view.rerender(pane(undefined)); expect(paragraphs[1]).toBeVisible(); expect(text.textContent).toBe(original);
   });
 
   it('hides the question column in passage-only mode', () => {

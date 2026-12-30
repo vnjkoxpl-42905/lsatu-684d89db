@@ -3,6 +3,7 @@ import { createHash, webcrypto } from 'node:crypto';
 import { TimedChildController, type TimedChildAnswer } from './timedChildController';
 import { TimedWorkClient, TIMED_WORK_OPERATIONS, type TimedObject, type TimedWorkCommand, type TimedWorkParent, type TimedWorkTransport } from './timedWorkClient';
 import { normalizeQType } from './questionLoader';
+import * as sectionAnalysis from './sectionAnalysis';
 import type { TimedLrRawQuestion } from './timedLrAdapter';
 import type { RcPassage } from '@/features/rc/lib/rcTypes';
 
@@ -97,6 +98,15 @@ describe('official child controller uses protected source commands exclusively',
     expect((await controller().load()).answers[qids[0]].selected).toBeNull();
     expect((await controller().load()).answers[qids[0]].timeMs).toBe(1000);
     expect(rpc.mock.calls.every(([name]) => ['timed_practice_test_capability_v1', 'read_timed_practice_test_v1', 'commit_timed_work_v1'].includes(name))).toBe(true);
+  });
+  it('never reports a blank question as answered in overtime', async () => {
+    const c = controller(); const state = await c.load();
+    const next = await c.checkpoint(state, 1, { [qids[0]]: answer(null), [qids[1]]: answer('A') }, []);
+    const spy = vi.spyOn(sectionAnalysis, 'analyseSection');
+    await c.close(next, next.answers, {});
+    const marks = spy.mock.calls.at(-1)![0].questions.map(question => [question.qid, question.answeredInOvertime]);
+    spy.mockRestore();
+    expect(marks).toEqual([[qids[0], false], [qids[1], true]]);
   });
   it('retains exact checkpoint and close UUIDs after commit response loss, including reload with advanced parent', async () => {
     const c = controller(); const state = await c.load(); lost = true;

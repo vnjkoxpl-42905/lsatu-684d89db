@@ -316,9 +316,8 @@ export default function AssignmentBuilder({ studentId, adminUserId, onClose, onA
     <div className="space-y-5">
       <div>
         <h3 className="text-base font-semibold tracking-tight">Assign work</h3>
-        <p className="text-xs text-zinc-400 mt-0.5">
-          Creates a classroom_items row, posts an inbox message, sends a bell
-          notification, and emails the student.
+        <p className="text-xs text-muted-foreground mt-0.5">
+          The student gets it in Classroom, with an inbox message, a notification and an email.
         </p>
       </div>
 
@@ -352,7 +351,7 @@ export default function AssignmentBuilder({ studentId, adminUserId, onClose, onA
             <select
               value={homeworkSetId}
               onChange={(e) => setHomeworkSetId(e.target.value)}
-              className="mt-1 w-full text-sm rounded-md border border-zinc-800 bg-zinc-900 px-2 py-1.5 text-zinc-100"
+              className="mt-1 w-full text-sm rounded-md border border-border bg-transparent px-2 py-1.5 text-foreground"
             >
               <option value="" disabled>— Choose a homework set —</option>
               {(() => {
@@ -392,7 +391,7 @@ export default function AssignmentBuilder({ studentId, adminUserId, onClose, onA
               })()}
             </select>
             {!homeworkSetId && (
-              <p className="mt-1 text-[11px] text-amber-400/80">
+              <p className="mt-1 text-[11px] text-muted-foreground">
                 Required for homework. Use Note or Announcement for general instructions.
               </p>
             )}
@@ -406,7 +405,7 @@ export default function AssignmentBuilder({ studentId, adminUserId, onClose, onA
               <select
                 value={bootcampId}
                 onChange={(e) => setBootcampId(e.target.value)}
-                className="mt-1 w-full text-sm rounded-md border border-zinc-800 bg-zinc-900 px-2 py-1.5 text-zinc-100"
+                className="mt-1 w-full text-sm rounded-md border border-border bg-transparent px-2 py-1.5 text-foreground"
               >
                 {BOOTCAMPS.map((b) => (
                   <option key={b.id} value={b.id}>{b.title}</option>
@@ -472,7 +471,7 @@ export default function AssignmentBuilder({ studentId, adminUserId, onClose, onA
                     setUnlockAt(undefined);
                     setDueAt(undefined);
                   }}
-                  className="text-[11px] text-zinc-500 hover:text-zinc-300 underline-offset-2 hover:underline"
+                  className="text-[11px] text-muted-foreground hover:text-foreground underline-offset-2 hover:underline"
                 >
                   Clear
                 </button>
@@ -482,7 +481,7 @@ export default function AssignmentBuilder({ studentId, adminUserId, onClose, onA
         )}
 
         {duplicate && (
-          <div className="text-[11px] text-amber-400">
+          <div role="status" className="text-xs text-foreground">
             Already assigned to this student. Pick a different option or archive
             the existing item first.
           </div>
@@ -502,12 +501,12 @@ export default function AssignmentBuilder({ studentId, adminUserId, onClose, onA
       </div>
 
       {recent.length > 0 && (
-        <section className="pt-2 space-y-2 border-t border-zinc-800">
+        <section className="pt-2 space-y-2 border-t border-border">
           <div className="flex items-center justify-between">
-            <h4 className="text-[11px] uppercase tracking-wider text-zinc-500 font-semibold">
+            <h4 className="text-[11px] uppercase tracking-wider text-muted-foreground font-semibold">
               Recently assigned
             </h4>
-            <span className="text-[10px] text-zinc-500">{recent.length} this session</span>
+            <span className="text-[10px] text-muted-foreground">{recent.length} this session</span>
           </div>
           <ul className="space-y-1.5">
             {recent.map((it) => {
@@ -517,19 +516,19 @@ export default function AssignmentBuilder({ studentId, adminUserId, onClose, onA
               return (
                 <li
                   key={it.id}
-                  className="flex items-center gap-3 px-3 py-2 rounded-lg border border-zinc-800 bg-zinc-900/40"
+                  className="flex items-center gap-3 px-3 py-2 rounded-lg border border-border bg-transparent"
                 >
-                  <Icon className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
+                  <Icon className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
                   <div className="min-w-0 flex-1">
-                    <div className="text-sm text-zinc-100 truncate">{it.title}</div>
-                    <div className="text-[10px] uppercase tracking-wider text-zinc-500">
+                    <div className="text-sm text-foreground truncate">{it.title}</div>
+                    <div className="text-[10px] uppercase tracking-wider text-muted-foreground">
                       {def?.label ?? it.type}
                     </div>
                   </div>
                   {route && (
                     <Link
                       to={route}
-                      className="text-[11px] text-zinc-300 hover:text-zinc-100 inline-flex items-center gap-1"
+                      className="text-[11px] text-foreground hover:text-foreground inline-flex items-center gap-1"
                     >
                       Open
                       <ExternalLink className="w-3 h-3" />
@@ -562,15 +561,15 @@ function TypeCard({
       className={cn(
         'text-left rounded-xl border px-4 py-3 transition-colors',
         active
-          ? 'border-amber-400 bg-zinc-900/80'
-          : 'border-zinc-800 bg-zinc-900/40 hover:border-zinc-700 hover:bg-zinc-900',
+          ? 'border-foreground bg-muted'
+          : 'border-border bg-transparent hover:border-foreground/40 hover:bg-muted',
       )}
     >
       <div className="flex items-center gap-2">
-        <Icon className={cn('w-4 h-4', active ? 'text-amber-400' : 'text-zinc-400')} />
-        <span className="text-sm font-medium text-zinc-100">{def.label}</span>
+        <Icon className={cn('w-4 h-4', active ? 'text-foreground' : 'text-muted-foreground')} />
+        <span className="text-sm font-medium text-foreground">{def.label}</span>
       </div>
-      <div className="text-[11px] text-zinc-400 mt-1">{def.description}</div>
+      <div className="text-[11px] text-muted-foreground mt-1">{def.description}</div>
     </button>
   );
 }
@@ -592,8 +591,8 @@ function TypeChip({
       className={cn(
         'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[11px] transition-colors',
         active
-          ? 'border-amber-400 bg-zinc-900/80 text-zinc-100'
-          : 'border-zinc-800 bg-zinc-900/30 text-zinc-400 hover:text-zinc-100 hover:bg-zinc-900',
+          ? 'border-foreground bg-muted text-foreground'
+          : 'border-border bg-transparent text-muted-foreground hover:text-foreground hover:bg-muted',
       )}
     >
       <Icon className="w-3 h-3" />
@@ -644,25 +643,25 @@ function DayPicker({
   };
 
   return (
-    <div className="rounded-lg border border-zinc-800 bg-zinc-900/30">
+    <div className="rounded-lg border border-border bg-transparent">
       <button
         type="button"
         onClick={() => onExpandedChange(!expanded)}
         className="w-full flex items-center justify-between px-3 py-2 text-left"
       >
         <div className="flex items-baseline gap-2">
-          <span className="text-xs font-medium text-zinc-100">Assigned days</span>
-          <span className="text-[11px] text-zinc-400">
+          <span className="text-xs font-medium text-foreground">Assigned days</span>
+          <span className="text-[11px] text-muted-foreground">
             {isAll ? `All ${total} days` : `${selectedCount} of ${total} days`}
           </span>
         </div>
-        <span className="text-[10px] uppercase tracking-wider text-zinc-500">
+        <span className="text-[10px] uppercase tracking-wider text-muted-foreground">
           {expanded ? 'Hide' : 'Edit'}
         </span>
       </button>
 
       {expanded && (
-        <div className="border-t border-zinc-800 px-3 py-2.5 space-y-2.5">
+        <div className="border-t border-border px-3 py-2.5 space-y-2.5">
           <div className="flex flex-wrap gap-1.5">
             <PresetChip label="All" active={isAll} onClick={() => onChange(null)} />
             <PresetChip
@@ -693,14 +692,14 @@ function DayPicker({
                   className={cn(
                     'text-left rounded-md border px-2.5 py-1.5 transition-colors',
                     on
-                      ? 'border-amber-400/70 bg-amber-400/10 text-zinc-100'
-                      : 'border-zinc-800 bg-zinc-900/50 text-zinc-400 hover:border-zinc-700 hover:text-zinc-200',
+                      ? 'border-foreground bg-muted text-foreground'
+                      : 'border-border bg-transparent text-muted-foreground hover:border-foreground/40 hover:text-foreground',
                   )}
                 >
                   <div className="text-[11px] font-medium">
                     Day {d.day} · {d.label}
                   </div>
-                  <div className="text-[10px] text-zinc-500 truncate">{d.focus}</div>
+                  <div className="text-[10px] text-muted-foreground truncate">{d.focus}</div>
                 </button>
               );
             })}
@@ -727,8 +726,8 @@ function PresetChip({
       className={cn(
         'text-[11px] px-2 py-1 rounded-full border transition-colors',
         active
-          ? 'border-amber-400 bg-amber-400/10 text-zinc-100'
-          : 'border-zinc-800 bg-zinc-900/40 text-zinc-400 hover:text-zinc-100',
+          ? 'border-foreground bg-muted text-foreground'
+          : 'border-border bg-transparent text-muted-foreground hover:text-foreground',
       )}
     >
       {label}

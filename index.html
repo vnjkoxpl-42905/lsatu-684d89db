@@ -4,6 +4,18 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>LSAT U</title>
+    <!-- Before anything paints: the saved theme, and whether this browser holds a
+         sign-in. ThemeContext and lib/storedSession repeat both tests. This only
+         picks the colour of the loading screen and unlocks nothing. -->
+    <script>
+      (function () {
+        var root = document.documentElement;
+        try {
+          if (localStorage.getItem('lsatu-theme') !== 'dark') root.classList.add('light');
+          if (Object.keys(localStorage).some(function (key) { return /^sb-.+-auth-token$/.test(key); })) root.dataset.boot = 'workspace';
+        } catch (e) { root.classList.add('light'); }
+      })();
+    </script>
     <meta name="description" content="One-to-one LSAT prep with Joshua. Practice, timed exams, and review between sessions, and a free 30-minute consultation to start.">
     <meta name="author" content="Aspiring Attorneys" />
     <meta name="theme-color" content="#000000" />
@@ -35,8 +47,9 @@
     <link href="https://fonts.googleapis.com/css2?family=Source+Serif+Pro:wght@400;600&display=swap" rel="stylesheet" />
     <!-- Activity Centre worlds: one display face per world, scoped inside each world's wrapper class.
          Italiana=Polarity · EB Garamond=Specimen Lab · Marcellus=Observatory · Barlow Condensed=Switchyard
-         Young Serif=Atelier · Spectral=body serif across worlds · Bevan=Press · Alegreya=Loom -->
-    <link href="https://fonts.googleapis.com/css2?family=Italiana&family=EB+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=Marcellus&family=Barlow+Condensed:wght@500;600;700&family=Young+Serif&family=Spectral:ital,wght@0,300;0,400;0,500;1,300;1,400&family=Bevan&family=Alegreya:ital,wght@0,400;0,500;0,700;1,400&display=swap" rel="stylesheet" />
+         Young Serif=Atelier · Spectral=body serif across worlds · Bevan=Press · Alegreya=Loom
+         Cormorant Garamond + Hanken Grotesk=Reading Center dashboard -->
+    <link href="https://fonts.googleapis.com/css2?family=Italiana&family=EB+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=Marcellus&family=Barlow+Condensed:wght@500;600;700&family=Young+Serif&family=Spectral:ital,wght@0,300;0,400;0,500;1,300;1,400&family=Bevan&family=Alegreya:ital,wght@0,400;0,500;0,700;1,400&family=Cormorant+Garamond:wght@400;500;700&family=Hanken+Grotesk:wght@400;500;600&display=swap" rel="stylesheet" />
 
 
 
@@ -54,27 +67,44 @@
   <link rel="icon" type="image/png" href="/pwa-192x192.png">
 </head>
 
-  <!-- No background here. The boot fallback below paints its own dark ground;
-       an inline background on <body> would outrank `body { @apply bg-background }`
-       for the life of the page and leave black behind the booted app. -->
+  <!-- No background here. The boot fallback below paints its own ground; an
+       inline background on <body> would outrank `body { @apply bg-background }`
+       for the life of the page and leave it behind the booted app. -->
   <body style="margin:0;">
     <!-- Boot fallback. React's createRoot clears #root on mount, so everything
-         below is replaced the instant the app renders. It only stays on screen
-         when the bundle never boots — a stale cached shell pointing at deleted
-         asset hashes, a blocked/failed module fetch, or JS disabled. Without
-         it the page is a literal black screen with no way to self-diagnose,
-         which is exactly what a student reported on 2026-07-31. -->
+         below is replaced the instant the app renders. It looks exactly like
+         src/components/common/AppLoading.tsx, which takes over from it, so a
+         signed-in reload is one calm screen instead of black, then cream, then
+         the page. Someone who is not signed in gets the entry page's dark ground.
+
+         It stays on screen when the bundle never boots: a stale cached shell
+         pointing at deleted asset hashes, a blocked or failed module fetch, or
+         JS disabled. Without it the page is blank with no way to self-diagnose,
+         which is what a student reported on 2026-07-31. -->
+    <style>
+      #boot-fallback{--ground:#070606;--mark:#eae5da;--quiet:#a39d8e;--rule:#ffffff24;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;min-height:100dvh;box-sizing:border-box;padding:32px;text-align:center;color:var(--mark);background:var(--ground);font:450 15px/1.5 ui-sans-serif,system-ui,-apple-system,'Segoe UI',sans-serif}
+      html[data-boot=workspace] #boot-fallback{--ground:#141719;--mark:#f1f2f1;--quiet:#bdc0c3;--rule:#ffffff29}
+      html[data-boot=workspace].light #boot-fallback{--ground:#fafafa;--mark:#191c1e;--quiet:#565b60;--rule:#171b1f23}
+      #boot-fallback svg{display:block;width:40px;height:40px;animation:boot-in .25s ease-out both}
+      #boot-line{position:relative;overflow:hidden;width:72px;height:2px;margin-top:20px;border-radius:2px;background:var(--rule);animation:boot-in .25s ease-out .2s both}
+      #boot-line::after{content:"";position:absolute;inset:0;width:40%;border-radius:inherit;background:currentColor;animation:boot-run 1.2s cubic-bezier(.45,0,.55,1) infinite}
+      #boot-fallback p{max-width:32rem;margin:22px 0 0;font-size:16px;line-height:1.55}
+      #boot-reset{cursor:pointer;min-height:44px;margin-top:20px;padding:0 20px;font:inherit;color:inherit;background:transparent;border:1px solid var(--rule);border-radius:10px}
+      #boot-actions p{font-size:14px;color:var(--quiet)}
+      @keyframes boot-in{from{opacity:0}}
+      @keyframes boot-run{from{transform:translateX(-100%)}to{transform:translateX(250%)}}
+      @media(prefers-reduced-motion:reduce){#boot-line::after{animation:none;width:100%;opacity:.35}}
+    </style>
     <div id="root">
-      <div id="boot-fallback" style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:32px;font-family:ui-sans-serif,system-ui,-apple-system,'Segoe UI',sans-serif;color:#EAE5DA;background:#070606;">
-        <div style="max-width:32rem;text-align:center;">
-          <div style="font-size:11px;letter-spacing:0.28em;text-transform:uppercase;color:#8A8475;">LSAT U</div>
-          <p id="boot-msg" style="margin:22px 0 0;font-size:18px;line-height:1.55;color:#EAE5DA;">Loading&hellip;</p>
-          <div id="boot-actions" style="display:none;margin-top:28px;">
-            <button type="button" id="boot-reset" style="cursor:pointer;font:inherit;font-size:14px;color:#E8CF96;background:transparent;border:1px solid rgba(232,207,150,0.4);border-radius:2px;padding:12px 28px;">Reset and reload</button>
-            <p style="margin:18px 0 0;font-size:12.5px;line-height:1.6;color:#8A8475;">If this keeps happening, open the site in a private window or a different browser, and email contact@aspiringattorneys.com.</p>
-          </div>
-          <noscript><p style="margin:22px 0 0;font-size:18px;line-height:1.55;color:#EAE5DA;">JavaScript is required to use LSAT U. Please enable it and reload.</p></noscript>
+      <div id="boot-fallback">
+        <svg viewBox="0 0 48 48" fill="currentColor" role="img" aria-label="LSAT U is loading"><path d="M2 5h20v1.5c-4.4.9-5.9 2.2-5.9 6.9v13.8c0 7.53 3.58 11.68 10.32 11.68 6.35 0 10.52-4.13 10.52-11.68V17.12c0-7.65-1.6-9.52-8.14-10.62V5H46v1.5c-4.46 1.2-5.94 3.08-5.94 10.62V27.2c0 10.39-5.84 16.04-15.63 16.04C13.7 43.24 7.75 37.5 7.75 27.2V13.4c0-4.7-1.38-6-5.75-6.9Z"/></svg>
+        <div id="boot-line" aria-hidden="true"></div>
+        <p id="boot-msg" style="display:none;"></p>
+        <div id="boot-actions" style="display:none;">
+          <button type="button" id="boot-reset">Reset and reload</button>
+          <p>If this keeps happening, open the site in a private window or a different browser, and email contact@aspiringattorneys.com.</p>
         </div>
+        <noscript><p>JavaScript is required to use LSAT U. Please enable it and reload.</p></noscript>
       </div>
     </div>
     <script>
@@ -113,8 +143,13 @@
         if (!el) return;
         var msg = document.getElementById('boot-msg');
         var actions = document.getElementById('boot-actions');
-        if (msg) msg.textContent =
-          'This page failed to load. That is almost always a stale copy cached in this browser, not a problem with your account.';
+        if (msg) {
+          msg.textContent =
+            'This page failed to load. That is almost always a stale copy cached in this browser, not a problem with your account.';
+          msg.style.display = 'block';
+        }
+        var line = document.getElementById('boot-line');
+        if (line) line.style.display = 'none';
         if (actions) actions.style.display = 'block';
         var btn = document.getElementById('boot-reset');
         if (btn) btn.addEventListener('click', window.__lsatuBootReset);

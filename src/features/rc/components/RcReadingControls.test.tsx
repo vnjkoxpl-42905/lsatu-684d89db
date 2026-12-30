@@ -1,30 +1,44 @@
-import React from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
-import { RcLineSpacingMenu, RcTextSettings } from './RcModals';
+import { RC_LINE_HEIGHTS } from '../hooks/useRcA11y';
+import { RcDisplayMenu } from './RcDisplayMenu';
 
-const defaults = { scheme: 'default' as const, fontSize: 100, lineHeight: 0, paragraphFocus: false };
+const SIZES = [75, 100, 125].map((value) => ({ value, label: `${value}%` }));
 
-it('opens spacing with the keyboard and exposes percentage radio choices', () => {
-  const onChange = vi.fn();
-  render(<RcLineSpacingMenu settings={defaults} onChange={onChange} />);
-  fireEvent.keyDown(screen.getByRole('button', { name: 'Change line spacing' }), { key: 'Enter' });
-  expect(screen.getByRole('menuitemradio', { name: 'Default 100%' }).getAttribute('aria-checked')).toBe('true');
-  fireEvent.click(screen.getByRole('menuitemradio', { name: 'Medium 150%' }));
-  expect(onChange).toHaveBeenCalledWith({ lineHeight: 0.8 });
+function open(spacing = 0) {
+  const changed = { size: vi.fn(), spacing: vi.fn(), scheme: vi.fn(), focus: vi.fn() };
+  render(<RcDisplayMenu
+    size={{ value: 100, options: SIZES, onChange: changed.size }}
+    spacing={{ value: spacing, options: RC_LINE_HEIGHTS, onChange: changed.spacing }}
+    scheme="default" onScheme={changed.scheme} paragraphFocus={false} onParagraphFocus={changed.focus}
+  />);
+  const group = (name: string) => within(screen.getByRole('group', { name }));
+  return { changed, group };
+}
+
+it('marks the size, spacing and color in use, and reports a new choice', () => {
+  const { changed, group } = open();
+  expect(group('Text size').getByRole('button', { name: '100%' })).toHaveAttribute('aria-pressed', 'true');
+  expect(group('Line spacing').getByRole('button', { name: 'Default' })).toHaveAttribute('aria-pressed', 'true');
+  expect(group('Color scheme').getByRole('button', { name: 'Standard' })).toHaveAttribute('aria-pressed', 'true');
+  fireEvent.click(group('Text size').getByRole('button', { name: '125%' }));
+  fireEvent.click(group('Line spacing').getByRole('button', { name: 'Medium' }));
+  fireEvent.click(group('Color scheme').getByRole('button', { name: 'Yellow on navy' }));
+  expect(changed.size).toHaveBeenCalledWith(125);
+  expect(changed.spacing).toHaveBeenCalledWith(0.8);
+  expect(changed.scheme).toHaveBeenCalledWith('navy');
 });
 
-it('keeps an existing saved spacing visible without changing it on opening', () => {
-  const onChange = vi.fn();
-  render(<RcLineSpacingMenu settings={{ ...defaults, lineHeight: 0.25 }} onChange={onChange} />);
-  fireEvent.keyDown(screen.getByRole('button', { name: 'Change line spacing' }), { key: 'Enter' });
-  expect(screen.getByRole('menuitemradio', { name: 'Saved spacing 116%' }).getAttribute('aria-checked')).toBe('true');
-  expect(onChange).not.toHaveBeenCalled();
+it('keeps a saved spacing that is no longer offered, and says it is the one in use', () => {
+  const { changed, group } = open(0.25);
+  expect(group('Line spacing').getByRole('button', { name: 'Saved setting' })).toHaveAttribute('aria-pressed', 'true');
+  expect(changed.spacing).not.toHaveBeenCalled();
 });
 
 it('offers paragraph focus without changing spacing or color', () => {
-  const onChange = vi.fn();
-  render(<RcTextSettings settings={defaults} onChange={onChange} />);
-  fireEvent.click(screen.getByRole('button', { name: 'Paragraph focus' }));
-  expect(onChange).toHaveBeenCalledWith({ paragraphFocus: true });
+  const { changed } = open();
+  fireEvent.click(screen.getByRole('button', { name: /^Paragraph focus/ }));
+  expect(changed.focus).toHaveBeenCalledWith(true);
+  expect(changed.spacing).not.toHaveBeenCalled();
+  expect(changed.scheme).not.toHaveBeenCalled();
 });

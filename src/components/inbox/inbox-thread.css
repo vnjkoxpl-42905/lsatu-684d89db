@@ -1,52 +1,95 @@
-/* Messaging-surface tokens. Mirrors the warm Classroom palette but lives in
- * its own scope: ConversationView also mounts outside .classroom-root
- * (FloatingMessenger, StudySidecar), where --classroom-* would be undefined. */
-.msgs-scope {
-  --msg-page: #fdf8f3;
-  --msg-panel: #ffffff;
-  --msg-line: #f3e3d6;
-  --msg-ink: #43403c;
-  --msg-meta: #8a7a68;
-  --msg-meta-soft: rgba(67, 64, 60, 0.4);
-  --msg-accent: #ff8906;
-  --msg-accent-soft: rgba(255, 137, 6, 0.12);
-  --msg-accent-ink: #ffffff;
-  --msg-bubble-ink: #3f3a35;
-  --msg-bubble-ink-text: #fdf6ec;
-  --msg-bubble-paper: #ffffff;
-  --msg-bubble-paper-text: #43403c;
-  --msg-hover: rgba(246, 235, 225, 0.55);
-  --msg-online: #047857;
-  --msg-shadow: 0 1px 2px rgba(67, 64, 60, 0.05), 0 4px 16px rgba(67, 64, 60, 0.05);
-  --msg-shadow-deep: 0 2px 6px rgba(67, 64, 60, 0.07), 0 12px 32px rgba(67, 64, 60, 0.09);
+@import '../student693/material.css';
+
+/* The conversation: one flat sheet, two tones and hairlines. Nothing in the thread shines or casts a shadow; only a
+ * control that floats over messages does. ConversationView also mounts outside .classroom-root, where the classroom
+ * colours are not defined; the values and their fallbacks are in material.css. */
+.msgs-stage-paper { background: var(--msg-panel); }
+.msgs-scope .msg-bubble { background: var(--msg-bubble-paper); color: var(--msg-bubble-paper-text); }
+.msgs-scope .msg-bubble[data-tone='ink'] { background: var(--msg-bubble-ink); color: var(--msg-bubble-ink-text); }
+
+/* Files */
+.msg-file { margin-top: 2px; border: 1px solid var(--msg-line, #171b1f23); background: var(--msg-panel, #fff); color: var(--msg-ink, #191c1e); transition: border-color 0.16s; }
+.msg-file-sheet { flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 9px; color: var(--msg-meta, #565b60); background: var(--msg-hover, #171b1f0d); }
+@media (hover: hover) { button.msg-file:hover { border-color: var(--msg-meta); } }
+button.msg-file:focus-visible, .msg-file button:focus-visible { outline: 2px solid var(--msg-ink); outline-offset: 2px; }
+
+/* The student's stage: the drawer and the inbox page */
+.msg-stage { background: var(--msg-panel); }
+.msg-stage .msg-well { overflow: hidden; }
+.msg-stage .msg-scroll { container-type: inline-size; overscroll-behavior: contain; padding-bottom: 20px; }
+.msg-stage .msg-scroll::-webkit-scrollbar { width: 10px; }
+.msg-stage .msg-scroll::-webkit-scrollbar-button { display: none; }
+.msg-stage .msg-scroll::-webkit-scrollbar-track { background: none; }
+.msg-stage .msg-scroll::-webkit-scrollbar-thumb { border: 3px solid #0000; border-radius: 8px; background: #171b1f33 content-box; }
+.msg-stage .msg-scroll::-webkit-scrollbar-thumb:hover { background-color: #171b1f73; }
+html.dark .msg-stage .msg-scroll::-webkit-scrollbar-thumb { background-color: #ffffff47; }
+.msg-stage .msg-bubble { max-width: min(540px, 82cqi); padding: 10px 14px; font-size: 15px; line-height: 1.5; overflow-wrap: anywhere; }
+.msg-stage .msg-file { width: min(320px, 82cqi); }
+
+.msg-when { display: flex; align-items: center; gap: 4px; margin: 0 2px 6px; font: 450 12px/1.2 var(--ui693, Inter, sans-serif); font-variant-numeric: tabular-nums; color: var(--msg-meta); }
+[data-message-id] .msg-when { margin: -6px 2px 4px; }
+
+.msg-day { margin: 10px 0 14px; font: 500 12px/1.2 var(--ui693, Inter, sans-serif); color: var(--msg-meta); }
+/* A card is a thing of its own, so it keeps clear of the messages around it. */
+.msg-stage [data-message-id]:has(.msg-slip, .msg-file):not(:first-child) { margin-top: 7px; }
+.msg-stage [data-message-id]:has(.msg-slip, .msg-file):not(:last-child) { margin-bottom: 4px; }
+.msg-new { display: flex; align-items: center; gap: 10px; font: 600 12px/1 var(--ui693, Inter, sans-serif); color: var(--msg-ink); }
+.msg-new::before, .msg-new::after { content: ''; flex: 1; height: 1px; background: var(--msg-line); }
+
+/* React, reply, save and delete sit on the message's top edge. A finger gets the same four by holding the message. */
+.msg-tools {
+  position: absolute; z-index: 15; top: -19px; display: flex; align-items: center; padding: 2px; border-radius: 10px; opacity: 0;
+  background: var(--msg-panel); box-shadow: var(--msg-raise-float); transition: opacity 0.14s;
+}
+.msg-tools[data-side='left'] { right: -8px; }
+.msg-tools[data-side='right'] { left: -8px; }
+.group\/msg:hover > * .msg-tools, .msg-tools:focus-within, .msg-tools[data-open] { opacity: 1; }
+.msg-tools > button { display: grid; place-items: center; width: 32px; min-width: 32px; height: 30px; min-height: 0; padding: 0; opacity: 1 !important; border-radius: 8px; color: var(--msg-meta); }
+.msg-tools > button:hover { color: var(--msg-ink); background: var(--msg-hover); }
+.msg-tools > button:focus-visible { outline: 2px solid var(--msg-ink); outline-offset: -2px; }
+@media (pointer: coarse) {
+  .msg-tools:not([data-alone]) { display: none; }
+  .msg-tools[data-alone] { opacity: 1; }
 }
 
-html.dark .msgs-scope {
-  --msg-page: #121019;
-  --msg-panel: #0a0913;
-  --msg-line: #211f2a;
-  --msg-ink: #e5e5e5;
-  --msg-meta: #a7a9be;
-  --msg-meta-soft: rgba(167, 169, 190, 0.5);
-  --msg-accent: #ff8906;
-  --msg-accent-soft: rgba(255, 137, 6, 0.16);
-  --msg-accent-ink: #14100a;
-  --msg-bubble-ink: #3d3c48;
-  --msg-bubble-ink-text: #f4f4f5;
-  --msg-bubble-paper: #17161f;
-  --msg-bubble-paper-text: #e5e5e5;
-  --msg-hover: rgba(68, 64, 60, 0.35);
-  --msg-online: #34d399;
-  --msg-shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 4px 16px rgba(0, 0, 0, 0.3);
-  --msg-shadow-deep: 0 2px 6px rgba(0, 0, 0, 0.4), 0 12px 32px rgba(0, 0, 0, 0.45);
-}
+/* Work Joshua sent: what it is, where it stands, and one way in. */
+.msg-slip { width: min(320px, 84cqi); overflow: hidden; border: 1px solid var(--msg-line); border-radius: 14px; color: var(--msg-ink); background: var(--msg-panel); font: 400 14px/1.45 var(--ui693, Inter, sans-serif); }
+.msg-slip header { padding: 14px 16px 13px; }
+.msg-slip header p { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; margin: 0; font-size: 13px; color: var(--msg-meta); }
+.msg-slip header p span { display: inline-flex; align-items: center; gap: 4px; }
+.msg-slip h3 { margin: 4px 0 0; font: 600 16px/1.3 var(--ui693, Inter, sans-serif); letter-spacing: -0.01em; overflow-wrap: anywhere; }
+.msg-slip-details { margin: 0; padding: 0 16px 14px; white-space: pre-wrap; }
+.msg-slip > button { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 46px; padding: 0 16px; border-top: 1px solid var(--msg-line); font: 560 14px/1.3 var(--ui693, Inter, sans-serif); text-align: left; color: var(--msg-ink); transition: background 0.14s; }
+.msg-slip > button svg { flex: none; }
+.msg-slip > button:hover { background: var(--msg-hover); }
+.msg-slip > button:focus-visible { outline: 2px solid var(--msg-ink); outline-offset: -3px; border-radius: 0 0 13px 13px; }
+.msg-react-anchor[data-reacted] .msg-slip { margin-top: 4px; }
 
-/* Faint dot grid so the stage reads as a surface, not a void. */
-.msgs-stage-paper {
-  background-color: var(--msg-page);
-  background-image: radial-gradient(var(--msg-line) 1px, transparent 1px);
-  background-size: 22px 22px;
+.msg-latest {
+  position: absolute; bottom: 10px; left: 50%; z-index: 14; display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 44px; min-height: 44px; padding: 0 14px; translate: -50% 0; border-radius: 22px;
+  font: 550 13px/1 var(--ui693, Inter, sans-serif); color: var(--msg-ink); background: var(--msg-panel); box-shadow: var(--msg-raise-float);
 }
+.msg-latest:focus-visible, .msg-prompt:focus-visible { outline: 2px solid var(--msg-ink); outline-offset: 2px; }
+.msg-prompt { min-height: 44px; padding: 8px 16px; border: 1px solid var(--msg-line); border-radius: 12px; font: 500 14px/1.3 var(--ui693, Inter, sans-serif); color: var(--msg-ink); transition: background 0.16s; }
+.msg-prompt:hover { background: var(--msg-hover); }
+
+/* Who this is, and what of the thread to show. */
+.msg-cap { flex: none; display: flex; align-items: stretch; justify-content: space-between; gap: 12px; min-height: 44px; padding: 0 18px; border-bottom: 1px solid var(--msg-line); }
+.msg-cap p { display: flex; align-items: center; gap: 7px; margin: 0; font: 400 13px/1.25 var(--ui693, Inter, sans-serif); color: var(--msg-meta); white-space: nowrap; }
+.msg-cap strong { font-size: 14px; font-weight: 600; color: var(--msg-ink); }
+.msg-cap [data-online] { color: var(--msg-online); }
+.msg-lens { display: flex; gap: 18px; }
+.msg-lens button { position: relative; display: flex; align-items: center; gap: 5px; min-width: 24px; font: 500 13px/1 var(--ui693, Inter, sans-serif); color: var(--msg-meta); }
+.msg-lens button span { font-size: 12px; font-variant-numeric: tabular-nums; }
+.msg-lens button:hover, .msg-lens button[aria-pressed='true'] { color: var(--msg-ink); }
+.msg-lens button[aria-pressed='true']::after { content: ''; position: absolute; inset: auto 0 -1px; height: 2px; background: var(--msg-ink); }
+.msg-lens button:focus-visible { outline: 2px solid var(--msg-ink); outline-offset: -4px; border-radius: 6px; }
+
+.msg-stage .msg-composer { border: 1px solid var(--msg-line); border-radius: 16px; background: var(--msg-panel); box-shadow: none; }
+.msg-stage .msg-composer:focus-within { border-color: var(--msg-ink); box-shadow: none; --tw-ring-shadow: 0 0; }
+.msg-stage .msg-composer textarea { border-radius: 0; outline: none; box-shadow: none; }
+.msg-stage .msg-composer-tools { border-top: 0; }
+@media (prefers-reduced-motion: reduce) { .msg-slip > button, .msg-tools, .msg-file, .msg-prompt { transition: none; } }
 
 @keyframes msgs-presence-pulse {
   0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.45); }
@@ -96,4 +139,58 @@ html.dark .msgs-scope {
   .msgs-jump-flash {
     animation: none;
   }
+}
+
+/* Emoji reactions. The menu is portaled out of the thread, so it carries its own colours. */
+.msg-react-anchor { position: relative; min-width: 0; max-width: 100%; transition: transform 0.18s cubic-bezier(0.2, 0.8, 0.3, 1); }
+.msg-react-anchor[data-open] { transform: scale(1.02); }
+.msg-react-anchor[data-reacted] { margin-top: 14px; }
+@media (pointer: coarse) {
+  .msg-react-anchor { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+}
+.msg-react-button {
+  flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%;
+  color: var(--msg-meta); opacity: 0; transition: opacity 0.15s, background 0.15s, color 0.15s;
+}
+.group\/msg:hover .msg-react-button, .msg-react-button:focus-visible, .msg-react-button[aria-expanded='true'] { opacity: 1; }
+.msg-react-button:hover, .msg-react-button[aria-expanded='true'] { background: var(--msg-hover); color: var(--msg-ink); }
+@media (pointer: coarse) { .msg-react-button { display: none; } }
+.msg-react-badge {
+  position: absolute; top: -17px; z-index: 1; display: flex; align-items: center; height: 28px; padding: 0 6px; gap: 3px;
+  border: 1px solid var(--msg-line); border-radius: 15px; background: var(--msg-panel); box-shadow: 0 0 0 2px var(--msg-panel);
+  font-size: 15px; line-height: 1; animation: msg-react-land 0.26s cubic-bezier(0.2, 1.3, 0.4, 1);
+}
+.msg-react-badge::after { content: ''; position: absolute; inset: -8px; }
+.msg-react-anchor[data-side='left'] .msg-react-badge { right: -12px; }
+.msg-react-anchor[data-side='right'] .msg-react-badge { left: -12px; }
+.msg-stage .msg-react-anchor[data-side='left'] .msg-react-badge { right: -8px; }
+.msg-stage .msg-react-anchor[data-side='right'] .msg-react-badge { left: -8px; }
+.msg-react-menu {
+  --react-ink: #191c1e; --react-panel: #fff; --react-line: #171b1f1c; --react-hover: #f1f1f1;
+  z-index: 1000; display: flex; flex-direction: column; max-width: calc(100vw - 16px); max-height: var(--radix-popover-content-available-height); padding: 5px; color: var(--react-ink); background: var(--react-panel);
+  border: 1px solid var(--react-line); border-radius: 27px; box-shadow: 0 1px 2px #0e10131a, 0 18px 44px -10px #0e10134d;
+  transform-origin: var(--radix-popover-content-transform-origin); animation: msg-react-open 0.2s cubic-bezier(0.2, 1.15, 0.4, 1);
+}
+.dark .msg-react-menu { --react-ink: #f1f2f1; --react-panel: #282828; --react-line: #ffffff2e; --react-hover: #ffffff17; box-shadow: 0 18px 44px -8px #000b; }
+.msg-react-row { display: flex; flex: none; }
+.msg-react-row button, .msg-react-grid button { display: grid; place-items: center; flex: 0 1 44px; min-width: 36px; height: 44px; border-radius: 50%; font-size: 23px; line-height: 1; }
+.msg-react-row button span, .msg-react-grid button span { transition: transform 0.16s cubic-bezier(0.2, 1.3, 0.4, 1); }
+.msg-react-row button:hover span, .msg-react-grid button:hover span { transform: scale(1.22); }
+.msg-react-menu [aria-pressed='true'] { background: var(--react-ink); }
+.msg-react-more { color: var(--react-ink); }
+.msg-react-more:hover { background: var(--react-hover); }
+.msg-react-more svg { transition: transform 0.16s; }
+.msg-react-more[aria-expanded='true'] svg { transform: rotate(45deg); }
+.msg-react-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); min-height: 0; max-height: 188px; margin-top: 4px; padding-top: 4px; overflow-y: auto; border-top: 1px solid var(--react-line); }
+.msg-react-actions { display: grid; margin: 5px 6px 2px; border-top: 1px solid var(--react-line); font: 500 15px/1.3 var(--ui693, Inter, sans-serif); }
+.msg-react-actions button { display: flex; align-items: center; justify-content: space-between; min-height: 46px; padding: 0 8px; }
+.msg-react-actions button + button { border-top: 1px solid var(--react-line); }
+.msg-react-menu:focus { outline: none; }
+.msg-react-menu button:focus-visible, .msg-react-badge:focus-visible, .msg-react-button:focus-visible { outline: 2px solid var(--react-ink, var(--msg-ink)); outline-offset: 1px; }
+@keyframes msg-react-open { from { opacity: 0; transform: scale(0.82); } }
+@keyframes msg-react-land { from { opacity: 0; transform: scale(0.4); } }
+@media (prefers-reduced-motion: reduce) {
+  .msg-react-menu, .msg-react-badge { animation: none; }
+  .msg-react-anchor, .msg-react-menu button span, .msg-react-more svg { transition: none; }
+  .msg-react-anchor[data-open] { transform: none; }
 }

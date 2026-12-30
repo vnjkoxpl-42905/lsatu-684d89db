@@ -20,6 +20,7 @@ import { useReadingCenterAccess } from '@/hooks/useReadingCenterAccess';
 import { useClassroomMotion } from '@/hooks/useClassroomMotion';
 import { parseProgressWindow } from '@/hooks/useProgressWindow';
 import { MyWorkTabCount } from '@/components/my-work/MyWorkTabCount';
+import { AssignedCourseTab } from '@/components/my-work/AssignedCourseTab';
 
 function useDestinationPermissions(destination: Destination) {
   const permissions = useUserPermissions();
@@ -30,10 +31,16 @@ function useDestinationPermissions(destination: Destination) {
   };
 }
 
+/** Two lists behind To review and one behind History. Each is offered beside the page it belongs to, and on the lists themselves. */
+const REVIEW_LISTS = [
+  { label: 'Wrong-answer journal', path: '/review/wrong', from: '/review/to-review', flags: ['has_journal_access'] },
+  { label: 'Flagged', path: '/review/flagged', from: '/review/to-review', flags: ['has_flagged_access'] },
+  { label: 'Imported work', path: '/review/imported', from: '/review/history', flags: ['has_analytics_access', 'has_drill_access'] },
+];
+
 /** Explicit view navigation starts at the view; exact detail returns retain selection. */
 function reviewTabTarget(target: string): string {
   const url = new URL(target, 'https://review.invalid');
-  if (url.pathname === '/review/progress') url.searchParams.delete('mode');
   if (url.pathname === '/review/to-review') url.searchParams.delete('selected');
   return `${url.pathname}${url.search}${url.hash}`;
 }
@@ -54,17 +61,21 @@ export function StudentDestination({ destination }: { destination: Destination }
   useClassroomMotion(headingRef, `destination:${destination}`);
   const permissions = useDestinationPermissions(destination);
   const config = DESTINATIONS[destination];
+  const page = config.tabs.find((tab) => tab.lead && isTabActive(tab, pathname));
+  const listsPage = REVIEW_LISTS.find((list) => list.path === pathname)?.from ?? pathname;
+  const utilities = destination === 'review' ? REVIEW_LISTS.filter((list) => list.from === listsPage) : [];
   const showExamTabs = destination === "practice" && pathname.startsWith("/practice/exams");
   const visibleTabs = showExamTabs ? EXAM_TABS : config.tabs;
-  // Admissions is staff-only by design; its padlock needs no plan explanation.
-  const hasPlanLock = visibleTabs.some((tab) => !tab.admin && tabAccess(tab, permissions) === "locked");
+  const hasPlanLock = visibleTabs.some((tab) => !tab.needsCourse && tabAccess(tab, permissions) === "locked");
   const noteId = `${destination}-locked-note`;
 
   const renderTabs = (tabs: DestinationTab[], row: "primary" | "exams") => tabs.map((tab) => {
     const access = tabAccess(tab, permissions);
     const active = isTabActive(tab, pathname, row);
+    // A student without a course has no use for this tab, locked or open.
+    if (tab.needsCourse && access !== "open" && !active) return null;
     if (access === "open") {
-      return (
+      const link = (
         <Link
           key={tab.path}
           to={row === "primary" && tab.path === "/practice/exams" ? practiceExamLandingPath(permissions) : tabTarget(tab.path)}
@@ -75,17 +86,18 @@ export function StudentDestination({ destination }: { destination: Destination }
           {destination === 'my-work' && row === 'primary' ? <MyWorkTabCount path={tab.path} readingCenterAssigned={Boolean(permissions.readingCenterAssigned)} /> : null}
         </Link>
       );
+      return tab.needsCourse && !active ? <AssignedCourseTab key={tab.path}>{link}</AssignedCourseTab> : link;
     }
     const reason = access === "checking"
       ? "Checking access"
-      : tab.admin ? `${tab.label} is open to Joshua only` : `${tab.label} is locked for your account`;
+      : `${tab.label} is locked for your account`;
     return (
       <span
         key={tab.path}
         className={`student-destination-tab student-destination-tab-locked${active ? " student-destination-tab-active" : ""}`}
         aria-disabled="true"
         aria-current={active ? "page" : undefined}
-        aria-describedby={access === "locked" && !tab.admin ? noteId : undefined}
+        aria-describedby={access === "locked" && !tab.needsCourse ? noteId : undefined}
         title={reason}
       >
         {tab.label}
@@ -95,22 +107,18 @@ export function StudentDestination({ destination }: { destination: Destination }
   });
 
   return (
-    <div className="student-destination">
+    <div className={destination === 'review' ? "student-destination review-hub-page" : "student-destination"}>
       {!showExamTabs && <header ref={headingRef} data-motion-enter data-motion-group className="student-destination-heading classroom-motion-local">
         <div>
-          <h1 data-motion-item>{config.title}</h1>
-          <p data-motion-item>{destination === "practice" ? "Build a drill or continue your assigned work." : config.introduction}</p>
+          <h1 data-motion-item>{page?.label ?? config.title}</h1>
+          <p data-motion-item>{destination === "practice" ? "Build a drill or continue your assigned work." : page?.lead ?? config.introduction}</p>
         </div>
       </header>}
       {destination !== "practice" && <nav data-motion-skip className={destination === 'my-work' ? "student-destination-tabs student-destination-tabs-segmented" : "student-destination-tabs"} aria-label={`${config.title} sections`} aria-busy={permissions.loading || (permissions.readingCenterChecking && !permissions.has_classroom_access)}>
         {renderTabs(config.tabs, "primary")}
       </nav>}
-      {destination === 'review' ? <nav className="review-hub-utilities" aria-label="Review tools">
-        {[
-          { label: 'Wrong-answer journal', path: '/review/wrong', flags: ['has_journal_access'] },
-          { label: 'Flagged', path: '/review/flagged', flags: ['has_flagged_access'] },
-          { label: 'Imported work', path: '/review/imported', flags: ['has_analytics_access', 'has_drill_access'] },
-        ].map((utility) => {
+      {utilities.length ? <nav className="review-hub-utilities" aria-label="Review tools">
+        {utilities.map((utility) => {
           const access = tabAccess(utility as DestinationTab, permissions);
           return access === 'open' ? <Link key={utility.path} to={tabTarget(utility.path)} aria-current={pathname === utility.path ? 'page' : undefined}>{utility.label}</Link>
             : <span key={utility.path} aria-disabled="true" title={access === 'checking' ? 'Checking access' : `${utility.label} is locked for your account`}>{utility.label} <span className="sr-only">{access === 'checking' ? '(checking access)' : '(locked)'}</span>{access === 'locked' ? <Lock size={12} aria-hidden="true" /> : null}</span>;

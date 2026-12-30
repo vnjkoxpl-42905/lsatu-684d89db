@@ -42,7 +42,7 @@ export default function SessionBundleReview({ draft }: { draft: AITADraft }) {
 
   if (!bundle) {
     return (
-      <div className="rounded-lg border border-dashed border-zinc-800 px-4 py-6 text-center text-sm text-zinc-500">
+      <div className="rounded-lg border border-dashed border-border px-4 py-6 text-center text-sm text-muted-foreground">
         This draft is not a session bundle.
       </div>
     );
@@ -126,8 +126,8 @@ export default function SessionBundleReview({ draft }: { draft: AITADraft }) {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h3 className="text-sm font-semibold text-zinc-100">Session bundle</h3>
-          <p className="text-xs text-zinc-500">
+          <h3 className="text-sm font-semibold text-foreground">Session bundle</h3>
+          <p className="text-xs text-muted-foreground">
             {bundle.source?.doc_name ? `From: ${bundle.source.doc_name} · ` : ''}
             {parts.length} part{parts.length === 1 ? '' : 's'} ·{' '}
             {isPosted ? 'published' : fullyApproved ? 'approved, ready to publish' : 'in review'}
@@ -137,7 +137,7 @@ export default function SessionBundleReview({ draft }: { draft: AITADraft }) {
           <button
             onClick={regenerate}
             disabled={synth.isPending || isPosted}
-            className="inline-flex items-center gap-1.5 rounded-md border border-zinc-700 px-2.5 py-1.5 text-xs text-zinc-300 hover:bg-zinc-800 disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded-md border border-border px-2.5 py-1.5 text-xs text-foreground hover:bg-accent disabled:opacity-50"
             title={isPosted ? 'Cannot regenerate a published bundle' : 'Rebuild from the transcript'}
           >
             {synth.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
@@ -147,7 +147,7 @@ export default function SessionBundleReview({ draft }: { draft: AITADraft }) {
             <button
               onClick={approveAll}
               disabled={update.isPending}
-              className="inline-flex items-center gap-1.5 rounded-md border border-zinc-700 px-2.5 py-1.5 text-xs text-zinc-300 hover:bg-zinc-800 disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-md border border-border px-2.5 py-1.5 text-xs text-foreground hover:bg-accent disabled:opacity-50"
             >
               <Check className="h-3.5 w-3.5" /> Approve all
             </button>
@@ -155,7 +155,7 @@ export default function SessionBundleReview({ draft }: { draft: AITADraft }) {
           <button
             onClick={() => handlePublish()}
             disabled={publish.isPending || readyToPublish.length === 0}
-            className="inline-flex items-center gap-1.5 rounded-md bg-amber-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-amber-500 disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
             title={readyToPublish.length === 0 ? 'Approve a student-facing part first' : 'Publish approved parts'}
           >
             {publish.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
@@ -165,7 +165,7 @@ export default function SessionBundleReview({ draft }: { draft: AITADraft }) {
       </div>
 
       {parts.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-zinc-800 px-4 py-6 text-center text-sm text-zinc-500">
+        <div className="rounded-lg border border-dashed border-border px-4 py-6 text-center text-sm text-muted-foreground">
           The transcript did not clearly support any part. Regenerate or log the session
           details manually.
         </div>
@@ -220,21 +220,21 @@ function PartCard({
   const editable = !locked && !part.posted;
 
   return (
-    <div className="rounded-lg border border-zinc-800 bg-zinc-900/40">
+    <div className="rounded-lg border border-border bg-card">
       <div className="flex items-center gap-2 px-3 py-2.5">
-        <button onClick={() => setOpen((o) => !o)} className="text-zinc-500 hover:text-zinc-300">
+        <button onClick={() => setOpen((o) => !o)} className="text-muted-foreground hover:text-foreground">
           {open ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
         </button>
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
-            <span className="text-sm font-medium text-zinc-100">{PART_LABELS[partKey]}</span>
+            <span className="text-sm font-medium text-foreground">{PART_LABELS[partKey]}</span>
             {!isStudent && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-zinc-800 px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-zinc-400">
+              <span className="inline-flex items-center gap-1 rounded-full bg-muted px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-muted-foreground">
                 <Lock className="h-2.5 w-2.5" /> admin only
               </span>
             )}
             {part.posted && (
-              <span className="rounded-full bg-emerald-900/50 px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-emerald-300">
+              <span className="rounded-full bg-emerald-500/10 px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-emerald-800">
                 published
               </span>
             )}
@@ -246,7 +246,7 @@ function PartCard({
           className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium disabled:opacity-50 ${
             part.approved
               ? 'bg-emerald-700 text-white hover:bg-emerald-600'
-              : 'border border-zinc-700 text-zinc-300 hover:bg-zinc-800'
+              : 'border border-border text-foreground hover:bg-accent'
           }`}
         >
           <Check className="h-3.5 w-3.5" /> {part.approved ? 'Approved' : 'Approve'}
@@ -255,7 +255,7 @@ function PartCard({
           <button
             onClick={onPublishOne}
             disabled={publishing}
-            className="inline-flex items-center gap-1.5 rounded-md border border-amber-700 px-2.5 py-1 text-xs text-amber-300 hover:bg-amber-950/40 disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded-md border border-amber-500/40 px-2.5 py-1 text-xs text-amber-800 hover:bg-primary/90/10 disabled:opacity-50"
           >
             <Send className="h-3.5 w-3.5" /> Send
           </button>
@@ -263,7 +263,7 @@ function PartCard({
       </div>
 
       {open && (
-        <div className="border-t border-zinc-800 px-3 py-3">
+        <div className="border-t border-border px-3 py-3">
           <PartBody
             partKey={partKey}
             part={part}
@@ -302,7 +302,7 @@ function HomeworkItemsEditor({
       onBlur={() => onSaveItems(raw.split('\n').filter((l) => l.trim()))}
       rows={Math.max(3, raw.split('\n').length)}
       placeholder="One task per line"
-      className="w-full resize-y rounded-md border border-zinc-700 bg-zinc-900 px-2.5 py-1.5 text-sm text-zinc-100 outline-none focus:border-zinc-500 disabled:opacity-60"
+      className="w-full resize-y rounded-md border border-border bg-card px-2.5 py-1.5 text-sm text-foreground outline-none focus:border-foreground/40 disabled:opacity-60"
     />
   );
 }
@@ -333,7 +333,7 @@ function PartBody({
             onChange={(e) => onPatchLocal({ title: e.target.value })}
             onBlur={onSaveBody}
             placeholder="Title"
-            className="w-full rounded-md border border-zinc-700 bg-zinc-900 px-2.5 py-1.5 text-sm text-zinc-100 outline-none focus:border-zinc-500 disabled:opacity-60"
+            className="w-full rounded-md border border-border bg-card px-2.5 py-1.5 text-sm text-foreground outline-none focus:border-foreground/40 disabled:opacity-60"
           />
         )}
         <textarea
@@ -342,7 +342,7 @@ function PartBody({
           onChange={(e) => onPatchLocal({ body_markdown: e.target.value })}
           onBlur={onSaveBody}
           rows={partKey === 'session_note' ? 8 : 4}
-          className="w-full resize-y rounded-md border border-zinc-700 bg-zinc-900 px-2.5 py-1.5 text-sm text-zinc-100 outline-none focus:border-zinc-500 disabled:opacity-60"
+          className="w-full resize-y rounded-md border border-border bg-card px-2.5 py-1.5 text-sm text-foreground outline-none focus:border-foreground/40 disabled:opacity-60"
         />
       </div>
     );
@@ -359,7 +359,7 @@ function PartBody({
           onChange={(e) => onPatchLocal({ title: e.target.value })}
           onBlur={onSaveBody}
           placeholder="Title"
-          className="w-full rounded-md border border-zinc-700 bg-zinc-900 px-2.5 py-1.5 text-sm text-zinc-100 outline-none focus:border-zinc-500 disabled:opacity-60"
+          className="w-full rounded-md border border-border bg-card px-2.5 py-1.5 text-sm text-foreground outline-none focus:border-foreground/40 disabled:opacity-60"
         />
         <HomeworkItemsEditor items={items} editable={editable} onSaveItems={(next) => onSavePatch({ items: next })} />
       </div>
@@ -369,12 +369,12 @@ function PartBody({
   if (partKey === 'quiz') {
     const items = (part.items as QuizItem[]) ?? [];
     return (
-      <ol className="space-y-2 text-sm text-zinc-200">
+      <ol className="space-y-2 text-sm text-foreground">
         {items.map((q, i) => (
-          <li key={i} className="rounded-md bg-zinc-900/60 px-2.5 py-2">
+          <li key={i} className="rounded-md bg-card px-2.5 py-2">
             <p className="font-medium">{i + 1}. {q.prompt}</p>
-            <p className="mt-0.5 text-xs text-zinc-400">Answer: {q.answer}</p>
-            {q.why && <p className="mt-0.5 text-xs text-zinc-500">{q.why}</p>}
+            <p className="mt-0.5 text-xs text-muted-foreground">Answer: {q.answer}</p>
+            {q.why && <p className="mt-0.5 text-xs text-muted-foreground">{q.why}</p>}
           </li>
         ))}
       </ol>
@@ -386,7 +386,7 @@ function PartBody({
     return (
       <div className="flex flex-wrap gap-1.5">
         {tags.map((t) => (
-          <span key={t} className="rounded-full bg-zinc-800 px-2 py-0.5 text-xs text-zinc-300">{t}</span>
+          <span key={t} className="rounded-full bg-muted px-2 py-0.5 text-xs text-foreground">{t}</span>
         ))}
       </div>
     );
@@ -395,11 +395,11 @@ function PartBody({
   if (partKey === 'drill_recs') {
     const recs = (part.items as unknown as Array<{ skill: string; reason?: string }>) ?? [];
     return (
-      <ul className="space-y-1.5 text-sm text-zinc-200">
+      <ul className="space-y-1.5 text-sm text-foreground">
         {recs.map((r, i) => (
           <li key={i}>
             <span className="font-medium">{r.skill}</span>
-            {r.reason && <span className="text-zinc-400"> · {r.reason}</span>}
+            {r.reason && <span className="text-muted-foreground"> · {r.reason}</span>}
           </li>
         ))}
       </ul>

@@ -9,7 +9,8 @@ vi.mock('@/components/classroom/OrientationCard', () => ({
 vi.mock('@/hooks/useUserPermissions', () => ({ useUserPermissions: () => ({ loading: state.loading, is_admin: false, has_classroom_access: state.classroom }) }));
 vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: { id: 'student-1' }, authReady: true }) }));
 vi.mock('@/integrations/supabase/client', () => ({ supabase: { rpc: state.rpc } }));
-vi.mock('@/components/classroom/home/ClassroomHome', () => ({ default: () => <div>Broad classroom dashboard</div> }));
+vi.mock('@/components/classroom/home/ClassroomHome', () => ({ default: () => <div>Broad classroom dashboard</div>, HomeRoleSkeleton: () => <div role="status">Home is loading</div> }));
+vi.mock('@/components/classroom/shell/classroomLayoutContext', () => ({ useClassroomLayout: () => ({ onboarded: true }) }));
 vi.mock('@/components/classroom/AnnouncementBanner', () => ({ default: () => <div>Course announcement</div> }));
 vi.mock('@/components/LockedModule', () => ({ default: () => <div>Classroom locked</div> }));
 import Classroom from './Classroom';
@@ -35,7 +36,7 @@ describe('Classroom Home with Reading Center assignment only', () => {
   it('shows no tool before the grant has been checked', async () => {
     state.rpc.mockImplementation(() => new Promise(() => {})); open();
     await waitFor(() => expect(state.rpc).toHaveBeenCalled());
-    expect(screen.getByRole('status').textContent).toBe('Checking assigned work…');
+    expect(screen.getByRole('status')).toHaveTextContent('Home is loading');
     expect(screen.queryByText('Reading Center is assigned to you')).toBeNull();
   });
   it('does not grant the broad dashboard when access verification fails', async () => {
@@ -48,7 +49,7 @@ describe('Classroom Home with Reading Center assignment only', () => {
   });
   it('holds the broad dashboard until general permissions are known', () => {
     state.loading = true; state.classroom = true; open();
-    expect(screen.getByRole('status').textContent).toBe('Checking workspace access…');
+    expect(screen.getByRole('status')).toHaveTextContent('Home is loading');
     expect(screen.queryByText('Broad classroom dashboard')).toBeNull();
   });
 });

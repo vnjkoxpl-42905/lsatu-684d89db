@@ -9,10 +9,10 @@
  */
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { MemoryRouter } from "react-router-dom";
+import { Link, MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, beforeAll, describe, expect, it, vi } from "vitest";
-import TestingCentre from "./TestingCentre";
-import { listPracticeTestRuns } from "@/lib/practiceTest";
+import TestingCentre, { ResumeList } from "./TestingCentre";
+import { listPracticeTestRuns, type PracticeTestRun } from "@/lib/practiceTest";
 
 
 const officialEntry = vi.hoisted(() => ({ prepare: vi.fn() }));
@@ -179,7 +179,7 @@ describe("Testing Centre", () => {
     it("stays reachable, says it is unavailable, and names what is missing", async () => {
       renderPage();
       fireEvent.click(screen.getByRole("button", { name: /Take a practice test/ }));
-      fireEvent.click(screen.getByRole("button", { name: /Choose specific/i }));
+      fireEvent.click(screen.getByRole("button", { name: "Pick a PrepTest" }));
       const begin = await screen.findByRole("button", { name: /Begin practice test/ });
 
       expect(begin.hasAttribute("disabled")).toBe(false);
@@ -192,7 +192,7 @@ describe("Testing Centre", () => {
     it("sends a press to the PrepTest field instead of starting nothing", async () => {
       renderPage();
       fireEvent.click(screen.getByRole("button", { name: /Take a practice test/ }));
-      fireEvent.click(screen.getByRole("button", { name: /Choose specific/i }));
+      fireEvent.click(screen.getByRole("button", { name: "Pick a PrepTest" }));
       fireEvent.click(await screen.findByRole("button", { name: /Begin practice test/ }));
 
       expect(document.activeElement).toBe(screen.getByRole("combobox", { name: /PREPTEST/i }));
@@ -203,7 +203,7 @@ describe("Testing Centre", () => {
     it("clears the hint once a PrepTest is chosen", async () => {
       renderPage();
       fireEvent.click(screen.getByRole("button", { name: /Take a practice test/ }));
-      fireEvent.click(screen.getByRole("button", { name: /Choose specific/i }));
+      fireEvent.click(screen.getByRole("button", { name: "Pick a PrepTest" }));
       const begin = await screen.findByRole("button", { name: /Begin practice test/ });
       openPrepTests();
       fireEvent.click(await screen.findByRole("option", { name: /PrepTest 131/ }));
@@ -224,6 +224,24 @@ describe("Testing Centre", () => {
     renderPage("/practice/exams?view=section");
     fireEvent.click(screen.getByRole("button", { name: "Pick a PrepTest and section" }));
     expect(screen.getByTestId("section-selector")).toHaveAttribute("data-initial-section", "");
+  });
+
+  it("opens the setup again when the same link is followed twice", () => {
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <MemoryRouter initialEntries={["/practice/exams?view=section"]}>
+          <Link to="/practice/exams?view=section">Section from the top bar</Link>
+          <TestingCentre />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Pick a PrepTest and section" }));
+    fireEvent.click(screen.getByRole("button", { name: "Close setup" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    fireEvent.click(screen.getByRole("link", { name: "Section from the top bar" }));
+    expect(screen.getByRole("dialog", { name: "Choose a section" })).toBeTruthy();
+    // It starts from the first choice, not from where the last one was left.
+    expect(screen.getByRole("button", { name: "Pick a PrepTest and section" })).toBeTruthy();
   });
 
   it("offers exactly two doors", () => {
@@ -249,7 +267,7 @@ describe("Testing Centre", () => {
   it("offers a PrepTest whose RC section is short, and says so", async () => {
     renderPage();
     fireEvent.click(screen.getByRole("button", { name: /Take a practice test/ }));
-    fireEvent.click(screen.getByRole("button", { name: /Choose specific/i }));
+    fireEvent.click(screen.getByRole("button", { name: "Pick a PrepTest" }));
 
     await waitFor(() => screen.getByRole("combobox", { name: /PREPTEST/i }));
     openPrepTests();
@@ -270,7 +288,7 @@ describe("Testing Centre", () => {
   it("puts the newest PrepTest first", async () => {
     renderPage();
     fireEvent.click(screen.getByRole("button", { name: /Take a practice test/ }));
-    fireEvent.click(screen.getByRole("button", { name: /Choose specific/i }));
+    fireEvent.click(screen.getByRole("button", { name: "Pick a PrepTest" }));
 
     await waitFor(() => screen.getByRole("combobox", { name: /PREPTEST/i }));
     openPrepTests();
@@ -285,7 +303,7 @@ describe("Testing Centre", () => {
   it("finds a PrepTest by number instead of by scrolling", async () => {
     renderPage();
     fireEvent.click(screen.getByRole("button", { name: /Take a practice test/ }));
-    fireEvent.click(screen.getByRole("button", { name: /Choose specific/i }));
+    fireEvent.click(screen.getByRole("button", { name: "Pick a PrepTest" }));
 
     await waitFor(() => screen.getByRole("combobox", { name: /PREPTEST/i }));
     openPrepTests();
@@ -319,7 +337,7 @@ describe("Testing Centre", () => {
   it("stays quiet about length when the RC section is a real one", async () => {
     renderPage();
     fireEvent.click(screen.getByRole("button", { name: /Take a practice test/ }));
-    fireEvent.click(screen.getByRole("button", { name: /Choose specific/i }));
+    fireEvent.click(screen.getByRole("button", { name: "Pick a PrepTest" }));
 
     await waitFor(() => screen.getByRole("combobox", { name: /PREPTEST/i }));
     openPrepTests();
@@ -410,7 +428,7 @@ describe("Testing Centre", () => {
     const beginPracticeTest = async () => {
       renderPage();
       fireEvent.click(screen.getByRole("button", { name: /Take a practice test/ }));
-      fireEvent.click(screen.getByRole("button", { name: /Choose specific/i }));
+      fireEvent.click(screen.getByRole("button", { name: "Pick a PrepTest" }));
       await waitFor(() => screen.getByRole("combobox", { name: /PREPTEST/i }));
       openPrepTests();
       fireEvent.click(await screen.findByRole("option", { name: /PrepTest 131/ }));
@@ -453,7 +471,7 @@ describe("Testing Centre", () => {
       profileTimingMock.status = 'loading';
       renderPage();
       fireEvent.click(screen.getByRole("button", { name: /Take a practice test/ }));
-      fireEvent.click(screen.getByRole("button", { name: /Choose specific/i }));
+      fireEvent.click(screen.getByRole("button", { name: "Pick a PrepTest" }));
       await waitFor(() => screen.getByRole("combobox", { name: /PREPTEST/i }));
       openPrepTests();
       fireEvent.click(await screen.findByRole("option", { name: /PrepTest 131/ }));
@@ -470,7 +488,7 @@ describe("Testing Centre", () => {
       profileTimingMock.status = 'loading';
       const view = renderPage();
       fireEvent.click(screen.getByRole("button", { name: /Take a practice test/ }));
-      fireEvent.click(screen.getByRole("button", { name: /Choose specific/i }));
+      fireEvent.click(screen.getByRole("button", { name: "Pick a PrepTest" }));
       await waitFor(() => screen.getByRole("combobox", { name: /PREPTEST/i }));
       openPrepTests();
       fireEvent.click(await screen.findByRole("option", { name: /PrepTest 131/ }));
@@ -498,7 +516,7 @@ describe("Testing Centre", () => {
       settingsMock.defaultTimingMode = "52.5";
       renderPage();
       fireEvent.click(screen.getByRole("button", { name: /Take a practice test/ }));
-      fireEvent.click(screen.getByRole("button", { name: /Choose specific/i }));
+      fireEvent.click(screen.getByRole("button", { name: "Pick a PrepTest" }));
       await waitFor(() => screen.getByRole("combobox", { name: /PREPTEST/i }));
       openPrepTests();
       // PT 130 is the mocked PrepTest whose RC section is short.
@@ -514,7 +532,7 @@ describe("Testing Centre", () => {
     it("drops the clock clause entirely when the sitting is untimed", async () => {
       renderPage();
       fireEvent.click(screen.getByRole("button", { name: /Take a practice test/ }));
-      fireEvent.click(screen.getByRole("button", { name: /Choose specific/i }));
+      fireEvent.click(screen.getByRole("button", { name: "Pick a PrepTest" }));
       await waitFor(() => screen.getByRole("combobox", { name: /PREPTEST/i }));
       openPrepTests();
       fireEvent.click(await screen.findByRole("option", { name: /PrepTest 130/ }));
@@ -534,11 +552,69 @@ describe("Testing Centre", () => {
       settingsMock.defaultTimingMode = "70";
       renderPage();
       fireEvent.click(screen.getByRole("button", { name: /Take a practice test/ }));
-      fireEvent.click(screen.getByRole("button", { name: /Choose specific/i }));
+      fireEvent.click(screen.getByRole("button", { name: "Pick a PrepTest" }));
       await waitFor(() => screen.getByRole("combobox", { name: /PREPTEST/i }));
       // The note that tells them the standing setting is in play at all.
       expect(screen.getByText(/You have double time\./)).toBeTruthy();
     });
+  });
+});
+
+describe("setting an exam up on the page", () => {
+  it("lets the app choose a practice test before the list of tests has arrived", async () => {
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: /Take a practice test/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Let me choose for you" }));
+
+    const field = await screen.findByRole("combobox", { name: /PREPTEST/i });
+    expect(field.textContent).toMatch(/PrepTest 13[01]/);
+  });
+
+  it("lets the student go back and choose the other way, with the keyboard still in the setup", async () => {
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: /Take a practice test/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Pick a PrepTest" }));
+    await screen.findByRole("combobox", { name: /PREPTEST/i });
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+
+    expect(screen.queryByRole("combobox", { name: /PREPTEST/i })).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Pick a PrepTest" }));
+    expect(screen.getByRole("button", { name: "Let me choose for you" })).toBeTruthy();
+  });
+
+  it("puts the student back on the choice they opened when the setup closes", async () => {
+    renderPage();
+    const choice = screen.getByRole("button", { name: /Take a section/ });
+    fireEvent.click(choice);
+    fireEvent.click(screen.getByRole("button", { name: "Close setup" }));
+
+    await waitFor(() => expect(document.activeElement).toBe(choice));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(choice.getAttribute("aria-expanded")).toBe("false");
+  });
+});
+
+describe("an unfinished full exam", () => {
+  it("says how far each section got, and never guesses a count it does not have", () => {
+    const leg = (section: number, questionCount: number, extra = {}) => ({ kind: "lr", section, questionCount, ...extra });
+    const run = (id: string, legs: unknown[]) => ({ id, pt: 156, currentLeg: 1, legs }) as unknown as PracticeTestRun;
+    render(
+      <ResumeList
+        runs={[
+          run("known", [leg(1, 25, { completedAt: "2026-12-20T10:00:00Z", answered: 25 }), leg(2, 27, { answered: 9 }), leg(3, 26)]),
+          run("unknown", [leg(1, 25, { completedAt: "2026-12-20T10:00:00Z" }), leg(2, 27), leg(3, 26)]),
+        ]}
+        sections={[]}
+        onResume={() => undefined}
+        onResumeSection={() => undefined}
+        onDiscard={() => undefined}
+      />,
+    );
+    const said = screen.getAllByRole("progressbar").map((bar) => bar.getAttribute("aria-valuetext"));
+    expect(said).toEqual([
+      "Submitted", "9 of 27 answered", "0 of 26 answered",
+      "Submitted", "Saved answer count unavailable", "0 of 26 answered",
+    ]);
   });
 });
 
@@ -559,6 +635,8 @@ describe("Testing Centre for a student with assigned practice tests only", () =>
 
     expect(await screen.findByRole("option", { name: /PrepTest 131/ })).toBeTruthy();
     expect(screen.queryByRole("option", { name: /PrepTest 130/ })).toBeNull();
+    // There was no earlier step for this student, so nothing offers to go back to one.
+    expect(screen.queryByRole("button", { name: "Back" })).toBeNull();
   });
 
   it("says plainly when nothing has been assigned yet", async () => {

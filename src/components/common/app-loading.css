@@ -1,0 +1,31 @@
+/* The boot screen in index.html repeats the ground, mark and line. Change them together. */
+.app-loading{
+  --ground:#fafafa;--mark:#191c1e;--quiet:#565b60;--rule:#171b1f23;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;min-height:100dvh;
+  padding:32px;text-align:center;color:var(--mark);background:var(--ground);font:450 15px/1.5 Inter693,Arial,sans-serif;
+}
+html:not(.light) .app-loading{--ground:#141719;--mark:#f1f2f1;--quiet:#bdc0c3;--rule:#ffffff29}
+html .app-loading[data-ground=entry]{--ground:#070606;--mark:#eae5da;--quiet:#a39d8e;--rule:#ffffff24}
+.app-loading-mark{width:40px;height:40px;animation:app-loading-in .25s ease-out var(--waited,0ms) both}
+.app-loading-line{position:relative;overflow:hidden;width:72px;height:2px;margin-top:20px;border-radius:2px;background:var(--rule);animation:app-loading-in .25s ease-out calc(var(--waited,0ms) + .2s) both}
+.app-loading-line::after{content:"";position:absolute;inset:0;width:40%;border-radius:inherit;background:currentColor;animation:app-loading-run 1.2s cubic-bezier(.45,0,.55,1) var(--waited,0ms) infinite}
+.app-loading-slow{margin:22px 0 0;color:var(--quiet)}
+.app-loading>button{margin-top:10px;min-height:44px;padding:0 18px;font:560 14px Inter693,Arial,sans-serif;border:1px solid var(--rule);border-radius:10px}
+.app-loading>button:hover{border-color:currentColor}
+.app-loading>button:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+.app-notice>.app-loading-mark{animation:none}
+.app-notice-title{max-width:26ch;margin:22px 0 0;font:460 28px/1.2 News693,Georgia,serif;letter-spacing:-.02em;text-wrap:balance}
+.app-notice>p:not(.app-notice-title){max-width:44ch;margin:10px 0 0;color:var(--quiet)}
+.app-notice-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:24px}
+.app-notice-actions>:is(a,button){display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border:1px solid var(--rule);border-radius:10px;font:560 14px Inter693,Arial,sans-serif}
+.app-notice-actions>:is(a,button):first-child{background:var(--mark);color:var(--ground);border-color:transparent}
+.app-notice-actions>:is(a,button):focus-visible{outline:2px solid var(--mark);outline-offset:2px}
+.app-notice-actions>button:disabled{opacity:.55}
+.app-loading-cover{position:fixed;inset:0;z-index:1200;overflow:auto}
+/* The page being built underneath must not flash its scrollbar. */
+:root:has(.app-loading-cover){overflow:hidden}
+@keyframes app-loading-in{from{opacity:0}}
+@keyframes app-loading-run{from{transform:translateX(-100%)}to{transform:translateX(250%)}}
+@media(prefers-reduced-motion:reduce){
+  .app-loading-line::after{animation:none;width:100%;opacity:.35}
+}

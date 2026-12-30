@@ -1,32 +1,23 @@
 import * as React from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/contexts/AuthContext";
-import { supabase } from "@/integrations/supabase/client";
-import { excludeUncountedAttempts } from "@/lib/attemptsFilter";
+import { loadReleasedLrAnswers } from "@/lib/releasedLrAnswers";
 import { buildBreakdown, type AttemptLike, type BreakdownRow } from "@/lib/analyticsBreakdowns";
 
 /**
  * Per-tag numbers for the results-page tag popover: the student's accuracy on
  * that question type or feature, and how often it appears on the test.
  *
- * Same query key and the same `buildBreakdown` as /analytics, so the numbers
- * match that page exactly and the attempts are fetched once for both.
+ * Counts released answers only, so a section waiting for blind review or a
+ * practice test still in progress never moves these numbers early.
  */
 export function useTagStats(bankReady: boolean) {
   const { user } = useAuth();
   const { data: attempts } = useQuery<AttemptLike[]>({
-    queryKey: ["analytics:attempts", user?.id],
+    queryKey: ["released-lr-answers", user?.id],
     enabled: !!user,
     staleTime: 60_000,
-    queryFn: async () => {
-      const { data, error } = await excludeUncountedAttempts(
-        supabase
-          .from("attempts")
-          .select("qid, qtype, correct, time_ms"),
-      ).eq("user_id", user!.id);
-      if (error) throw error;
-      return (data ?? []) as AttemptLike[];
-    },
+    queryFn: async () => (await loadReleasedLrAnswers(user!.id)) as AttemptLike[],
   });
 
   return React.useMemo(() => {

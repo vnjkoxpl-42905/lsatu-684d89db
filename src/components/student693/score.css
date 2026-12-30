@@ -1,0 +1,19 @@
+/* The Smart scores, one small orbit for each section. They stand in the two lower corners of the scene, LR on the left
+   and RC on the right, clear of the planet and its orbits. The drill builder shows the one for its own section. */
+.s-score{
+  --size:92px;
+  position:absolute;z-index:2;bottom:8px;left:10px;width:var(--size);height:var(--size);
+  display:grid;align-content:center;justify-items:center;gap:calc(var(--size)*.035);color:#faf7f0;border-radius:50%;
+  background:radial-gradient(circle,#0b0f15b8 30%,#0b0f1500 68%);
+}
+.s-score[data-area=RC]{left:auto;right:10px}
+.s-score canvas{position:absolute;inset:0;width:100%;height:100%}
+.s-score :is(strong,span){position:relative}
+.s-score strong{font:400 calc(var(--size)*.35)/.82 var(--serif693,Georgia,serif);letter-spacing:-.04em;font-variant-numeric:lining-nums}
+.s-score span{font:500 max(10px,calc(var(--size)*.115))/1 var(--ui693,sans-serif);letter-spacing:.08em;margin-right:-.08em;color:#d7d9d8}
+.s-sky .s-score{--size:104px;bottom:24px;left:20px}
+.s-sky .s-score[data-area=RC]{left:auto;right:20px}
+/* The narrow two-column layouts have the least room beside the buttons. */
+@media(min-width:741px) and (max-width:1100px){.student-home-scene .s-score{--size:76px;bottom:6px;left:6px}.student-home-scene .s-score[data-area=RC]{left:auto;right:6px}.s-sky .s-score{--size:80px;bottom:12px;left:8px}.s-sky .s-score[data-area=RC]{left:auto;right:8px}}
+@media(max-width:480px){.s-score{--size:80px;bottom:4px;left:6px}.s-score[data-area=RC]{right:6px}.s-sky .s-score{--size:80px;bottom:4px;left:6px}.s-sky .s-score[data-area=RC]{left:auto;right:6px}}
+@media(max-width:360px){.s-score,.s-sky .s-score{--size:72px}}
