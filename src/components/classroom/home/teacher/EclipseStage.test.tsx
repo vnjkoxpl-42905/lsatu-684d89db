@@ -27,7 +27,7 @@ describe("Teacher focus cards", () => {
     expect(container.querySelector(".classroom-home-feature .folio")).toBeInTheDocument();
     expect(container.querySelector(".student-home-scene canvas")).toBeInTheDocument();
     expect(screen.getByText("30 minutes left")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /2 timed events left today/ })).toBeInTheDocument();
+    expect(screen.queryByText("LEFT")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /Next event: Alex/ }));
     expect(screen.getByText("Starts in 1h 30 min")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /Next event: Consultation/ }));

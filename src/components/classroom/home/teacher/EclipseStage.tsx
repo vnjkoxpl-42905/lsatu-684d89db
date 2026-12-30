@@ -1,9 +1,8 @@
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowRightIcon, ReloadIcon } from "@radix-ui/react-icons";
 import { X } from "lucide-react";
 import { DeskIcon } from "@/components/student693/DeskIcon";
 import { Meridian } from "@/components/student693/Meridian";
-import { Tip } from "@/components/student693/Tip";
 import { WorkPager } from "@/components/student693/WorkPager";
 import "@/components/student693/score.css";
 import { localDayISO } from "@/lib/localDate";
@@ -97,10 +96,6 @@ export function EclipseStage({ agenda, onOpen, now, tools }: Props) {
   const active = feature && feature.start <= now;
   const route = feature && eventRoute(feature.event);
   const link = feature && safeGoogleLink(feature.event.calendar_url, "calendar");
-  const today = timed.filter(item => sameDay(item.start, now));
-  const finished = today.filter(item => item.end <= now).length;
-  const left = today.length - finished;
-  const leftLabel = left + (left === 1 ? " timed event left today" : " timed events left today");
   const minutes = feature ? Math.ceil(((active ? feature.end : feature.start).getTime() - now.getTime()) / 60000) : 0;
   const shownDays = selectedDay ? days.filter(day => day.iso === selectedDay) : days;
   const nextIn = [minutes >= 60 && Math.floor(minutes / 60) + "h", minutes % 60 && minutes % 60 + " min"].filter(Boolean).join(" ");
@@ -155,14 +150,6 @@ export function EclipseStage({ agenda, onOpen, now, tools }: Props) {
 
     <section className="student-home-scene" aria-label="Teaching shortcuts">
       <Meridian />
-      {ready && <Tip label={leftLabel} detail={finished + " of " + today.length + " finished"}>
-        <button type="button" className="s-score" aria-label={leftLabel + ". Open today’s calendar"}
-          style={{ "--score": today.length ? 100 * finished / today.length : 0 } as CSSProperties}
-          onClick={() => showCalendar(days[0].iso)}>
-          <strong aria-hidden="true">{left}</strong>
-          <span aria-hidden="true">LEFT</span>
-        </button>
-      </Tip>}
       <div className="teacher-sky-tools">{tools}</div>
     </section>
 
