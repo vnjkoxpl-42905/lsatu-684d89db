@@ -150,7 +150,7 @@ export function DeskChatPanel({
           {empty ? (
             <div className="flex h-full min-h-[280px] flex-col items-center justify-center text-center">
               <span className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-black/[0.04]">
-                <Sparkles className="h-5 w-5 text-[#c8841f]" strokeWidth={1.6} />
+                <Sparkles className="h-5 w-5 text-teacher-accent" strokeWidth={1.6} />
               </span>
               <h2 className="mt-4 text-lg font-semibold tracking-tight">What can I help you get done?</h2>
               <p className="mt-1 max-w-sm text-sm leading-6 text-black/52">
@@ -175,7 +175,7 @@ export function DeskChatPanel({
                         className={cn(
                           'max-w-[88%] px-3.5 py-2.5 text-sm leading-relaxed',
                           message.role === 'user'
-                            ? 'bg-[#c8841f]/12 text-black/80'
+                            ? 'bg-teacher-accent/12 text-black/80'
                             : 'bg-white/70 text-black/80',
                         )}
                       >

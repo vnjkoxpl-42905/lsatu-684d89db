@@ -110,7 +110,7 @@ export function LinkCard({
     <div className="w-full max-w-[88%] rounded-md border border-black/10 bg-white px-3 py-2.5 shadow-sm">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0 flex-1">
-          <div className="text-[10px] uppercase tracking-wider text-[#c8841f]">{kindLabel}</div>
+          <div className="text-[10px] uppercase tracking-wider text-teacher-accent">{kindLabel}</div>
           <div className="truncate text-sm font-semibold text-black/85">{result.title}</div>
           {result.subtitle ? (
             <div className="truncate text-xs text-black/55">{result.subtitle}</div>
@@ -174,7 +174,7 @@ export function LinkCard({
           <button
             type="button"
             onClick={() => setAssignOpen(true)}
-            className="inline-flex items-center gap-1 rounded-full border border-[#c8841f]/40 bg-[#c8841f]/10 px-2.5 py-1 text-[11px] font-medium text-[#8a5a10] hover:bg-[#c8841f]/15"
+            className="inline-flex items-center gap-1 rounded-full border border-teacher-accent/40 bg-teacher-accent/10 px-2.5 py-1 text-[11px] font-medium text-teacher-accent-strong hover:bg-teacher-accent/15"
           >
             <Send className="h-3 w-3" />
             Assign to student
@@ -356,7 +356,7 @@ function ConfirmSendDialog({
           </DialogDescription>
         </DialogHeader>
         <div className="rounded-md border border-black/10 bg-black/[0.03] px-3 py-2 text-sm text-black/75">
-          <div className="text-[10px] uppercase tracking-wider text-[#c8841f]">Assignment</div>
+          <div className="text-[10px] uppercase tracking-wider text-teacher-accent">Assignment</div>
           <div className="font-semibold text-black/85">{link.title}</div>
           {link.subtitle ? <div className="mt-1 text-xs text-black/50">{link.subtitle}</div> : null}
         </div>
@@ -373,7 +373,7 @@ function ConfirmSendDialog({
             type="button"
             onClick={send}
             disabled={sending}
-            className="inline-flex items-center gap-1 rounded-full bg-[#c8841f] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#b07418] disabled:opacity-50"
+            className="inline-flex items-center gap-1 rounded-full bg-teacher-accent px-3 py-1.5 text-xs font-medium text-white hover:bg-teacher-accent-hover disabled:opacity-50"
           >
             <Check className="h-3 w-3" /> {sending ? 'Assigning…' : 'Confirm & assign'}
           </button>

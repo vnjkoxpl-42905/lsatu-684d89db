@@ -112,9 +112,9 @@ export default function HubStudentList({ selectedId, onSelect }: Props) {
       onKeyDown={handleKeyDown}
       tabIndex={-1}
     >
-      <div className="p-3 border-b border-zinc-800">
+      <div className="p-3 border-b border-border">
         <div className="relative">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-500" />
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
             ref={inputRef}
             value={query}
@@ -133,7 +133,7 @@ export default function HubStudentList({ selectedId, onSelect }: Props) {
 
       <div className="flex-1 overflow-y-auto">
         {loading ? (
-          <ul className="divide-y divide-zinc-800" aria-label="Loading students">
+          <ul className="divide-y divide-border" aria-label="Loading students">
             {[0, 1, 2, 3, 4].map((i) => (
               <li key={i} className="px-3 py-2.5 flex items-center gap-2.5">
                 <Skeleton className="h-7 w-7 rounded-full" />
@@ -146,24 +146,24 @@ export default function HubStudentList({ selectedId, onSelect }: Props) {
           </ul>
         ) : error ? (
           <div className="p-4 space-y-2">
-            <div className="text-sm text-red-400 flex items-start gap-2">
+            <div className="text-sm text-red-800 flex items-start gap-2">
               <AlertTriangle className="h-4 w-4 mt-0.5 shrink-0" />
               <span>Failed to load students.</span>
             </div>
             <button
               type="button"
               onClick={() => refresh()}
-              className="text-[11px] text-zinc-400 hover:text-zinc-100 underline underline-offset-2"
+              className="text-[11px] text-muted-foreground hover:text-foreground underline underline-offset-2"
             >
               Retry
             </button>
           </div>
         ) : filtered.length === 0 ? (
-          <div className="p-4 text-sm text-zinc-500">
+          <div className="p-4 text-sm text-muted-foreground">
             {query ? "No matching students." : "No students yet."}
           </div>
         ) : (
-          <ul ref={listRef} className="divide-y divide-zinc-800">
+          <ul ref={listRef} className="divide-y divide-border">
             {filtered.map((s, i) => (
               <StudentRow
                 key={s.class_id}
@@ -211,24 +211,24 @@ function StudentRow({
         className={cn(
           "w-full text-left px-3 py-2.5 flex items-start gap-2.5 text-sm transition border-l-2",
           active
-            ? "bg-zinc-800/70 text-zinc-100 border-l-amber-400"
+            ? "bg-muted text-foreground border-l-amber-400"
             : cursor
-            ? "bg-zinc-900/70 text-zinc-100 border-l-transparent"
-            : "text-zinc-300 hover:bg-zinc-900/60 border-l-transparent"
+            ? "bg-card text-foreground border-l-transparent"
+            : "text-foreground hover:bg-accent border-l-transparent"
         )}
       >
-        <div className="h-7 w-7 rounded-full bg-zinc-800 flex items-center justify-center shrink-0 relative">
-          <User className="h-3.5 w-3.5 text-zinc-400" />
+        <div className="h-7 w-7 rounded-full bg-muted flex items-center justify-center shrink-0 relative">
+          <User className="h-3.5 w-3.5 text-muted-foreground" />
           {online && (
             <span
               aria-label="Online now"
-              className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-emerald-500 ring-2 ring-zinc-950"
+              className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-emerald-500 ring-2 ring-card"
             />
           )}
           {student.has_unread_from_student && (
             <span
               aria-label="Unread message"
-              className="absolute -top-0.5 -right-0.5 h-2 w-2 rounded-full bg-sky-400 ring-2 ring-zinc-950"
+              className="absolute -top-0.5 -right-0.5 h-2 w-2 rounded-full bg-sky-400 ring-2 ring-card"
             />
           )}
         </div>
@@ -238,12 +238,12 @@ function StudentRow({
               {student.display_name?.trim() || "Unnamed"}
             </span>
             {online && (
-              <span className="shrink-0 rounded-full bg-emerald-500/15 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-emerald-400">
+              <span className="shrink-0 rounded-full bg-emerald-500/15 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-emerald-800">
                 Online
               </span>
             )}
           </div>
-          <div className="flex items-center gap-2 text-[11px] text-zinc-500 mt-0.5">
+          <div className="flex items-center gap-2 text-[11px] text-muted-foreground mt-0.5">
             <span className="truncate">
               {online ? "Active now" : `Last seen ${lastSeen}`}
             </span>

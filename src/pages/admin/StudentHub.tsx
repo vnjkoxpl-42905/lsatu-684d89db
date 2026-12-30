@@ -281,7 +281,7 @@ export default function StudentHub() {
   );
 
   if (loading || !is_admin) {
-    return <div className="min-h-screen bg-zinc-950" />;
+    return <div className="min-h-screen bg-card" />;
   }
 
   const handleSelect = (id: string) => {
@@ -290,37 +290,37 @@ export default function StudentHub() {
   };
 
   return (
-    <div className="min-h-screen h-screen bg-zinc-950 text-zinc-100 flex flex-col">
-      <header className="border-b border-zinc-800 shrink-0">
+    <div className="min-h-screen h-screen bg-card text-foreground flex flex-col">
+      <header className="border-b border-border shrink-0">
         <div className="max-w-[1600px] mx-auto px-4 sm:px-6 py-3 flex items-center gap-3">
           <Button
             variant="ghost"
             size="sm"
             onClick={() => navigate("/admin")}
-            className="text-zinc-400 hover:text-zinc-100"
+            className="text-muted-foreground hover:text-foreground"
           >
             <ArrowLeft className="h-4 w-4 mr-1.5" />
             Back
           </Button>
-          <div className="h-5 w-px bg-zinc-800" />
-          <Command className="h-5 w-5 text-zinc-400" />
+          <div className="h-5 w-px bg-muted" />
+          <Command className="h-5 w-5 text-muted-foreground" />
           <h1 className="text-lg font-semibold">Student Hub</h1>
 
           <div className="ml-auto md:hidden">
             <Sheet open={mobileSelectorOpen} onOpenChange={setMobileSelectorOpen}>
               <SheetTrigger asChild>
-                <Button variant="outline" size="sm" className="border-zinc-800">
+                <Button variant="outline" size="sm" className="border-border">
                   <Menu className="h-4 w-4 mr-1.5" />
                   Students
                 </Button>
               </SheetTrigger>
               <SheetContent
                 side="left"
-                className="p-0 bg-zinc-950 border-zinc-800 text-zinc-100 w-[320px]"
+                className="p-0 bg-card border-border text-foreground w-[320px]"
               >
                 <div className="h-full flex flex-col">
-                  <div className="px-4 py-3 border-b border-zinc-800 flex items-center gap-2">
-                    <Users className="h-4 w-4 text-zinc-400" />
+                  <div className="px-4 py-3 border-b border-border flex items-center gap-2">
+                    <Users className="h-4 w-4 text-muted-foreground" />
                     <span className="text-sm font-medium">Students</span>
                   </div>
                   <div className="flex-1 min-h-0">
@@ -339,34 +339,34 @@ export default function StudentHub() {
           <aside
             className={cn(
               "hidden md:flex shrink-0 w-[36px] flex-col items-center",
-              "border border-zinc-800 rounded-lg py-2 gap-2"
+              "border border-border rounded-lg py-2 gap-2"
             )}
           >
             <button
               type="button"
               onClick={toggleLeftCollapsed}
-              className="p-1 rounded hover:bg-zinc-800 text-zinc-400 hover:text-zinc-100"
+              className="p-1 rounded hover:bg-accent text-muted-foreground hover:text-foreground"
               aria-label="Expand student list (⌘[)"
               title="Expand (⌘[)"
             >
               <ChevronRight className="h-4 w-4" />
             </button>
-            <Users className="h-4 w-4 text-zinc-500" />
+            <Users className="h-4 w-4 text-muted-foreground" />
           </aside>
         ) : (
           <aside
             className={cn(
               "hidden md:flex shrink-0 w-[280px] flex-col",
-              "border border-zinc-800 rounded-lg overflow-hidden"
+              "border border-border rounded-lg overflow-hidden"
             )}
           >
-            <div className="px-4 py-3 border-b border-zinc-800 flex items-center gap-2">
-              <Users className="h-4 w-4 text-zinc-400" />
+            <div className="px-4 py-3 border-b border-border flex items-center gap-2">
+              <Users className="h-4 w-4 text-muted-foreground" />
               <span className="text-sm font-medium">Students</span>
               <button
                 type="button"
                 onClick={toggleLeftCollapsed}
-                className="ml-auto p-1 rounded hover:bg-zinc-800 text-zinc-500 hover:text-zinc-100"
+                className="ml-auto p-1 rounded hover:bg-accent text-muted-foreground hover:text-foreground"
                 aria-label="Collapse student list (⌘[)"
                 title="Collapse (⌘[)"
               >
@@ -383,7 +383,7 @@ export default function StudentHub() {
         <section
           className={cn(
             "flex-1 min-w-0 min-h-0 flex flex-col",
-            "border-t md:border border-zinc-800 md:rounded-lg overflow-hidden"
+            "border-t md:border border-border md:rounded-lg overflow-hidden"
           )}
         >
           {selected ? (
@@ -402,21 +402,21 @@ export default function StudentHub() {
             Keeps TanStack Query + realtime subscriptions alive across
             viewport changes and halves the render cost on mobile. */}
         {isMobile ? (
-          <div className="border-t border-zinc-800">
+          <div className="border-t border-border">
             <button
               type="button"
               onClick={() => setMobileContextOpen((v) => !v)}
-              className="w-full flex items-center justify-between px-4 py-2.5 bg-zinc-900/40 hover:bg-zinc-900/70 transition-colors"
+              className="w-full flex items-center justify-between px-4 py-2.5 bg-card hover:bg-accent transition-colors"
             >
               <span className="text-sm font-medium">Context</span>
               {mobileContextOpen ? (
-                <ChevronUp className="h-4 w-4 text-zinc-500" />
+                <ChevronUp className="h-4 w-4 text-muted-foreground" />
               ) : (
-                <ChevronDown className="h-4 w-4 text-zinc-500" />
+                <ChevronDown className="h-4 w-4 text-muted-foreground" />
               )}
             </button>
             {mobileContextOpen && (
-              <div className="h-[60vh] border-t border-zinc-800">
+              <div className="h-[60vh] border-t border-border">
                 <HubContextPanel
                   studentId={selected}
                   studentName={selectedName}
@@ -451,9 +451,9 @@ function EmptyChatState() {
   return (
     <div className="flex-1 flex items-center justify-center text-center p-8">
       <div className="max-w-sm space-y-2">
-        <Command className="h-8 w-8 text-zinc-600 mx-auto" />
-        <div className="text-zinc-300 font-medium">Pick a student</div>
-        <div className="text-sm text-zinc-500">
+        <Command className="h-8 w-8 text-muted-foreground mx-auto" />
+        <div className="text-foreground font-medium">Pick a student</div>
+        <div className="text-sm text-muted-foreground">
           Select a student to message them, view their work, and ask the
           AI assistant.
         </div>

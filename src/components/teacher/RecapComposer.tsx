@@ -79,12 +79,12 @@ export default function RecapComposer({ studentId, adminUserId, onClose }: Props
       aria-modal="true"
       aria-labelledby="recap-composer-title"
     >
-      <div className="w-full max-w-lg rounded-xl bg-zinc-950 border border-zinc-800 shadow-xl p-5 space-y-4">
+      <div className="w-full max-w-lg rounded-xl bg-card border border-border shadow-xl p-5 space-y-4">
         <div>
           <h3 id="recap-composer-title" className="text-base font-semibold">
             Post a session recap
           </h3>
-          <p className="text-xs text-zinc-400 mt-0.5">
+          <p className="text-xs text-muted-foreground mt-0.5">
             Posts immediately to the student's Classroom under Notes and recaps.
           </p>
         </div>
@@ -114,20 +114,20 @@ export default function RecapComposer({ studentId, adminUserId, onClose }: Props
               <button
                 type="button"
                 onClick={() => setPreview((p) => !p)}
-                className="text-xs text-zinc-400 underline underline-offset-2 hover:text-zinc-100"
+                className="text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground"
                 aria-pressed={preview}
               >
                 {preview ? 'Back to writing' : 'Preview'}
               </button>
             </div>
             {preview ? (
-              <div className="mt-1 min-h-[13rem] rounded-md border border-zinc-800 bg-zinc-900/40 px-3 py-2">
+              <div className="mt-1 min-h-[13rem] rounded-md border border-border bg-card px-3 py-2">
                 {body.trim() ? (
                   <ClassroomMarkdown className={TEACHER_MARKDOWN_CLASS}>
                     {body}
                   </ClassroomMarkdown>
                 ) : (
-                  <p className="text-sm text-zinc-500">Nothing written yet.</p>
+                  <p className="text-sm text-muted-foreground">Nothing written yet.</p>
                 )}
               </div>
             ) : (
@@ -142,7 +142,7 @@ export default function RecapComposer({ studentId, adminUserId, onClose }: Props
                 }
               />
             )}
-            <p className="mt-1 text-[11px] text-zinc-500">
+            <p className="mt-1 text-[11px] text-muted-foreground">
               Markdown: ## for a heading, - for a bullet, **bold**.
             </p>
           </div>

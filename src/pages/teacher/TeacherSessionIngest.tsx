@@ -117,18 +117,18 @@ export default function TeacherSessionIngest() {
   }
 
   return (
-    <div className="min-h-screen bg-zinc-950 text-zinc-100">
+    <div className="min-h-screen bg-card text-foreground">
       <div className="mx-auto max-w-2xl px-4 py-8">
         <Link
           to="/teacher"
-          className="inline-flex items-center gap-1.5 text-sm text-zinc-400 hover:text-zinc-200"
+          className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
         >
           <ArrowLeft className="h-4 w-4" /> Teacher Desk
         </Link>
 
         <header className="mt-4 mb-6">
           <h1 className="text-xl font-semibold">Ingest session notes</h1>
-          <p className="mt-1 text-sm text-zinc-400">
+          <p className="mt-1 text-sm text-muted-foreground">
             Phase 1A manual ingest. Paste a Gemini Notes Google Doc id and pick the
             student. The transcript is stored admin-side only — nothing is sent to
             the student.
@@ -137,24 +137,24 @@ export default function TeacherSessionIngest() {
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="block text-sm font-medium text-zinc-300">
+            <label className="block text-sm font-medium text-foreground">
               Google Doc id or URL
             </label>
             <input
               value={docInput}
               onChange={(e) => setDocInput(e.target.value)}
               placeholder="1AbC… or https://docs.google.com/document/d/1AbC…/edit"
-              className="mt-1 w-full rounded-md border border-zinc-700 bg-zinc-900 px-3 py-2 text-sm outline-none focus:border-zinc-500"
+              className="mt-1 w-full rounded-md border border-border bg-card px-3 py-2 text-sm outline-none focus:border-foreground/40"
             />
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-zinc-300">Student</label>
+            <label className="block text-sm font-medium text-foreground">Student</label>
             <select
               value={studentId}
               onChange={(e) => setStudentId(e.target.value)}
               disabled={rosterLoading}
-              className="mt-1 w-full rounded-md border border-zinc-700 bg-zinc-900 px-3 py-2 text-sm outline-none focus:border-zinc-500 disabled:opacity-50"
+              className="mt-1 w-full rounded-md border border-border bg-card px-3 py-2 text-sm outline-none focus:border-foreground/40 disabled:opacity-50"
             >
               <option value="">{rosterLoading ? "Loading roster…" : "Select a student…"}</option>
               {sortedRoster.map((s) => (
@@ -168,21 +168,21 @@ export default function TeacherSessionIngest() {
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-zinc-300">
-              Gmail message id <span className="text-zinc-500">(optional)</span>
+            <label className="block text-sm font-medium text-foreground">
+              Gmail message id <span className="text-muted-foreground">(optional)</span>
             </label>
             <input
               value={gmailMessageId}
               onChange={(e) => setGmailMessageId(e.target.value)}
               placeholder="Used for dedup if you have it"
-              className="mt-1 w-full rounded-md border border-zinc-700 bg-zinc-900 px-3 py-2 text-sm outline-none focus:border-zinc-500"
+              className="mt-1 w-full rounded-md border border-border bg-card px-3 py-2 text-sm outline-none focus:border-foreground/40"
             />
           </div>
 
           <button
             type="submit"
             disabled={submitting || !docInput.trim() || !studentId}
-            className="inline-flex items-center gap-2 rounded-md bg-amber-600 px-4 py-2 text-sm font-medium text-white hover:bg-amber-500 disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileDown className="h-4 w-4" />}
             {submitting ? "Ingesting…" : "Ingest transcript"}
@@ -193,8 +193,8 @@ export default function TeacherSessionIngest() {
           <div
             className={`mt-6 rounded-md border p-4 text-sm ${
               result.ok
-                ? "border-emerald-800 bg-emerald-950/40 text-emerald-200"
-                : "border-red-800 bg-red-950/40 text-red-200"
+                ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-800"
+                : "border-red-500/40 bg-red-500/10 text-red-800"
             }`}
           >
             {result.ok ? (
@@ -204,7 +204,7 @@ export default function TeacherSessionIngest() {
                     ? "Already ingested (no duplicate created)."
                     : "Stored."}
                 </p>
-                <ul className="mt-2 space-y-0.5 text-xs text-zinc-300">
+                <ul className="mt-2 space-y-0.5 text-xs text-foreground">
                   <li>Ingestion id: {result.ingestion_id}</li>
                   <li>Status: {result.status}</li>
                   <li>Transcript context: {result.transcript_context_id}</li>
@@ -282,18 +282,18 @@ function ResolutionQueue({ roster }: { roster: HubStudentRow[] }) {
   }
 
   return (
-    <section className="mt-10 border-t border-zinc-800 pt-6">
+    <section className="mt-10 border-t border-border pt-6">
       <div className="flex items-center justify-between">
         <div>
           <h2 className="text-lg font-semibold">Resolution queue</h2>
-          <p className="text-xs text-zinc-500">
+          <p className="text-xs text-muted-foreground">
             Detected Gemini Notes awaiting a student match. Scan never auto-attaches.
           </p>
         </div>
         <button
           onClick={handleScan}
           disabled={scan.isPending}
-          className="inline-flex items-center gap-2 rounded-md border border-zinc-700 bg-zinc-900 px-3 py-1.5 text-sm hover:bg-zinc-800 disabled:opacity-50"
+          className="inline-flex items-center gap-2 rounded-md border border-border bg-card px-3 py-1.5 text-sm hover:bg-accent disabled:opacity-50"
         >
           {scan.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
           Scan for new session notes
@@ -301,19 +301,19 @@ function ResolutionQueue({ roster }: { roster: HubStudentRow[] }) {
       </div>
 
       {isLoading ? (
-        <p className="mt-4 text-sm text-zinc-500">Loading queue…</p>
+        <p className="mt-4 text-sm text-muted-foreground">Loading queue…</p>
       ) : queue.length === 0 ? (
-        <p className="mt-4 text-sm text-zinc-500">Nothing waiting. Run a scan to detect new notes.</p>
+        <p className="mt-4 text-sm text-muted-foreground">Nothing waiting. Run a scan to detect new notes.</p>
       ) : (
         <ul className="mt-4 space-y-3">
           {queue.map((item) => {
             const meta = (item.raw_meta ?? {}) as Record<string, unknown>;
             return (
-              <li key={item.id} className="rounded-md border border-zinc-800 bg-zinc-900/40 p-3">
+              <li key={item.id} className="rounded-md border border-border bg-card p-3">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <p className="truncate text-sm font-medium">{item.raw_subject ?? "(no subject)"}</p>
-                    <p className="mt-0.5 text-xs text-zinc-500">
+                    <p className="mt-0.5 text-xs text-muted-foreground">
                       {meta.parsed_name ? `Parsed name: ${String(meta.parsed_name)}` : "No name parsed"}
                       {item.calendar_event_id ? " · calendar window hit" : ""}
                       {` · confidence ${item.match_confidence ?? "low"}`}
@@ -324,7 +324,7 @@ function ResolutionQueue({ roster }: { roster: HubStudentRow[] }) {
                   <select
                     value={picks[item.id] ?? ""}
                     onChange={(e) => setPicks((p) => ({ ...p, [item.id]: e.target.value }))}
-                    className="rounded-md border border-zinc-700 bg-zinc-900 px-2 py-1.5 text-sm outline-none focus:border-zinc-500"
+                    className="rounded-md border border-border bg-card px-2 py-1.5 text-sm outline-none focus:border-foreground/40"
                   >
                     <option value="">Select student…</option>
                     {roster.map((s) => (
@@ -343,7 +343,7 @@ function ResolutionQueue({ roster }: { roster: HubStudentRow[] }) {
                   <button
                     onClick={() => handleDiscard(item)}
                     disabled={discard.isPending}
-                    className="inline-flex items-center gap-1.5 rounded-md border border-zinc-700 px-3 py-1.5 text-sm hover:bg-zinc-800 disabled:opacity-50"
+                    className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-sm hover:bg-accent disabled:opacity-50"
                   >
                     <X className="h-4 w-4" /> Discard
                   </button>
@@ -356,12 +356,12 @@ function ResolutionQueue({ roster }: { roster: HubStudentRow[] }) {
 
       {recent.length > 0 && (
         <div className="mt-6">
-          <h3 className="text-xs font-medium uppercase tracking-wide text-zinc-500">Recent</h3>
-          <ul className="mt-2 space-y-1 text-xs text-zinc-400">
+          <h3 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Recent</h3>
+          <ul className="mt-2 space-y-1 text-xs text-muted-foreground">
             {recent.map((item) => (
               <li key={item.id} className="flex justify-between gap-3">
                 <span className="truncate">{item.raw_subject ?? item.gdrive_doc_id ?? item.id}</span>
-                <span className="shrink-0 text-zinc-500">{item.status}</span>
+                <span className="shrink-0 text-muted-foreground">{item.status}</span>
               </li>
             ))}
           </ul>

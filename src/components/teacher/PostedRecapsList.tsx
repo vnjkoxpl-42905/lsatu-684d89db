@@ -69,9 +69,9 @@ export function PostedRecapRow({ recap }: { recap: ClassroomItem }) {
   const kind = TYPE_LABELS[recap.type] ?? recap.type.replace(/_/g, ' ');
 
   return (
-    <li className="rounded-lg border border-zinc-800 bg-zinc-900/40 px-4 py-3">
-      <div className="text-sm font-medium text-zinc-100">{recap.title}</div>
-      <div className="mt-0.5 text-[11px] text-zinc-500">
+    <li className="rounded-lg border border-border bg-card px-4 py-3">
+      <div className="text-sm font-medium text-foreground">{recap.title}</div>
+      <div className="mt-0.5 text-[11px] text-muted-foreground">
         {kind} · {format(new Date(recap.created_at), 'MMM d, yyyy')}
         {recap.visible_to_student ? '' : ' · hidden from the student'}
       </div>
@@ -83,7 +83,7 @@ export function PostedRecapRow({ recap }: { recap: ClassroomItem }) {
         </div>
       )}
       {!body && excerpt && (
-        <p className={`mt-2 text-sm text-zinc-400 ${open ? '' : 'line-clamp-3'}`}>
+        <p className={`mt-2 text-sm text-muted-foreground ${open ? '' : 'line-clamp-3'}`}>
           {excerpt}
         </p>
       )}
@@ -91,7 +91,7 @@ export function PostedRecapRow({ recap }: { recap: ClassroomItem }) {
         <button
           type="button"
           onClick={() => setOpen((v) => !v)}
-          className="mt-2 text-[11px] text-zinc-400 underline underline-offset-2 hover:text-zinc-100"
+          className="mt-2 text-[11px] text-muted-foreground underline underline-offset-2 hover:text-foreground"
           aria-expanded={open}
         >
           {open ? 'Show less' : 'Read the whole thing'}
@@ -108,21 +108,21 @@ export default function PostedRecapsList({ studentId }: { studentId: string | nu
   if (!studentId) return null;
   if (isLoading) {
     return (
-      <div className="flex items-center gap-2 text-[12px] text-zinc-500">
+      <div className="flex items-center gap-2 text-[12px] text-muted-foreground">
         <Loader2 className="h-3.5 w-3.5 animate-spin" /> Loading…
       </div>
     );
   }
   if (error) {
     return (
-      <div className="text-[12px] text-zinc-500">
+      <div className="text-[12px] text-muted-foreground">
         Could not load what has been posted.
       </div>
     );
   }
   if (posted.length === 0) {
     return (
-      <div className="text-[12px] text-zinc-500">
+      <div className="text-[12px] text-muted-foreground">
         Nothing posted yet. "Post a session recap" above puts one in their
         Classroom.
       </div>

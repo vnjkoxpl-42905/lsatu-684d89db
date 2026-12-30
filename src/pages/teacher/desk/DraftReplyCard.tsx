@@ -180,17 +180,17 @@ export function DraftReplyCard({
   };
 
   return (
-    <div className="w-full overflow-hidden rounded-2xl border border-white/10 bg-[#1a1a1a] text-white shadow-[0_18px_44px_rgba(0,0,0,0.22)]">
+    <div className="w-full overflow-hidden rounded-2xl border border-border bg-card text-foreground shadow-sm">
       {/* Header strip */}
-      <div className="flex items-center justify-between gap-3 border-b border-white/8 px-4 py-2.5">
+      <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-2.5">
         <div className="flex min-w-0 items-center gap-2">
-          <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#e0a64a]" strokeWidth={1.6} />
-          <span className="truncate text-[11px] font-semibold uppercase tracking-[0.14em] text-white/70">
+          <Sparkles className="h-3.5 w-3.5 shrink-0 text-teacher-accent" strokeWidth={1.6} />
+          <span className="truncate text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
             {headerLabel(draft)}
           </span>
         </div>
         {locked ? (
-          <span className="flex items-center gap-1.5 text-[11px] font-medium text-emerald-300">
+          <span className="flex items-center gap-1.5 text-[11px] font-medium text-emerald-800">
             <Check className="h-3.5 w-3.5" strokeWidth={2} />
             {receipt}
           </span>
@@ -214,7 +214,7 @@ export function DraftReplyCard({
         {editing && !locked ? (
           <DraftEditor value={body} onChange={setBody} canUseAi={!localPreview} ariaLabel="Edit draft" />
         ) : (
-          <div className="prose prose-sm prose-invert max-w-none prose-p:my-1.5 prose-ul:my-1.5 text-[13px] leading-relaxed text-white/88">
+          <div className="prose prose-sm max-w-none prose-p:my-1.5 prose-ul:my-1.5 text-[13px] leading-relaxed text-foreground">
             <ReactMarkdown>{body || '_Empty draft._'}</ReactMarkdown>
           </div>
         )}
@@ -222,7 +222,7 @@ export function DraftReplyCard({
 
       {/* Send footer */}
       {!locked ? (
-        <div className="flex items-center justify-end gap-2 border-t border-white/8 px-4 py-2.5">
+        <div className="flex items-center justify-end gap-2 border-t border-border px-4 py-2.5">
           {confirming ? (
             <>
               <button
@@ -231,7 +231,7 @@ export function DraftReplyCard({
                   if (confirmTimer.current) clearTimeout(confirmTimer.current);
                   setConfirming(false);
                 }}
-                className="inline-flex h-8 items-center gap-1.5 rounded-full border border-white/12 px-3 text-xs text-white/70 transition hover:bg-white/10"
+                className="inline-flex h-8 items-center gap-1.5 rounded-full border border-border px-3 text-xs text-muted-foreground transition hover:bg-accent"
               >
                 <X className="h-3.5 w-3.5" strokeWidth={1.6} /> Cancel
               </button>
@@ -239,7 +239,7 @@ export function DraftReplyCard({
                 type="button"
                 onClick={sendStudent}
                 disabled={sending}
-                className="inline-flex h-8 items-center gap-1.5 rounded-full bg-white px-3.5 text-xs font-semibold text-black transition hover:bg-white/90 disabled:opacity-60"
+                className="inline-flex h-8 items-center gap-1.5 rounded-full bg-primary px-3.5 text-xs font-semibold text-primary-foreground transition hover:bg-primary/90 disabled:opacity-60"
               >
                 {sending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" strokeWidth={1.8} />}
                 Send to {recipientName}?
@@ -250,7 +250,7 @@ export function DraftReplyCard({
               type="button"
               onClick={isEmail ? () => setEmailOpen(true) : armConfirm}
               disabled={sending}
-              className="inline-flex h-8 items-center gap-1.5 rounded-full bg-white px-3.5 text-xs font-semibold text-black transition hover:bg-white/90 disabled:opacity-60"
+              className="inline-flex h-8 items-center gap-1.5 rounded-full bg-primary px-3.5 text-xs font-semibold text-primary-foreground transition hover:bg-primary/90 disabled:opacity-60"
             >
               {sending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" strokeWidth={1.8} />}
               {isEmail ? 'Send via Gmail' : 'Send'}
@@ -261,15 +261,15 @@ export function DraftReplyCard({
 
       {/* Expand / full view */}
       <Dialog open={expanded} onOpenChange={setExpanded}>
-        <DialogContent className="max-w-2xl border-white/10 bg-[#171717] text-white">
+        <DialogContent className="max-w-2xl border-border bg-card text-foreground">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-base font-semibold tracking-tight">
-              <Sparkles className="h-4 w-4 text-[#e0a64a]" strokeWidth={1.6} />
+              <Sparkles className="h-4 w-4 text-teacher-accent" strokeWidth={1.6} />
               {headerLabel(draft)}
             </DialogTitle>
           </DialogHeader>
           {locked ? (
-            <div className="prose prose-sm prose-invert max-w-none text-white/88">
+            <div className="prose prose-sm max-w-none text-foreground">
               <ReactMarkdown>{body}</ReactMarkdown>
             </div>
           ) : (
@@ -280,33 +280,33 @@ export function DraftReplyCard({
 
       {/* Email confirm-send dialog */}
       <AlertDialog open={emailOpen} onOpenChange={(open) => !sending && setEmailOpen(open)}>
-        <AlertDialogContent className="max-w-[480px] gap-5 border-white/10 bg-[#171717] p-6 text-white shadow-2xl">
+        <AlertDialogContent className="max-w-[480px] gap-5 border-border bg-card p-6 text-foreground shadow-2xl">
           <AlertDialogHeader className="space-y-2 text-left">
-            <AlertDialogTitle className="text-xl font-semibold tracking-tight text-white">Send this email?</AlertDialogTitle>
-            <AlertDialogDescription className="text-[15px] leading-6 text-white/72">
+            <AlertDialogTitle className="text-xl font-semibold tracking-tight text-foreground">Send this email?</AlertDialogTitle>
+            <AlertDialogDescription className="text-[15px] leading-6 text-muted-foreground">
               Review the recipient and subject before this sends via Gmail.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <div className="space-y-3">
             <label className="block text-left">
-              <span className="mb-1 block text-[11px] font-semibold uppercase tracking-[0.12em] text-white/45">To</span>
+              <span className="mb-1 block text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">To</span>
               <input
                 value={emailTo}
                 onChange={(e) => setEmailTo(e.target.value)}
                 placeholder="name@example.com"
-                className="h-9 w-full rounded-md border border-white/12 bg-white/5 px-3 text-sm text-white outline-none placeholder:text-white/35 focus:border-white/35"
+                className="h-9 w-full rounded-md border border-border bg-muted px-3 text-sm text-foreground outline-none placeholder:text-muted-foreground focus:border-foreground/40"
               />
             </label>
             <label className="block text-left">
-              <span className="mb-1 block text-[11px] font-semibold uppercase tracking-[0.12em] text-white/45">Subject</span>
+              <span className="mb-1 block text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">Subject</span>
               <input
                 value={emailSubject}
                 onChange={(e) => setEmailSubject(e.target.value)}
                 placeholder="Subject"
-                className="h-9 w-full rounded-md border border-white/12 bg-white/5 px-3 text-sm text-white outline-none placeholder:text-white/35 focus:border-white/35"
+                className="h-9 w-full rounded-md border border-border bg-muted px-3 text-sm text-foreground outline-none placeholder:text-muted-foreground focus:border-foreground/40"
               />
             </label>
-            <div className="max-h-32 overflow-y-auto rounded-md border border-white/8 bg-white/[0.03] px-3 py-2 text-[13px] leading-relaxed text-white/70">
+            <div className="max-h-32 overflow-y-auto rounded-md border border-border bg-muted px-3 py-2 text-[13px] leading-relaxed text-muted-foreground">
               {body || 'Empty draft.'}
             </div>
           </div>
@@ -315,7 +315,7 @@ export function DraftReplyCard({
               type="button"
               onClick={() => setEmailOpen(false)}
               disabled={sending}
-              className="mt-0 inline-flex h-9 items-center justify-center rounded-md border border-white/12 bg-transparent px-4 text-sm text-white/82 transition hover:bg-white/10 hover:text-white disabled:opacity-60"
+              className="mt-0 inline-flex h-9 items-center justify-center rounded-md border border-border bg-transparent px-4 text-sm text-foreground transition hover:bg-accent hover:text-foreground disabled:opacity-60"
             >
               Cancel
             </button>
@@ -323,7 +323,7 @@ export function DraftReplyCard({
               type="button"
               onClick={sendEmail}
               disabled={sending || !emailTo.trim()}
-              className="inline-flex h-9 items-center justify-center gap-1.5 rounded-md bg-white px-4 text-sm font-semibold text-black transition hover:bg-white/90 disabled:opacity-60"
+              className="inline-flex h-9 items-center justify-center gap-1.5 rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground transition hover:bg-primary/90 disabled:opacity-60"
             >
               {sending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" strokeWidth={1.8} />}
               Send via Gmail
@@ -354,7 +354,7 @@ function CardAction({
       aria-label={label}
       className={cn(
         'inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-[11px] font-medium transition',
-        active ? 'bg-white/15 text-white' : 'text-white/60 hover:bg-white/10 hover:text-white',
+        active ? 'bg-muted text-foreground' : 'text-muted-foreground hover:bg-accent hover:text-foreground',
       )}
     >
       {children}

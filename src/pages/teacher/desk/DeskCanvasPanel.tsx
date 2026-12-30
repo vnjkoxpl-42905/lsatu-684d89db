@@ -132,11 +132,11 @@ export function DeskCanvasPanel({
   return (
     <section
       aria-label="Collaborative Workspace"
-      className="relative flex min-h-[560px] min-w-0 flex-1 flex-col overflow-hidden rounded-[28px] border border-white/10 bg-[#1d1d1d] text-zinc-100 shadow-[0_28px_80px_rgba(0,0,0,0.28),inset_0_1px_0_rgba(255,255,255,0.05)]"
+      className="relative flex min-h-[560px] min-w-0 flex-1 flex-col overflow-hidden rounded-[28px] border border-border bg-card text-foreground shadow-lg"
     >
-      <div className="flex min-h-14 items-center gap-3 border-b border-white/8 px-5 text-sm text-zinc-300">
+      <div className="flex min-h-14 items-center gap-3 border-b border-border px-5 text-sm text-foreground">
         <h2 className="w-56 shrink-0 truncate font-medium">Collaborative Workspace</h2>
-        <div className="hidden items-center gap-1 text-zinc-300 md:flex">
+        <div className="hidden items-center gap-1 text-foreground md:flex">
           <ToolbarButton label="Cloud status">
             <Cloud className="h-4 w-4" strokeWidth={1.8} />
           </ToolbarButton>
@@ -146,15 +146,15 @@ export function DeskCanvasPanel({
           <ToolbarButton label="Redo">
             <Redo2 className="h-4 w-4" strokeWidth={1.8} />
           </ToolbarButton>
-          <span className="mx-2 h-6 w-px bg-white/16" />
+          <span className="mx-2 h-6 w-px bg-muted" />
           <button
             type="button"
-            className="inline-flex h-8 items-center gap-2 rounded-md px-2.5 text-sm font-medium text-zinc-200 transition hover:bg-white/8"
+            className="inline-flex h-8 items-center gap-2 rounded-md px-2.5 text-sm font-medium text-foreground transition hover:bg-accent"
           >
             Normal text
             <ChevronDown className="h-3.5 w-3.5" strokeWidth={1.7} />
           </button>
-          <span className="mx-2 h-6 w-px bg-white/16" />
+          <span className="mx-2 h-6 w-px bg-muted" />
           <ToolbarButton label="Bold">
             <Bold className="h-4 w-4" strokeWidth={2.1} />
           </ToolbarButton>
@@ -188,7 +188,7 @@ export function DeskCanvasPanel({
           type="button"
           onClick={onClose}
           aria-label="Close canvas"
-          className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-zinc-400 transition hover:bg-white/10 hover:text-white"
+          className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-muted-foreground transition hover:bg-accent hover:text-foreground"
         >
           <X className="h-4 w-4" strokeWidth={1.8} />
         </button>
@@ -201,12 +201,12 @@ export function DeskCanvasPanel({
           canUseAi={canUseAi}
           ariaLabel="Collaborative canvas document"
           placeholder="Paste or draft here..."
-          textareaClassName="min-h-[430px] resize-none border-0 bg-transparent p-0 text-[16px] leading-7 text-zinc-100 shadow-none outline-none placeholder:text-zinc-500 focus:border-transparent"
+          textareaClassName="min-h-[430px] resize-none border-0 bg-transparent p-0 text-[16px] leading-7 text-foreground shadow-none outline-none placeholder:text-muted-foreground focus:border-transparent"
           openAiOnSelection
         />
       </div>
 
-      <div className="absolute right-4 top-1/2 hidden -translate-y-1/2 flex-col overflow-hidden rounded-full bg-[#111]/95 py-2 shadow-[0_16px_36px_rgba(0,0,0,0.35)] md:flex">
+      <div className="absolute right-4 top-1/2 hidden -translate-y-1/2 flex-col overflow-hidden rounded-full border border-border bg-card py-2 shadow-md md:flex">
         <SideToolButton label="Fit document" onClick={focusDocument}>
           <TextCursorInput className="h-4 w-4" strokeWidth={1.8} />
         </SideToolButton>
@@ -245,7 +245,7 @@ function CreateMenu({
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className="ml-1 inline-flex h-8 items-center gap-1.5 rounded-full bg-[#126295] px-3 text-xs font-semibold text-white transition hover:bg-[#1774ad]"
+          className="ml-1 inline-flex h-8 items-center gap-1.5 rounded-full bg-primary px-3 text-xs font-semibold text-primary-foreground transition hover:bg-primary/90"
         >
           Create
           {creating ? (
@@ -257,43 +257,43 @@ function CreateMenu({
       </DropdownMenuTrigger>
       <DropdownMenuContent
         align="end"
-        className="w-56 border-white/10 bg-[#222426] p-1.5 text-zinc-100 shadow-2xl"
+        className="w-56 border-border bg-card p-1.5 text-foreground shadow-2xl"
       >
-        <DropdownMenuItem className="gap-2 focus:bg-white/10 focus:text-white" onSelect={onExportPdf}>
-          <FileDown className="h-4 w-4 text-zinc-400" strokeWidth={1.8} />
+        <DropdownMenuItem className="gap-2 focus:bg-accent focus:text-foreground" onSelect={onExportPdf}>
+          <FileDown className="h-4 w-4 text-muted-foreground" strokeWidth={1.8} />
           Export as PDF
         </DropdownMenuItem>
-        <DropdownMenuItem className="gap-2 focus:bg-white/10 focus:text-white" onSelect={onExportMarkdown}>
-          <FileText className="h-4 w-4 text-zinc-400" strokeWidth={1.8} />
+        <DropdownMenuItem className="gap-2 focus:bg-accent focus:text-foreground" onSelect={onExportMarkdown}>
+          <FileText className="h-4 w-4 text-muted-foreground" strokeWidth={1.8} />
           Export as Markdown
         </DropdownMenuItem>
-        <DropdownMenuItem className="gap-2 focus:bg-white/10 focus:text-white" onSelect={onCopyMarkdown}>
-          <Copy className="h-4 w-4 text-zinc-400" strokeWidth={1.8} />
+        <DropdownMenuItem className="gap-2 focus:bg-accent focus:text-foreground" onSelect={onCopyMarkdown}>
+          <Copy className="h-4 w-4 text-muted-foreground" strokeWidth={1.8} />
           Copy markdown
         </DropdownMenuItem>
-        <DropdownMenuSeparator className="bg-white/10" />
+        <DropdownMenuSeparator className="bg-muted" />
         <DropdownMenuItem
           disabled={aiDisabled}
-          className="gap-2 focus:bg-white/10 focus:text-white"
+          className="gap-2 focus:bg-accent focus:text-foreground"
           onSelect={() => onAiAction('polish')}
         >
-          <Sparkles className="h-4 w-4 text-zinc-400" strokeWidth={1.8} />
+          <Sparkles className="h-4 w-4 text-muted-foreground" strokeWidth={1.8} />
           Polish document
         </DropdownMenuItem>
         <DropdownMenuItem
           disabled={aiDisabled}
-          className="gap-2 focus:bg-white/10 focus:text-white"
+          className="gap-2 focus:bg-accent focus:text-foreground"
           onSelect={() => onAiAction('outline')}
         >
-          <ListOrdered className="h-4 w-4 text-zinc-400" strokeWidth={1.8} />
+          <ListOrdered className="h-4 w-4 text-muted-foreground" strokeWidth={1.8} />
           Make outline
         </DropdownMenuItem>
         <DropdownMenuItem
           disabled={aiDisabled}
-          className="gap-2 focus:bg-white/10 focus:text-white"
+          className="gap-2 focus:bg-accent focus:text-foreground"
           onSelect={() => onAiAction('draft')}
         >
-          <WandSparkles className="h-4 w-4 text-zinc-400" strokeWidth={1.8} />
+          <WandSparkles className="h-4 w-4 text-muted-foreground" strokeWidth={1.8} />
           Draft next version
         </DropdownMenuItem>
       </DropdownMenuContent>
@@ -307,7 +307,7 @@ function ToolbarButton({ label, children }: { label: string; children: ReactNode
       type="button"
       aria-label={label}
       title={label}
-      className="inline-flex h-8 min-w-8 items-center justify-center rounded-md px-1.5 text-zinc-400 transition hover:bg-white/8 hover:text-white"
+      className="inline-flex h-8 min-w-8 items-center justify-center rounded-md px-1.5 text-muted-foreground transition hover:bg-accent hover:text-foreground"
     >
       {children}
     </button>
@@ -334,7 +334,7 @@ function SideToolButton({
       title={title ?? label}
       onClick={onClick}
       disabled={disabled}
-      className="inline-flex h-11 w-11 items-center justify-center text-zinc-300 transition hover:bg-white/10 hover:text-white disabled:cursor-not-allowed disabled:opacity-45"
+      className="inline-flex h-11 w-11 items-center justify-center text-foreground transition hover:bg-accent hover:text-foreground disabled:cursor-not-allowed disabled:opacity-45"
     >
       {children}
     </button>

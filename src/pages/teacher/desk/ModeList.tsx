@@ -59,7 +59,7 @@ export function ModeList({
               >
                 {counts[key]}
                 {urgent && (
-                  <span className="absolute -right-2 -top-1 h-1.5 w-1.5 rounded-full bg-[#c8841f]" aria-hidden />
+                  <span className="absolute -right-2 -top-1 h-1.5 w-1.5 rounded-full bg-teacher-accent" aria-hidden />
                 )}
               </span>
             </button>

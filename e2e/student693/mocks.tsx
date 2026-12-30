@@ -107,6 +107,7 @@ export const rows=fixture==='empty'?[]:fixture==='practice'?[
   {...assignment,route:'/guided/local',title:'Assigned guided exercise'},
   {...assignment,key:'hidden',sourceTable:'homework_assignments',title:'Assigned classroom exercise'}
 ]:name==='Josh'?openRows:[...openRows,{...assignment,key:'finished',status:'completed',title:'Reviewed section',isUnread:false}].map(r=>({...r,title:name+' '+r.title,key:id+r.key,refId:id+r.key}))
+export const buildAssignedRows=()=>[]
 export const useAssignedTodoFeed=()=>({rows,loading:false,failed:false,retry:()=>{},evidenceWarnings:[]})
 export const routeWithReturnTo=(url:string)=>url
 export const usePracticeRating=()=>({profile:{bySkill:new Map(),eligibleCount:48,calibration:{count:48,expectedCorrect:30,actualCorrect:32},LR:{count:60,rating:1452},RC:{count:40,rating:1410},overall:{count:100,rating:1431}},loading:false,refresh:()=>{}})

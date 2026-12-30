@@ -101,8 +101,8 @@ export default function StudentNotes({ studentId, studentName }: Props) {
     return (
       <div className="flex items-center justify-center h-full p-8 text-center">
         <div className="max-w-xs space-y-2">
-          <StickyNote className="h-8 w-8 text-zinc-600 mx-auto" />
-          <div className="text-sm text-zinc-500">
+          <StickyNote className="h-8 w-8 text-muted-foreground mx-auto" />
+          <div className="text-sm text-muted-foreground">
             Select a student to manage their notes.
           </div>
         </div>
@@ -113,13 +113,13 @@ export default function StudentNotes({ studentId, studentName }: Props) {
   return (
     <div className="flex flex-col divide-y divide-border/30">
       <div className="p-4 flex items-center justify-between">
-        <div className="text-[11px] uppercase tracking-wider text-zinc-500">
+        <div className="text-[11px] uppercase tracking-wider text-muted-foreground">
           Notes
         </div>
         <Button
           size="sm"
           variant="outline"
-          className="h-7 px-2.5 text-xs border-zinc-800"
+          className="h-7 px-2.5 text-xs border-border"
           onClick={() => setDialogOpen(true)}
         >
           <Plus className="h-3.5 w-3.5 mr-1" />
@@ -129,11 +129,11 @@ export default function StudentNotes({ studentId, studentName }: Props) {
 
       <section className="px-4 py-3 space-y-2">
         {isLoading ? (
-          <div className="flex items-center gap-2 text-[12px] text-zinc-500">
+          <div className="flex items-center gap-2 text-[12px] text-muted-foreground">
             <Loader2 className="h-3.5 w-3.5 animate-spin" /> Loading…
           </div>
         ) : notes.length === 0 ? (
-          <div className="text-[12px] text-zinc-500">
+          <div className="text-[12px] text-muted-foreground">
             No notes yet. Use "Create note" above or the chat attachment bar.
           </div>
         ) : (
@@ -151,15 +151,15 @@ export default function StudentNotes({ studentId, studentName }: Props) {
       </section>
 
       <section className="p-4 space-y-3">
-        <div className="text-[11px] uppercase tracking-wider text-zinc-500">
+        <div className="text-[11px] uppercase tracking-wider text-muted-foreground">
           Uploads
         </div>
         {isLoading ? (
-          <div className="flex items-center gap-2 text-[12px] text-zinc-500">
+          <div className="flex items-center gap-2 text-[12px] text-muted-foreground">
             <Loader2 className="h-3.5 w-3.5 animate-spin" /> Loading…
           </div>
         ) : uploadsByType.size === 0 ? (
-          <div className="text-[12px] text-zinc-500">
+          <div className="text-[12px] text-muted-foreground">
             No uploads yet. Use the attachment bar in the chat to add files,
             screenshots, or transcripts.
           </div>
@@ -202,18 +202,18 @@ function NoteCard({
   const preview = full.split("\n").slice(0, 2).join(" ").trim();
   const truncated = full.length > preview.length;
   return (
-    <li className="rounded-lg border border-zinc-800 bg-zinc-900/40 p-2.5 group">
+    <li className="rounded-lg border border-border bg-card p-2.5 group">
       <div className="flex items-start gap-2">
         <div className="flex-1 min-w-0">
-          <div className="text-[13px] font-medium text-zinc-100">
+          <div className="text-[13px] font-medium text-foreground">
             {item.title}
           </div>
           {full && (
             <div
               className={
                 open
-                  ? "mt-1 text-[12px] text-zinc-300 whitespace-pre-wrap"
-                  : "mt-1 text-[12px] text-zinc-400 line-clamp-2"
+                  ? "mt-1 text-[12px] text-foreground whitespace-pre-wrap"
+                  : "mt-1 text-[12px] text-muted-foreground line-clamp-2"
               }
             >
               {open ? full : preview}
@@ -223,13 +223,13 @@ function NoteCard({
             <button
               type="button"
               onClick={() => setOpen((v) => !v)}
-              className="mt-1 text-[11px] text-zinc-400 underline underline-offset-2 hover:text-zinc-100"
+              className="mt-1 text-[11px] text-muted-foreground underline underline-offset-2 hover:text-foreground"
               aria-expanded={open}
             >
               {open ? "Show less" : "Read the whole note"}
             </button>
           )}
-          <div className="mt-1 text-[10px] text-zinc-500">
+          <div className="mt-1 text-[10px] text-muted-foreground">
             {new Date(item.created_at).toLocaleString()}
           </div>
         </div>
@@ -238,8 +238,8 @@ function NoteCard({
           onClick={onDelete}
           disabled={deleting}
           className={cn(
-            "shrink-0 rounded-md p-1 text-zinc-500",
-            "hover:text-red-300 hover:bg-red-500/10",
+            "shrink-0 rounded-md p-1 text-muted-foreground",
+            "hover:text-red-800 hover:bg-red-500/10",
             "disabled:opacity-50"
           )}
           aria-label={`Delete note ${item.title}`}
@@ -265,21 +265,21 @@ function UploadGroup({
   const Icon = uploadIcon(type);
   return (
     <div className="space-y-1.5">
-      <div className="text-[11px] text-zinc-500">
+      <div className="text-[11px] text-muted-foreground">
         {UPLOAD_TYPE_LABEL[type]} · {items.length}
       </div>
       <ul className="space-y-1">
         {items.map((it) => (
           <li
             key={it.id}
-            className="rounded-md border border-zinc-800 bg-zinc-900/40 px-2.5 py-1.5 flex items-center gap-2"
+            className="rounded-md border border-border bg-card px-2.5 py-1.5 flex items-center gap-2"
           >
-            <Icon className="h-3.5 w-3.5 text-zinc-500 shrink-0" />
+            <Icon className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
             <div className="min-w-0 flex-1">
-              <div className="text-[12px] text-zinc-200 truncate">
+              <div className="text-[12px] text-foreground truncate">
                 {it.title}
               </div>
-              <div className="text-[10px] text-zinc-500">
+              <div className="text-[10px] text-muted-foreground">
                 {new Date(it.created_at).toLocaleString()}
               </div>
             </div>
@@ -287,7 +287,7 @@ function UploadGroup({
               type="button"
               onClick={() => onDelete(it)}
               disabled={deletingId === it.id}
-              className="shrink-0 text-zinc-500 hover:text-red-300"
+              className="shrink-0 text-muted-foreground hover:text-red-800"
               aria-label={`Delete ${it.title}`}
             >
               <Trash2 className="h-3.5 w-3.5" />

@@ -12,7 +12,7 @@ import TAChatView from '@/components/ta/TAChatView';
  */
 export default function TeacherAssistant() {
   return (
-    <div className="flex h-full min-h-0 flex-col bg-[#c3cace]">
+    <div className="flex h-full min-h-0 flex-col">
       <div className="shrink-0 border-b border-black/10 px-5 py-4 sm:px-6">
         <div className="inline-flex items-center gap-2 text-[10px] font-medium uppercase tracking-[0.2em] text-black/45">
           <Sparkles className="h-3.5 w-3.5" strokeWidth={1.6} />
@@ -28,7 +28,7 @@ export default function TeacherAssistant() {
       {/* The chat itself is the dark surface it was designed for, framed by the
           workspace's pale room so it reads as one stage, not a floating card. */}
       <div className="min-h-0 flex-1 p-3 sm:p-4">
-        <div className="h-full min-h-0 overflow-hidden rounded-lg border border-black/15 bg-zinc-950">
+        <div className="h-full min-h-0 overflow-hidden rounded-lg border border-black/15 bg-card">
           <TAChatView studentId={null} backend="ta-agent" />
         </div>
       </div>
