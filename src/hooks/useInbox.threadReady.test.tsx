@@ -127,6 +127,13 @@ describe('a thread made ready before it is opened', () => {
     expect(teacher.result.current.loading).toBe(true);
   });
 
+  it('reads the thread alongside the list, and only once', async () => {
+    renderHook(() => useThreadReady('maya'));
+    await settle();
+    expect(state.sent.filter((name) => name === 'thread')).toHaveLength(1);
+    expect(state.sent.indexOf('thread')).toBeLessThan(state.sent.indexOf('get_conversation_participant_names'));
+  });
+
   it('asks for nothing when messages are off', async () => {
     renderHook(() => useThreadReady(null));
     await settle();

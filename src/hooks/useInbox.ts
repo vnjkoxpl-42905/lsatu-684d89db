@@ -90,9 +90,10 @@ export const teacherThread = (conversations: Conversation[], viewerId: string) =
  * truthful-UI violation. The caller keeps what it already shows instead.
  *
  * Reads that do not depend on each other go out together. In a row they were
- * seven round trips; this is three.
+ * seven round trips; this is three. `onIds` hears which conversations there are
+ * after the first.
  */
-async function readInbox(viewerId: string): Promise<Conversation[] | null> {
+async function readInbox(viewerId: string, onIds?: (ids: string[]) => void): Promise<Conversation[] | null> {
   const failed = (what: string, error: unknown) => { console.error(`[inbox] load ${what} failed:`, error); return null; };
 
   const { data: myParts, error: partsError } = await supabase
@@ -103,6 +104,7 @@ async function readInbox(viewerId: string): Promise<Conversation[] | null> {
 
   const convIds = (myParts ?? []).map((p) => p.conversation_id);
   if (convIds.length === 0) return [];
+  onIds?.(convIds);
 
   const lastReadMap = new Map<string, number>(
     (myParts ?? []).map((p) => {
@@ -276,11 +278,18 @@ export function useThreadReady(viewerId: string | null) {
   const thread = mine ? teacherThread(list.conversations, viewerId) : undefined;
   const threadId = thread?.id ?? null;
   const newest = thread?.last_message?.created_at;
+  const early = useRef<{ identity: string; read: ReturnType<typeof readThread> } | null>(null);
 
   useEffect(() => {
     if (!viewerId || mine) return;
     let stopped = false;
-    void readInbox(viewerId).then((conversations) => {
+    void readInbox(viewerId, (ids) => {
+      // A student has one conversation, so its messages need not wait for the rest of the list.
+      if (stopped || ids.length !== 1) return;
+      const read = readThread(ids[0]);
+      read.catch(() => {}); // Whoever takes this read below reports it.
+      early.current = { identity: threadIdentity(viewerId, ids[0]), read };
+    }).then((conversations) => {
       // An inbox that finished first has the newer list.
       if (!stopped && conversations && lastInbox.get()?.viewerId !== viewerId) lastInbox.set({ viewerId, conversations });
     }).catch((error: unknown) => console.warn('[inbox] early load failed:', error));
@@ -293,7 +302,9 @@ export function useThreadReady(viewerId: string | null) {
     const before = lastThread.get();
     if (before?.identity === identity && before.messages.at(-1)?.created_at === newest) return;
     let stopped = false;
-    void readThread(threadId).then((result) => {
+    const begun = early.current?.identity === identity ? early.current.read : null;
+    early.current = null;
+    void (begun ?? readThread(threadId)).then((result) => {
       // An open reader that finished first has the newer thread.
       if (!stopped && 'messages' in result && lastThread.get() === before) lastThread.set({ identity, messages: result.messages });
     }).catch((error: unknown) => console.warn('[inbox] early thread load failed:', error));
