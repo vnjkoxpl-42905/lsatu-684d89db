@@ -58,22 +58,248 @@ export interface Message {
   attachments: MessageAttachment[];
 }
 
-// The last list any inbox on this page finished loading, and whose it is. Home
-// and the message notice load it on every page, so a popup can show it at once.
-let lastInbox: { viewerId: string; conversations: Conversation[] } | null = null;
-const lastInboxReaders = new Set<() => void>();
-function keepLastInbox(next: typeof lastInbox) {
-  lastInbox = next;
-  lastInboxReaders.forEach((reread) => reread());
+/** Something already loaded on this page, kept in memory so a popup can show it at once. */
+function kept<T>() {
+  let value: T | null = null;
+  const readers = new Set<() => void>();
+  return {
+    get: () => value,
+    set: (next: T | null) => { value = next; readers.forEach((reread) => reread()); },
+    watch: (reread: () => void) => { readers.add(reread); return () => { readers.delete(reread); }; },
+  };
 }
-const readLastInbox = () => lastInbox;
-const watchLastInbox = (reread: () => void) => {
-  lastInboxReaders.add(reread);
-  return () => { lastInboxReaders.delete(reread); };
-};
-const ignoreLastInbox = () => () => {};
-const noLastInbox = () => null;
+const nothing = () => null;
+const unwatched = () => () => {};
+const useKept = <T,>(store: ReturnType<typeof kept<T>>, on = true) =>
+  useSyncExternalStore<T | null>(on ? store.watch : unwatched, on ? store.get : nothing);
+// The last list any inbox finished loading, and the last thread a student had
+// ready. Each says whose it is, and signing out drops both.
+const lastInbox = kept<{ viewerId: string; conversations: Conversation[] }>();
+const lastThread = kept<{ identity: string; messages: Message[] }>();
+const threadIdentity = (viewerId: string | undefined, conversationId: string | null) => `${viewerId ?? ''}:${conversationId ?? ''}`;
 
+/** The viewer's own thread with a teacher. */
+export const teacherThread = (conversations: Conversation[], viewerId: string) =>
+  conversations.find(({ participants }) => participants.some((person) => person.user_id !== viewerId && person.is_admin));
+
+/**
+ * Every conversation the viewer is in, or null when a required read failed.
+ *
+ * A swallowed error on a required read would yield null data and an empty inbox
+ * rendered as if the student had no messages: a swallowed-error AND a
+ * truthful-UI violation. The caller keeps what it already shows instead.
+ *
+ * Reads that do not depend on each other go out together. In a row they were
+ * seven round trips; this is three.
+ */
+async function readInbox(viewerId: string): Promise<Conversation[] | null> {
+  const failed = (what: string, error: unknown) => { console.error(`[inbox] load ${what} failed:`, error); return null; };
+
+  const { data: myParts, error: partsError } = await supabase
+    .from('conversation_participants')
+    .select('conversation_id, last_read_at, home_cleared_at')
+    .eq('user_id', viewerId);
+  if (partsError) return failed('participants', partsError);
+
+  const convIds = (myParts ?? []).map((p) => p.conversation_id);
+  if (convIds.length === 0) return [];
+
+  const lastReadMap = new Map<string, number>(
+    (myParts ?? []).map((p) => {
+      const timestamp = p.last_read_at ? new Date(p.last_read_at).getTime() : 0;
+      return [p.conversation_id, Number.isFinite(timestamp) ? timestamp : 0];
+    })
+  );
+  const homeClearedMap = new Map<string, string | null>(
+    (myParts ?? []).map((p) => [p.conversation_id, p.home_cleared_at ?? null])
+  );
+
+  // Match the rail badge: a conversation is unread when it contains any
+  // incoming message newer than this viewer's read timestamp, even if a
+  // later message in the thread was sent by the viewer.
+  const readUnread = async () => {
+    const readTimes = Array.from(lastReadMap.values()).filter(Number.isFinite);
+    const oldestReadAt = readTimes.length ? Math.min(...readTimes) : 0;
+    const rows: Array<{ id: string; conversation_id: string; created_at: string }> = [];
+    for (let offset = 0; ; offset += 500) {
+      const { data: page, error } = await supabase
+        .from('messages').select('id, conversation_id, created_at')
+        .in('conversation_id', convIds).neq('sender_id', viewerId)
+        .gt('created_at', new Date(oldestReadAt).toISOString())
+        .order('created_at', { ascending: true }).order('id', { ascending: true }).range(offset, offset + 499);
+      if (error) return { rows, error };
+      rows.push(...(page ?? []));
+      if ((page?.length ?? 0) < 500) return { rows, error: null };
+    }
+  };
+
+  const [
+    { data: convs, error: convsError },
+    { data: allParts, error: allPartsError },
+    // Last message per conversation via DISTINCT ON RPC (get_latest_messages):
+    // exactly one row per conversation, computed in Postgres, no full-table
+    // download. RLS on `messages` still governs via SECURITY INVOKER.
+    { data: msgs, error: msgsError },
+    { rows: unreadMessages, error: unreadMessagesError },
+    // Per-conversation attachment presence via RPC: exact across ALL messages in
+    // the conversation. Non-fatal: on failure the paperclip is simply missing.
+    { data: attConvs, error: attsError },
+  ] = await Promise.all([
+    supabase.from('conversations').select('*').in('id', convIds).order('last_message_at', { ascending: false }),
+    supabase.from('conversation_participants').select('id, conversation_id, user_id, last_read_at').in('conversation_id', convIds),
+    supabase.rpc('get_latest_messages', { conv_ids: convIds }),
+    readUnread(),
+    supabase.rpc('get_conversations_with_attachments', { conv_ids: convIds }),
+  ]);
+  if (convsError) return failed('conversations', convsError);
+  if (allPartsError) return failed('all participants', allPartsError);
+  if (msgsError) return failed('messages', msgsError);
+  if (unreadMessagesError) return failed('unread messages', unreadMessagesError);
+  if (attsError) console.warn('[inbox] attachment presence read failed:', attsError.message);
+
+  const newestUnread = new Map<string, (typeof unreadMessages)[number]>();
+  for (const message of unreadMessages) {
+    const timestamp = new Date(message.created_at).getTime();
+    if (timestamp <= (lastReadMap.get(message.conversation_id) ?? 0)) continue;
+    const previous = newestUnread.get(message.conversation_id);
+    if (!previous || timestamp > new Date(previous.created_at).getTime()
+      || (timestamp === new Date(previous.created_at).getTime() && message.id > previous.id)) {
+      newestUnread.set(message.conversation_id, message);
+    }
+  }
+
+  // Read full bodies only for one newest unread incoming message per thread.
+  // Keep the paginated unread scan lean, even for long-unread conversations.
+  const readPreviews = async () => {
+    const previews = new Map<string, { body: string; created_at: string; sender_id: string }>();
+    const previewIds = Array.from(newestUnread.values(), (message) => message.id);
+    for (let offset = 0; offset < previewIds.length; offset += 100) {
+      const { data, error } = await supabase
+        .from('messages').select('id, conversation_id, body, created_at, sender_id')
+        .in('id', previewIds.slice(offset, offset + 100));
+      if (error) {
+        // The unread scan already established fresh counts and timestamps.
+        // An optional body preview must not prevent that snapshot from loading.
+        console.warn('[inbox] load unread previews failed:', error);
+        continue;
+      }
+      for (const message of data ?? []) {
+        previews.set(message.conversation_id, { body: message.body, created_at: message.created_at, sender_id: message.sender_id });
+      }
+    }
+    return previews;
+  };
+
+  const [{ data: nameRows, error: namesError }, unreadPreviewMap] = await Promise.all([
+    // Resolve display names via SECURITY DEFINER RPC: RLS on `profiles` blocks
+    // non-admin cross-user SELECTs, so a direct `.from('profiles').select(...)`
+    // silently drops the admin row and leaves the thread titled "Conversation".
+    // The RPC returns display_name only for users who share a conversation with
+    // the caller.
+    supabase.rpc('get_conversation_participant_names', { _user_ids: Array.from(new Set((allParts ?? []).map((p) => p.user_id))) }),
+    readPreviews(),
+  ]);
+  if (namesError) {
+    // Non-fatal: names just fall back to "Conversation". Warn, don't blank.
+    console.warn('[inbox] participant names RPC failed:', namesError.message);
+  }
+  const rows = (nameRows ?? []) as Array<{
+    user_id: string;
+    display_name: string | null;
+    is_admin: boolean;
+    last_seen_at: string | null;
+  }>;
+  const nameMap = new Map(rows.map((r) => [r.user_id, r.display_name]));
+  const lastSeenMap = new Map(rows.map((r) => [r.user_id, r.last_seen_at]));
+  // RLS on user_roles blocks students from reading other users' roles, so
+  // admin status is sourced from the RPC (which runs SECURITY DEFINER).
+  const adminSet = new Set(rows.filter((r) => r.is_admin).map((r) => r.user_id));
+  const lastMsgMap = new Map((msgs ?? []).map((m) => [m.conversation_id, { body: m.body, created_at: m.created_at, sender_id: m.sender_id }]));
+  const attachmentConvIds = new Set((attConvs ?? []).map((row) => row.conversation_id));
+
+  return (convs ?? []).map((c) => ({
+    ...c,
+    participants: (allParts ?? [])
+      .filter((p) => p.conversation_id === c.id)
+      .map((p) => ({
+        id: p.id,
+        conversation_id: p.conversation_id,
+        user_id: p.user_id,
+        last_read_at: p.last_read_at,
+        display_name: nameMap.get(p.user_id) ?? null,
+        is_admin: adminSet.has(p.user_id),
+        last_seen_at: lastSeenMap.get(p.user_id) ?? null,
+      })),
+    last_message: lastMsgMap.get(c.id) ?? null,
+    unread: newestUnread.has(c.id),
+    latest_unread_message: unreadPreviewMap.get(c.id) ?? null,
+    latest_unread_at: newestUnread.get(c.id)?.created_at ?? null,
+    home_cleared_at: homeClearedMap.get(c.id) ?? null,
+    hasAttachments: attachmentConvIds.has(c.id),
+  }));
+}
+
+/** Every message in one conversation with its files, or what to tell the reader when it could not load. */
+async function readThread(conversationId: string): Promise<{ messages: Message[] } | { error: string }> {
+  const msgs: Array<Omit<Message, 'attachments'>> = [];
+  for (let offset = 0; ; offset += 500) {
+    const { data: page, error } = await supabase.from('messages').select('*')
+      .eq('conversation_id', conversationId).order('created_at', { ascending: true }).order('id', { ascending: true }).range(offset, offset + 499);
+    if (error) {
+      console.error('[inbox] load thread failed:', error);
+      return { error: 'Could not load this conversation' };
+    }
+    msgs.push(...(page ?? []));
+    if ((page?.length ?? 0) < 500) break;
+  }
+  const ids = msgs.map((m) => m.id);
+  // Keep each request below the URL limit even on long-running threads.
+  const batches: string[][] = [];
+  for (let offset = 0; offset < ids.length; offset += 80) batches.push(ids.slice(offset, offset + 80));
+  const files = await Promise.all(batches.map((batch) => supabase.from('message_attachments').select('*').in('message_id', batch)));
+  if (files.some(({ error }) => error)) return { error: 'Files could not be loaded. Try again' };
+  const attMap = new Map<string, MessageAttachment[]>();
+  for (const a of files.flatMap(({ data }) => data ?? [])) {
+    const arr = attMap.get(a.message_id) ?? []; arr.push(a as MessageAttachment); attMap.set(a.message_id, arr);
+  }
+  return { messages: msgs.map((m) => ({ ...m, attachments: attMap.get(m.id) ?? [] })) };
+}
+
+/**
+ * Has a student's thread with Joshua loaded before they ask for it, and again
+ * whenever a newer message lands, so opening it does not wait on the network.
+ * Nothing is marked read here: only a reader looking at the thread does that.
+ */
+export function useThreadReady(viewerId: string | null) {
+  const list = useKept(lastInbox);
+  const mine = !!viewerId && list?.viewerId === viewerId;
+  const thread = mine ? teacherThread(list.conversations, viewerId) : undefined;
+  const threadId = thread?.id ?? null;
+  const newest = thread?.last_message?.created_at;
+
+  useEffect(() => {
+    if (!viewerId || mine) return;
+    let stopped = false;
+    void readInbox(viewerId).then((conversations) => {
+      // An inbox that finished first has the newer list.
+      if (!stopped && conversations && lastInbox.get()?.viewerId !== viewerId) lastInbox.set({ viewerId, conversations });
+    }).catch((error: unknown) => console.warn('[inbox] early load failed:', error));
+    return () => { stopped = true; };
+  }, [viewerId, mine]);
+
+  useEffect(() => {
+    if (!viewerId || !threadId) return;
+    const identity = threadIdentity(viewerId, threadId);
+    const before = lastThread.get();
+    if (before?.identity === identity && before.messages.at(-1)?.created_at === newest) return;
+    let stopped = false;
+    void readThread(threadId).then((result) => {
+      // An open reader that finished first has the newer thread.
+      if (!stopped && 'messages' in result && lastThread.get() === before) lastThread.set({ identity, messages: result.messages });
+    }).catch((error: unknown) => console.warn('[inbox] early thread load failed:', error));
+    return () => { stopped = true; };
+  }, [viewerId, threadId, newest]);
+}
 /**
  * `showLast` hands back the list this page already loaded for the same person
  * while this copy does its own first load. `loading` and `loaded` still describe
@@ -81,7 +307,7 @@ const noLastInbox = () => null;
  */
 export function useInbox({ showLast = false }: { showLast?: boolean } = {}) {
   const { user } = useAuth();
-  const last = useSyncExternalStore(showLast ? watchLastInbox : ignoreLastInbox, showLast ? readLastInbox : noLastInbox);
+  const last = useKept(lastInbox, showLast);
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -96,7 +322,8 @@ export function useInbox({ showLast = false }: { showLast?: boolean } = {}) {
 
   const loadConversations = useCallback(async () => {
     if (!user) {
-      keepLastInbox(null);
+      lastInbox.set(null);
+      lastThread.set(null);
       setConversations([]);
       setLoading(false);
       return;
@@ -106,210 +333,18 @@ export function useInbox({ showLast = false }: { showLast?: boolean } = {}) {
     const isCurrent = () => inboxIdentity.current === viewerId && inboxRequest.current === sequence;
     if (loadedFor.current !== viewerId) setLoading(true);
 
-    // Get conversations the user participates in. A swallowed error here (and
-    // in each read below) yielded null -> an empty inbox rendered as if the
-    // student had no messages: a swallowed-error AND a truthful-UI violation.
-    // On a required read failure we keep the prior conversations and stop.
-    const { data: myParts, error: partsError } = await supabase
-      .from('conversation_participants')
-      .select('conversation_id, last_read_at, home_cleared_at')
-      .eq('user_id', user.id);
+    const next = await readInbox(viewerId);
     if (!isCurrent()) return;
-    if (partsError) {
-      console.error('[inbox] load participants failed:', partsError);
+    if (!next) {
       setError('Could not load your messages');
       setLoading(false);
       return;
     }
-
-    const convIds = (myParts ?? []).map((p) => p.conversation_id);
-    if (convIds.length === 0) {
-      setError(null);
-      setConversations([]);
-      keepLastInbox({ viewerId, conversations: [] });
-      setConversationOwner(viewerId);
-      loadedFor.current = viewerId;
-      setLoading(false);
-      return;
-    }
-
-    const lastReadMap = new Map<string, number>(
-      (myParts ?? []).map((p) => {
-        const timestamp = p.last_read_at ? new Date(p.last_read_at).getTime() : 0;
-        return [p.conversation_id, Number.isFinite(timestamp) ? timestamp : 0];
-      })
-    );
-
-    const homeClearedMap = new Map<string, string | null>(
-      (myParts ?? []).map((p) => [p.conversation_id, p.home_cleared_at ?? null])
-    );
-
-    const { data: convs, error: convsError } = await supabase
-      .from('conversations')
-      .select('*')
-      .in('id', convIds)
-      .order('last_message_at', { ascending: false });
-    if (!isCurrent()) return;
-    if (convsError) {
-      console.error('[inbox] load conversations failed:', convsError);
-      setError('Could not load your messages');
-      setLoading(false);
-      return;
-    }
-
-    const { data: allParts, error: allPartsError } = await supabase
-      .from('conversation_participants')
-      .select('id, conversation_id, user_id, last_read_at')
-      .in('conversation_id', convIds);
-    if (!isCurrent()) return;
-    if (allPartsError) {
-      console.error('[inbox] load all participants failed:', allPartsError);
-      setError('Could not load your messages');
-      setLoading(false);
-      return;
-    }
-
-    // Resolve display names via SECURITY DEFINER RPC — RLS on `profiles` blocks
-    // non-admin cross-user SELECTs, so a direct `.from('profiles').select(...)`
-    // silently drops the admin row and leaves the thread titled "Conversation".
-    // The RPC returns display_name only for users who share a conversation with
-    // the caller.
-    const userIds = Array.from(new Set((allParts ?? []).map((p) => p.user_id)));
-    const { data: nameRows, error: namesError } = await supabase
-      .rpc('get_conversation_participant_names', { _user_ids: userIds });
-    if (!isCurrent()) return;
-    if (namesError) {
-      // Non-fatal: names just fall back to "Conversation". Warn, don't blank.
-      console.warn('[inbox] participant names RPC failed:', namesError.message);
-    }
-    const rows = (nameRows ?? []) as Array<{
-      user_id: string;
-      display_name: string | null;
-      is_admin: boolean;
-      last_seen_at: string | null;
-    }>;
-    const nameMap = new Map(rows.map((r) => [r.user_id, r.display_name]));
-    const lastSeenMap = new Map(rows.map((r) => [r.user_id, r.last_seen_at]));
-    // RLS on user_roles blocks students from reading other users' roles, so
-    // admin status is sourced from the RPC (which runs SECURITY DEFINER).
-    const adminSet = new Set(rows.filter((r) => r.is_admin).map((r) => r.user_id));
-
-    // Last message per conversation via DISTINCT ON RPC (get_latest_messages):
-    // exactly one row per conversation, computed in Postgres, no full-table
-    // download. Replaces the H22 .limit() stopgap that fetched a bounded slice of
-    // recent messages. RLS on `messages` still governs via SECURITY INVOKER.
-    const { data: msgs, error: msgsError } = await supabase
-      .rpc('get_latest_messages', { conv_ids: convIds });
-    if (!isCurrent()) return;
-    if (msgsError) {
-      console.error('[inbox] load messages failed:', msgsError);
-      setError('Could not load your messages');
-      setLoading(false);
-      return;
-    }
-    const lastMsgMap = new Map<string, { body: string; created_at: string; sender_id: string }>();
-    for (const m of msgs ?? []) {
-      lastMsgMap.set(m.conversation_id, { body: m.body, created_at: m.created_at, sender_id: m.sender_id });
-    }
-
-    // Match the rail badge: a conversation is unread when it contains any
-    // incoming message newer than this viewer's read timestamp, even if a
-    // later message in the thread was sent by the viewer.
-    const readTimes = Array.from(lastReadMap.values()).filter(Number.isFinite);
-    const oldestReadAt = readTimes.length ? Math.min(...readTimes) : 0;
-    const unreadMessages: Array<{ id: string; conversation_id: string; created_at: string }> = [];
-    for (let offset = 0; ; offset += 500) {
-      const { data: page, error: unreadMessagesError } = await supabase
-        .from('messages').select('id, conversation_id, created_at')
-        .in('conversation_id', convIds).neq('sender_id', user.id)
-        .gt('created_at', new Date(oldestReadAt).toISOString())
-        .order('created_at', { ascending: true }).order('id', { ascending: true }).range(offset, offset + 499);
-      if (!isCurrent()) return;
-      if (unreadMessagesError) {
-        console.error('[inbox] load unread messages failed:', unreadMessagesError);
-        setError('Could not load your messages'); setLoading(false); return;
-      }
-      unreadMessages.push(...(page ?? []));
-      if ((page?.length ?? 0) < 500) break;
-    }
-    const newestUnread = new Map<string, (typeof unreadMessages)[number]>();
-    for (const message of unreadMessages) {
-      const timestamp = new Date(message.created_at).getTime();
-      if (timestamp <= (lastReadMap.get(message.conversation_id) ?? 0)) continue;
-      const previous = newestUnread.get(message.conversation_id);
-      if (!previous || timestamp > new Date(previous.created_at).getTime()
-        || (timestamp === new Date(previous.created_at).getTime() && message.id > previous.id)) {
-        newestUnread.set(message.conversation_id, message);
-      }
-    }
-    const unreadConversationIds = new Set(newestUnread.keys());
-    const unreadPreviewMap = new Map<string, { body: string; created_at: string; sender_id: string }>();
-    // Read full bodies only for one newest unread incoming message per thread.
-    // Keep the paginated unread scan lean, even for long-unread conversations.
-    const previewIds = Array.from(newestUnread.values(), (message) => message.id);
-    for (let offset = 0; offset < previewIds.length; offset += 100) {
-      const { data: previews, error: previewError } = await supabase
-        .from('messages').select('id, conversation_id, body, created_at, sender_id')
-        .in('id', previewIds.slice(offset, offset + 100));
-      if (!isCurrent()) return;
-      if (previewError) {
-        // The unread scan already established fresh counts and timestamps.
-        // An optional body preview must not prevent that snapshot from loading.
-        console.warn('[inbox] load unread previews failed:', previewError);
-        continue;
-      }
-      for (const message of previews ?? []) {
-        unreadPreviewMap.set(message.conversation_id, {
-          body: message.body, created_at: message.created_at, sender_id: message.sender_id,
-        });
-      }
-    }
-
-    // Per-conversation attachment presence via RPC — exact across ALL messages in
-    // the conversation. The old stopgap only inspected recently-fetched messages,
-    // so an attachment older than the cutoff lost its paperclip. Non-fatal: on
-    // failure the indicator is simply missing, so warn (don't blank the inbox).
-    const attachmentConvIds = new Set<string>();
-    const { data: attConvs, error: attsError } = await supabase
-      .rpc('get_conversations_with_attachments', { conv_ids: convIds });
-    if (!isCurrent()) return;
-    if (attsError) {
-      console.warn('[inbox] attachment presence read failed:', attsError.message);
-    }
-    for (const row of attConvs ?? []) {
-      attachmentConvIds.add(row.conversation_id);
-    }
-
-    const enriched: Conversation[] = (convs ?? []).map((c) => {
-      const parts = (allParts ?? [])
-        .filter((p) => p.conversation_id === c.id)
-        .map((p) => ({
-          id: p.id,
-          conversation_id: p.conversation_id,
-          user_id: p.user_id,
-          last_read_at: p.last_read_at,
-          display_name: nameMap.get(p.user_id) ?? null,
-          is_admin: adminSet.has(p.user_id),
-          last_seen_at: lastSeenMap.get(p.user_id) ?? null,
-        }));
-      const lastMsg = lastMsgMap.get(c.id) ?? null;
-      const unread = unreadConversationIds.has(c.id);
-      return {
-        ...c,
-        participants: parts,
-        last_message: lastMsg,
-        unread,
-        latest_unread_message: unreadPreviewMap.get(c.id) ?? null,
-        latest_unread_at: newestUnread.get(c.id)?.created_at ?? null,
-        home_cleared_at: homeClearedMap.get(c.id) ?? null,
-        hasAttachments: attachmentConvIds.has(c.id),
-      };
-    });
 
     setError(null);
     setConversationOwner(viewerId);
-    setConversations(enriched);
-    keepLastInbox({ viewerId, conversations: enriched });
+    setConversations(next);
+    lastInbox.set({ viewerId, conversations: next });
     loadedFor.current = viewerId;
     setLoading(false);
   }, [user]);
@@ -463,10 +498,13 @@ export async function acknowledgeConversationMessages(userId: string, conversati
   window.dispatchEvent(new CustomEvent('inbox:read', { detail: { userId, conversationId, readThrough: through } }));
 }
 
-export function useConversationMessages(conversationId: string | null, readEnabled = true) {
+/** `showLast` shows the copy of this thread the page already has while a fresh one loads. */
+export function useConversationMessages(conversationId: string | null, readEnabled = true, showLast = false) {
   const { user } = useAuth();
   const userId = user?.id;
-  const identity = `${userId ?? ''}:${conversationId ?? ''}`;
+  const identity = threadIdentity(userId, conversationId);
+  const last = useKept(lastThread, showLast);
+  const ready = !!conversationId && !!userId && last?.identity === identity ? last.messages : null;
   const identityRef = useRef(identity);
   identityRef.current = identity;
   const request = useRef(0);
@@ -474,7 +512,7 @@ export function useConversationMessages(conversationId: string | null, readEnabl
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [foreground, setForeground] = useState(() => document.visibilityState === 'visible' && document.hasFocus());
-  const messages = useMemo(() => snapshot?.identity === identity ? snapshot.messages : [], [identity, snapshot]);
+  const messages = useMemo(() => snapshot?.identity === identity ? snapshot.messages : ready ?? [], [identity, snapshot, ready]);
 
   useEffect(() => {
     const update = () => setForeground(document.visibilityState === 'visible' && document.hasFocus());
@@ -494,36 +532,13 @@ export function useConversationMessages(conversationId: string | null, readEnabl
     const current = () => identityRef.current === identity && request.current === sequence;
     setLoading(true);
     setError(null);
-    const msgs: Array<Omit<Message, 'attachments'>> = [];
-    for (let offset = 0; ; offset += 500) {
-      const { data: page, error: msgsError } = await supabase.from('messages').select('*')
-        .eq('conversation_id', conversationId).order('created_at', { ascending: true }).order('id', { ascending: true }).range(offset, offset + 499);
-      if (!current()) return;
-      if (msgsError) {
-        console.error('[inbox] load thread failed:', msgsError);
-        setError('Could not load this conversation'); setLoading(false); return;
-      }
-      msgs.push(...(page ?? []));
-      if ((page?.length ?? 0) < 500) break;
-    }
-    const ids = (msgs ?? []).map((m) => m.id);
-    const attMap = new Map<string, MessageAttachment[]>();
-    // Keep each request below the URL limit even on long-running threads.
-    for (let offset = 0; offset < ids.length; offset += 80) {
-      const { data: atts, error: attsError } = await supabase.from('message_attachments').select('*').in('message_id', ids.slice(offset, offset + 80));
-      if (!current()) return;
-      if (attsError) {
-        setError('Files could not be loaded. Try again');
-        setLoading(false);
-        return;
-      }
-      for (const a of atts ?? []) {
-        const arr = attMap.get(a.message_id) ?? []; arr.push(a as MessageAttachment); attMap.set(a.message_id, arr);
-      }
-    }
-    setSnapshot({ identity, messages: (msgs ?? []).map((m) => ({ ...m, attachments: attMap.get(m.id) ?? [] })) });
+    const result = await readThread(conversationId);
+    if (!current()) return;
+    if ('error' in result) { setError(result.error); setLoading(false); return; }
+    setSnapshot({ identity, messages: result.messages });
+    if (showLast) lastThread.set({ identity, messages: result.messages });
     setLoading(false);
-  }, [conversationId, userId, identity]);
+  }, [conversationId, userId, identity, showLast]);
 
   const deleteMessage = useCallback(async (messageId: string) => {
     const startedAs = identityRef.current;
@@ -531,6 +546,8 @@ export function useConversationMessages(conversationId: string | null, readEnabl
     if (error) throw error;
     if (identityRef.current !== startedAs) return;
     setSnapshot((prev) => prev?.identity === startedAs ? { ...prev, messages: prev.messages.filter((m) => m.id !== messageId) } : prev);
+    const copy = lastThread.get();
+    if (copy?.identity === startedAs) lastThread.set({ ...copy, messages: copy.messages.filter((m) => m.id !== messageId) });
   }, []);
 
   useEffect(() => { void load(); return () => { request.current++; }; }, [load]);
@@ -556,5 +573,5 @@ export function useConversationMessages(conversationId: string | null, readEnabl
       .subscribe();
     return () => { void supabase.removeChannel(channel); };
   }, [conversationId, userId, load]);
-  return { messages, loading: loading || (!!conversationId && !!userId && snapshot?.identity !== identity && !error), error, refresh: load, deleteMessage };
+  return { messages, loading: !ready && (loading || (!!conversationId && !!userId && snapshot?.identity !== identity && !error)), error, refresh: load, deleteMessage };
 }

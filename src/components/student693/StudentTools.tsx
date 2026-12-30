@@ -4,14 +4,16 @@ import { personalNotesPath } from '@/components/my-work/personalNotes'
 import { NotesPanel } from './NotesPanel'
 import { Toolbar, type Tool } from './Toolbar'
 import { useQuickNote } from './useQuickNote'
+import { TeacherConversation } from '@/components/inbox/TeacherConversation'
+import { useThreadReady } from '@/hooks/useInbox'
 
-const TeacherConversation = lazy(() => import('@/components/inbox/TeacherConversation').then(m => ({ default: m.TeacherConversation })))
 const SchedulePanel = lazy(() => import('./SchedulePanel').then(m => ({ default: m.SchedulePanel })))
 
 /** Quick actions that stay with the student on every page. */
 export function StudentTools({actorId,go,chat,schedule,unread=0}:{actorId:string;schedule:boolean;go:(path:string)=>void;chat:boolean;unread?:number}){
   // The inbox page already shows this conversation. Two copies would share one typing channel.
   const messages=!useLocation().pathname.startsWith('/inbox')&&chat
+  useThreadReady(messages?actorId:null)
   const note=useQuickNote(actorId)
   const waiting = messages ? unread : 0
   const tools:Tool[] = [{
