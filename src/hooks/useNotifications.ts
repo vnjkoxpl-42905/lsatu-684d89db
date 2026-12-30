@@ -1,3 +1,4 @@
+import { itemId, studentFeed } from "@/lib/studentNotificationFeed";
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -15,6 +16,9 @@ export type NotificationType =
 export type NotificationStatus = "pending" | "approved" | "dismissed";
 
 export interface Notification {
+  section?: string;
+  assignment_superseded_at?: string | null;
+  assignment_group_id?: string | null;
   id: string;
   user_id: string;
   type: NotificationType;
@@ -36,6 +40,25 @@ const PAGE_SIZE = 30;
 export const notificationsQueryKey = (userId: string | undefined) =>
   ["notifications", userId] as const;
 
+async function resolveWork(userId: string, rows: Notification[]) {
+  const ids = new Set<string>();
+  const groups = new Set<string>();
+  for (const row of rows) {
+    const id = itemId(row);
+    if (id) ids.add(id);
+    else if (row.type === "assignment" && row.assignment_group_id) groups.add(row.assignment_group_id);
+  }
+  if (!ids.size && !groups.size) return studentFeed(rows, []);
+  const filters = [];
+  if (ids.size) filters.push("id.in.(" + [...ids].join(",") + ")");
+  if (groups.size) filters.push("notification_group_id.in.(" + [...groups].join(",") + ")");
+  const { data, error } = await supabase.from("classroom_items")
+    .select("id,title,type,status,visible_to_student,notification_group_id")
+    .eq("student_id", userId).or(filters.join(","));
+  if (error) throw error;
+  return studentFeed(rows, data ?? []);
+}
+
 export async function loadNotifications(userId: string): Promise<Notification[]> {
   const { data, error: err } = await supabase
     .from("notifications")
@@ -47,13 +70,15 @@ export async function loadNotifications(userId: string): Promise<Notification[]>
     console.error("[notifications:list] failed", { userId, error: err });
     throw new Error(err.message);
   }
+  const visible = await resolveWork(userId, (data ?? []) as Notification[]);
+  if (!visible.some(n => n.type === "assignment" || n.type === "message")) return visible;
   const { data: links, error: linkError } = await supabase.rpc('get_assignment_notification_links' as never);
   if (linkError) {
     console.error('[notifications:assignment-links] failed', linkError);
-    return (data ?? []).map((notification) => ({ ...notification, assignmentMappingUnavailable: true })) as Notification[];
+    return visible.map((notification) => ({ ...notification, assignmentMappingUnavailable: true })) as Notification[];
   }
   const mapped = new Map((links as unknown as Array<{ notification_id: string; source_table: string | null; source_id: string | null; issuance: number; group_id: string | null }> ?? []).map((link) => [link.notification_id, link]));
-  return (data ?? []).map((notification) => {
+  return visible.map((notification) => {
     const link = mapped.get(notification.id);
     return { ...notification, ...(link?.source_table && link.source_id ? { assignmentIdentity: { sourceTable: link.source_table, sourceId: link.source_id, issuance: link.issuance } } : {}), ...(link?.group_id ? { assignmentGroupId: link.group_id } : {}) };
   }) as Notification[];
@@ -66,7 +91,20 @@ export async function loadNotificationsUnreadCount(userId: string): Promise<numb
   const { count, error } = await supabase.from("notifications")
     .select("id", { count: "exact", head: true }).eq("user_id", userId).eq("read", false);
   if (error) throw error;
-  return count ?? 0;
+  if (!count) return 0;
+  // Keep the full unread total even when the dropdown shows only the latest page.
+  let hidden = 0;
+  for (let offset = 0; offset < count; offset += 100) {
+    const { data, error: listError } = await supabase.from("notifications")
+      .select("id,type,link,title,assignment_group_id,assignment_superseded_at")
+      .eq("user_id", userId).eq("read", false).eq("type", "assignment")
+      .order("created_at", { ascending: false }).range(offset, offset + 99);
+    if (listError) throw listError;
+    if (!data?.length) break;
+    hidden += data.length - (await resolveWork(userId, data as Notification[])).length;
+    if (data.length < 100) break;
+  }
+  return Math.max(0, count - hidden);
 }
 
 /** Reconcile a snapshot of this thread's delivered alerts against unread messages. */
@@ -144,7 +182,7 @@ export function useNotifications(): {
     queryKey,
     enabled: !!userId,
     staleTime: 30_000,
-    refetchOnWindowFocus: false,
+    refetchOnWindowFocus: true,
     queryFn: () => loadNotifications(userId!),
   });
 
@@ -203,6 +241,9 @@ export function useNotifications(): {
         },
         invalidate
       )
+      .on("postgres_changes", {
+        event: "UPDATE", schema: "public", table: "classroom_items", filter: "student_id=eq." + userId,
+      }, invalidate)
       .subscribe();
     return () => {
       window.removeEventListener("inbox:read", handleRead);

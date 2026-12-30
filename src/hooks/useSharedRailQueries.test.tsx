@@ -10,6 +10,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 // by the other.
 
 const reads: string[] = [];
+const unreadPages: number[] = [];
 let taFailure = false;
 const rows = {
   notifications: [] as Array<Record<string, unknown>>,
@@ -36,6 +37,11 @@ vi.mock("@/integrations/supabase/client", () => ({
       chain.eq = (key: string, value: unknown) => { filters.push([key, value]); return chain; };
       chain.order = () => chain;
       chain.limit = () => result();
+      chain.range = (from: number, to: number) => {
+        unreadPages.push(from);
+        return Promise.resolve({ data: rows[table].filter(row =>
+          filters.every(([key, value]) => row[key] === value)).slice(from, to + 1), error: null });
+      };
       chain.then = (onOk: (v: unknown) => unknown, onErr?: (e: unknown) => unknown) =>
         Promise.resolve().then(() => {
           if (update) rows[table].forEach((row) => {
@@ -74,6 +80,7 @@ function makeWrapper() {
 
 beforeEach(() => {
   reads.length = 0;
+  unreadPages.length = 0;
   taFailure = false;
   rows.notifications = [
     { id: "n1", user_id: "student-1", type: "reminder", title: "Hi", read: false, created_at: "2026-09-10T00:00:00Z" },
@@ -91,7 +98,7 @@ beforeEach(() => {
 });
 
 describe("shared rail queries", () => {
-  it("two mounts of useNotifications share one read and one cache", async () => {
+  it("two mounts share one feed, one unread reconciliation and one cache", async () => {
     const wrapper = makeWrapper();
     const rail = renderHook(() => useNotifications(), { wrapper });
     const today = renderHook(() => useNotifications(), { wrapper });
@@ -99,7 +106,8 @@ describe("shared rail queries", () => {
     await waitFor(() => expect(rail.result.current.loading).toBe(false));
     await waitFor(() => expect(today.result.current.loading).toBe(false));
 
-    expect(reads.filter((t) => t === "notifications")).toHaveLength(1);
+    expect(reads.filter((t) => t === "notifications")).toHaveLength(2);
+    expect(unreadPages).toEqual([0]);
     expect(rail.result.current.unreadCount).toBe(1);
     expect(today.result.current.unreadCount).toBe(1);
 
