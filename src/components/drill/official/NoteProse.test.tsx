@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { NoteProse, parseNote } from "./NoteProse";
+import { NoteProse, parseMarks, parseNote } from "./NoteProse";
 
 const note = `This sounds strong. This looks like this: Motivate inventing → Financial reward ~Financial reward → ~Motivate Inventing
 
@@ -31,6 +31,26 @@ describe("NoteProse", () => {
     const { container } = render(<NoteProse note={note} />);
     expect(container.querySelectorAll(".note-chain").length).toBe(2);
     expect(container.querySelectorAll(".note-chain__row").length).toBe(3);
+  });
+
+  it("draws marked words bold or italic, with no stars left", () => {
+    const { container } = render(<NoteProse note={"It will **significantly** improve the *most important* part, ****alone**** or ***both***."} />);
+    expect(container.textContent).toBe("It will significantly improve the most important part, alone or both.");
+    expect([...container.querySelectorAll("strong")].map((x) => x.textContent)).toEqual(["significantly", "alone", "both"]);
+    expect([...container.querySelectorAll("em")].map((x) => x.textContent)).toEqual(["most important", "both"]);
+  });
+
+  it("keeps times signs, footnotes and lone stars", () => {
+    for (const text of ["($1,200 * 7 = $8400) and 60% * 10%", "2*3 = 6 and 4*5 = 20", "consent.* Then more", "( * some of us )"]) {
+      expect(parseMarks(text)).toEqual([{ text, bold: false, italic: false }]);
+    }
+  });
+
+  it("drops marks from a chain, even when a pair spans the arrow", () => {
+    const { container } = render(<NoteProse note={"We were looking for this: *suspicion → **legal***\n\n**~A** → ~B*"} />);
+    expect(container.textContent).not.toMatch(/[*~]/);
+    expect(screen.getByRole("img", { name: "suspicion leads to legal" })).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "not A leads to not B" })).toBeInTheDocument();
   });
 
   it("leaves prose without arrows untouched", () => {

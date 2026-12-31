@@ -17,7 +17,8 @@ const HelpSheet = safeLazy(() => import('./HelpSheet'));
 // don't need student help (Joshua talks to himself there). /drill = the
 // question runner, which carries its own Help control in the header strip
 // beside Pause — floating it here parked a bubble over the question card.
-const HIDDEN_PREFIXES = ['/foyer', '/drill', '/classroom/drill', '/auth', '/onboarding', '/reset-password', '/admin', '/teacher', '/inbox'];
+// /live = the same question page, with Joshua already there.
+const HIDDEN_PREFIXES = ['/foyer', '/drill', '/classroom/drill', '/live', '/auth', '/onboarding', '/reset-password', '/admin', '/teacher', '/inbox'];
 
 export function FloatingHelpButton() {
   const { user } = useAuth();
