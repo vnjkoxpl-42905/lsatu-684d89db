@@ -1,0 +1,7 @@
+.app
+.small
+.vite*
+.tsbuildinfo
+dist
+lines/questions.json
+lines/expected.json

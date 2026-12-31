@@ -1,12 +1,13 @@
 import { useClassroomMotion } from '@/hooks/useClassroomMotion';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { NavLink, Outlet, useLocation, useNavigate, useOutletContext, useParams } from 'react-router-dom';
+import { Link, NavLink, Outlet, useLocation, useNavigate, useOutletContext, useParams } from 'react-router-dom';
 import { ArrowLeft, Activity, Plus } from 'lucide-react';
 import { format } from 'date-fns';
 import { useAuth } from '@/contexts/AuthContext';
 import { useSelectedHubStudent, useStudentEmail, type HubStudentRow } from '@/hooks/useHubStudents';
 import { formatLastActiveLabel, isUserOnline } from '@/lib/presence';
 import AssignmentBuilder from '@/components/teacher/AssignmentBuilder';
+import { canGoLive } from '@/features/live/gate';
 import { cn } from '@/lib/utils';
 
 /**
@@ -115,14 +116,21 @@ export default function StudentDossier() {
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={() => setAssignStudentId(studentId)}
-            className="inline-flex shrink-0 items-center gap-1.5 bg-teacher-accent px-3 py-2 text-xs font-semibold text-white transition hover:bg-teacher-accent-hover"
-          >
-            <Plus className="h-3.5 w-3.5" strokeWidth={2} />
-            Assign work
-          </button>
+          <div className="flex shrink-0 items-center gap-2">
+            {canGoLive(studentId) && (
+              <Link to={`/teacher/live/${studentId}`} className="inline-flex items-center border border-black/20 px-3 py-2 text-xs font-semibold text-black transition hover:border-black">
+                Start live session
+              </Link>
+            )}
+            <button
+              type="button"
+              onClick={() => setAssignStudentId(studentId)}
+              className="inline-flex shrink-0 items-center gap-1.5 bg-teacher-accent px-3 py-2 text-xs font-semibold text-white transition hover:bg-teacher-accent-hover"
+            >
+              <Plus className="h-3.5 w-3.5" strokeWidth={2} />
+              Assign work
+            </button>
+          </div>
         </div>
 
         <p className="mt-3 max-w-3xl text-xs leading-relaxed text-black/55">

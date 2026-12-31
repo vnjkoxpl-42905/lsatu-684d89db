@@ -1,0 +1,142 @@
+/* The question page, one size on both laptops. */
+.live-app{height:100vh;height:100dvh;display:flex;flex-direction:column}
+.live-app>.q-screen{flex:1;height:auto;min-height:0}
+.live-box{position:relative;flex:1;min-height:0;overflow:hidden}
+.live-sheet{position:absolute;inset:0 auto auto 0;transform-origin:0 0;display:flex}
+.live-work{flex:1;min-width:0;display:flex;flex-direction:column;container:question/inline-size}
+/* The pane sizes its text from the window height, which differs between laptops. */
+.live-work .q-stim{font-size:calc(var(--live-text)*1.08)!important}
+.live-work .q-ask{font-size:calc(var(--live-text)*.97)!important}
+.live-work .q-stem{text-wrap:wrap}
+/* Room for the verdict is there from the start, so showing an answer never rewraps a choice. */
+.live-sheet[data-wide=true] .q-row{grid-template-columns:30px minmax(0,1fr) 146px}
+.live-sheet[data-wide=true] .q-head{grid-template-columns:44px minmax(0,1fr) 46px}
+.live-sheet[data-wide=true] .q-row>:is(.q-cross,.q-verdict,.q-extra){grid-area:1/3;justify-self:end}
+.live-sheet[data-wide=true] .q-head>svg{justify-self:center;margin-top:12px}
+.live-gate{margin:14px 0 0 54px;color:var(--muted);font-size:16px}
+.live-load{margin:0;padding:18vh 24px 0;text-align:center;color:var(--muted);font:450 16px/1.5 var(--ui)}
+
+/* The bottom bars are the same height, so the pages match. */
+.live-foot{height:60px;min-height:60px}
+.live-here{display:flex;align-items:center;gap:8px;color:var(--muted);white-space:nowrap}
+.live-here b{color:var(--ink);font-weight:620}
+.live-here i,.live-join i{width:8px;height:8px;border-radius:50%;background:var(--edge);flex:none}
+.live-here i[data-on=true],.live-join i{background:var(--right)}
+.live-status{flex:1;text-align:center;font-weight:550}
+.live-known{flex:1;display:flex;align-items:center;gap:14px;min-width:0;overflow:hidden;white-space:nowrap;border-left:1px solid var(--line);padding-left:16px;color:var(--muted)}
+.live-known strong{display:inline-flex;align-items:center;gap:6px;font-weight:650;color:var(--wrong)}
+.live-known strong[data-right=true]{color:var(--right)}
+.live-pill{display:inline-flex;align-items:center;gap:7px}
+.live-soft{color:var(--muted)!important}
+.live-net{margin:0;padding:9px 20px;background:#191c1e;color:#fff;font:550 14px/1.4 Inter693,Arial,sans-serif;text-align:center;flex:none}
+
+/* Finding a question or a card. */
+.live-pick{width:440px;padding:10px}
+.live-find{display:flex;align-items:center;gap:9px;height:44px;padding:0 12px;border:1px solid var(--edge);border-radius:10px}
+.live-find input{flex:1;min-width:0;border:0;outline:0!important;background:none;color:inherit;font:450 15px var(--ui)}
+.live-find:focus-within{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink)}
+.live-list{list-style:none;margin:8px 0 0;padding:0;max-height:min(420px,56vh);overflow:auto}
+.live-line{display:flex;align-items:center;gap:2px}
+.live-list .live-line button{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:54px;padding:6px 12px;border-radius:9px;text-align:left;flex:1;min-width:0}
+.live-list .live-line button:hover:not(:disabled){background:var(--soft)}
+.live-list .live-line .live-add{flex:none;width:44px;min-height:44px;padding:0;justify-content:center;box-shadow:none;color:var(--muted)}
+.live-list .live-add[aria-pressed=true]{color:var(--right)}
+.live-list button:disabled{opacity:.6}
+.live-list span{min-width:0}
+.live-list b{display:block;font-weight:600;font-size:15px}
+.live-list small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.live-list small,.live-list em{color:var(--muted);font-size:13px;font-style:normal;flex:none}
+.live-none{padding:14px 12px;color:var(--muted)}
+.live-set{padding:12px 12px 4px;color:var(--muted);font-size:13px;font-weight:600}
+.live-letters{display:flex;gap:6px;padding:4px}
+.live-letters button{justify-content:center;padding:0;border:1px solid var(--edge);font-weight:600}
+
+/* A card takes the answers' side; the argument stays in view. One lit piece at a time, the rest quiet. */
+.live-side{position:absolute;inset:0 0 0 43%;z-index:8;display:flex;flex-direction:column;background:var(--panel);color:var(--ink);border-left:1px solid var(--line);--lit:#d5e6fa}
+.dark .live-side{--lit:#2c4763}
+.live-side[data-full=true]{left:0;border-left:0}
+.live-side>header{display:flex;align-items:center;gap:4px;height:46px;padding:0 10px 0 34px;border-bottom:1px solid var(--line);flex:none}
+.live-side>header p{flex:1;min-width:0;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:550}
+.live-card-body{flex:1;min-height:0;overflow:auto;padding:26px 34px 28px}
+.live-side[data-full=true] .live-card-body>*{max-width:820px;margin-inline:auto}
+.live-card-text{margin:0;font:450 27px/1.42 var(--serif);letter-spacing:-.015em}
+.live-typed{white-space:pre-wrap;overflow-wrap:anywhere;min-height:4.3em}
+.live-own{display:block;width:100%;min-height:150px;padding:12px 14px;border:1px solid var(--edge);border-radius:10px;resize:none;field-sizing:content;background:var(--panel);color:var(--ink);font:450 24px/1.42 var(--serif)}
+.live-ask{margin:12px 0 0;color:var(--muted);font-size:16px}
+.live-bit{font:inherit;color:inherit;letter-spacing:inherit;transition:opacity .16s,background-color .16s}
+button.live-bit{padding:1px 3px;margin:0 -3px;border-radius:6px;text-align:left}
+button.live-bit:hover{background:var(--soft)}
+.live-bit[data-lit=true]{background:var(--lit)!important;border-radius:6px;box-shadow:0 0 0 4px var(--lit)}
+button.live-bit[data-lit=true]{box-shadow:none}
+.live-bit[data-dim=true]{opacity:.42}
+.live-rows dt .live-bit:not([data-lit=true]){opacity:1}
+.live-bit [data-not=true]{text-decoration:line-through;text-decoration-thickness:2px}
+.live-rows{margin:20px 0 0;border-top:1px solid var(--line)}
+.live-rows>div{padding:13px 0;border-bottom:1px solid var(--line)}
+.live-rows dt{font-weight:600;font-size:15px}
+.live-rows dd{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:4px 0 0;min-height:42px}
+.live-rows .q-pill{flex:none}
+.live-answer{font-size:20px;font-weight:550;line-height:1.4;animation:live-in .22s ease-out}
+.live-private{color:var(--muted);font-weight:450;animation:none}
+@keyframes live-in{from{opacity:0;transform:translateY(4px)}}
+.live-reply{display:block;margin-top:18px}
+.live-reply>span{display:block;margin-bottom:6px;font-weight:600;font-size:15px}
+.live-reply :is(textarea,output){display:block;width:100%;min-height:76px;padding:10px 12px;border-radius:10px;font:450 17px/1.45 var(--ui);white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ink)}
+.live-reply textarea{border:1px solid var(--edge);background:var(--panel);resize:none;field-sizing:content}
+.live-reply output{background:var(--soft)}
+.live-reply em{font-style:normal;color:var(--muted)}
+
+/* Before, after, and the Join bar. */
+.live-page{--ink:#191c1e;--paper:#fafafa;--panel:#fff;--muted:#565b60;--line:#171b1f23;--soft:#f3f4f4;--edge:#878d92;--on-ink:#fff;--right:#1f6a43;--wrong:#a5352b;--serif:News693,Georgia,serif;--ui:Inter693,Arial,sans-serif;min-height:100dvh;background:var(--paper);color:var(--ink);font:450 16px/1.5 var(--ui);letter-spacing:-.012em}
+.live-page.dark{--ink:#f1f2f1;--paper:#141719;--panel:#1d2124;--muted:#bdc0c3;--line:#ffffff29;--soft:#282d31;--edge:#868c91;--on-ink:#141719;--right:#8fd0a9;--wrong:#f0a59d;color-scheme:dark}
+.live-page-body{max-width:640px;margin:0 auto;padding:40px 24px 60px}
+.live-page h1{font:470 40px/1.1 var(--serif);letter-spacing:-.03em;margin:14px 0 10px}
+.live-page-body>p{margin:0;text-wrap:balance;color:var(--muted)}
+.live-page-body>p+p{margin-top:22px}
+.live-still .live-page-body{text-align:center;padding-top:30vh}
+.live-page a.q-pill{display:inline-flex;align-items:center;color:var(--ink)}
+.live-back{color:var(--muted);font-size:15px}
+.live-back:hover{color:var(--ink);text-decoration:underline}
+.live-page-body>.live-bad{color:var(--wrong);margin-top:14px}
+.live-box-card{margin-top:24px;padding:12px;background:var(--panel);border:1px solid var(--line);border-radius:14px}
+.live-box-card[aria-busy=true]{opacity:.6;pointer-events:none}
+.live-tabs{display:flex;gap:4px;margin-bottom:10px}
+.live-tabs button{height:40px;padding:0 14px;border-radius:9px;font-weight:570;color:var(--muted)}
+.live-tabs button[aria-pressed=true]{background:var(--soft);color:var(--ink)}
+.live-page :is(button,a):focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.live-join{position:fixed;inset:0 0 auto;z-index:70;display:flex;align-items:center;gap:14px;min-height:0;padding:12px 24px;background:var(--panel);border-bottom:1px solid var(--line);box-shadow:0 6px 20px #171b1f14;animation:live-fade .3s ease-out}
+.live-join p{flex:1;margin:0}
+.live-go{display:inline-flex;align-items:center;height:44px;padding:0 24px;border-radius:30px;background:var(--ink);color:var(--on-ink);font-weight:570;white-space:nowrap}
+@keyframes live-fade{from{opacity:0}}
+
+/* What is kept. */
+.live-saved .live-page-body{max-width:1120px}
+.live-in{min-height:0;background:none;padding:0 12px 12px;font-size:15px}
+.live-record{margin-top:20px;overflow-x:auto}
+.live-in .live-record{margin-top:0}
+.live-record table{width:100%;border-collapse:collapse;background:var(--panel);border:1px solid var(--line)}
+.live-record th{padding:11px 14px;text-align:left;font-size:13px;font-weight:570;color:var(--muted);border-bottom:1px solid var(--line);white-space:nowrap}
+.live-record td{padding:12px 14px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+.live-record td b{font-weight:600}
+.live-record td small{display:block;color:var(--muted);font-size:13.5px}
+.live-record td:last-child:not(.live-marked){text-align:right}
+.live-verdict{display:inline-flex;align-items:center;gap:6px;font-weight:620;color:var(--wrong)}
+.live-verdict[data-right=true]{color:var(--right)}
+.live-more{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 8px;border-radius:9px;white-space:nowrap}
+.live-more:hover{background:var(--soft)}
+.live-record .live-marked{padding:14px}
+.live-shot{height:480px;border:1px solid var(--line);overflow:hidden}
+.live-shot .q-screen{height:100%}
+.live-shot .q-more{display:none}
+.live-note{display:block;margin-top:14px;font-weight:570}
+.live-note :is(textarea,span){display:block;width:100%;margin-top:6px;font:450 15px/1.5 var(--ui);white-space:pre-wrap}
+.live-note textarea{min-height:72px;padding:10px 12px;border:1px solid var(--edge);border-radius:10px;background:var(--panel);color:var(--ink)}
+.live-used{margin-top:26px}
+.live-used h2{margin:0 0 8px;font-size:17px;font-weight:620}
+.live-used ul{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+.live-used li{display:flex;justify-content:space-between;gap:20px;padding:12px 2px;border-bottom:1px solid var(--line)}
+.live-used b{font-weight:570}
+.live-used span{color:var(--muted);text-align:right}
+/* Too narrow to sit side by side, so the card takes the page. */
+@media (max-width:899px){.live-side{left:0;border-left:0}.live-side>header{padding-left:20px}.live-card-body{padding:20px}}
+@media (prefers-reduced-motion:reduce){.live-join,.live-answer{animation:none}.live-bit{transition:none}}

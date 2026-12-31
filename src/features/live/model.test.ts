@@ -1,0 +1,79 @@
+import { describe, expect, it } from "vitest";
+import { START, clock, left, spent, step, type Action, type State } from "./model";
+
+const run = (...list: [number, Action][]): State => list.reduce((s, [at, e]) => step(s, e, at), START);
+const live: [number, Action][] = [[0, { k: "open", qid: "q1" }], [1000, { k: "join" }]];
+
+describe("a live question", () => {
+  it("starts the clock when the student joins, not when the question is chosen", () => {
+    expect(spent(run(...live).items.q1, 11_000)).toBe(10_000);
+    expect(spent(run([0, { k: "open", qid: "q1" }]).items.q1, 11_000)).toBe(0);
+  });
+  it("keeps the first answer after another try", () => {
+    const s = run(...live, [5000, { k: "pick", l: "A" }], [6000, { k: "send" }], [20_000, { k: "show", on: true }], [30_000, { k: "again" }], [35_000, { k: "pick", l: "B" }], [36_000, { k: "send" }]);
+    expect(s.items.q1.tries).toEqual([{ pick: "A", ms: 5000, said: false }, { pick: "B", ms: 11_000, said: false }]);
+    expect(s.items.q1.shown).toBe(false);
+  });
+  it("never leaves the chosen letter crossed out, and cannot cross it out", () => {
+    const s = run(...live, [2000, { k: "out", l: "C" }], [2100, { k: "out", l: "D" }], [3000, { k: "pick", l: "C" }], [3100, { k: "out", l: "C" }]);
+    expect(s.items.q1).toMatchObject({ pick: "C", out: ["D"] });
+  });
+  it("ignores changes after the answer is sent", () => {
+    const s = run(...live, [2000, { k: "pick", l: "C" }], [3000, { k: "send" }], [4000, { k: "pick", l: "D" }], [4100, { k: "out", l: "A" }], [4200, { k: "said", l: "E" }]);
+    expect(s.items.q1).toMatchObject({ pick: "C", out: [], tries: [{ pick: "C" }] });
+  });
+  it("cannot be sent with nothing picked, and records an answer said aloud", () => {
+    expect(run(...live, [2000, { k: "send" }]).items.q1.sent).toBe(false);
+    expect(run(...live, [2000, { k: "out", l: "B" }], [3000, { k: "said", l: "B" }]).items.q1).toMatchObject({ sent: true, pick: "B", out: [], tries: [{ pick: "B", ms: 2000, said: true }] });
+  });
+  it("counts past zero without stopping, and adds time from now", () => {
+    let s = run(...live, [1000, { k: "limit", ms: 60_000 }]);
+    expect(left(s.items.q1, 71_000)).toBe(-10_000);
+    s = step(s, { k: "more", ms: 30_000 }, 71_000);
+    expect(left(s.items.q1, 71_000)).toBe(30_000);
+    expect(clock(90_400)).toBe("1:30");
+  });
+  it("stops and starts without losing time, and starting twice changes nothing", () => {
+    const s = run(...live, [11_000, { k: "hold", on: true }], [50_000, { k: "hold", on: false }], [52_000, { k: "hold", on: false }]);
+    expect(spent(s.items.q1, 60_000)).toBe(20_000);
+  });
+  it("comes back to an earlier question as it was", () => {
+    const s = run(...live, [2000, { k: "pick", l: "C" }], [5000, { k: "open", qid: "q2" }], [9000, { k: "open", qid: "q1" }]);
+    expect(s).toMatchObject({ order: ["q1", "q2"], cur: "q1" });
+    expect(s.items.q1.pick).toBe("C");
+    expect(spent(s.items.q1, 10_000)).toBe(5000);
+  });
+  it("erases part of a highlight made by either person", () => {
+    const h = { id: "a", section: "stimulus" as const, start: 0, end: 10, text: "0123456789", color: "yellow" as const };
+    const s = run(...live, [2000, { k: "ink", op: "add", h }], [3000, { k: "ink", op: "erase", section: "stimulus", start: 3, end: 6 }]);
+    expect(s.items.q1.marks.map((m) => m.text)).toEqual(["012", "6789"]);
+  });
+});
+
+describe("a card", () => {
+  const open: Action = { k: "card", id: "only-if" };
+  it("stops the clock, and closing it starts the clock again", () => {
+    const s = run(...live, [11_000, open], [60_000, { k: "card", id: null }]);
+    expect(spent(s.items.q1, 65_000)).toBe(15_000);
+    expect(s.held).toBe(false);
+  });
+  it("leaves a clock the teacher stopped himself stopped", () => {
+    const s = run(...live, [11_000, { k: "hold", on: true }], [12_000, open], [60_000, { k: "card", id: null }]);
+    expect(s.held).toBe(true);
+    expect(spent(s.items.q1, 65_000)).toBe(10_000);
+  });
+  it("switching cards still starts the clock once at the end, and each card keeps what was shown", () => {
+    const s = run(...live, [11_000, open], [12_000, { k: "row", i: 0, on: true }], [13_000, { k: "card", id: "none" }], [14_000, open]);
+    expect(s.cards["only-if"].rows).toEqual([0]);
+    expect(spent(step(s, { k: "card", id: null }, 20_000).items.q1, 21_000)).toBe(11_000);
+  });
+  it("works with no question open, and before the student joins", () => {
+    expect(run([0, open], [1000, { k: "join" }])).toMatchObject({ phase: "live", card: "only-if", held: false });
+    const s = run([0, { k: "open", qid: "q1" }], [1, open], [1000, { k: "join" }], [5000, { k: "card", id: null }]);
+    expect(spent(s.items.q1, 7000)).toBe(2000);
+  });
+  it("does not start the clock on an answered question", () => {
+    const s = run(...live, [2000, { k: "said", l: "A" }], [3000, open], [4000, { k: "card", id: null }]);
+    expect(spent(s.items.q1, 9000)).toBe(1000);
+  });
+});

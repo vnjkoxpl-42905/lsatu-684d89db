@@ -435,6 +435,13 @@
       "when": 1798357804285,
       "tag": "0061_message_reactions",
       "breakpoints": true
+    },
+    {
+      "idx": 62,
+      "version": "7",
+      "when": 1798724400000,
+      "tag": "0062_live_session",
+      "breakpoints": true
     }
   ]
 }
