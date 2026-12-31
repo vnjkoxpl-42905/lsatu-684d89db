@@ -114,3 +114,18 @@ describe("NotificationsList signup approval", () => {
     ).toBeDisabled();
   });
 });
+
+it("keeps My Notes accessible and expands older student assignments in place", () => {
+  const onOpenNotes = vi.fn();
+  const entries = Array.from({ length: 5 }, (_, i): Notification => ({
+    ...plainMessage, type: "assignment", id: String(i), title: "Work " + i,
+    section: i === 0 ? "My Notes" : "Assignments", body: null,
+  }));
+  const { onNotificationClick } = renderList(entries, { onOpenNotes, onApproveSignup: undefined, onDismissSignup: undefined });
+  expect(screen.queryByText("Work 4")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: /Show 1 more/ }));
+  fireEvent.click(screen.getByText("Work 4"));
+  expect(onNotificationClick).toHaveBeenCalledWith(entries[4]);
+  fireEvent.click(screen.getByRole("button", { name: "My Notes" }));
+  expect(onOpenNotes).toHaveBeenCalledOnce();
+});

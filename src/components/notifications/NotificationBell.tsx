@@ -30,6 +30,8 @@ export default function NotificationBell({ mouseX, quiet = false }: Props) {
   const navigate = useNavigate();
   const {
     notifications,
+    loading,
+    error,
     unreadCount,
     markRead,
     markAllRead,
@@ -51,10 +53,10 @@ export default function NotificationBell({ mouseX, quiet = false }: Props) {
       clearedThisOpen.current = false;
       return;
     }
-    if (clearedThisOpen.current || unreadCount === 0) return;
+    if (loading || error || clearedThisOpen.current || unreadCount === 0) return;
     clearedThisOpen.current = true;
     void markAllRead();
-  }, [open, unreadCount, markAllRead]);
+  }, [open, unreadCount, markAllRead, loading, error]);
 
   const distance = useTransform(mouseX, (val) => {
     const bounds = ref.current?.getBoundingClientRect() ?? { x: 0, width: 0 };
@@ -148,6 +150,9 @@ export default function NotificationBell({ mouseX, quiet = false }: Props) {
         >
           <NotificationsList
             notifications={notifications}
+            loading={loading}
+            error={error}
+            onOpenNotes={is_admin ? undefined : () => { setOpen(false); navigate("/my-work/notes"); }}
             unreadCount={unreadCount}
             onNotificationClick={(notification) => void handleClick(notification)}
             onMarkAllRead={() => void markAllRead()}

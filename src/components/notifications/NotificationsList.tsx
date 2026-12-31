@@ -1,9 +1,12 @@
+import { groupFeed } from "@/lib/studentNotificationFeed";
+import { useState } from "react";
 import type { ReactNode } from "react";
 import {
   Check,
   Clock,
   Flame,
   GraduationCap,
+  NotebookText,
   MessageSquare,
   UserPlus,
   X,
@@ -46,6 +49,7 @@ interface NotificationsListProps {
   loading?: boolean;
   error?: string | null;
   onNotificationClick: (notification: Notification) => void;
+  onOpenNotes?: () => void;
   onMarkAllRead?: () => void;
   /** Admin-only. Omitted for students, which is what hides the ✓/✗ for them. */
   onApproveSignup?: (notification: Notification) => void;
@@ -66,6 +70,7 @@ export function NotificationsList({
   loading = false,
   error = null,
   onNotificationClick,
+  onOpenNotes,
   onMarkAllRead,
   onApproveSignup,
   onDismissSignup,
@@ -77,19 +82,25 @@ export function NotificationsList({
   compact = false,
   showHeader = true,
 }: NotificationsListProps) {
+  const [expanded, setExpanded] = useState<string[]>([]);
+  const groups = onOpenNotes ? groupFeed(notifications) : [{ label: "", entries: notifications }];
   return (
     <div className={cn("flex min-h-0 flex-1 flex-col", className)}>
       {showHeader ? (
         <div className="flex items-center justify-between gap-2 border-b border-border px-3 py-2">
           <div className="text-sm font-semibold">{title}</div>
-          <button
+          {onOpenNotes ? (
+            <button type="button" className="text-sm font-medium text-primary hover:underline" onClick={onOpenNotes}>
+              My Notes <span aria-hidden>→</span>
+            </button>
+          ) : <button
             type="button"
             onClick={() => onMarkAllRead?.()}
             disabled={unreadCount === 0 || !onMarkAllRead}
             className="text-[11px] font-medium text-muted-foreground hover:text-foreground disabled:pointer-events-none disabled:opacity-40"
           >
             Mark all read
-          </button>
+          </button>}
         </div>
       ) : null}
 
@@ -107,7 +118,13 @@ export function NotificationsList({
         </div>
       ) : (
         <ul className={cn("min-h-0 divide-y divide-border overflow-y-auto", listClassName)}>
-          {notifications.map((notification) => {
+          {groups.map(({ label, entries }) => {
+            const more = label && entries.length > 3;
+            const showAll = expanded.includes(label);
+            return <li key={label}>
+              {label && <h3 className="bg-muted/50 px-3 py-1.5 text-xs font-semibold text-muted-foreground">{label === "My Notes" ? "Recent notes" : label} ({entries.length})</h3>}
+              <ul className="divide-y divide-border">
+          {(more && !showAll ? entries.slice(0, 3) : entries).map((notification) => {
             // Both handlers absent means the viewer is not an admin. Rendering
             // the controls anyway would put dead buttons on a student's screen.
             const pendingSignup =
@@ -135,10 +152,10 @@ export function NotificationsList({
                       : "bg-muted text-muted-foreground",
                   )}
                 >
-                  {typeIcon(notification.type)}
+                  {notification.section === "My Notes" ? <NotebookText className="h-4 w-4" aria-hidden /> : typeIcon(notification.type)}
                 </span>
                 <div className="min-w-0 flex-1">
-                  <div className="truncate text-sm text-foreground/90">
+                  <div className="break-words text-sm font-medium text-foreground/90">
                     {notification.title}
                   </div>
                   {notification.body ? (
@@ -191,6 +208,14 @@ export function NotificationsList({
               ) : null}
             </li>
             );
+          })}
+              </ul>
+              {more && <button type="button" aria-expanded={showAll}
+                className="w-full px-4 py-2 text-left text-xs font-medium text-primary hover:bg-accent/50"
+                onClick={() => setExpanded(prev => showAll ? prev.filter(x => x !== label) : [...prev, label])}>
+                {showAll ? "Show fewer" : "Show " + (entries.length - 3) + " more"} <span className="sr-only">{label}</span>
+              </button>}
+            </li>;
           })}
         </ul>
       )}
