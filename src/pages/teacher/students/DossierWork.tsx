@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
@@ -7,6 +7,7 @@ import { BootcampLessonProgress } from '@/components/teacher/bootcamps/BootcampL
 import { WorkbookProgressPanel } from '@/components/teacher/WorkbookProgressPanel';
 import { StudentIndicatorLedger } from '@/features/activity-centre/components/StudentIndicatorLedger';
 import { useScopedStudentWork } from '@/hooks/useScopedStudentWork';
+import { canGoLive } from '@/features/live/gate';
 import { useDossier } from './StudentDossier';
 import { useActivityRevocationCapability } from '@/features/activity-centre/hooks/useActivityRevocationCapability';
 import { revokeActivityAssignment } from '@/features/activity-centre/api/activityRevocation';
@@ -22,8 +23,10 @@ import { Button } from '@/components/ui/button';
  */
 const formatDue = (iso: string) => new Date(iso).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
 
+const DossierLive = lazy(() => import('@/features/live/DossierLive'));
+
 export default function DossierWork() {
-  const { studentId, openAssign } = useDossier();
+  const { studentId, studentName, openAssign } = useDossier();
   const ownedWork = useScopedStudentWork(studentId);
   const canRevokeActivity = useActivityRevocationCapability();
   const qc = useQueryClient();
@@ -134,6 +137,8 @@ export default function DossierWork() {
           </>
         )}
       </section>
+
+      {canGoLive(studentId) && <Suspense fallback={null}><DossierLive studentId={studentId} name={studentName?.split(/\s+/)[0] || 'Student'} /></Suspense>}
 
       <HubAssignments studentId={studentId} />
 

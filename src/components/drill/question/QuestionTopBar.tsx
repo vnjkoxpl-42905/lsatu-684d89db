@@ -78,6 +78,8 @@ interface Props {
   explanation?: Toggle;
   clock?: {
     kind: "remaining" | "elapsed";
+    /** What it counts, when it is not a section. */
+    label?: string;
     value: string;
     over?: boolean;
     /** Share of the time left, 0 to 1. Only a countdown draws the line under the bar. */
@@ -219,7 +221,7 @@ export default function QuestionTopBar({
         {(clock || pause) && (
           <div className="q-clock">
             {clock && (
-              <span role="group" aria-label={clock.kind === "remaining" ? "Section time remaining" : "Time elapsed"} title={clock.kind === "remaining" ? "Section time remaining" : "Time elapsed"}>
+              <span role="group" aria-label={clock.label ?? (clock.kind === "remaining" ? "Section time remaining" : "Time elapsed")} title={clock.label ?? (clock.kind === "remaining" ? "Section time remaining" : "Time elapsed")}>
                 <span role="timer" data-over={!!clock.over}>{clock.value}</span>
               </span>
             )}

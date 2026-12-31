@@ -11,13 +11,20 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { OrbitalActiveProvider } from "@/contexts/OrbitalActiveContext";
 
 const queryClient = new QueryClient();
+import { canGoLive } from "./features/live/gate";
 import { QuestionBankProvider } from "./contexts/QuestionBankContext";
-import { AuthProvider } from "./contexts/AuthContext";
+import { AuthProvider, useAuth } from "./contexts/AuthContext";
 import { ReviewViewMemoryProvider } from "./contexts/ReviewViewMemoryContext";
 import { UserSettingsProvider } from "./contexts/UserSettingsContext";
 import { ThemeProvider } from "./contexts/ThemeContext";
 import { AdaptiveEngineProvider } from "./contexts/AdaptiveEngineContext";
 import { usePresenceHeartbeat } from "./hooks/usePresenceHeartbeat";
+
+/** Hidden while Live Session is being built: see features/live/gate.ts. */
+function LiveJoinMount() {
+  const { user } = useAuth();
+  return canGoLive(user?.id) ? <React.Suspense fallback={null}><LiveJoinBar userId={user.id} /></React.Suspense> : null;
+}
 
 function PresenceHeartbeatMount() {
   usePresenceHeartbeat();
@@ -151,6 +158,9 @@ const TeacherHomeworkDetail = safeLazy(() => import("./pages/teacher/library/Tea
 // The student dossier + its five tab surfaces (T3.2).
 const StudentDossier = safeLazy(() => import("./pages/teacher/students/StudentDossier"));
 const DossierOverview = safeLazy(() => import("./pages/teacher/students/DossierOverview"));
+const LiveJoinBar = safeLazy(() => import("./features/live/JoinBar"));
+const StudentLive = safeLazy(() => import("./features/live/StudentLive"));
+const TeacherLive = safeLazy(() => import("./features/live/TeacherLive"));
 const DossierWork = safeLazy(() => import("./pages/teacher/students/DossierWork"));
 const DossierReview = safeLazy(() => import("./pages/teacher/students/DossierReview"));
 const DossierProgress = safeLazy(() => import("./pages/teacher/students/DossierProgress"));
@@ -302,6 +312,7 @@ const App = () => {
         <Sonner />
         <BrowserRouter>
           <PresenceHeartbeatMount />
+          <LiveJoinMount />
           {/* Top-level Suspense: covers the routes that are now code-split at
               module scope (Drill, Auth, Mainhub, Practice, Analytics,
               CausationStation, IntroToLr). Nested per-route Suspense boundaries
@@ -473,6 +484,17 @@ const App = () => {
                     <AdminIntroLr />
                   </React.Suspense>
                 </AdminErrorBoundary>
+              </ProtectedRoute>
+            } />
+            {/* Live Session: one permanent link for every student, and the teacher's side of it. */}
+            <Route path="/live" element={
+              <ProtectedRoute allowSignedIn>
+                <React.Suspense fallback={<AppLoading />}><QuestionBankProvider><StudentLive /></QuestionBankProvider></React.Suspense>
+              </ProtectedRoute>
+            } />
+            <Route path="/teacher/live/:studentId" element={
+              <ProtectedRoute requireAdmin>
+                <React.Suspense fallback={<AppLoading />}><QuestionBankProvider><TeacherLive /></QuestionBankProvider></React.Suspense>
               </ProtectedRoute>
             } />
             {/* Guided drills reach here from an assignment, a bootcamp's
