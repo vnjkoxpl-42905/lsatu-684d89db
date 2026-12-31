@@ -6,6 +6,7 @@ import {
   Clock,
   Flame,
   GraduationCap,
+  NotebookText,
   MessageSquare,
   UserPlus,
   X,
@@ -121,7 +122,7 @@ export function NotificationsList({
             const more = label && entries.length > 3;
             const showAll = expanded.includes(label);
             return <li key={label}>
-              {label && <h3 className="bg-muted/50 px-3 py-1.5 text-xs font-semibold text-muted-foreground">{label} ({entries.length})</h3>}
+              {label && <h3 className="bg-muted/50 px-3 py-1.5 text-xs font-semibold text-muted-foreground">{label === "My Notes" ? "Recent notes" : label} ({entries.length})</h3>}
               <ul className="divide-y divide-border">
           {(more && !showAll ? entries.slice(0, 3) : entries).map((notification) => {
             // Both handlers absent means the viewer is not an admin. Rendering
@@ -151,7 +152,7 @@ export function NotificationsList({
                       : "bg-muted text-muted-foreground",
                   )}
                 >
-                  {typeIcon(notification.type)}
+                  {notification.section === "My Notes" ? <NotebookText className="h-4 w-4" aria-hidden /> : typeIcon(notification.type)}
                 </span>
                 <div className="min-w-0 flex-1">
                   <div className="break-words text-sm font-medium text-foreground/90">

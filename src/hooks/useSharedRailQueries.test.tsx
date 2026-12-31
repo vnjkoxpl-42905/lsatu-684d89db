@@ -35,12 +35,16 @@ vi.mock("@/integrations/supabase/client", () => ({
       const filters: Array<[string, unknown]> = [];
       chain.update = (value: Record<string, unknown>) => { update = value; return chain; };
       chain.eq = (key: string, value: unknown) => { filters.push([key, value]); return chain; };
+      chain.in = (key: string, values: string[]) => {
+        filters.push([key, values]);
+        return chain;
+      };
       chain.order = () => chain;
       chain.limit = () => result();
       chain.range = (from: number, to: number) => {
         unreadPages.push(from);
         return Promise.resolve({ data: rows[table].filter(row =>
-          filters.every(([key, value]) => row[key] === value)).slice(from, to + 1), error: null });
+          filters.every(([key, value]) => Array.isArray(value) ? value.includes(row[key]) : row[key] === value)).slice(from, to + 1), error: null });
       };
       chain.then = (onOk: (v: unknown) => unknown, onErr?: (e: unknown) => unknown) =>
         Promise.resolve().then(() => {

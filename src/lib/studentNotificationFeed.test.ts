@@ -10,11 +10,27 @@ const alert: Notification = { id: "a", user_id: "student", title: "New assignmen
 
 describe("student bell", () => {
   it("uses the actual note title once and leaves messages separate", () => {
-    const message = { ...alert, id: "m", type: "message" as const };
+    const message = { ...alert, id: "m", link: "/inbox/thread", type: "message" as const };
     const rows = studentFeed([alert, { ...alert, id: "b" }, message], [note]);
     expect(rows.map(n => n.id)).toEqual(["a", "m"]);
     expect(rows[0].title).toBe(note.title);
     expect(groupFeed(rows).map(g => g.label)).toEqual(["My Notes", "Messages"]);
+  });
+  it("omits finished drill attempts without hiding notes already opened", () => {
+    const finished = { ...note, status: "completed" };
+    expect(studentFeed([alert], [{ ...finished, type: "drill" }])).toEqual([]);
+    expect(studentFeed([alert], [finished])[0].title).toBe(note.title);
+  });
+  it("filters archived recap messages and locked work", () => {
+    expect(studentFeed([{ ...alert, type: "message" }], [{ ...note, status: "archived" }])).toEqual([]);
+    expect(studentFeed([alert], [{ ...note, unlock_at: "2099-01-01" }])).toEqual([]);
+  });
+  it("resolves a single drill within a mixed group", () => {
+    const row = { ...alert, link: "/guided/old", assignment_group_id: "batch",
+      assignmentIdentity: { sourceId: "old", sourceTable: "drills", issuance: 1 } };
+    const work = { ...note, notification_group_id: "batch", source_table: "drills" };
+    expect(studentFeed([row], [{ ...work, source_id: "old", status: "archived" },
+      { ...work, id: "new", source_id: "new" }])).toEqual([]);
   });
   it("removes archived, hidden, missing and superseded alerts", () => {
     expect(studentFeed([alert], [{ ...note, status: "archived" }])).toEqual([]);
