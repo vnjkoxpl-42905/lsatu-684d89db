@@ -10,7 +10,8 @@ import "./note-prose.css";
  * line and the tilde is easy to miss. Here each chain gets its own row, each
  * idea its own pill, a negated idea is struck through the way the
  * contrapositive lesson strikes it (the same `Neg`), and the arrows draw in
- * one after another. The words themselves are never changed.
+ * one after another. Words marked **like this** or *like this* are drawn bold
+ * or italic. The words themselves are never changed.
  */
 
 export type Term = { text: string; negated: boolean };
@@ -18,6 +19,46 @@ export type Term = { text: string; negated: boolean };
 export type Block = { kind: "text"; text: string } | { kind: "chains"; chains: Term[][] };
 
 const ARROW = /\s*(?:→|->|⟶)\s*/;
+
+/** The stars a chain does not need: its ideas already stand out, and a pair often spans the arrow. "2 * 3" keeps its star. */
+function unstar(text: string): string {
+  return text.replace(/\*+/g, (stars, at: number) => {
+    const before = text[at - 1] ?? " ", after = text[at + stars.length] ?? " ";
+    const sum = stars.length === 1 && ((/\s/.test(before) && /\s/.test(after)) || (/\w/.test(before) && /\w/.test(after)));
+    return sum ? stars : "";
+  });
+}
+
+export type Run = { text: string; bold: boolean; italic: boolean };
+
+/** Text in order, with its marked words picked out. Stars that mark nothing stay as they are. */
+export function parseMarks(text: string): Run[] {
+  const runs: Run[] = [];
+  const plain = (t: string) => {
+    const words = t.replace(/\*{4,}/g, ""); // Marks around nothing.
+    if (words) runs.push({ text: words, bold: false, italic: false });
+  };
+  let from = 0;
+  for (const m of text.matchAll(/(\*+)([^*]+)\1(?!\*)/g)) {
+    const [whole, stars, inner] = m, at = m.index!;
+    const before = text[at - 1] ?? " ", after = text[at + whole.length] ?? " ";
+    if (before === "*" || !inner.trim()) continue;
+    // One star is also a times sign and a footnote, so it has to hug its words.
+    if (stars.length === 1 && (/^\s|\s$/.test(inner) || /\w/.test(before) || /\w/.test(after))) continue;
+    plain(text.slice(from, at));
+    runs.push({ text: inner, bold: stars.length > 1, italic: stars.length === 1 || stars.length === 3 });
+    from = at + whole.length;
+  }
+  plain(text.slice(from));
+  return runs;
+}
+
+function Marked({ text }: { text: string }) {
+  return <>{parseMarks(text).map((r, i) => {
+    const words = r.italic ? <em>{r.text}</em> : r.text;
+    return <React.Fragment key={i}>{r.bold ? <strong>{words}</strong> : words}</React.Fragment>;
+  })}</>;
+}
 
 function term(raw: string): Term {
   const t = raw.trim();
@@ -56,8 +97,10 @@ export function parseNote(note: string): Block[] {
     const firstArrow = para.search(ARROW);
     const colon = para.lastIndexOf(":", firstArrow);
     // The chain starts after the colon that introduces it, or is the whole line.
-    const lead = colon >= 0 ? para.slice(0, colon + 1).trim() : "";
-    const chainText = colon >= 0 ? para.slice(colon + 1) : para;
+    const intro = colon >= 0 ? para.slice(0, colon + 1).trim() : "";
+    // A pair that opened here and closed in the chain has lost its other half.
+    const lead = (intro.match(/\*+/g)?.length ?? 0) % 2 ? unstar(intro) : intro;
+    const chainText = unstar(colon >= 0 ? para.slice(colon + 1) : para);
     const chains = parseChains(chainText);
     if (chains.length === 0) { blocks.push({ kind: "text", text: para }); continue; }
     if (lead) blocks.push({ kind: "text", text: lead });
@@ -93,7 +136,7 @@ export function NoteProse({ note, className }: { note: string; className?: strin
   return (
     <div className={className}>
       {blocks.map((b, i) => b.kind === "text"
-        ? <p key={i} className="note-prose__para">{b.text}</p>
+        ? <p key={i} className="note-prose__para"><Marked text={b.text} /></p>
         : (
           <div key={i} className="note-chain">
             {b.chains.map((terms, j) => <Chain key={j} terms={terms} index={chainIndex++} />)}

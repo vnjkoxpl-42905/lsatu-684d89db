@@ -16,6 +16,17 @@ describe("student bell", () => {
     expect(rows[0].title).toBe(note.title);
     expect(groupFeed(rows).map(g => g.label)).toEqual(["My Notes", "Messages"]);
   });
+  it("resolves homework links by source ID, not classroom item ID", () => {
+    const homework = { ...alert, link: "/classroom/" + id + "?from=bell" };
+    const item = { ...note, id: "different-item", type: "homework", source_table: "homework_assignments", source_id: id };
+    expect(studentFeed([homework, { ...homework, id: "duplicate" }], [item])).toEqual([
+      expect.objectContaining({ id: "a", title: note.title, section: "Assignments" }),
+    ]);
+    expect(studentFeed([homework], [{ ...note, source_id: id, source_table: "activities" }])).toEqual([]);
+    expect(studentFeed([homework], [{ ...item, status: "archived" }])).toEqual([]);
+    expect(studentFeed([homework], [{ ...item, visible_to_student: false }])).toEqual([]);
+    expect(studentFeed([homework], [])).toEqual([]);
+  });
   it("omits finished drill attempts without hiding notes already opened", () => {
     const finished = { ...note, status: "completed" };
     expect(studentFeed([alert], [{ ...finished, type: "drill" }])).toEqual([]);

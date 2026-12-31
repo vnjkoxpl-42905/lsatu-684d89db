@@ -1,4 +1,4 @@
-import { itemId, studentFeed, type WorkItem } from "@/lib/studentNotificationFeed";
+import { homeworkId, itemId, studentFeed, type WorkItem } from "@/lib/studentNotificationFeed";
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -42,24 +42,28 @@ export const notificationsQueryKey = (userId: string | undefined) =>
 
 async function resolveWork(userId: string, rows: Notification[]) {
   const ids = new Set<string>();
+  const homeworkIds = new Set<string>();
   const groups = new Set<string>();
   for (const row of rows) {
     const id = itemId(row);
+    const homework = homeworkId(row);
     if (id) ids.add(id);
+    else if (homework) homeworkIds.add(homework);
     else if (row.type === "assignment" && row.assignment_group_id) groups.add(row.assignment_group_id);
   }
-  if (!ids.size && !groups.size) return studentFeed(rows, []);
+  if (!ids.size && !homeworkIds.size && !groups.size) return studentFeed(rows, []);
   const filters = [];
   if (ids.size) filters.push("id.in.(" + [...ids].join(",") + ")");
+  if (homeworkIds.size) filters.push("and(source_table.eq.homework_assignments,source_id.in.(" + [...homeworkIds].join(",") + "))");
   if (groups.size) filters.push("notification_group_id.in.(" + [...groups].join(",") + ")");
-  if (ids.size + groups.size > 100) {
+  if (ids.size + homeworkIds.size + groups.size > 100) {
     const batches: WorkItem[] = [];
-    const keys = [...ids, ...groups];
+    const keys = [...ids, ...homeworkIds, ...groups];
     for (let i = 0; i < keys.length; i += 100) {
       const slice = keys.slice(i, i + 100);
       const { data, error } = await supabase.from("classroom_items")
         .select("id,title,type,status,visible_to_student,notification_group_id,source_id,source_table,unlock_at")
-        .eq("student_id", userId).or("id.in.(" + slice.join(",") + "),notification_group_id.in.(" + slice.join(",") + ")");
+        .eq("student_id", userId).or("id.in.(" + slice.join(",") + "),notification_group_id.in.(" + slice.join(",") + "),and(source_table.eq.homework_assignments,source_id.in.(" + slice.join(",") + "))");
       if (error) throw error;
       batches.push(...(data ?? []));
     }

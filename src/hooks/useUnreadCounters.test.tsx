@@ -10,6 +10,7 @@ const state = vi.hoisted(() => ({
 }));
 vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: state.userId ? { id: state.userId } : null }) }));
 vi.mock('@/integrations/supabase/client', () => ({ supabase: {
+  rpc: async () => ({ data: [], error: null }),
   auth: { getUser: async () => ({ data: { user: { id: state.userId } }, error: null }) },
   from: (table: string) => {
     const request = { table, filters: [] as Array<[string, unknown]>, head: false, from: undefined as number | undefined };
@@ -31,11 +32,32 @@ vi.mock('@/integrations/supabase/client', () => ({ supabase: {
   removeChannel: vi.fn(),
 } }));
 import { loadUnreadMessageCount, useUnreadMessageCount } from './useUnreadMessageCount';
-import { clearConversationNotifications, loadNotificationsUnreadCount, useNotifications } from './useNotifications';
+import { clearConversationNotifications, loadNotifications, loadNotificationsUnreadCount, useNotifications } from './useNotifications';
 
 beforeEach(() => { state.userId = 'a'; state.requests = []; state.resolve = async () => ({ data: [], error: null }); });
 
 describe('recipient unread counters', () => {
+  it.each([1, 101])('keeps %i homework alerts in both the bell and unread badge, including batched resolution', async (size) => {
+    const rows = Array.from({ length: size }, (_, index) => {
+      const id = `00000000-0000-4000-8000-${String(index).padStart(12, '0')}`;
+      return { id: `alert-${index}`, user_id: 'a', type: 'assignment', title: 'New assignment', read: false,
+        link: '/classroom/' + id, sourceId: id };
+    });
+    state.resolve = async (raw) => {
+      const request = raw as typeof state.requests[number];
+      if (request.head) return { count: size, error: null };
+      if (request.table === 'notifications') return { data: rows.slice(request.from ?? 0, (request.from ?? 0) + 100), error: null };
+      const filter = request.filters.find(([key]) => key === 'or')?.[1] as string;
+      expect(request.filters).toContainEqual(['student_id', 'a']);
+      expect(filter).toContain('and(source_table.eq.homework_assignments,source_id.in.(');
+      return { data: rows.filter(row => filter.includes(row.sourceId)).map(row => ({
+        id: 'item-' + row.id, title: 'Homework ' + row.id, type: 'homework', status: 'assigned',
+        visible_to_student: true, source_table: 'homework_assignments', source_id: row.sourceId, notification_group_id: null,
+      })), error: null };
+    };
+    expect(await loadNotifications('a')).toHaveLength(Math.min(size, 100));
+    expect(await loadNotificationsUnreadCount('a')).toBe(size);
+  });
   it('counts messages exactly per conversation beyond the row limit, excluding own messages', async () => {
     state.resolve = async (raw) => {
       const request = raw as typeof state.requests[number];

@@ -3158,6 +3158,76 @@ export type Database = {
         }
         Relationships: []
       }
+      live_events: {
+        Row: {
+          at: string
+          body: NonNullable<Json>
+          cid: string
+          rev: number
+          session_id: string
+          side: string
+        }
+        ComputedFields: never
+        Insert: {
+          at: string
+          body: NonNullable<Json>
+          cid: string
+          rev: number
+          session_id: string
+          side: string
+        }
+        Update: {
+          at?: string
+          body?: NonNullable<Json>
+          cid?: string
+          rev?: number
+          session_id?: string
+          side?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "live_events_session_id_fkey"
+            columns: ["session_id"]
+            isOneToOne: false
+            referencedRelation: "live_sessions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      live_sessions: {
+        Row: {
+          created_at: string
+          ended_at: string | null
+          id: string
+          joined_at: string | null
+          rev: number
+          status: string
+          student_id: string
+          teacher_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          ended_at?: string | null
+          id?: string
+          joined_at?: string | null
+          rev?: number
+          status?: string
+          student_id: string
+          teacher_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          ended_at?: string | null
+          id?: string
+          joined_at?: string | null
+          rev?: number
+          status?: string
+          student_id?: string
+          teacher_id?: string | null
+        }
+        Relationships: []
+      }
       lr_answer_choices: {
         Row: {
           choice_text: string
@@ -3656,6 +3726,46 @@ export type Database = {
           },
           {
             foreignKeyName: "message_attachments_message_id_fkey"
+            columns: ["message_id"]
+            isOneToOne: false
+            referencedRelation: "messages"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      message_reactions: {
+        Row: {
+          conversation_id: string
+          created_at: string
+          emoji: string | null
+          message_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          conversation_id: string
+          created_at?: string
+          emoji?: string | null
+          message_id: string
+          user_id: string
+        }
+        Update: {
+          conversation_id?: string
+          created_at?: string
+          emoji?: string | null
+          message_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "message_reactions_conversation_id_fkey"
+            columns: ["conversation_id"]
+            isOneToOne: false
+            referencedRelation: "conversations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "message_reactions_message_id_fkey"
             columns: ["message_id"]
             isOneToOne: false
             referencedRelation: "messages"
@@ -10140,6 +10250,7 @@ export type Database = {
         Args: { p_drill_id: string }
         Returns: boolean
       }
+      is_live_participant: { Args: { p_session: string }; Returns: boolean }
       is_single_session_slot_bookable: {
         Args: { _event_slug?: string; _now?: string; _start_at: string }
         Returns: boolean
@@ -10158,6 +10269,24 @@ export type Database = {
           stimulus_count: number
           title: string
         }[]
+      }
+      live_act: { Args: { p_events: Json; p_session: string }; Returns: Json }
+      live_mine: { Args: Record<PropertyKey, never>; Returns: Json }
+      live_row: {
+        Args: {
+          p_event: Omit<
+            Database["public"]["Tables"]["live_events"]["Row"],
+            Database["public"]["Tables"]["live_events"]["ComputedFields"]
+          >
+          p_side: string
+        }
+        Returns: Json
+      }
+      live_side: { Args: { p_session: string }; Returns: string }
+      live_start: { Args: { p_student: string }; Returns: string }
+      live_state: {
+        Args: { p_after?: number; p_session: string }
+        Returns: Json
       }
       load_keyword_workbook_progress: {
         Args: { p_assignment_id: string }
