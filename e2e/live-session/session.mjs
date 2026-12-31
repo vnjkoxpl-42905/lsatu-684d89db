@@ -19,10 +19,12 @@ try {
   await t.locator('.live-find input').fill('pt102 s2 q3'); await t.getByRole('button', { name: /^Line up/ }).first().click()
   await t.locator('.live-find input').fill('PT101 S2 Q14')
   await until('search settles', async () => (await t.locator('.live-line b').first().innerText()).includes('Question 14'))
+  // The student's page fails to ask once, just as the session starts.
+  let missed = 0; await s.route(/rpc\/live_mine/, (r) => (missed++ ? r.fallback() : r.abort()))
   await t.locator('.live-line button').first().click()
   await t.locator('.q-row').first().waitFor()
   let q14; await until('he sees the answer before the student joins', async () => (q14 = (await t.locator('.live-known').innerText()).match(/Answer is ([A-E])/)?.[1]))
-  await until('Join bar appears on the page the student has open', () => s.locator('.live-join').isVisible())
+  await until('Join bar appears on the page the student has open, though its first question failed', async () => (await s.locator('.live-join').isVisible()) && missed > 1)
   await shot(s, '2-join-bar')
   await until('he sees Waiting to join', async () => (await t.locator('.live-here').innerText()).includes('Waiting to join'))
   const [live] = await Promise.all([s.context().waitForEvent('page'), s.locator('.live-go').click()])

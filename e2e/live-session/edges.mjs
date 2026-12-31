@@ -9,7 +9,7 @@ try {
   await b.sql.unsafe(`create table lr_questions(id text, preptest int, section int, question_number int, question_type text, correct_choice text); create table lr_answer_choices(question_id text, letter text, choice_text text, tag text, student_percent int, is_correct boolean);
     create table lr_explanations(id text, question_id text, style text); create table lr_explanation_steps(explanation_id text, position int, label text, body text); create table lr_explanation_choice_notes(explanation_id text, letter text, body text);
     insert into lr_questions values ('q',101,2,14,'Agree/Disagree','A'); insert into lr_explanations values ('e','q','standard');
-    insert into lr_answer_choices select 'q', l, 'x', 'Out of Scope', 20, l = 'A' from unnest(array['A','B','C','D','E']) l; insert into lr_explanation_choice_notes select 'e', l, 'Sample note for choice ' || l from unnest(array['A','B','C','D','E']) l;
+    insert into lr_answer_choices select 'q', l, 'x', 'Out of Scope', 20, l = 'A' from unnest(array['A','B','C','D','E']) l; insert into lr_explanation_choice_notes select 'e', l, 'Sample note for choice ' || l || E'\\n\\nIt is **far** too *strong*.' from unnest(array['A','B','C','D','E']) l;
     grant select on lr_questions, lr_answer_choices, lr_explanations, lr_explanation_steps, lr_explanation_choice_notes to authenticated`)
   const t = await r.person('joshua', { width: 1280, height: 720 }), s = await r.person('casey', { width: 1366, height: 768 }), d = await r.person('drew'), o = await r.person('other')
   await Promise.all([open(d, '/classroom'), open(s, '/live'), open(t, `/teacher/live/${PEOPLE.casey.id}`), open(o, `/teacher/live/${PEOPLE.drew.id}`)])
@@ -51,6 +51,8 @@ try {
   // Explanations.
   await btn(s, 'Submit').click(); await btn(t, 'Show answer').click(); await btn(t, 'Show explanations').click()
   await until('explanations open on the student side', () => s.getByText('Sample note for choice C').isVisible())
+  check('marked words are drawn, not typed', (await s.locator('.note-prose__para strong').first().innerText()) === 'far' && !(await s.locator('.live-app').innerText()).includes('*'))
+  check('no Help button over the question', !(await btn(s, 'Get help from Joshua').count()))
   await s.screenshot({ path: SHOTS + `e1-explained-${scheme}.png` })
   await btn(t, 'Hide answer').click(); await until('and close again', async () => !(await s.getByText('Sample note for choice C').isVisible().catch(() => false)))
   await btn(t, 'Next question').click(); await until('next', async () => (await s.locator('.q-top').innerText()).includes('PrepTest 102'))

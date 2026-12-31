@@ -14,6 +14,13 @@ function open(path: string) {
   render(<MemoryRouter initialEntries={[path]}><FloatingHelpButton /></MemoryRouter>);
 }
 
+describe('live session', () => {
+  it('keeps Help off the question Joshua is showing', () => {
+    open('/live');
+    expect(screen.queryByRole('button', { name: 'Get help from Joshua' })).not.toBeInTheDocument();
+  });
+});
+
 describe('official timed child overlays', () => {
   it.each([
     '/testing/test/run-1/lr/0',

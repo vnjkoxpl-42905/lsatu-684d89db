@@ -1,6 +1,7 @@
 import * as React from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { liveTransport, myLive } from "./api";
+import { lookout } from "./lookout";
 import { START, type Action, type Side } from "./model";
 import { LiveSync, type Row, type View } from "./sync";
 
@@ -64,13 +65,15 @@ export function useMyLive(userId: string | null) {
     setMine(undefined);
     if (!userId) return;
     let gone = false;
-    const look = () => { if (document.visibilityState === "visible") myLive().then((m) => { if (!gone) setMine(m); }, () => {}); };
+    const watch = lookout(myLive, setMine);
+    const look = () => { if (document.visibilityState === "visible") watch.look(); };
     const channel = supabase.channel(`user:${userId}`, { config: { private: true } }).on("broadcast", { event: "live" }, look);
     void supabase.realtime.setAuth().then(() => { if (!gone) channel.subscribe((status) => { if (status === "SUBSCRIBED") look(); }); });
     look();
-    const timer = setInterval(look, 30_000);
+    // The signal can be missed, so ask as well: he is waiting on the call.
+    const timer = setInterval(look, 10_000);
     document.addEventListener("visibilitychange", look);
-    return () => { gone = true; clearInterval(timer); document.removeEventListener("visibilitychange", look); void supabase.removeChannel(channel); };
+    return () => { gone = true; watch.stop(); clearInterval(timer); document.removeEventListener("visibilitychange", look); void supabase.removeChannel(channel); };
   }, [userId]);
   return mine;
 }
