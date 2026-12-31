@@ -14,6 +14,9 @@ const state = vi.hoisted(() => ({
   sectionHistoryCalls: 0,
   testRuns: [] as Array<Record<string, unknown>>,
   testRunsError: null as Error | null,
+  sittings: [] as Array<Record<string, unknown>>,
+  sittingsError: null as Error | null,
+  assignments: [] as Array<Record<string, unknown>>,
 }));
 
 function makeBuilder(table: string) {
@@ -56,6 +59,15 @@ function makeBuilder(table: string) {
             if (f.op === 'in') rows = rows.filter((r) => (f.val as unknown[]).includes(r[f.col]));
           }
           resolve({ data: rows, error: null });
+          return;
+        }
+        if (table === 'standalone_section_sittings') {
+          resolve(state.sittingsError ? { data: null, error: state.sittingsError }
+            : { data: state.sittings.filter((row) => filters.every((f) => f.op !== 'eq' || row[f.col] === f.val)), error: null });
+          return;
+        }
+        if (table === 'homework_assignments') {
+          resolve({ data: state.assignments.filter((row) => filters.every((f) => f.op !== 'in' || (f.val as unknown[]).includes(row[f.col]))), error: null });
           return;
         }
         if (table === 'practice_test_runs') {
@@ -179,6 +191,52 @@ describe('getWAJEntries during an unfinished practice test', () => {
   it('shows nothing when the test status cannot be read', async () => {
     state.testRunsError = new Error('offline');
     state.wajRows = [entry('in-test', [miss('2026-09-30T06:56:30Z')])];
+    await expect(getWAJEntries('class-1')).rejects.toThrow('offline');
+  });
+});
+
+describe('getWAJEntries skips picks the flag button graded mid-section', () => {
+  const during = '2026-12-01T15:20:00.000Z';
+  const pick = (at: string, over: Record<string, unknown> = {}) => ({ attempt_at_iso: at, result: 0, chosen_answer: 'A', correct_answer: 'C', time_ms: 0, confidence_1_5: null, ...over });
+  const entry = (qid: string, history: unknown[]) => ({ id: qid, class_id: 'class-1', qid, pt: 101, section: 2, last_status: 'wrong', first_wrong_at_iso: during, history_json: history });
+  beforeEach(() => {
+    state.sectionHistoryRows = []; state.reviewRecords = []; state.sectionHistoryError = null; state.reviewRecordsError = null;
+    state.testRuns = []; state.testRunsError = null; state.sittingsError = null;
+    state.assignments = [{ id: 'hw-1', question_qids: ['PT101-S2-Q1', 'PT101-S2-Q2'] }];
+    state.sittings = [{ user_id: 'class-1', pool_key: 'drill::assignment::hw-1', state: 'closed', created_at: '2026-12-01T15:00:00Z', closed_at: '2026-12-01T16:00:00Z' }];
+  });
+  afterEach(() => { state.sittings = []; state.assignments = []; state.sittingsError = null; });
+
+  it('hides them and keeps the submitted result and every other day', async () => {
+    state.wajRows = [
+      entry('PT101-S2-Q1', [pick(during)]),
+      entry('PT101-S2-Q2', [pick(during), pick('2026-12-01T16:00:00Z', { chosen_answer: 'B', sitting_id: 'done' })]),
+      entry('PT101-S2-Q3', [pick(during)]),
+    ];
+    const rows = await getWAJEntries('class-1');
+    expect(rows.map((row) => row.qid)).toEqual(['PT101-S2-Q2', 'PT101-S2-Q3']);
+    expect(rows[0].history_json).toMatchObject([{ chosen_answer: 'B' }]);
+  });
+
+  it('keeps a drill answer given while the section was open', async () => {
+    state.wajRows = [entry('PT101-S2-Q1', [pick(during, { time_ms: 42000 })])];
+    expect(await getWAJEntries('class-1')).toHaveLength(1);
+  });
+
+  it('keeps a flag from before or after the section', async () => {
+    state.wajRows = [entry('PT101-S2-Q1', [pick('2026-11-30T15:00:00Z')]), entry('PT101-S2-Q2', [pick('2026-12-02T15:00:00Z')])];
+    expect(await getWAJEntries('class-1')).toHaveLength(2);
+  });
+
+  it('covers a section still open, and one the student chose', async () => {
+    state.sittings = [{ user_id: 'class-1', pool_key: 'drill::section::pt101-s2', state: 'open', created_at: '2026-12-01T15:00:00Z', closed_at: null }];
+    state.wajRows = [entry('PT101-S2-Q1', [pick(during)])];
+    expect(await getWAJEntries('class-1')).toEqual([]);
+  });
+
+  it('shows nothing when the sections cannot be read', async () => {
+    state.sittingsError = new Error('offline');
+    state.wajRows = [entry('PT101-S2-Q1', [pick(during)])];
     await expect(getWAJEntries('class-1')).rejects.toThrow('offline');
   });
 });

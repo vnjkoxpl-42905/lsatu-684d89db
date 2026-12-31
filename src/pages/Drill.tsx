@@ -65,6 +65,7 @@ import { recommend } from '@/lib/blindReviewRecommendations';
 import { sectionReleaseState } from '@/lib/sectionRelease';
 import { PracticeSetResults } from '@/components/drill/PracticeSetResults';
 import { TimerProvider, useTimerContextSafe } from '@/contexts/TimerContext';
+import { answeredCount, keepRegulationMark } from '@/lib/regulationMark';
 import { useQuestionBank } from '@/contexts/QuestionBankContext';
 import { useClassId } from '@/hooks/useClassId';
 import { ErrorBoundary } from '@/components/common/ErrorBoundary';
@@ -2104,7 +2105,8 @@ function DrillContent() {
           const snapshot = drillResumeSnapshot({ ...session, attempts: newAttempts }, false);
           if (snapshot) writeSectionDeviceBackup(user.id, genericResumeKey, snapshot);
         }
-        setSession({ ...session, attempts: newAttempts });
+        const nextSession = { ...session, attempts: newAttempts };
+        setSession((current) => keepRegulationMark(current, nextSession));
         
         if (isPracticeSetMode) {
           questionTimer.current.recordAnswer(currentQuestion.qid, '');
@@ -2146,7 +2148,8 @@ function DrillContent() {
           const snapshot = drillResumeSnapshot({ ...session, attempts: newAttempts }, false);
           if (snapshot) writeSectionDeviceBackup(user.id, genericResumeKey, snapshot);
         }
-        setSession({ ...session, attempts: newAttempts });
+        const nextSession = { ...session, attempts: newAttempts };
+        setSession((current) => keepRegulationMark(current, nextSession));
         
         if (isPracticeSetMode) {
           questionTimer.current.recordAnswer(currentQuestion.qid, answer);
@@ -3391,7 +3394,8 @@ function DrillContent() {
       // Save the destination and current answer together. No question change is
       // visible until the account has acknowledged this exact snapshot.
       await saveDrillResumeSnapshot(user.id, genericResumeKey, snapshot);
-      if (nextIndex !== session.currentIndex || attempts) setSession(nextSession);
+      // Time can run out while this save is in flight, so keep the buzzer.
+      if (nextIndex !== session.currentIndex || attempts) setSession((current) => keepRegulationMark(current, nextSession));
       return true;
     } catch (err) {
       if (ptRun && err instanceof Error && err.message.includes('another device')) setHandoffLost(true);
@@ -3857,8 +3861,17 @@ function DrillContent() {
         setIsFlagged(true);
         rememberFlag(currentQuestion.qid, true);
         markSectionFlag(currentQuestion.qid, 'button', true);
+        // In a section the pick is still provisional, and the journal would
+        // grade it on the spot. The flag is saved; misses reach the journal
+        // when the section is submitted.
+        if (session?.mode === 'full-section' || revealSealed) {
+          toast.success("Question flagged");
+          return;
+        }
         // Flag -> journal bridge: surface this question in the Wrong Answer
-        // Journal too, recording the current attempt if one was made. Failure
+        // Journal too, recording the current attempt if one was
+        // submitted. A practice set grades at the end, so its pick is left out.
+        // Failure
         // here must not undo the flag, but must not be swallowed either.
         try {
           const { ensureJournalEntry } = await import('@/lib/wajService');
@@ -3870,7 +3883,9 @@ function DrillContent() {
             qnum: currentQuestion.qnum,
             qtype: currentQuestion.qtype,
             level: currentQuestion.difficulty,
-            chosen_answer: selectedAnswer || null,
+            chosen_answer: isPracticeSetMode
+              ? null
+              : session?.attempts.get(currentQuestion.qid)?.selectedAnswer || null,
             correct_answer: currentQuestion.correctAnswer,
           });
         } catch (journalErr) {
@@ -4172,6 +4187,7 @@ function DrillContent() {
       return (
         <ScorePrediction
           total={session.questionQueue.length}
+          answered={answeredCount(session)}
           onPredict={(score) => {
             setPredictedScore(score);
             continueAfterSectionPrediction();
@@ -4208,6 +4224,7 @@ function DrillContent() {
               : undefined
           }
           total={session?.questionQueue.length}
+          answered={session ? answeredCount(session) : undefined}
         />
       );
     }
@@ -5373,7 +5390,11 @@ function DrillContent() {
               <AlertDialogDescription>
                 {(() => {
                   const total = session.questionQueue.length;
-                  const answered = session.regulationMark?.answeredQids.length ?? 0;
+                  // Assigned: everything on the page is what gets scored.
+                  // Otherwise: what was answered when the clock ran out.
+                  const answered = assignmentId
+                    ? answeredCount(session)
+                    : session.regulationMark?.answeredQids.length ?? answeredCount(session);
                   const left = total - answered;
                   // An assigned section ends at the buzzer, as the test does.
                   // What was answered is what gets scored; blind review is next.

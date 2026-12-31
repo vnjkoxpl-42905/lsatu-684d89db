@@ -16,7 +16,7 @@ import type { DrillRunSpec } from '@/lib/drillRunSpec';
 import type { LRQuestion } from '@/lib/questionLoader';
 
 const insertCalls = vi.hoisted(() => ({ attempts: [] as Array<Record<string, unknown>>, failNext: 0, delayMs: 0 }));
-const resumeSave = vi.hoisted(() => ({ fail: false, failNext: 0, conflictNext: 0, calls: 0 }));
+const resumeSave = vi.hoisted(() => ({ fail: false, failNext: 0, conflictNext: 0, calls: 0, hold: null as Promise<void> | null }));
 const resumeLoad = vi.hoisted(() => ({ fail: false }));
 const resumeComplete = vi.hoisted(() => ({ calls: [] as Array<{ userId: string; key: string | null }> }));
 const sittingRpc = vi.hoisted(() => ({
@@ -28,7 +28,7 @@ const sittingRpc = vi.hoisted(() => ({
   closeReply: null as Record<string, unknown> | null,
 }));
 const ledgerSave = vi.hoisted(() => ({ fail: false, created: 0 }));
-const journalCalls = vi.hoisted(() => ({ wrong: vi.fn(), correct: vi.fn() }));
+const journalCalls = vi.hoisted(() => ({ wrong: vi.fn(), correct: vi.fn(), ensure: vi.fn() }));
 const guidedCompletion = vi.hoisted(() => ({
   updates: [] as Array<{ values: Record<string, unknown>; filters: Record<string, string> }>,
   linkedTodo: vi.fn(async (_id: string) => {}),
@@ -75,6 +75,7 @@ vi.mock('@/lib/questionExposure', () => ({
 vi.mock('@/lib/wajService', () => ({
   logWrongAnswer: journalCalls.wrong,
   logCorrectAnswer: journalCalls.correct,
+  ensureJournalEntry: journalCalls.ensure,
 }));
 vi.mock('@/lib/lastActivity', () => ({ upsertLastActivity: vi.fn(async () => {}) }));
 vi.mock('@/lib/todoActions', () => ({ completeLinkedTodo: guidedCompletion.linkedTodo }));
@@ -96,6 +97,7 @@ vi.mock('@/lib/drillResumeSession', async (importOriginal) => {
         if (resumeSave.failNext > 0) resumeSave.failNext -= 1;
         throw new Error('The account save failed.');
       }
+      if (resumeSave.hold) await resumeSave.hold;
       // Navigation tests control account acknowledgments explicitly. The
       // real adapter needs IndexedDB, which jsdom does not provide.
       return undefined;
@@ -396,6 +398,7 @@ beforeEach(() => {
   resumeSave.failNext = 0;
   resumeSave.conflictNext = 0;
   resumeSave.calls = 0;
+  resumeSave.hold = null;
   resumeLoad.fail = false;
   resumeComplete.calls = [];
   sittingRpc.calls = [];
@@ -408,6 +411,8 @@ beforeEach(() => {
   ledgerSave.created = 0;
   journalCalls.wrong.mockReset();
   journalCalls.correct.mockReset();
+  journalCalls.ensure.mockReset();
+  journalCalls.ensure.mockResolvedValue(undefined);
   journalCalls.wrong.mockResolvedValue(undefined);
   journalCalls.correct.mockResolvedValue(undefined);
   guidedCompletion.updates = [];
@@ -1115,6 +1120,80 @@ describe('Drill review controls — full section keeps the legacy behaviour', ()
     expect(choiceState('B')).toBe('right');
     // The legacy reveal locks the choices.
     expect(choiceButton('A')).toBeDisabled();
+  });
+});
+
+describe('Finishing a section never loses or hides what was answered', () => {
+  const shortClock = (assignmentId?: string): DrillRunSpec => ({
+    ...sectionSpec,
+    ...(assignmentId ? { assignmentId } : {}),
+    config: { pt: 23, section: 2, timer: { mode: 'custom', customMinutes: 1.5 / 60 } } as DrillRunSpec['config'],
+  });
+
+  it.each([['assigned', 'assignment-buzzer'], ['practice', undefined]])(
+    'counts the answers when time runs out during a save (%s)', async (_name, assignmentId) => {
+      renderDrill(shortClock(assignmentId));
+      await waitForQuestion(18);
+      fireEvent.click(choiceButton('B'));
+      let release = () => {};
+      resumeSave.hold = new Promise<void>((resolve) => { release = resolve; });
+      fireEvent.click(screen.getByRole('button', { name: 'Next question' }));
+      const dialog = await screen.findByRole('alertdialog', { name: /^Time/ }, { timeout: 4000 });
+      await act(async () => { release(); await Promise.resolve(); });
+      // The held move has landed underneath the dialog.
+      await screen.findByText(/Stimulus 19:/);
+      expect(dialog).toHaveTextContent('You answered 1 of 2');
+      expect(dialog).not.toHaveTextContent('0 of 2');
+    });
+
+  it('keeps which answers were in time on the saved section', async () => {
+    sittingRpc.closeReply = { status: 'replayed', history_id: 'hist-late', conflict: false };
+    renderDrill(shortClock('assignment-marks'));
+    await waitForQuestion(18);
+    fireEvent.click(choiceButton('B'));
+    let release = () => {};
+    resumeSave.hold = new Promise<void>((resolve) => { release = resolve; });
+    fireEvent.click(screen.getByRole('button', { name: 'Next question' }));
+    await screen.findByRole('alertdialog', { name: /^Time/ }, { timeout: 4000 });
+    await act(async () => { release(); await Promise.resolve(); });
+    await screen.findByText(/Stimulus 19:/);
+    fireEvent.click(screen.getByRole('button', { name: 'Go to blind review' }));
+    await waitFor(() => expect(sittingRpc.closes).toHaveLength(1));
+    expect(JSON.stringify(sittingRpc.closes[0])).toContain('"answeredInOvertime":false');
+  });
+
+  it('says every answer is saved after submitting, without the score', async () => {
+    sittingRpc.closeReply = { status: 'created', history_id: 'hist-new', conflict: false };
+    renderDrill({ ...sectionSpec, assignmentId: 'assignment-saved' });
+    await waitForQuestion(18);
+    fireEvent.click(choiceButton('A'));
+    fireEvent.click(screen.getByRole('button', { name: 'Complete Section' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Submit anyway' }));
+    expect(await screen.findByText('1 of 2 answered. Your answers are saved.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
+    expect(await screen.findByRole('button', { name: 'Blind review' })).toBeInTheDocument();
+    expect(screen.getByText('1 of 2 answered. Your answers are saved.')).toBeInTheDocument();
+    expect(screen.queryByText(/missed/i)).not.toBeInTheDocument();
+  });
+
+  it('flagging during a section never grades the pick in the journal', async () => {
+    renderDrill({ ...sectionSpec, assignmentId: 'assignment-flag' });
+    await waitForQuestion(18);
+    fireEvent.click(choiceButton('A'));
+    const flag = screen.getAllByRole('button', { name: /flag/i })[0];
+    fireEvent.click(flag);
+    await waitFor(() => expect(screen.getAllByRole('button', { name: /unflag|remove flag|flagged/i }).length).toBeGreaterThan(0));
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 50)); });
+    expect(journalCalls.ensure).not.toHaveBeenCalled();
+  });
+
+  it('flagging in a practice set leaves the unsubmitted pick out of the journal', async () => {
+    renderDrill(guidedSpec);
+    await waitForQuestion(18);
+    fireEvent.click(choiceButton('A'));
+    fireEvent.click(screen.getAllByRole('button', { name: /flag/i })[0]);
+    await waitFor(() => expect(journalCalls.ensure).toHaveBeenCalledTimes(1));
+    expect(journalCalls.ensure.mock.calls[0][0]).toMatchObject({ qid: Q1.qid, chosen_answer: null });
   });
 });
 

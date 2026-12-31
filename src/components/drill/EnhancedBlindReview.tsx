@@ -300,8 +300,13 @@ export function EnhancedBlindReview({
       attemptedQids={attemptedQids}
       flaggedQids={flaggedQuestions}
       recommendedQids={recommendationCount > 0 ? recommendedQids : undefined}
-      aboveNavigation={recommendationCount > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 pt-2 text-[13px] text-slate-700 sm:px-6">
+      aboveNavigation={(sealed || recommendationCount > 0) && (<>
+        {sealed && (
+          <p className="px-4 pt-2 text-pretty text-[13px] text-slate-700 sm:px-6">
+            Your section answers are saved. They stay hidden until you submit this review.
+          </p>
+        )}
+        {recommendationCount > 0 && <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 pt-2 text-[13px] text-slate-700 sm:px-6">
           <p>{recommendationCount} {recommendationCount === 1 ? 'question' : 'questions'} worth a second look.</p>
           <label className="inline-flex min-h-8 cursor-pointer items-center gap-2">
             <input
@@ -315,8 +320,8 @@ export function EnhancedBlindReview({
           {noMoreRecommended && (
             <p role="status" className="basis-full text-pretty text-right text-xs">{NO_MORE_RECOMMENDATIONS}</p>
           )}
-        </div>
-      )}
+        </div>}
+      </>)}
       jumpEnabled
       showQuestionList
       prevDisabled={currentIndex === 0}

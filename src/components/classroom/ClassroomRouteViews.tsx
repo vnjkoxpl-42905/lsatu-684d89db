@@ -595,7 +595,8 @@ export function ClassroomAssignmentView() {
     return <Navigate to={assignedRcSectionRoute(assignment.id)} replace />;
   }
 
-  if (assignment.status !== "completed" && singleSectionOf(assignment.question_qids)) {
+  // A finished one goes there too: that page opens its saved report.
+  if (singleSectionOf(assignment.question_qids)) {
     return <Navigate to={sectionDirectionsRoute(assignment.id)} replace />;
   }
 

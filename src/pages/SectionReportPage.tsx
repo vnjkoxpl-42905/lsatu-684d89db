@@ -44,7 +44,8 @@ function SectionReportSession({ historyId, userId }: { historyId?: string; userI
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedReturn = searchParams.get('returnTo');
-  const returnTo = safeReviewHubReturn(requestedReturn) ?? '/review/history';
+  const fromClassroom = requestedReturn === '/classroom';
+  const returnTo = fromClassroom ? '/classroom' : safeReviewHubReturn(requestedReturn) ?? '/review/history';
   const walkParam = searchParams.get('walk') === '1';
   const qidParam = searchParams.get('qid');
 
@@ -352,7 +353,7 @@ function SectionReportSession({ historyId, userId }: { historyId?: string; userI
           historyId={historyId ?? null}
           initialResult={initialReport}
           onBack={() => navigate(returnTo)}
-          backLabel={requestedReturn ? 'Back' : 'Back to History'}
+          backLabel={fromClassroom ? 'Back to Classroom' : requestedReturn ? 'Back' : 'Back to History'}
           onReviewSection={(qid, row, trigger, missedOnly) => {
             if (!row) return;
             // Safari does not focus a clicked button, so prefer the element that was activated.

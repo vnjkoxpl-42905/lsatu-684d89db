@@ -1,6 +1,7 @@
 import { supabase } from '@/integrations/supabase/client';
 import type { Json } from '@/integrations/supabase/types';
 import { brSealedSittingIds } from '@/lib/sectionRelease';
+import { isMidSectionPick, looksLikeFlagPick, sittingWindows } from '@/lib/midSectionPicks';
 import { practiceTestLegWindows, savedDuringLeg, type PracticeTestLegWindow } from '@/lib/releasedLrAnswers';
 
 export interface WAJHistoryItem {
@@ -238,6 +239,9 @@ export async function getWAJEntries(class_id: string, filters?: {
   // them by when that section was being sat. A miss on the same question from
   // any other day stays visible.
   const openTests = await unfinishedTestWindows(class_id);
+  const hasFlagPicks = entries.some((entry) =>
+    Array.isArray(entry.history_json) && entry.history_json.some(looksLikeFlagPick));
+  const sittings = hasFlagPicks ? await sittingWindows(class_id) : [];
 
   const sittingIds = Array.from(
     new Set(
@@ -251,7 +255,7 @@ export async function getWAJEntries(class_id: string, filters?: {
     ),
   );
   const matchesStatus = (entry: WAJEntry) => !filters?.last_status || entry.last_status === filters.last_status;
-  if (sittingIds.length === 0 && openTests.length === 0) return entries.filter(matchesStatus);
+  if (sittingIds.length === 0 && openTests.length === 0 && sittings.length === 0) return entries.filter(matchesStatus);
 
   let sealedSittings: Set<string>;
   try {
@@ -261,14 +265,15 @@ export async function getWAJEntries(class_id: string, filters?: {
     console.error('[wajService] seal lookup failed; hiding sitting-linked events', err);
     sealedSittings = new Set(sittingIds);
   }
-  if (sealedSittings.size === 0 && openTests.length === 0) return entries.filter(matchesStatus);
+  if (sealedSittings.size === 0 && openTests.length === 0 && sittings.length === 0) return entries.filter(matchesStatus);
 
   const filtered: WAJEntry[] = [];
   for (const entry of entries) {
     const history = Array.isArray(entry.history_json) ? entry.history_json : [];
     const visible = history.filter(
       (item) => !(typeof item?.sitting_id === 'string' && sealedSittings.has(item.sitting_id))
-        && !savedDuringLeg(openTests, { pt: entry.pt, section: entry.section, at: item?.attempt_at_iso ?? null }),
+        && !savedDuringLeg(openTests, { pt: entry.pt, section: entry.section, at: item?.attempt_at_iso ?? null })
+        && !isMidSectionPick(sittings, entry, item),
     );
     if (history.length > 0 && visible.length === 0) continue;
     if (visible.length === history.length) {

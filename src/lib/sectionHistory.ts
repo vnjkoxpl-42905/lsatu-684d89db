@@ -335,6 +335,28 @@ function applySavedReview(row: SectionHistoryRow, record: SectionReviewRecord | 
   return merged;
 }
 
+/**
+ * The saved section behind a finished assignment, or null when there is none:
+ * assignments finished before 2026-10-03 did not link one. Reads the id only,
+ * so a sealed section gives nothing away. Throws on a failed read.
+ */
+export async function fetchAssignedSectionHistoryId(
+  userId: string,
+  assignmentId: string,
+): Promise<string | null> {
+  const { data, error } = await supabase
+    .from('section_history')
+    .select('id')
+    .eq('user_id', userId)
+    .eq('assignment_id', assignmentId)
+    .in('mode', SECTION_REPORT_MODES)
+    .not('completed_at', 'is', null)
+    .order('completed_at', { ascending: false })
+    .limit(1);
+  if (error) throw error;
+  return data?.[0]?.id ?? null;
+}
+
 /** True if the signed-in student owns this completed section row (released or sealed). */
 export async function ownsSectionHistoryRow(
   userId: string,

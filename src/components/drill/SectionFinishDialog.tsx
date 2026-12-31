@@ -3,6 +3,15 @@ import type { ReactNode } from 'react';
 import '@/components/section-report/sectionFinishPalette.css';
 import { Dialog, DialogDescription, DialogOverlay, DialogPortal, DialogTitle } from '@/components/ui/dialog';
 
+/** Says the work is safe, and never hints at the score. */
+export function SectionSavedLine({ answered, total }: { answered: number; total: number }) {
+  return (
+    <p className="text-sm font-medium tabular-nums">
+      {answered} of {total} answered. Your answers are saved.
+    </p>
+  );
+}
+
 export function SectionFinishDialog({ title, description, children }: {
   title: string;
   description: string;

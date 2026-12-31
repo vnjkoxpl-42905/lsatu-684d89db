@@ -7,6 +7,9 @@ import { singleSectionOf } from "@/lib/drillRunSpec";
 import { launchDrill } from "@/lib/drillLaunch";
 import { assignedRcSectionRoute, readSectionTimingMode, SECTION_DIRECTIONS, sectionMinutes } from "@/lib/sectionDirections";
 import { SectionDirectionsCard } from "@/components/drill/official/SectionDirectionsCard";
+import { useQuery } from "@tanstack/react-query";
+import { useAuth } from "@/contexts/AuthContext";
+import { fetchAssignedSectionHistoryId } from "@/lib/sectionHistory";
 import "./section-directions.css";
 
 /**
@@ -76,9 +79,9 @@ export default function SectionDirectionsPage() {
     return <Navigate to={`/classroom/${encodeURIComponent(assignmentId)}`} replace />;
   }
 
-  // Finished work is a record, not a door. Results live in History.
+  // Finished work is a record, not a door. Open that record.
   if (assignment.status === "completed") {
-    return <Navigate to="/history" replace />;
+    return <FinishedSection assignmentId={assignmentId} />;
   }
 
   const timingMode = assignedTimingMode ?? settings.defaultTimingMode;
@@ -125,6 +128,58 @@ export default function SectionDirectionsPage() {
       >
         GO TO QUESTIONS
       </button>
+    </main>
+  );
+}
+
+/** A finished section opens its own report, which handles blind review still to do. */
+function FinishedSection({ assignmentId }: { assignmentId: string }) {
+  const navigate = useNavigate();
+  const { user } = useAuth();
+  const saved = useQuery({
+    queryKey: ["assigned-section-history", user?.id, assignmentId],
+    queryFn: () => fetchAssignedSectionHistoryId(user!.id, assignmentId),
+    enabled: !!user?.id,
+  });
+
+  if (saved.data) {
+    return <Navigate to={`/review/section/${encodeURIComponent(saved.data)}?returnTo=%2Fclassroom`} replace />;
+  }
+
+  if (saved.isPending || (saved.isError && saved.isFetching)) {
+    return (
+      <main className="section-directions" aria-busy="true">
+        <p className="section-directions-status" role="status">
+          Opening your section…
+        </p>
+      </main>
+    );
+  }
+
+  return (
+    <main className="section-directions">
+      <button
+        type="button"
+        className="section-directions-back"
+        onClick={() => navigate("/classroom")}
+      >
+        ← Back to home
+      </button>
+      <div className="section-directions-card" role={saved.isError ? "alert" : undefined}>
+        <h1 className="section-directions-title">
+          {saved.isError ? "Your section did not open" : "Section finished"}
+        </h1>
+        <p className="section-directions-body">
+          {saved.isError
+            ? "Your work is still saved. Check your connection and try again."
+            : "You finished this section before section reports were added, so it has no report to open. Your answers are still saved."}
+        </p>
+      </div>
+      {saved.isError ? (
+        <button type="button" className="section-directions-go" onClick={() => void saved.refetch()}>
+          TRY AGAIN
+        </button>
+      ) : null}
     </main>
   );
 }

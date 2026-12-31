@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { SectionFinishDialog } from './SectionFinishDialog';
+import { SectionFinishDialog, SectionSavedLine } from './SectionFinishDialog';
 import { cn } from '@/lib/utils';
 import { PredictionRetryBanner } from '@/components/section-report/SectionReportView';
 
@@ -10,6 +10,8 @@ interface SectionCompleteProps {
   score?: number;
   /** Questions in the section. */
   total?: number;
+  /** Questions the student answered. Safe to show while sealed. */
+  answered?: number;
   /** Assigned sections are sealed until blind review is done: no peek, no skip to results. */
   sealed?: boolean;
   /** Quiet back action when the section is sealed until blind review. */
@@ -38,6 +40,7 @@ export function SectionComplete({
   onSeeResults,
   score,
   total,
+  answered,
   sealed = false,
   onBackHome,
   pendingPrediction,
@@ -59,6 +62,10 @@ export function SectionComplete({
           retrying={retryingPrediction}
           onRetry={onRetryPrediction}
         />
+      )}
+
+      {typeof answered === 'number' && typeof total === 'number' && total > 0 && (
+        <SectionSavedLine answered={answered} total={total} />
       )}
 
       {/* The peek. Nothing is spent by looking, so nothing warns against it. */}
