@@ -4,7 +4,7 @@ import type { HighlightColor, HighlightMode, HighlightSection } from "@/lib/high
 import type { Anchor, Drawing, InkAction, Pt, Spot } from "./marks";
 import type { Item, Side } from "./model";
 import { STALE_MS, type Flash, type Wire } from "./wire";
-import { anchorAt, blockOf, charBox, emOf, lineBoxes, sentenceAt, textOf } from "./words";
+import { anchorAt, blockOf, charBox, emOf, lineBoxes, sentenceIn } from "./words";
 
 export type DrawTool = "pen" | "arrow" | "text" | "point" | "light";
 export type Tool = HighlightMode | DrawTool;
@@ -32,7 +32,7 @@ export function Ink({ host, item, side, tool, setTool, send, wire, stamp, follow
   const [mine, setMine] = React.useState<Drawing | null>(null);
   const [flash, setFlash] = React.useState<Partial<Flash>>({});
   const [typing, setTyping] = React.useState<{ id: string; a: Anchor; p: Pt } | null>(null);
-  const [away, setAway] = React.useState<{ below: boolean; to: Anchor; right: boolean } | null>(null);
+  const [away, setAway] = React.useState<{ below: boolean; to: Anchor; x: number } | null>(null);
   const mask = React.useId();
   const other: Side = side === "t" ? "s" : "t";
   const { marks, drawn, lit, veil, qid } = item;
@@ -135,7 +135,7 @@ export function Ink({ host, item, side, tool, setTool, send, wire, stamp, follow
         if (!a) return;
         const letter = (e.target as HTMLElement).closest?.(".q-row")?.querySelector(".q-letter")?.textContent?.trim();
         const sec: HighlightSection = letter ? `choice:${letter}` : a.sec;
-        const [start, end] = sec === "stimulus" ? sentenceAt(textOf(blockOf(host, sec)!), a.off) : [0, 1e6];
+        const [start, end] = sec === "stimulus" ? sentenceIn(blockOf(host, sec)!, a.off) : [0, 1e6];
         const is = (s: Spot) => s.sec === sec && s.start === start;
         const beside = L.lit.filter((s) => (s.sec === "stimulus") === (sec === "stimulus"));
         L.send({ k: "ink", op: "light", list: L.lit.some(is) ? L.lit.filter((s) => !is(s)) : e.shiftKey || sec !== "stimulus" ? [...beside, { sec, start, end }] : [{ sec, start, end }] });
@@ -243,6 +243,8 @@ export function Ink({ host, item, side, tool, setTool, send, wire, stamp, follow
     if (s && col && col !== host) col.scrollBy({ top: (s.at[1] - host!.offsetHeight * 0.32) * frame().k, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
     setAway(null);
   };
+  /** The middle of the column a mark is in. */
+  const middle = (el: Element) => { const r = (el.closest(".q-left,.q-right") ?? host!).getBoundingClientRect(); return local(r.left + r.width / 2, 0)[0]; };
   const unseen = (to: Anchor) => { const s = spot(to); return s && (s.at[1] < 0 || s.at[1] > host!.offsetHeight - 40) ? s : null; };
   const known = React.useRef<Set<string> | null>(null);
   React.useEffect(() => {
@@ -251,7 +253,7 @@ export function Ink({ host, item, side, tool, setTool, send, wire, stamp, follow
     known.current = new Set(his.map((m) => m.id));
     if (!host || side !== "s" || veil) return;
     const to = fresh[fresh.length - 1]?.a, s = to && unseen(to);
-    if (s) { if (follow) bring(to); else setAway({ below: s.at[1] > 0, to, right: s.at[0] > host.offsetWidth * 0.43 }); }
+    if (s) { if (follow) bring(to); else setAway({ below: s.at[1] > 0, to, x: middle(s.el) }); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [marks, drawn]);
   React.useEffect(() => {
@@ -318,7 +320,7 @@ export function Ink({ host, item, side, tool, setTool, send, wire, stamp, follow
           }}
         />
       )}
-      {away && <button type="button" className="live-away" data-below={away.below} style={{ left: away.right ? "71%" : "21%" }} onClick={() => bring(away.to)}>Joshua marked {away.below ? "below" : "above"}</button>}
+      {away && <button type="button" className="live-away" data-below={away.below} style={{ left: away.x }} onClick={() => bring(away.to)}>Joshua marked {away.below ? "below" : "above"}</button>}
     </div>
   );
 }

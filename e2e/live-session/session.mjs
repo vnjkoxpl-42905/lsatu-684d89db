@@ -80,12 +80,12 @@ try {
   // Lost connection: the student keeps working, nothing is lost or doubled.
   await live.context().setOffline(true); b.cut()
   await pick(live, 'A'); await pick(live, 'B'); await pick(live, q14)
-  await until('student is told the connection is lost', () => live.locator('.live-net').isVisible(), 12000)
+  await until('student is told the connection is lost', async () => (await live.locator('.live-status').innerText()).startsWith('Connection lost'), 12000)
   const before = (await events()).length
   await live.context().setOffline(false)
   await until('work done offline arrives in order', async () => (await events()).slice(before).filter((e) => e.body.k === 'pick').map((e) => e.body.l).join('').endsWith(`B${q14}`), 12000)
   await until('he sees the final pick', async () => (await t.locator('.live-known strong').innerText()).replace(/\s+/g, ' ').includes(`${q14}, correct`), 9000)
-  await until('the notice goes away', async () => !(await live.locator('.live-net').count()))
+  await until('the notice goes away', async () => !(await live.locator('.live-status').innerText()).startsWith('Connection lost'))
   // Broadcasts dropped, sockets fine: the timed re-read catches up.
   b.state.mute = true
   await btn(live, 'Submit').click()

@@ -59,6 +59,8 @@ interface Props {
   evidence?: RcShownEvidence | null;
   /** Number the paragraphs, so "the 3rd paragraph" can be found. */
   numbered?: boolean;
+  /** Two people share this page, so both halves of a comparative passage stay on it. */
+  together?: boolean;
 }
 
 export function RcPassagePane({
@@ -86,6 +88,7 @@ export function RcPassagePane({
   onContentShown,
   evidence = null,
   numbered = false,
+  together = false,
 }: Props) {
   const onScreen = useOnQuestionScreen();
   const paneRef = React.useRef<HTMLDivElement>(null);
@@ -234,12 +237,12 @@ export function RcPassagePane({
         onScroll={(e) => onScroll((e.target as HTMLDivElement).scrollTop)}
       >
         <div className="q-passage">
-          {comparative && <div className="q-segments" role="group" aria-label="Comparative passage view">
+          {comparative && !together && <div className="q-segments" role="group" aria-label="Comparative passage view">
             {(['both', 'A', 'B'] as const).map(view => <button type="button" key={view} aria-pressed={effectiveView === view}
               disabled={view !== 'both' && viewLocked} onClick={() => showView(view)}>{view === 'both' ? 'Both' : `Passage ${view}`}</button>)}
           </div>}
-          {comparative && !canSeparate && <p className="q-hint">This passage is available in Both view only because its separate parts could not be verified.</p>}
-          {comparative && findQuery.trim().length >= 2 && <p className="q-hint">Find searches both passages. Clear Find to view one passage.</p>}
+          {comparative && !together && !canSeparate && <p className="q-hint">This passage is available in Both view only because its separate parts could not be verified.</p>}
+          {comparative && !together && findQuery.trim().length >= 2 && <p className="q-hint">Find searches both passages. Clear Find to view one passage.</p>}
           {readingControls}
           {passage.title && <h2 className="rc-passage-title">{passage.title}</h2>}
           {passageText}

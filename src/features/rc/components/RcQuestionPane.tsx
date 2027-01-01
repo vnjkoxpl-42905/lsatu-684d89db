@@ -70,6 +70,10 @@ interface Props {
   pickLabel?: string;
   /** The flag belongs to the record around this pane, so it is not a control here. */
   flagReadOnly?: boolean;
+  /** Only the flag, when it stays open after the answer is in. */
+  flagDisabled?: boolean;
+  /** Live session: the answer can be shown before its explanation is. */
+  explained?: boolean;
 }
 
 interface Popover {
@@ -114,6 +118,8 @@ export function RcQuestionPane({
   reviewQuiet = false,
   pickLabel,
   flagReadOnly = false,
+  flagDisabled,
+  explained = true,
 }: Props) {
   const { question } = item;
   const onScreen = useOnQuestionScreen();
@@ -151,7 +157,7 @@ export function RcQuestionPane({
   const answersOut = revealed && !reattemptMode;
   // On a phone, coming back from the passage is the same question: it returns
   // to the line the student left.
-  const scrollKey = `${question.questionId}:${answersOut}`;
+  const scrollKey = `${question.questionId}:${answersOut && explained}`;
   React.useLayoutEffect(() => {
     if (!paneRef.current) return;
     const left = memory.current.scroll;
@@ -230,7 +236,7 @@ export function RcQuestionPane({
       {question.prompt ? <RcMarkdown>{question.prompt}</RcMarkdown> : <p>&nbsp;</p>}
     </div>
   );
-  const review = (part?: 'result' | 'missing') => showFeedback && (
+  const review = (part?: 'result' | 'missing') => showFeedback && explained && (
     <RcReviewLayer
       part={part}
       question={question}
@@ -286,11 +292,11 @@ export function RcQuestionPane({
         onRemoveRange={onRemoveRange}
         onAnchor={onAnchor}
         paneRef={paneRef}
-        toggle={onScreen && showFeedback && choice.explanation?.trim()
+        toggle={onScreen && showFeedback && explained && choice.explanation?.trim()
           ? <ChoiceNoteToggle letter={choice.letter} open={openLetters.has(choice.letter)} onToggle={() => toggleLetter(choice.letter)} />
           : undefined}
       >
-        {showFeedback && (
+        {showFeedback && explained && (
           <RcChoiceDisclosure
             choice={choice}
             // On the question screen the row itself names the pick.
@@ -324,7 +330,7 @@ export function RcQuestionPane({
             <span className="q-num">{item.number}</span>
             {stem}
             {flagReadOnly ? flagged && <Flag size={18} fill="currentColor" aria-label="Flagged" /> : (
-              <button type="button" className="q-btn q-flag" onClick={onToggleFlag} disabled={interactionDisabled} aria-pressed={flagged} aria-label={flagLabel} title={flagLabel}>
+              <button type="button" className="q-btn q-flag" onClick={onToggleFlag} disabled={flagDisabled ?? interactionDisabled} aria-pressed={flagged} aria-label={flagLabel} title={flagLabel}>
                 <Flag size={18} strokeWidth={1.8} />
               </button>
             )}

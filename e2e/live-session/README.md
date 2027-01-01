@@ -6,6 +6,7 @@ Two signed-in people in two separate browsers, on the real app, against a local 
 - `node session.mjs` runs a whole session: start, join, answer, show, cards, lost connection, refresh, end, saved record.
 - `node draw.mjs [dark]` draws from both sides in windows of different sizes: every tool, undo, erasing, pointing, the spotlight, a lost connection, a refresh, the saved page. `NO_INK=1` runs it without migration 0063.
 - `PART=draw node board.mjs [dark]` draws on the whiteboard from both sides: pen, writing, undo, erasing, following his view, templates. `PART=keep` is a lost connection, a refresh and cards. `PART=after` is the saved board once the session ends, and the whiteboard page it opens on. `PART=alone` is a board with no question open. `NO_BOARD=1` runs it without migration 0064.
+- `PART=teach node rc.mjs [dark]` teaches a whole Reading Comprehension passage: every question, the passage clock, the answer, the saved record. `PART=marks` is every tool on a long passage, scrolled, larger, narrow and offline. `PART=pair` is a comparative passage with the cards and the whiteboard.
 - `node edges.mjs [dark]` runs other accounts, a second teacher tab, explanations, keyboard and small windows.
 - `node lines/make.mjs` makes `dist/lines/index.html`. Open it on another laptop to compare every line break with this one.
 - `node scripts/verification/live-session-db.mjs` (from the repo root) checks the database rules on their own.

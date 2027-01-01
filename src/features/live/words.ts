@@ -7,7 +7,7 @@ export interface Block { sec: HighlightSection; el: HTMLElement }
 
 export function blocks(root: Element): Block[] {
   const out: Block[] = [];
-  const stim = root.querySelector<HTMLElement>(".q-stim"), stem = root.querySelector<HTMLElement>(".q-stem");
+  const stim = root.querySelector<HTMLElement>(".q-stim,.rc-passage-text"), stem = root.querySelector<HTMLElement>(".q-stem");
   if (stim) out.push({ sec: "stimulus", el: stim });
   if (stem) out.push({ sec: "stem", el: stem });
   root.querySelectorAll<HTMLElement>(".q-row").forEach((row) => {
@@ -19,8 +19,21 @@ export function blocks(root: Element): Block[] {
 export const blockOf = (root: Element, sec: HighlightSection) => blocks(root).find((b) => b.sec === sec)?.el;
 export const emOf = (el: Element) => parseFloat(getComputedStyle(el).fontSize);
 
-/** Each paragraph says which character of the written text it starts at. */
-const parts = (el: HTMLElement) => Array.from(el.querySelectorAll<HTMLElement>("[data-para-start]")).map((p) => ({ el: p, start: Number(p.dataset.paraStart), size: p.textContent!.length }));
+interface Part { el: HTMLElement; start: number; size: number }
+/** Each paragraph, and the character of the text it starts at. */
+function parts(el: HTMLElement): Part[] {
+  const said = Array.from(el.querySelectorAll<HTMLElement>("[data-para-start]"));
+  if (said.length) return said.map((p) => ({ el: p, start: Number(p.dataset.paraStart), size: p.textContent!.length }));
+  // Reading Comprehension counts the words as they are printed, so its paragraphs follow one another.
+  const out: Part[] = [];
+  let seen = 0;
+  for (const n of texts(el)) {
+    const p = n.parentElement!.closest<HTMLElement>("p,li"), last = out[out.length - 1];
+    if (p && el.contains(p)) { if (last?.el === p) last.size = seen + n.length - last.start; else out.push({ el: p, start: seen, size: n.length }); }
+    seen += n.length;
+  }
+  return out;
+}
 function* texts(el: Element) {
   const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
   while (walk.nextNode()) yield walk.currentNode as Text;
@@ -31,10 +44,11 @@ export function textOf(el: HTMLElement) {
   return out;
 }
 
+const partAt = (el: HTMLElement, off: number) => { const all = parts(el); return [...all].reverse().find((p) => p.start <= off) ?? all[0]; };
+
 /** The box of one character, or of the next one that takes up room. */
 export function charBox(el: HTMLElement, off: number): DOMRect | null {
-  const all = parts(el);
-  const part = [...all].reverse().find((p) => p.start <= off) ?? all[0];
+  const part = partAt(el, off);
   if (!part) return null;
   const want = Math.max(0, Math.min(off - part.start, part.size - 1));
   let seen = 0, last: DOMRect | null = null;
@@ -114,4 +128,11 @@ export function sentenceAt(text: string, off: number): [number, number] {
   }
   const last = sentenceEnds(text.trimEnd());
   return [last[last.length - 2] ?? 0, text.length];
+}
+/** The same, on the page. A sentence ends with its paragraph. */
+export function sentenceIn(el: HTMLElement, off: number): [number, number] {
+  const p = partAt(el, off);
+  if (!p) return [0, 0];
+  const [a, b] = sentenceAt(p.el.textContent!, off - p.start);
+  return [p.start + a, p.start + b];
 }
