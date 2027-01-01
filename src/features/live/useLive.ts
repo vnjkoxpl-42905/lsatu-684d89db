@@ -4,6 +4,7 @@ import { liveTransport, myLive } from "./api";
 import { lookout } from "./lookout";
 import { START, type Action, type Side } from "./model";
 import { LiveSync, type Row, type View } from "./sync";
+import { Wire, type Flash } from "./wire";
 
 export interface Live extends View { send: (e: Action) => void; now: () => number; peer: boolean }
 
@@ -15,7 +16,7 @@ export function useLive(id: string | null, side: Side): Live {
 
   React.useEffect(() => {
     if (!id) return;
-    const s = new LiveSync(liveTransport(id), setView, `live:${id}:${side}`);
+    const s = new LiveSync(liveTransport(id), side, setView, `live:${id}:${side}`);
     sync.current = s;
     let joined = false, gone = false;
     const channel = supabase.channel(`live:${id}`, { config: { private: true, presence: { key: side } } });
@@ -56,6 +57,27 @@ export function useLive(id: string | null, side: Side): Live {
   const send = React.useCallback((e: Action) => sync.current?.send(e), []);
   const now = React.useCallback(() => sync.current?.now() ?? Date.now(), []);
   return { ...view, send, now, peer };
+}
+
+/** The unsaved side of a session: pointing, and strokes as they are drawn. Without it, each mark still arrives once it is finished. */
+export function useWire(id: string, side: Side) {
+  const wire = React.useMemo(() => new Wire(), []);
+  const [up, setUp] = React.useState(false);
+  React.useEffect(() => {
+    let gone = false;
+    const channel = supabase.channel(`ink:${id}`, { config: { private: true, broadcast: { self: false } } })
+      .on("broadcast", { event: "ink" }, ({ payload }) => { if (payload.by !== side) wire.hear(payload as Flash); });
+    void supabase.realtime.setAuth().then(() => {
+      if (gone) return;
+      channel.subscribe((status) => {
+        const on = status === "SUBSCRIBED";
+        wire.push = on ? (f) => void channel.send({ type: "broadcast", event: "ink", payload: { ...f, by: side } }) : null;
+        if (!gone) setUp(on);
+      });
+    });
+    return () => { gone = true; wire.stop(); void supabase.removeChannel(channel); };
+  }, [id, side, wire]);
+  return { wire, up };
 }
 
 /** The signed-in student's open session, if there is one. `undefined` until the first answer. */

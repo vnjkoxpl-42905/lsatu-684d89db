@@ -7,16 +7,17 @@ import QuestionTopBar from "@/components/drill/question/QuestionTopBar";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { useQuestionBank } from "@/contexts/QuestionBankContext";
 import { supabase } from "@/integrations/supabase/client";
-import type { HighlightMode } from "@/lib/highlightUtils";
 import { questionBank } from "@/lib/questionLoader";
 import { liveSessionsFor, startLive } from "./api";
 import { CardPanel } from "./CardPanel";
 import { canGoLive } from "./gate";
+import { DrawTools } from "./DrawTools";
+import { isDraw, type Tool } from "./Ink";
 import { LiveQuestion } from "./LiveQuestion";
 import { LiveRecord } from "./LiveRecord";
 import { clock, left, spent } from "./model";
 import { CardList, LivePage, Menu, QuestionList, cardIn, nameOf, titleOf, useChoiceNotes } from "./parts";
-import { useLive, useTick, type Live } from "./useLive";
+import { useLive, useTick, useWire, type Live } from "./useLive";
 import "./live.css";
 
 const TIMES: [string, number | null][] = [["1:00", 60_000], ["1:30", 90_000], ["1:45", 105_000], ["2:00", 120_000], ["Untimed", null]];
@@ -68,10 +69,10 @@ function Lobby({ name, studentId, onStart }: { name: string; studentId: string; 
 }
 
 function Room({ id, studentId, name, first }: { id: string; studentId: string; name: string; first: { send: string | null; queue: string[] } }) {
-  const live = useLive(id, "t"), { state: s, send } = live;
+  const live = useLive(id, "t"), { state: s, send } = live, { wire, up } = useWire(id, "t");
   const { isLoading } = useQuestionBank();
   const skin = useQuestionSurface();
-  const [mode, setMode] = React.useState<HighlightMode>("none"), [search, setSearch] = React.useState(""), [size, setSize] = React.useState(1);
+  const [tool, setTool] = React.useState<Tool>("none"), [search, setSearch] = React.useState(""), [size, setSize] = React.useState(1);
   const [open, setOpen] = React.useState(""), [secret, setSecret] = React.useState(false), [ending, setEnding] = React.useState(false);
   const item = s.cur ? s.items[s.cur] : null;
   const now = useTick(live.now, !!item && item.since !== null);
@@ -86,7 +87,7 @@ function Room({ id, studentId, name, first }: { id: string; studentId: string; n
     if (first.queue.length) send({ k: "queue", list: first.queue });
     sendKey({ send } as Live, first.send);
   }, [fresh, first, send]);
-  React.useEffect(() => { setSearch(""); setMode("none"); }, [s.cur]);
+  React.useEffect(() => { setSearch(""); setTool("none"); }, [s.cur]);
 
   const setQueue = (list: string[]) => send({ k: "queue", list });
   const go = (key: string) => { setOpen(""); if (s.queue.includes(key)) setQueue(s.queue.filter((x) => x !== key)); sendKey(live, key); };
@@ -99,12 +100,17 @@ function Room({ id, studentId, name, first }: { id: string; studentId: string; n
   const tries = item?.tries ?? [];
   const status = !live.online ? "Reconnecting" : s.phase === "waiting" ? "Waiting to join" : !live.peer ? "Not connected" : !item ? "Here" : item.sent ? "Submitted" : s.held ? "Clock stopped" : item.pick ? "Choosing" : "Reading";
   const next = s.queue[0];
+  const marked = !!item && [...item.marks, ...item.drawn].some((m) => m.by === "t");
   return (
     <div className="live-app">
       <QuestionScreen
         top={<QuestionTopBar
-          crumbs={[{ label: q ? titleOf(q) : `Live session with ${name}` }]} mode={mode} setMode={setMode} search={search} setSearch={setSearch} fontScale={size} setFontScale={setSize} toolsDisabled={!item}
-          more={item ? [{ label: item.hidden ? "Show answer choices" : "Hide answer choices", onSelect: () => send({ k: "hide", on: !item.hidden }), disabled: item.shown }] : []}
+          crumbs={[{ label: q ? titleOf(q) : `Live session with ${name}` }]} mode={isDraw(tool) ? "none" : tool} setMode={setTool} search={search} setSearch={setSearch} fontScale={size} setFontScale={setSize} toolsDisabled={!item}
+          extraTools={<DrawTools side="t" tool={tool} setTool={setTool} lit={item?.lit ?? []} send={send} points={up} disabled={!item} />}
+          more={item ? [
+            { label: item.veil ? "Show my marks" : "Hide my marks", onSelect: () => send({ k: "ink", op: "veil", on: !item.veil }), disabled: !marked },
+            { label: "Clear my marks", onSelect: () => send({ k: "ink", op: "clear" }), disabled: !marked },
+            { label: item.hidden ? "Show answer choices" : "Hide answer choices", onSelect: () => send({ k: "hide", on: !item.hidden }), disabled: item.shown }] : []}
           clock={item ? (l !== null ? { kind: "remaining", label: "Time remaining", value: over ? `+${clock(-l)}` : clock(l), over, left: Math.max(0, Math.min(1, l / item.limit!.ms)) } : { kind: "elapsed", value: clock(spent(item, now)) }) : undefined}
           pause={item && s.phase === "live" && !item.sent ? { paused: s.held, label: s.held ? "Start the clock" : "Stop the clock", onToggle: () => send({ k: "hold", on: !s.held }) } : undefined}
           finish={{ label: "End session", onClick: () => setEnding(true) }}
@@ -150,7 +156,7 @@ function Room({ id, studentId, name, first }: { id: string; studentId: string; n
         }
       >
         {item && q ? (
-          <LiveQuestion question={q} number={s.order.indexOf(item.qid) + 1} item={item} side="t" name={name} send={send} mode={mode} size={size} search={search} locked notes={notes}>
+          <LiveQuestion question={q} number={s.order.indexOf(item.qid) + 1} item={item} side="t" name={name} send={send} tool={tool} setTool={setTool} wire={wire} size={size} search={search} locked notes={notes}>
             {s.card && <CardPanel key={s.card} state={s} send={send} side="t" name={name} />}
           </LiveQuestion>
         ) : (

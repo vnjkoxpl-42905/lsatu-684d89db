@@ -34,10 +34,11 @@ try {
   await s.locator('.q-letter').nth(1).focus(); await s.keyboard.press('Enter')
   await until('Enter on a letter picks it', async () => (await t.locator('.live-known').innerText()).includes('B'))
   check('the chosen letter has no cross-out control', !(await btn(s, 'Cross out choice B').count()))
-  // Erase a highlight the other person made.
+  // Each person rubs out only their own.
   const drag = async (p, a, z) => { const x = await p.locator('.q-stim').boundingBox(); await p.mouse.move(x.x + a, x.y + 12); await p.mouse.down(); await p.mouse.move(x.x + z, x.y + 12, { steps: 6 }); await p.mouse.up() }
-  await btn(t, 'Yellow highlighter').click(); await drag(t, 70, 200); await until('his mark reaches the student', async () => (await s.locator('[data-highlight-id]').count()) > 0)
-  await btn(s, 'Eraser').click(); await drag(s, 20, 260); await until('the student can erase it on both', async () => !(await t.locator('[data-highlight-id]').count()))
+  await btn(t, 'Yellow highlighter').click(); await drag(t, 70, 200); await until('his mark reaches the student', async () => (await s.locator('.live-mark[data-by=t]').count()) === 1)
+  await btn(s, 'Eraser').click(); await drag(s, 20, 260); await s.waitForTimeout(500); check('the student cannot erase it', (await t.locator('.live-mark[data-by=t]').count()) === 1 && (await s.locator('.live-mark[data-by=t]').count()) === 1)
+  await btn(t, 'Eraser').click(); await drag(t, 20, 260); await until('he can, and it goes on both', async () => !(await t.locator('.live-mark').count()) && !(await s.locator('.live-mark').count()))
   await btn(s, 'Flag question').click(); await until('flag shows for him', () => t.getByLabel('Flagged').isVisible())
   // A second tab of his, with a line-up made in the first.
   await btn(t, 'Put a question on', false).click(); await t.locator('.live-pick .live-find input').fill('pt102 s2 q3'); await t.waitForTimeout(250); await t.getByRole('button', { name: /^Line up/ }).first().click(); await t.keyboard.press('Escape')

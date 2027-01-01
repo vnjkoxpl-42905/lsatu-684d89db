@@ -20,7 +20,7 @@ const BATCH = 20;
 const TYPING_MS = 250;
 
 export function replay(rows: Row[]): State {
-  return rows.reduce((s, r) => step(s, r.body, r.at), START);
+  return rows.reduce((s, r) => step(s, r.body, r.at, r.by), START);
 }
 
 /**
@@ -44,7 +44,7 @@ export class LiveSync {
   private offset = 0;
   private trip = Infinity;
 
-  constructor(private to: Transport, private onChange: (v: View) => void, private storageKey?: string) {
+  constructor(private to: Transport, private side: Side, private onChange: (v: View) => void, private storageKey?: string) {
     try {
       this.waiting = JSON.parse((storageKey && sessionStorage.getItem(storageKey)) || "[]");
     } catch { /* No storage: only a refresh while offline would lose anything. */ }
@@ -75,7 +75,7 @@ export class LiveSync {
     for (let r = this.early.get(this.rev + 1); r; r = this.early.get(this.rev + 1)) {
       this.early.delete(r.rev);
       this.rev = r.rev;
-      this.base = step(this.base, r.body, r.at);
+      this.base = step(this.base, r.body, r.at, r.by);
       moved = true;
     }
     if (rows.length) {
@@ -153,6 +153,6 @@ export class LiveSync {
   private emit() {
     if (this.stopped) return;
     if (this.storageKey) try { sessionStorage.setItem(this.storageKey, JSON.stringify(this.waiting)); } catch { /* as above */ }
-    this.onChange({ state: this.waiting.reduce((s, w) => step(s, w.body, w.at), this.base), ready: this.ready, online: this.online, waiting: this.waiting.length });
+    this.onChange({ state: this.waiting.reduce((s, w) => step(s, w.body, w.at, this.side), this.base), ready: this.ready, online: this.online, waiting: this.waiting.length });
   }
 }

@@ -1,9 +1,11 @@
 import * as React from "react";
 import QuestionPane from "@/components/drill/question/QuestionPane";
 import type { InlineChoiceNotes } from "@/components/drill/official/InlineChoiceExplanation";
-import { captureSelectionAcross, type HighlightMode } from "@/lib/highlightUtils";
+import { captureSelectionAcross } from "@/lib/highlightUtils";
 import type { LRQuestion } from "@/lib/questionLoader";
+import { Ink, isDraw, type Tool } from "./Ink";
 import type { Action, Item, Side } from "./model";
+import type { Wire } from "./wire";
 
 /** Both laptops draw the question at this width and scale it to fit, so the lines break in the same places. */
 const PAGE = 1280;
@@ -14,14 +16,15 @@ const nothing = () => {};
 
 interface Props {
   question: LRQuestion; number: number; item: Item; side: Side; name: string; send: (e: Action) => void;
-  mode: HighlightMode; size: number; search: string; locked: boolean; notes: InlineChoiceNotes | null;
+  tool: Tool; setTool?: (t: Tool) => void; wire?: Wire; size: number; search: string; locked: boolean; notes: InlineChoiceNotes | null;
   /** The card, over the choices. */
   children?: React.ReactNode;
 }
 
 /** The ordinary question page, the same on both laptops. */
-export function LiveQuestion({ question: q, number, item, side, name, send, mode, size, search, locked, notes, children }: Props) {
+export function LiveQuestion({ question: q, number, item, side, name, send, tool, setTool = nothing, wire, size, search, locked, notes, children }: Props) {
   const box = React.useRef<HTMLDivElement>(null);
+  const [host, setHost] = React.useState<HTMLDivElement | null>(null);
   const [fit, setFit] = React.useState({ w: 0, h: 0 });
   React.useLayoutEffect(() => {
     const el = box.current!;
@@ -34,12 +37,15 @@ export function LiveQuestion({ question: q, number, item, side, name, send, mode
   const wide = fit.w >= NARROW;
   const k = wide ? fit.w / PAGE : 1;
   const student = side === "s";
+  const mode = isDraw(tool) ? "none" : tool;
+  const own = React.useMemo(() => item.marks.filter((m) => m.by === "s"), [item.marks]);
+  const stamp = [fit.w, fit.h, size, item.hidden, item.shown, item.why, !!notes, item.sent, item.pick, item.out.join("")].join();
   const theirs = (e: Action) => { if (student && !locked) send(e); };
 
   return (
     <div className="live-box" ref={box}>
       <div className="live-sheet" data-wide={wide} style={{ width: wide ? PAGE : "100%", height: fit.h ? fit.h / k : "100%", transform: k === 1 ? undefined : `scale(${k})`, ["--live-text" as string]: `${TEXT * size}px` }}>
-        <div className="live-work">
+        <div className="live-work" ref={setHost} data-tool={tool}>
           {fit.w > 0 && (
             <QuestionPane
               question={{ qid: q.qid, stimulus: q.stimulus ?? "", questionStem: q.questionStem, answerChoices: q.answerChoices }}
@@ -52,7 +58,7 @@ export function LiveQuestion({ question: q, number, item, side, name, send, mode
               correctAnswer={item.shown ? q.correctAnswer : undefined}
               inlineNotes={item.why ? notes : null}
               interactionLocked={locked}
-              highlights={item.marks}
+              highlights={own}
               highlightMode={mode}
               searchTerm={search}
               fontScale={size}
@@ -61,14 +67,14 @@ export function LiveQuestion({ question: q, number, item, side, name, send, mode
               onAnswerSelect={(l) => theirs({ k: "pick", l })}
               onEliminate={(l) => theirs({ k: "out", l })}
               onToggleFlag={student ? () => send({ k: "flag" }) : nothing}
-              onHighlightClick={(id) => { if (mode === "erase") send({ k: "ink", op: "remove", id }); }}
+              onHighlightClick={(id) => { if (student && mode === "erase") send({ k: "ink", op: "remove", id }); }}
               onTextSelection={(regions) => {
                 if (mode === "none") return false;
-                const got = captureSelectionAcross(regions);
-                for (const g of got) {
+                const got = captureSelectionAcross(regions), g = crypto.randomUUID();
+                for (const x of got) {
                   send(mode === "erase"
-                    ? { k: "ink", op: "erase", section: g.section, start: g.start, end: g.end }
-                    : { k: "ink", op: "add", h: { id: crypto.randomUUID(), start: g.start, end: g.end, text: g.text, color: mode, section: g.section } });
+                    ? { k: "ink", g, op: "erase", section: x.section, start: x.start, end: x.end }
+                    : { k: "ink", g, op: "add", h: { id: crypto.randomUUID(), start: x.start, end: x.end, text: x.text, color: mode, section: x.section } });
                 }
                 if (got.length) window.getSelection()?.removeAllRanges();
                 return got.length > 0;
@@ -76,6 +82,7 @@ export function LiveQuestion({ question: q, number, item, side, name, send, mode
             />
           )}
         </div>
+        <Ink key={q.qid} host={host} item={item} side={side} tool={tool} setTool={setTool} send={send} wire={wire} stamp={stamp} follow={item.sent || locked} />
       </div>
       {children}
     </div>

@@ -34,7 +34,7 @@ export function LiveRecord({ state: s, name, send }: { state: State; name: strin
                   </tr>
                   {open === qid && (
                     <tr><td colSpan={6} className="live-marked">
-                      {q && <div className="live-shot"><div className="q-screen"><div className="q-stage"><LiveQuestion question={q} number={i + 1} item={{ ...item, pick: z?.pick ?? item.pick, shown: true, why: false, hidden: false }} side="t" name={name} send={nothing} mode="none" size={1} search="" locked notes={null} /></div></div></div>}
+                      {q && <div className="live-shot"><div className="q-screen"><div className="q-stage"><LiveQuestion question={q} number={i + 1} item={{ ...item, pick: z?.pick ?? item.pick, shown: true, why: false, hidden: false, lit: [], veil: false }} side="t" name={name} send={nothing} tool="none" size={1} search="" locked notes={null} /></div></div></div>}
                       {send ? <label className="live-note">Your note<textarea defaultValue={item.note} maxLength={4000} placeholder="Only you see this" onBlur={(e) => { if (e.target.value !== item.note) send({ k: "note", qid, text: e.target.value }); }} /></label>
                         : item.note && <p className="live-note">Your note<span>{item.note}</span></p>}
                     </td></tr>

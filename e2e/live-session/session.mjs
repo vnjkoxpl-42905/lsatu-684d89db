@@ -61,7 +61,7 @@ try {
   await mark(live, 6, 160)
   await until('student highlight shows on his page', async () => (await t.locator('.q-stim [data-highlight-id]').count()) > 0)
   await mark(t, 220, 330)
-  await until('his highlight shows on the student page', async () => (await live.locator('.q-stim [data-highlight-id]').count()) > 1)
+  await until('his highlight shows on the student page', async () => (await live.locator('.live-mark[data-by=t]').count()) === 1)
   await live.keyboard.press('Escape')
 
   // Submit; no result reaches the student until he shows it.
@@ -136,7 +136,7 @@ try {
   await t.locator('.live-record table').waitFor()
   await until('saved record has both answers', async () => { const x = (await t.locator('.live-record').innerText()).replace(/\s+/g, ' '); return x.includes('said aloud') && x.includes('gate open -> code') && x.includes('Dogs bark') })
   await btn(t, 'Marked page', false).first().click(); await t.locator('.live-shot .q-row').first().waitFor()
-  check('marked page keeps the highlights', (await t.locator('.live-shot [data-highlight-id]').count()) > 1)
+  check('marked page keeps both people’s highlights', (await t.locator('.live-shot [data-highlight-id]').count()) > 0 && (await t.locator('.live-shot .live-mark[data-by=t]').count()) > 0)
   await t.locator('.live-note textarea').fill('Stem first next time.'); await t.keyboard.press('Tab')
   await until('his note saves after the session', async () => (await events()).some((e) => e.body.k === 'note'))
   await shot(t, '7-saved')
