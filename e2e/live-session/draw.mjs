@@ -96,7 +96,7 @@ try {
   await btn(t, 'Light up a sentence or choice').click()
 
   // Connection lost while marking, then a refresh.
-  await s.context().setOffline(true); b.cut(); await btn(s, 'Pen').click(); await under(s, three); await sits('offline, a stroke lands under its words', s, hers, three); await under(s, one); await sits('and so does the next', s, hers, one); await shot(s, 'offline'); check('the student can keep marking offline', (await count(s, hers)) === 3)
+  const still = await words(s, three); await s.context().setOffline(true); b.cut(); await btn(s, 'Pen').click(); await until('she is told the connection is lost', async () => (await s.locator('.live-status').innerText()).startsWith('Connection lost')); const now = await words(s, three); check('and the page under her pen does not move', now.x === still.x && now.y === still.y, [still, now]); await under(s, three); await sits('offline, a stroke lands under its words', s, hers, three); await under(s, one); await sits('and so does the next', s, hers, one); await shot(s, 'offline'); check('the student can keep marking offline', (await count(s, hers)) === 3)
   await s.context().setOffline(false); await until('and it all arrives', async () => (await count(t, hers)) === 3, 14000)
   await until('he is back too', async () => (await count(s, his)) === 3, 14000)
   await Promise.all([s.reload({ waitUntil: 'domcontentloaded' }), t.reload({ waitUntil: 'domcontentloaded' })])

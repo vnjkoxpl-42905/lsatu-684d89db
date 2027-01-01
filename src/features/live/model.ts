@@ -1,5 +1,6 @@
 import { merge, type El } from "./board";
-import { UNMARKED, ink, type InkAction, type Marked } from "./marks";
+import { UNMARKED, ink, turnTo, type InkAction, type Marked } from "./marks";
+import { passageOf } from "./rc";
 
 /** t is the teacher, s the student. */
 export type Side = "t" | "s";
@@ -19,7 +20,8 @@ export type Action =
   | { k: "els"; els: El[] }
   // The teacher's
   | { k: "open"; qid: string }
-  | { k: "limit"; ms: number | null }
+  /** `whole`: one clock for every question on the passage. */
+  | { k: "limit"; ms: number | null; whole?: true }
   | { k: "more"; ms: number }
   | { k: "hold"; on: boolean }
   | { k: "hide"; on: boolean }
@@ -50,7 +52,10 @@ export interface Item extends Marked {
   /** Time worked before the clock last started, and when it did. */
   acc: number;
   since: number | null;
-  limit: { ms: number; from: number } | null;
+  /** `of` is the whole passage's time, when the limit is for all of its questions. */
+  limit: { ms: number; from: number; of?: number } | null;
+  /** The whole passage's clock, waiting for the next question while this one is tried again. */
+  rest: { ms: number; of: number } | null;
   sent: boolean;
   tries: { pick: string; ms: number; said: boolean }[];
   shown: boolean;
@@ -65,6 +70,8 @@ export interface State {
   phase: "waiting" | "live" | "ended";
   /** Questions in the order they were opened. */
   order: string[];
+  /** The question each passage was last open on. */
+  read: Record<number, string>;
   /** Lined up and not sent yet: a question id, or `card:` and a card id. */
   queue: string[];
   cur: string | null;
@@ -82,13 +89,15 @@ export interface State {
   els: Record<string, El>;
 }
 
-export const START: State = { phase: "waiting", order: [], queue: [], cur: null, items: {}, held: false, auto: false, card: null, cards: {}, wide: false, board: false, els: {} };
+export const START: State = { phase: "waiting", order: [], read: {}, queue: [], cur: null, items: {}, held: false, auto: false, card: null, cards: {}, wide: false, board: false, els: {} };
 
-const freshItem = (qid: string): Item => ({ qid, pick: "", log: [], out: [], flagged: false, ...UNMARKED, acc: 0, since: null, limit: null, sent: false, tries: [], shown: false, why: false, hidden: false, note: "" });
+const freshItem = (qid: string): Item => ({ qid, pick: "", log: [], out: [], flagged: false, ...UNMARKED, acc: 0, since: null, limit: null, rest: null, sent: false, tries: [], shown: false, why: false, hidden: false, note: "" });
 
 export const spent = (item: Item, now: number) => item.acc + (item.since === null ? 0 : Math.max(0, now - item.since));
 /** Below zero once time is up. The clock never locks anything. */
 export const left = (item: Item, now: number) => (item.limit ? item.limit.ms - (spent(item, now) - item.limit.from) : null);
+/** What is left of the clock for the whole passage. */
+const whole = (item: Item, now: number) => (item.limit?.of ? { ms: left(item, now)!, of: item.limit.of } : item.rest);
 export const clock = (ms: number) => {
   const s = Math.max(0, Math.round(ms / 1000));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
@@ -120,12 +129,17 @@ export function step(s: State, e: Action, at: number, by: Side): State {
     case "open": {
       const items = { ...s.items };
       if (cur) items[cur.qid] = { ...cur, ...stopped(cur), lit: [] };
-      const next = items[e.qid] ?? freshItem(e.qid);
+      let next = items[e.qid] ?? freshItem(e.qid);
+      const passage = passageOf(e.qid), was = passage && s.read[passage] !== e.qid ? items[s.read[passage]] : undefined;
+      if (was) {
+        const clock = whole(was, at);
+        next = { ...next, ...turnTo(next, was), limit: clock ? { ...clock, from: next.acc } : next.limit?.of ? null : next.limit, rest: null };
+      }
       items[e.qid] = { ...next, since: s.phase === "live" && !next.sent ? at : null };
-      return { ...s, items, cur: e.qid, order: s.order.includes(e.qid) ? s.order : [...s.order, e.qid], held: false, auto: false, card: null, board: false, wide: false };
+      return { ...s, items, cur: e.qid, read: passage ? { ...s.read, [passage]: e.qid } : s.read, order: s.order.includes(e.qid) ? s.order : [...s.order, e.qid], held: false, auto: false, card: null, board: false, wide: false };
     }
     case "limit":
-      return cur ? put({ limit: e.ms ? { ms: e.ms, from: spent(cur, at) } : null }) : s;
+      return cur ? put({ rest: null, limit: e.ms ? { ms: e.ms, from: spent(cur, at), ...(e.whole && { of: e.ms }) } : null }) : s;
     case "more":
       // Added after time ran out, it counts from now, not from when it ran out.
       return cur?.limit ? put({ limit: { ...cur.limit, ms: Math.max(cur.limit.ms, spent(cur, at) - cur.limit.from) + e.ms } }) : s;
@@ -148,7 +162,7 @@ export function step(s: State, e: Action, at: number, by: Side): State {
     case "said":
       return cur && !cur.sent ? submit(e.l, true, { log: cur.pick === e.l ? cur.log : [...cur.log, e.l], out: cur.out.filter((l) => l !== e.l) }) : s;
     case "again":
-      return cur?.sent ? put({ sent: false, shown: false, why: false, pick: "", limit: null, since: s.held || s.phase !== "live" ? null : at }) : s;
+      return cur?.sent ? put({ sent: false, shown: false, why: false, pick: "", limit: null, rest: whole(cur, at), since: s.held || s.phase !== "live" ? null : at }) : s;
     case "show":
       return put({ shown: e.on, why: e.on && !!cur?.why, hidden: e.on ? false : !!cur?.hidden });
     case "why":

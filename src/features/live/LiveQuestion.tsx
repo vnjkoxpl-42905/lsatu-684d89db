@@ -2,9 +2,10 @@ import * as React from "react";
 import QuestionPane from "@/components/drill/question/QuestionPane";
 import type { InlineChoiceNotes } from "@/components/drill/official/InlineChoiceExplanation";
 import { captureSelectionAcross } from "@/lib/highlightUtils";
-import type { LRQuestion } from "@/lib/questionLoader";
 import { Ink, isDraw, type Tool } from "./Ink";
 import type { Action, Item, Side } from "./model";
+import { RcPanes } from "./RcPanes";
+import type { Asked } from "./useAsked";
 import type { Wire } from "./wire";
 
 /** Both laptops draw the question at this width and scale it to fit, so the lines break in the same places. */
@@ -15,14 +16,14 @@ const TEXT = 17;
 const nothing = () => {};
 
 interface Props {
-  question: LRQuestion; number: number; item: Item; side: Side; name: string; send: (e: Action) => void;
+  asked: Asked; number: number; item: Item; side: Side; name: string; send: (e: Action) => void;
   tool: Tool; setTool?: (t: Tool) => void; wire?: Wire; size: number; search: string; locked: boolean; notes: InlineChoiceNotes | null;
   /** The card, over the choices. */
   children?: React.ReactNode;
 }
 
 /** The ordinary question page, the same on both laptops. */
-export function LiveQuestion({ question: q, number, item, side, name, send, tool, setTool = nothing, wire, size, search, locked, notes, children }: Props) {
+export function LiveQuestion({ asked, number, item, side, name, send, tool, setTool = nothing, wire, size, search, locked, notes, children }: Props) {
   const box = React.useRef<HTMLDivElement>(null);
   const [host, setHost] = React.useState<HTMLDivElement | null>(null);
   const [fit, setFit] = React.useState({ w: 0, h: 0 });
@@ -40,13 +41,15 @@ export function LiveQuestion({ question: q, number, item, side, name, send, tool
   const mode = isDraw(tool) ? "none" : tool;
   const own = React.useMemo(() => item.marks.filter((m) => m.by === "s"), [item.marks]);
   const stamp = [fit.w, fit.h, size, item.hidden, item.shown, item.why, !!notes, item.sent, item.pick, item.out.join("")].join();
+  const q = asked.lr;
   const theirs = (e: Action) => { if (student && !locked) send(e); };
 
   return (
-    <div className="live-box" ref={box}>
+    <div className="live-box" ref={box} data-rc={!!asked.rc}>
       <div className="live-sheet" data-wide={wide} style={{ width: wide ? PAGE : "100%", height: fit.h ? fit.h / k : "100%", transform: k === 1 ? undefined : `scale(${k})`, ["--live-text" as string]: `${TEXT * size}px` }}>
         <div className="live-work" ref={setHost} data-tool={tool}>
-          {fit.w > 0 && (
+          {fit.w > 0 && asked.rc && <RcPanes {...asked.rc} item={item} own={own} student={student} name={name} mode={mode} search={search} locked={locked} theirs={theirs} send={send} />}
+          {fit.w > 0 && q && (
             <QuestionPane
               question={{ qid: q.qid, stimulus: q.stimulus ?? "", questionStem: q.questionStem, answerChoices: q.answerChoices }}
               displayNumber={number}
@@ -82,7 +85,7 @@ export function LiveQuestion({ question: q, number, item, side, name, send, tool
             />
           )}
         </div>
-        <Ink key={q.qid} host={host} item={item} side={side} tool={tool} setTool={setTool} send={send} wire={wire} stamp={stamp} follow={item.sent || locked} />
+        <Ink key={item.qid} host={host} item={item} side={side} tool={tool} setTool={setTool} send={send} wire={wire} stamp={stamp} follow={item.sent || locked} />
       </div>
       {children}
     </div>

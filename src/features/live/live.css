@@ -16,6 +16,17 @@
 .live-gate{margin:14px 0 0 54px;color:var(--muted);font-size:16px}
 .live-load{margin:0;padding:18vh 24px 0;text-align:center;color:var(--muted);font:450 16px/1.5 var(--ui)}
 
+/* A passage gets the wider side, as on the ordinary page. */
+.live-box[data-rc=true] .live-side:not([data-full=true]){left:52%}
+.live-sheet[data-wide=true] .q-rc .q-row{grid-template-columns:30px minmax(0,1fr) 92px;column-gap:12px}
+.live-sheet[data-wide=true] .q-rc .q-row>.q-extra{grid-area:1/4}
+.live-work .q-rc .q-verdict{align-items:flex-start;height:auto;margin-top:5px;line-height:1.3;white-space:normal;overflow-wrap:anywhere}
+/* One scrolling page where two columns would be too narrow. */
+.live-sheet[data-wide=false] .q-split.q-rc{display:block;overflow-y:auto}
+.live-sheet[data-wide=false] .q-rc>:is(.q-left,.q-right){overflow:visible}
+.live-sheet[data-wide=false] .q-rc>.q-left{border-right:0;border-bottom:1px solid var(--line)}
+.live-sheet[data-wide=false] .q-rc .q-passage{margin-inline:auto}
+
 /* Drawn on the page. Joshua's ink is a bright blue, the student's is the ink of the page. */
 .live-ink{--his:#1c6dd0;position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:5}
 .dark .live-ink{--his:#7fb6f7}
@@ -46,7 +57,7 @@
 .live-work:is([data-tool=pen],[data-tool=arrow],[data-tool=point]) .q-text{cursor:inherit}
 .live-work:is([data-tool=pen],[data-tool=arrow]){touch-action:none}
 .live-work[data-tool=text] *{cursor:text}
-.live-work[data-tool=light] :is(.q-row,.q-stim,.q-stem){cursor:pointer}
+.live-work[data-tool=light] :is(.q-row,.q-stim,.rc-passage-text,.q-stem){cursor:pointer}
 
 /* The bottom bars are the same height, so the pages match. */
 .live-foot{height:60px;min-height:60px}
@@ -179,7 +190,7 @@ button.live-bit[data-lit=true]{box-shadow:none}
 .live-used b{font-weight:570}
 .live-used span{color:var(--muted);text-align:right}
 /* Too narrow to sit side by side, so the card takes the page. */
-@media (max-width:899px){.live-side{left:0;border-left:0}.live-side>header{padding-left:20px}.live-card-body{padding:20px}}
+@media (max-width:899px){.live-side,.live-box[data-rc=true] .live-side:not([data-full=true]){left:0;border-left:0}.live-side>header{padding-left:20px}.live-card-body{padding:20px}}
 /* Drawing needs a laptop. A phone still shows every mark. */
 @media (max-width:639px){.live-draw{display:none}}
 @media (prefers-reduced-motion:reduce){.live-dot{transition:none}.live-join,.live-answer{animation:none}.live-bit{transition:none}}

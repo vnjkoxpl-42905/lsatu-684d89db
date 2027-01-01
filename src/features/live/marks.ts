@@ -91,3 +91,10 @@ export function ink(m: Marked, e: InkAction, by: Side): Marked {
       return m;
   }
 }
+
+const onPassage = (x: Highlight | Drawing) => ("section" in x ? x.section === "stimulus" : x.a.sec === "stimulus" && (x.kind !== "arrow" || x.b.sec === "stimulus"));
+/** Another question on the same passage. The passage stays on the page, so the marks on it do too. Undo starts again from here. */
+export function turnTo(next: Marked, was: Marked): Marked {
+  const keep = <T extends By<Highlight> | By<Drawing>>(mine: T[], from: T[]) => [...mine.filter((x) => !onPassage(x)), ...from.filter(onPassage)];
+  return { ...next, marks: keep(next.marks, was.marks), drawn: keep(next.drawn, was.drawn), veil: was.veil, past: UNMARKED.past, next: UNMARKED.next, gesture: UNMARKED.gesture };
+}
