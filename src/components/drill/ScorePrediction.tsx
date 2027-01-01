@@ -1,12 +1,12 @@
 import * as React from 'react';
-import { SectionFinishDialog, SectionSavedLine } from './SectionFinishDialog';
+import { SectionFinishDialog } from './SectionFinishDialog';
 import { cn } from '@/lib/utils';
 
 interface ScorePredictionProps {
   /** Questions in the section, the top of the range. */
   total: number;
-  /** Questions the student answered. Never the score. */
-  answered: number;
+  /** Questions answered. Said back, so the empty guess is never read as the result. */
+  answered?: number;
   onPredict: (score: number) => void;
   onSkip: () => void;
 }
@@ -28,8 +28,13 @@ export function ScorePrediction({ total, answered, onPredict, onSkip }: ScorePre
 
   return (
     <SectionFinishDialog title="Section submitted" description="How many do you think you got right?">
-      <SectionSavedLine answered={answered} total={total} />
+      {answered !== undefined && (
+        <p className="text-sm font-medium">
+          Your answers are saved. You answered {answered} of {total}.
+        </p>
+      )}
       <div className="space-y-5">
+        <div className="text-sm text-muted-foreground">Your guess</div>
         <div className="text-5xl font-semibold tabular-nums">
           {value ?? '–'} <span className="text-2xl text-muted-foreground">/ {total}</span>
         </div>

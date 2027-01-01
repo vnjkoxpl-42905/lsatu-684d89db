@@ -3861,18 +3861,12 @@ function DrillContent() {
         setIsFlagged(true);
         rememberFlag(currentQuestion.qid, true);
         markSectionFlag(currentQuestion.qid, 'button', true);
-        // In a section the pick is still provisional, and the journal would
-        // grade it on the spot. The flag is saved; misses reach the journal
-        // when the section is submitted.
-        if (session?.mode === 'full-section' || revealSealed) {
-          toast.success("Question flagged");
-          return;
-        }
         // Flag -> journal bridge: surface this question in the Wrong Answer
-        // Journal too, recording the current attempt if one was
-        // submitted. A practice set grades at the end, so its pick is left out.
-        // Failure
-        // here must not undo the flag, but must not be swallowed either.
+        // Journal too, recording the current attempt if one was submitted.
+        // Failure here must not undo the flag, but must not be swallowed either.
+        // An answer inside a section or a practice set is not final and not
+        // scored yet, so the flag goes in without one. Finishing records the misses.
+        const unscored = session?.mode === 'full-section' || revealSealed || isPracticeSetMode;
         try {
           const { ensureJournalEntry } = await import('@/lib/wajService');
           await ensureJournalEntry({
@@ -3883,10 +3877,8 @@ function DrillContent() {
             qnum: currentQuestion.qnum,
             qtype: currentQuestion.qtype,
             level: currentQuestion.difficulty,
-            chosen_answer: isPracticeSetMode
-              ? null
-              : session?.attempts.get(currentQuestion.qid)?.selectedAnswer || null,
-            correct_answer: currentQuestion.correctAnswer,
+            chosen_answer: unscored ? null : session?.attempts.get(currentQuestion.qid)?.selectedAnswer || null,
+            correct_answer: unscored ? null : currentQuestion.correctAnswer,
           });
         } catch (journalErr) {
           toast.error("Flagged, but couldn't add to Journal", {
@@ -4224,7 +4216,6 @@ function DrillContent() {
               : undefined
           }
           total={session?.questionQueue.length}
-          answered={session ? answeredCount(session) : undefined}
         />
       );
     }

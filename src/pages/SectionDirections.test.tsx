@@ -1,8 +1,8 @@
 vi.mock('@/hooks/useStudentWorkState', () => ({ useLoadedStudentWorkAcknowledgment: vi.fn(), useLoadedPracticeTestAcknowledgment: vi.fn() }));
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import SectionDirectionsPage from './SectionDirections';
 
 const navigate = vi.fn();
@@ -16,9 +16,8 @@ vi.mock('@/hooks/useStudentAssignments', () => ({
   useStudentAssignment: () => assignment(),
 }));
 
-const historyId = vi.hoisted(() => vi.fn());
-vi.mock('@/lib/sectionHistory', () => ({ fetchAssignedSectionHistoryId: historyId }));
-vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: { id: 'student-1' } }) }));
+const findResult = vi.fn();
+vi.mock('@/lib/sectionHistory', () => ({ findAssignedSectionHistoryId: (...args: unknown[]) => findResult(...args) }));
 
 const settings = vi.fn();
 const profileTiming = vi.hoisted(() => ({ status: 'saved' }));
@@ -29,6 +28,7 @@ vi.mock('@/contexts/UserSettingsContext', () => ({
 function sectionRow(over: Record<string, unknown> = {}) {
   return {
     id: 'hw-9',
+    student_id: 'student-1',
     set_id: 'set-1',
     set_title: 'PT156.S4 (LR)',
     set_description: null,
@@ -39,34 +39,35 @@ function sectionRow(over: Record<string, unknown> = {}) {
   };
 }
 
-function ReportProbe() {
-  const location = useLocation();
-  return <p>report {location.pathname}{location.search}</p>;
+function Report() {
+  const { pathname, search } = useLocation();
+  return <p>{`report ${pathname}${search}`}</p>;
 }
 
-function PageHarness({ client }: { client: QueryClient }) {
+let client: QueryClient;
+
+function PageHarness() {
   return (
     <QueryClientProvider client={client}><MemoryRouter initialEntries={['/section/hw-9']}>
       <Routes>
+        <Route path="/review/section/:historyId" element={<Report />} />
         <Route path="/section/:assignmentId" element={<SectionDirectionsPage />} />
         <Route path="/classroom/:assignmentId" element={<p>classroom detail</p>} />
         <Route path="/history" element={<p>history</p>} />
-        <Route path="/review/section/:historyId" element={<ReportProbe />} />
       </Routes>
     </MemoryRouter></QueryClientProvider>
   );
 }
 
-let client: QueryClient;
 function mount() {
-  client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(<PageHarness client={client} />);
+  return render(<PageHarness />);
 }
 
 describe('SectionDirectionsPage', () => {
   beforeEach(() => {
     navigate.mockReset();
-    historyId.mockReset();
+    findResult.mockReset();
+    client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     profileTiming.status = 'saved';
     settings.mockReturnValue({ defaultTimingMode: '35' });
     assignment.mockReturnValue({ assignment: sectionRow(), loading: false, error: null });
@@ -119,7 +120,7 @@ describe('SectionDirectionsPage', () => {
 
     settings.mockReturnValue({ defaultTimingMode: '70' });
     profileTiming.status = 'saved';
-    view.rerender(<PageHarness client={client} />);
+    view.rerender(<PageHarness />);
     expect(screen.getByText('Total Section Time - 70 minutes')).toBeInTheDocument();
     expect(start).toBeEnabled();
     fireEvent.click(start);
@@ -128,7 +129,7 @@ describe('SectionDirectionsPage', () => {
     expect(new URLSearchParams(launchedUrl.slice('/drill?'.length)).get('timer')).toBe('70');
 
     settings.mockReturnValue({ defaultTimingMode: '35' });
-    view.rerender(<PageHarness client={client} />);
+    view.rerender(<PageHarness />);
     expect(navigate).toHaveBeenCalledTimes(1);
     expect(navigate.mock.calls[0][0]).toBe(launchedUrl);
   });
@@ -159,32 +160,41 @@ describe('SectionDirectionsPage', () => {
   });
 
   describe('a finished section', () => {
-    beforeEach(() => {
-      assignment.mockReturnValue({ assignment: sectionRow({ status: 'completed' }), loading: false, error: null });
+    beforeEach(() => assignment.mockReturnValue({
+      assignment: sectionRow({ status: 'completed', completed_at: '2026-12-20T10:00:00Z' }),
+      loading: false,
+      error: null,
+    }));
+
+    it('opens its own saved result, and comes back to Completed work', async () => {
+      findResult.mockResolvedValue('history-7');
+      mount();
+      expect(await screen.findByText('report /review/section/history-7?returnTo=%2Fmy-work%2Fcompleted')).toBeInTheDocument();
+      expect(findResult).toHaveBeenCalledWith('student-1', expect.objectContaining({ id: 'hw-9' }), expect.objectContaining({ pt: 156, section: 4 }));
     });
 
-    it('opens its own report, never the general History page', async () => {
-      historyId.mockResolvedValue('hist-7');
+    it('never offers the questions again', () => {
+      findResult.mockReturnValue(new Promise(() => {}));
       mount();
-      expect(await screen.findByText('report /review/section/hist-7?returnTo=%2Fclassroom')).toBeInTheDocument();
-      expect(historyId).toHaveBeenCalledWith('student-1', 'hw-9');
-      expect(screen.queryByText('history')).not.toBeInTheDocument();
-    });
-
-    it('says so when the section has no saved report, and never offers to sit it again', async () => {
-      historyId.mockResolvedValue(null);
-      mount();
-      expect(await screen.findByRole('heading', { name: 'Section finished' })).toBeInTheDocument();
-      expect(screen.getByText(/Your answers are still saved/)).toBeInTheDocument();
+      expect(screen.getByRole('status')).toHaveTextContent('Opening your section');
       expect(screen.queryByRole('button', { name: 'GO TO QUESTIONS' })).not.toBeInTheDocument();
     });
 
-    it('offers a retry when the report cannot be found because the read failed', async () => {
-      historyId.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce('hist-7');
+    it('says so when an older section has no report, and never opens History', async () => {
+      findResult.mockResolvedValue(null);
       mount();
-      expect(await screen.findByRole('alert')).toHaveTextContent('Your work is still saved');
+      expect(await screen.findByText(/Your answers are still saved/)).toBeInTheDocument();
+      expect(screen.queryByText('history')).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'BACK TO COMPLETED WORK' }));
+      expect(navigate).toHaveBeenCalledWith('/my-work/completed');
+    });
+
+    it('says so and tries again when the result cannot be read', async () => {
+      findResult.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce('history-7');
+      mount();
+      expect(await screen.findByRole('alert')).toHaveTextContent('could not be opened');
       fireEvent.click(screen.getByRole('button', { name: 'TRY AGAIN' }));
-      expect(await screen.findByText(/report \/review\/section\/hist-7/)).toBeInTheDocument();
+      expect(await screen.findByText(/report \/review\/section\/history-7/)).toBeInTheDocument();
     });
   });
 });

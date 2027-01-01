@@ -300,13 +300,8 @@ export function EnhancedBlindReview({
       attemptedQids={attemptedQids}
       flaggedQids={flaggedQuestions}
       recommendedQids={recommendationCount > 0 ? recommendedQids : undefined}
-      aboveNavigation={(sealed || recommendationCount > 0) && (<>
-        {sealed && (
-          <p className="px-4 pt-2 text-pretty text-[13px] text-slate-700 sm:px-6">
-            Your section answers are saved. They stay hidden until you submit this review.
-          </p>
-        )}
-        {recommendationCount > 0 && <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 pt-2 text-[13px] text-slate-700 sm:px-6">
+      aboveNavigation={recommendationCount > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 pt-2 text-[13px] text-slate-700 sm:px-6">
           <p>{recommendationCount} {recommendationCount === 1 ? 'question' : 'questions'} worth a second look.</p>
           <label className="inline-flex min-h-8 cursor-pointer items-center gap-2">
             <input
@@ -320,8 +315,8 @@ export function EnhancedBlindReview({
           {noMoreRecommended && (
             <p role="status" className="basis-full text-pretty text-right text-xs">{NO_MORE_RECOMMENDATIONS}</p>
           )}
-        </div>}
-      </>)}
+        </div>
+      )}
       jumpEnabled
       showQuestionList
       prevDisabled={currentIndex === 0}
@@ -423,7 +418,12 @@ export function EnhancedBlindReview({
         onHighlightClick={(id) => {
           if (highlightMode === 'erase') questionHighlights.removeHighlight(currentQid, id);
         }}
-        aboveChoices={
+        aboveChoices={<>
+          {sealed && (
+            <p className="mb-2 text-pretty text-[13px] text-slate-700">
+              Your timed answers are saved and stay hidden until you submit. A question you leave blank here keeps the answer you had.
+            </p>
+          )}
           <div className="flex items-center gap-1 border-b border-slate-200">
             {(sealed ? ['br'] as const : ['actual', 'br'] as const).map((tab) => (
               <button
@@ -454,7 +454,7 @@ export function EnhancedBlindReview({
               </span>
             </span>
           </div>
-        }
+        </>}
       />
 
       {/* Why this answer. The second pass is only worth reading back if she

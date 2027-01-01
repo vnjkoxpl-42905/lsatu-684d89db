@@ -1,16 +1,75 @@
 import * as React from "react";
 import { useLoadedStudentWorkAcknowledgment } from '@/hooks/useStudentWorkState';
 import { Navigate, useNavigate, useParams } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
 import { useStudentAssignment } from "@/hooks/useStudentAssignments";
 import { useUserSettings } from "@/contexts/UserSettingsContext";
 import { singleSectionOf } from "@/lib/drillRunSpec";
 import { launchDrill } from "@/lib/drillLaunch";
+import { findAssignedSectionHistoryId } from "@/lib/sectionHistory";
 import { assignedRcSectionRoute, readSectionTimingMode, SECTION_DIRECTIONS, sectionMinutes } from "@/lib/sectionDirections";
 import { SectionDirectionsCard } from "@/components/drill/official/SectionDirectionsCard";
-import { useQuery } from "@tanstack/react-query";
-import { useAuth } from "@/contexts/AuthContext";
-import { fetchAssignedSectionHistoryId } from "@/lib/sectionHistory";
 import "./section-directions.css";
+
+/**
+ * Finished work is a record, not a door: it opens that section's own result.
+ * A result still waiting on blind review opens there too, saying the answers
+ * are saved and offering the review. History cannot stand in for it, because
+ * History leaves those sections out.
+ */
+function FinishedSection({ assignment, section }: {
+  assignment: { id: string; student_id: string; completed_at?: string | null };
+  section: { pt: number; section: number };
+}) {
+  const navigate = useNavigate();
+  const result = useQuery({
+    queryKey: ["assigned-section-result", assignment.student_id, assignment.id],
+    queryFn: () => findAssignedSectionHistoryId(assignment.student_id, assignment, section),
+  });
+  if (result.isPending) {
+    return (
+      <main className="section-directions" aria-busy="true">
+        <p className="section-directions-status" role="status">Opening your section…</p>
+      </main>
+    );
+  }
+  if (result.isError) {
+    return (
+      <main className="section-directions">
+        <div className="section-directions-card">
+          <h1 className="section-directions-title">Section finished</h1>
+          <p className="section-directions-body" role="alert">
+            Your section could not be opened just now. Check your connection and try again.
+          </p>
+        </div>
+        <button type="button" className="section-directions-go" onClick={() => void result.refetch()}>
+          TRY AGAIN
+        </button>
+      </main>
+    );
+  }
+  // Some sections finished before reports were linked have nothing to open.
+  // History cannot show them either, so say what is true here.
+  if (!result.data) {
+    return (
+      <main className="section-directions">
+        <div className="section-directions-card">
+          <h1 className="section-directions-title">Section finished</h1>
+          <p className="section-directions-body">
+            Your answers are still saved. This section was finished before section reports were added, so there is no report to open.
+          </p>
+        </div>
+        <button type="button" className="section-directions-go" onClick={() => navigate("/my-work/completed")}>
+          BACK TO COMPLETED WORK
+        </button>
+      </main>
+    );
+  }
+  return <Navigate
+    to={`/review/section/${encodeURIComponent(result.data)}?returnTo=${encodeURIComponent("/my-work/completed")}`}
+    replace
+  />;
+}
 
 /**
  * The screen before an assigned section, laid out the way LawHub lays out its
@@ -79,9 +138,8 @@ export default function SectionDirectionsPage() {
     return <Navigate to={`/classroom/${encodeURIComponent(assignmentId)}`} replace />;
   }
 
-  // Finished work is a record, not a door. Open that record.
   if (assignment.status === "completed") {
-    return <FinishedSection assignmentId={assignmentId} />;
+    return <FinishedSection assignment={assignment} section={section} />;
   }
 
   const timingMode = assignedTimingMode ?? settings.defaultTimingMode;
@@ -128,58 +186,6 @@ export default function SectionDirectionsPage() {
       >
         GO TO QUESTIONS
       </button>
-    </main>
-  );
-}
-
-/** A finished section opens its own report, which handles blind review still to do. */
-function FinishedSection({ assignmentId }: { assignmentId: string }) {
-  const navigate = useNavigate();
-  const { user } = useAuth();
-  const saved = useQuery({
-    queryKey: ["assigned-section-history", user?.id, assignmentId],
-    queryFn: () => fetchAssignedSectionHistoryId(user!.id, assignmentId),
-    enabled: !!user?.id,
-  });
-
-  if (saved.data) {
-    return <Navigate to={`/review/section/${encodeURIComponent(saved.data)}?returnTo=%2Fclassroom`} replace />;
-  }
-
-  if (saved.isPending || (saved.isError && saved.isFetching)) {
-    return (
-      <main className="section-directions" aria-busy="true">
-        <p className="section-directions-status" role="status">
-          Opening your section…
-        </p>
-      </main>
-    );
-  }
-
-  return (
-    <main className="section-directions">
-      <button
-        type="button"
-        className="section-directions-back"
-        onClick={() => navigate("/classroom")}
-      >
-        ← Back to home
-      </button>
-      <div className="section-directions-card" role={saved.isError ? "alert" : undefined}>
-        <h1 className="section-directions-title">
-          {saved.isError ? "Your section did not open" : "Section finished"}
-        </h1>
-        <p className="section-directions-body">
-          {saved.isError
-            ? "Your work is still saved. Check your connection and try again."
-            : "You finished this section before section reports were added, so it has no report to open. Your answers are still saved."}
-        </p>
-      </div>
-      {saved.isError ? (
-        <button type="button" className="section-directions-go" onClick={() => void saved.refetch()}>
-          TRY AGAIN
-        </button>
-      ) : null}
     </main>
   );
 }

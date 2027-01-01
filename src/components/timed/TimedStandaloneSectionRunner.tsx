@@ -482,7 +482,7 @@ export default function TimedStandaloneSectionRunner({ controllerFactory = facto
     onSkip={() => setFinishStep({ identity, step: 'complete' })}
     onPredict={(score) => { setFinishStep({ identity, step: 'complete' }); void persistPrediction(score); }} />}
   {/* Assigned work is sealed until blind review, as on the Drill path: no peek and no skip to results. */}
-  {finish === 'complete' && <SectionComplete score={typeof state.snapshot.sitting.result?.correct === 'number' ? state.snapshot.sitting.result.correct : undefined} total={state.questions.length} answered={state.questions.length - unanswered}
+  {finish === 'complete' && <SectionComplete score={typeof state.snapshot.sitting.result?.correct === 'number' ? state.snapshot.sitting.result.correct : undefined} total={state.questions.length}
     sealed={Boolean(assignmentId)} onBackHome={() => navigate(returnRoute)}
     onBlindReview={() => openReport(true)} onSeeResults={() => openReport(false)}
     pendingPrediction={failedPrediction} retryingPrediction={savingPrediction}

@@ -33,11 +33,13 @@ describe('EnhancedBlindReview protects the review', () => {
   it('has no Actual tab while the timed answers are sealed', () => {
     open(true);
     expect(screen.queryByRole('tab', { name: 'Actual' })).not.toBeInTheDocument();
+    expect(screen.getByText(/Your timed answers are saved and stay hidden until you submit\./)).toBeInTheDocument();
   });
 
   it('keeps the Actual tab when the timed answers are already open', () => {
     open();
     expect(screen.getByRole('tab', { name: 'Actual' })).toBeInTheDocument();
+    expect(screen.queryByText(/timed answers are saved/)).not.toBeInTheDocument();
   });
 
   it('leaves at once when nothing has been answered', () => {

@@ -1169,10 +1169,10 @@ describe('Finishing a section never loses or hides what was answered', () => {
     fireEvent.click(choiceButton('A'));
     fireEvent.click(screen.getByRole('button', { name: 'Complete Section' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Submit anyway' }));
-    expect(await screen.findByText('1 of 2 answered. Your answers are saved.')).toBeInTheDocument();
+    expect(await screen.findByText('Your answers are saved. You answered 1 of 2.')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
     expect(await screen.findByRole('button', { name: 'Blind review' })).toBeInTheDocument();
-    expect(screen.getByText('1 of 2 answered. Your answers are saved.')).toBeInTheDocument();
+    expect(screen.getByText(/^Your answers are saved\. Finish blind review/)).toBeInTheDocument();
     expect(screen.queryByText(/missed/i)).not.toBeInTheDocument();
   });
 
@@ -1182,9 +1182,8 @@ describe('Finishing a section never loses or hides what was answered', () => {
     fireEvent.click(choiceButton('A'));
     const flag = screen.getAllByRole('button', { name: /flag/i })[0];
     fireEvent.click(flag);
-    await waitFor(() => expect(screen.getAllByRole('button', { name: /unflag|remove flag|flagged/i }).length).toBeGreaterThan(0));
-    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 50)); });
-    expect(journalCalls.ensure).not.toHaveBeenCalled();
+    await waitFor(() => expect(journalCalls.ensure).toHaveBeenCalledTimes(1));
+    expect(journalCalls.ensure.mock.calls[0][0]).toMatchObject({ qid: Q1.qid, chosen_answer: null, correct_answer: null });
   });
 
   it('flagging in a practice set leaves the unsubmitted pick out of the journal', async () => {
