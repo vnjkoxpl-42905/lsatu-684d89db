@@ -44,7 +44,7 @@ const SCHEMA = `
     insert into realtime.messages(id, payload, event, topic, private, extension) values (generated_id, final_payload, event, topic, private, 'broadcast');
   exception when others then raise warning 'WarnSendingBroadcastMessage: %', sqlerrm; end; end $$;
   create function realtime.tell() returns trigger language plpgsql as $$ begin perform pg_notify('rt', new.id::text); return new; end $$;
-  create trigger tell after insert on realtime.messages for each row when (new.extension = 'broadcast') execute function realtime.tell();
+  create trigger tell after insert on realtime.messages for each row when (new.extension = 'broadcast' and new.private) execute function realtime.tell();
 `
 /** A fresh database on a throwaway cluster, with the migration applied. */
 export async function startDb(port = 55471) {
@@ -63,7 +63,7 @@ export async function startDb(port = 55471) {
     if (p.admin) await sql`insert into user_roles values (${p.id}, 'admin')`
   }
   await sql`insert into attempts(class_id, qid, correct) values (${PEOPLE.casey.id}, 'PT1-S1-Q1', true)`
-  await sql.unsafe(readFileSync(path.join(here, '../../drizzle/migrations/0062_live_session.sql'), 'utf8'))
+  for (const file of ['0062_live_session.sql', ...(process.env.NO_INK ? [] : ['0063_live_ink.sql'])]) await sql.unsafe(readFileSync(path.join(here, '../../drizzle/migrations/', file), 'utf8'))
   /** Run as a signed-in person, with only the rights a browser would have. */
   const as = (who, work) => sql.begin(async (t) => { await t`select set_config('request.jwt.claim.sub', ${who ?? ''}, true)`; await t.unsafe(`set local role ${who ? 'authenticated' : 'anon'}`); return work(t) })
   return { sql, as, stop: async () => { await sql.end(); run('pg_ctl.exe', ['-D', dir, '-m', 'fast', 'stop']) } }
@@ -105,17 +105,19 @@ export async function startBackend({ port = 54431, pg = 55471 } = {}) {
     } catch (e) { return say(e.code === '42501' ? 403 : 400, { code: e.code, message: e.message }) }
   })
   /* Realtime: join a private channel under the real policies, presence, and broadcasts from the database. */
+  /** The client packs its own broadcasts: six lengths, then the names, then the message. */
+  const unpack = (b) => { const [, j, r, t, e, m] = b; let at = 7; const take = (n) => b.subarray(at, (at += n)).toString(); const join = take(j), ref = take(r), topic = take(t), event = take(e); take(m); return [join, ref, topic, 'broadcast', { type: 'broadcast', event, payload: JSON.parse(b.subarray(at)) }] }
   const socks = new Set(), wss = new WebSocketServer({ server: http })
   const allowed = async (who, topic, how) => { try { return await as(who, async (t) => {
     await t`select set_config('realtime.topic', ${topic}, true)`
-    if (how === 'write') { await t`insert into realtime.messages(topic, extension, event) values (${topic}, 'presence', 'x')`; return true }
+    if (how !== 'read') { await t`insert into realtime.messages(topic, extension, event, private) values (${topic}, ${how}, 'x', false)`; return true }
     return (await t`select pg_get_expr(polqual, polrelid) q from pg_policy where polrelid = 'realtime.messages'::regclass and polcmd = 'r'`.then((ps) => t.unsafe(`select ${ps.map((p) => `(${p.q})`).join(' or ')} ok`)))[0].ok }) } catch { return false } }
   wss.on('connection', (ws) => {
     const me = { ws, chans: new Map() }; socks.add(me)
     const out = (join, ref, topic, event, payload) => ws.readyState === 1 && ws.send(JSON.stringify(me.v2 ? [join, ref, topic, event, payload] : { topic, event, payload, ref, join_ref: join }))
     me.out = out
-    ws.on('message', async (buf) => {
-      let m; try { m = JSON.parse(buf) } catch { return }
+    ws.on('message', async (buf, binary) => {
+      let m; try { m = binary ? unpack(buf) : JSON.parse(buf) } catch { return }
       me.v2 = Array.isArray(m); const [join, ref, topic, event, payload] = me.v2 ? m : [m.join_ref, m.ref, m.topic, m.event, m.payload]
       if (event === 'heartbeat') return out(null, ref, topic, 'phx_reply', { status: 'ok', response: {} })
       const name = topic.replace(/^realtime:/, '')
@@ -128,8 +130,12 @@ export async function startBackend({ port = 54431, pg = 55471 } = {}) {
         out(join, null, topic, 'presence_state', state)
       } else if (event === 'phx_leave') { leave(name); out(join, ref, topic, 'phx_reply', { status: 'ok', response: {} }) }
       else if (event === 'presence' && payload.event === 'track') {
-        const c = me.chans.get(name); if (!c || !(await allowed(c.who, name, 'write'))) return out(join, ref, topic, 'phx_reply', { status: 'error', response: {} })
+        const c = me.chans.get(name); if (!c || !(await allowed(c.who, name, 'presence'))) return out(join, ref, topic, 'phx_reply', { status: 'error', response: {} })
         c.meta = { ...payload.payload, phx_ref: String(Math.random()) }; out(join, ref, topic, 'phx_reply', { status: 'ok', response: {} }); diff(name, { [c.key]: { metas: [c.meta] } }, {})
+      } else if (event === 'broadcast') {
+        // Sent by a person, not the database. The rule is read once per channel, as the live service does.
+        const c = me.chans.get(name); if (!c || !(await (c.may ??= allowed(c.who, name, 'broadcast')))) return
+        for (const s of socks) { const to = s.chans.get(name); if (to && s !== me) s.out(to.join, null, to.topic, 'broadcast', payload) }
       } else out(join, ref, topic, 'phx_reply', { status: 'ok', response: {} })
     })
     const leave = (name) => { const c = me.chans.get(name); me.chans.delete(name); if (c?.meta) diff(name, {}, { [c.key]: { metas: [c.meta] } }) }

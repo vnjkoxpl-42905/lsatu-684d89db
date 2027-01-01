@@ -1,4 +1,4 @@
-// Runs migration 0062 on a throwaway Postgres and checks who can start, join, act in and read a live session.
+// Runs migrations 0062 and 0063 on a throwaway Postgres and checks who can start, join, act in and read a live session.
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { PEOPLE, startDb } from '../../e2e/live-session/backend.mjs'
@@ -48,6 +48,11 @@ try {
   ok([await reads(casey, `user:${casey.id}`), await reads(casey, `user:${drew.id}`)], [true, false], 'the existing user channel rule still holds')
   await join(casey, `live:${s}`, 'presence'); checks++
   await no(join(casey, `live:${s}`, 'broadcast'), '42501'); await no(join(drew, `live:${s}`, 'presence'), '42501')
+  // The unsaved channel: both people in the session and nobody else, and it never opens the saved one
+  ok([await reads(casey, `ink:${s}`), await reads(joshua, `ink:${s}`), await reads(drew, `ink:${s}`), await reads(other, `ink:${s}`), await reads(casey, 'ink:nonsense'), await reads(casey, `ink:${randomUUID()}`)], [true, true, false, false, false, false])
+  await join(casey, `ink:${s}`, 'broadcast'); await join(joshua, `ink:${s}`, 'broadcast'); checks += 2
+  for (const who of [drew, other, gone]) await no(join(who, `ink:${s}`, 'broadcast'), '42501')
+  await no(join(casey, `ink:${s}`, 'presence'), '42501'); await no(join(casey, 'ink:nonsense', 'broadcast'), '42501'); await no(join(casey, `live:${s}`, 'broadcast'), '42501')
   // Time: kept by the server, allows for work done offline, never runs backwards
   const old = (await act(casey, s, ev('flag', {}, { ago: 1e12 }))).rows[0].at, last = first.rows[0].at; assert(old >= last); checks++
   // Both sides at once: every action saved, numbered without holes
@@ -57,7 +62,7 @@ try {
   // End
   await act(joshua, s, ev('end')); ok(await rpc(casey, 'live_mine'), null)
   await no(act(casey, s, ev('pick', { l: 'C' })), '55000'); await no(act(joshua, s, ev('open', { qid: 'x' })), '55000'); await act(joshua, s, ev('note', { text: 'after' })); checks++
-  ok(await reads(casey, `live:${s}`), false); const s2 = await rpc(joshua, 'live_start', casey.id); assert.notEqual(s2, s); checks++
+  ok([await reads(casey, `live:${s}`), await reads(casey, `ink:${s}`)], [false, false]); await no(join(casey, `ink:${s}`, 'broadcast'), '42501'); const s2 = await rpc(joshua, 'live_start', casey.id); assert.notEqual(s2, s); checks++
   await db.sql`update profiles set archived_at = now() where class_id = ${casey.id}`; ok(await rpc(casey, 'live_mine'), null); await no(rpc(casey, 'live_state', s2, 0), '42501')
   ok(await db.sql`select * from attempts`, before, 'existing work is untouched')
   console.log(`PASS ${checks} checks`)

@@ -3,13 +3,14 @@ import QuestionScreen from "@/components/drill/question/QuestionScreen";
 import QuestionTopBar from "@/components/drill/question/QuestionTopBar";
 import { useAuth } from "@/contexts/AuthContext";
 import { useQuestionBank } from "@/contexts/QuestionBankContext";
-import type { HighlightMode } from "@/lib/highlightUtils";
 import { questionBank } from "@/lib/questionLoader";
 import { CardPanel } from "./CardPanel";
+import { DrawTools } from "./DrawTools";
+import { isDraw, type Tool } from "./Ink";
 import { LiveQuestion } from "./LiveQuestion";
 import { clock, left, spent } from "./model";
 import { LivePage, titleOf, useChoiceNotes } from "./parts";
-import { useLive, useMyLive, useTick } from "./useLive";
+import { useLive, useMyLive, useTick, useWire } from "./useLive";
 import "./live.css";
 
 /** lsatprep.study/live: the signed-in student's own session, whenever there is one. */
@@ -28,9 +29,9 @@ export default function StudentLive() {
 }
 
 function Room({ id }: { id: string }) {
-  const live = useLive(id, "s"), { state: s, send } = live;
+  const live = useLive(id, "s"), { state: s, send } = live, { wire, up } = useWire(id, "s");
   const { isLoading, error } = useQuestionBank();
-  const [mode, setMode] = React.useState<HighlightMode>("none"), [search, setSearch] = React.useState(""), [size, setSize] = React.useState(1);
+  const [tool, setTool] = React.useState<Tool>("none"), [search, setSearch] = React.useState(""), [size, setSize] = React.useState(1);
   const item = s.cur ? s.items[s.cur] : null;
   const now = useTick(live.now, !!item && item.since !== null);
   const q = item && !isLoading ? questionBank.getQuestion(item.qid) : undefined;
@@ -39,7 +40,7 @@ function Room({ id }: { id: string }) {
   // Opening the page is joining.
   const waiting = live.ready && s.phase === "waiting";
   React.useEffect(() => { if (waiting) send({ k: "join" }); }, [waiting, send]);
-  React.useEffect(() => { setSearch(""); setMode("none"); }, [s.cur]);
+  React.useEffect(() => { setSearch(""); setTool("none"); }, [s.cur]);
 
   const net = !live.online && <p className="live-net" role="status">Connection lost. Keep working. Everything you do is kept and sent when you’re back.</p>;
   if (s.phase === "ended") return <LivePage className="live-still"><h1>Session ended</h1><p>Your work from today is saved.</p><p><a className="q-pill" href="/classroom">Go to Classroom</a></p></LivePage>;
@@ -53,7 +54,7 @@ function Room({ id }: { id: string }) {
       {net}
       <QuestionScreen
         top={<QuestionTopBar
-          crumbs={[{ label: q ? titleOf(q) : "Live session" }]} mode={mode} setMode={setMode} search={search} setSearch={setSearch} fontScale={size} setFontScale={setSize} more={[]} toolsDisabled={!item}
+          crumbs={[{ label: q ? titleOf(q) : "Live session" }]} mode={isDraw(tool) ? "none" : tool} setMode={setTool} search={search} setSearch={setSearch} fontScale={size} setFontScale={setSize} more={[]} extraTools={<DrawTools side="s" tool={tool} setTool={setTool} lit={[]} send={send} points={up} disabled={!item} />} toolsDisabled={!item}
           clock={item ? (l !== null ? { kind: "remaining", label: "Time remaining", value: over ? `+${clock(-l)}` : clock(l), over, left: Math.max(0, Math.min(1, l / item.limit!.ms)) } : { kind: "elapsed", value: clock(spent(item, now)) }) : undefined}
         />}
         foot={
@@ -65,7 +66,7 @@ function Room({ id }: { id: string }) {
         }
       >
         {item && q ? (
-          <LiveQuestion question={q} number={s.order.indexOf(item.qid) + 1} item={item} side="s" name="Your answer" send={send} mode={mode} size={size} search={search} locked={item.sent || s.held} notes={notes}>
+          <LiveQuestion question={q} number={s.order.indexOf(item.qid) + 1} item={item} side="s" name="Your answer" send={send} tool={tool} setTool={setTool} wire={wire} size={size} search={search} locked={item.sent || s.held} notes={notes}>
             {s.card && <CardPanel key={s.card} state={s} send={send} side="s" name="" />}
           </LiveQuestion>
         ) : (

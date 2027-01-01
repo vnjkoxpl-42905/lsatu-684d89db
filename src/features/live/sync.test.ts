@@ -39,7 +39,7 @@ class Server {
 const settle = (ms = 0) => vi.advanceTimersByTimeAsync(ms);
 const open = (server: Server, side: Side, key?: string) => {
   const seen = { view: null as View | null };
-  const sync = new LiveSync(server.link(side), (v) => { seen.view = v; }, key);
+  const sync = new LiveSync(server.link(side), side, (v) => { seen.view = v; }, key);
   return { sync, seen, item: () => seen.view!.state.items.q1 };
 };
 

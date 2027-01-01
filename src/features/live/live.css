@@ -16,6 +16,38 @@
 .live-gate{margin:14px 0 0 54px;color:var(--muted);font-size:16px}
 .live-load{margin:0;padding:18vh 24px 0;text-align:center;color:var(--muted);font:450 16px/1.5 var(--ui)}
 
+/* Drawn on the page. Joshua's ink is a bright blue, the student's is the ink of the page. */
+.live-ink{--his:#1c6dd0;position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:5}
+.dark .live-ink{--his:#7fb6f7}
+.live-work .q-more{z-index:6}
+.live-ink>svg{position:absolute;inset:0;display:block}
+.live-mark{fill:none;stroke:var(--ink);stroke-linecap:round;stroke-linejoin:round}
+.live-mark[data-by=t]{stroke:var(--his)}
+.live-mark rect{stroke:none;mix-blend-mode:multiply}
+.dark .live-mark rect{mix-blend-mode:normal}
+.live-mark [data-color=yellow]{fill:#facc1557}
+.live-mark [data-color=pink]{fill:#f472b64d}
+.live-mark [data-color=orange]{fill:#fb923c52}
+.live-dim{fill:var(--paper);opacity:.82}
+.live-dot{transition:transform .1s linear}
+.live-dot circle{fill:var(--ink)}
+.live-dot[data-by=t] circle{fill:var(--his)}
+.live-dot circle:first-child{opacity:.2}
+.live-words,.live-typing{position:absolute;margin:-.7em 0 0;padding:0 4px;border-radius:4px;max-width:16em;background:var(--panel);color:var(--ink);font-family:var(--ui);font-weight:600;line-height:1.35;white-space:pre-wrap;overflow-wrap:anywhere}
+.live-ink [data-by=t]:is(.live-words,.live-typing){color:var(--his)}
+.live-typing{width:14em;padding:2px 6px;border:1.5px solid currentColor;border-radius:7px;outline:0;resize:none;overflow:hidden;field-sizing:content;pointer-events:auto}
+.live-ink [data-can=true]{cursor:pointer;pointer-events:auto}
+.live-ink [data-can=true]:hover{opacity:.35}
+/* Clear of the bar that says there is more below. */
+.live-away{position:absolute;bottom:46px;transform:translateX(-50%);padding:9px 16px;border-radius:20px;background:var(--ink);color:var(--on-ink);font-weight:600;font-size:14px;white-space:nowrap;pointer-events:auto}
+.live-away[data-below=false]{top:16px;bottom:auto}
+.live-draw{display:contents}
+.live-work:is([data-tool=pen],[data-tool=arrow],[data-tool=point],[data-tool=light]){cursor:crosshair}
+.live-work:is([data-tool=pen],[data-tool=arrow],[data-tool=point]) .q-text{cursor:inherit}
+.live-work:is([data-tool=pen],[data-tool=arrow]){touch-action:none}
+.live-work[data-tool=text] *{cursor:text}
+.live-work[data-tool=light] :is(.q-row,.q-stim,.q-stem){cursor:pointer}
+
 /* The bottom bars are the same height, so the pages match. */
 .live-foot{height:60px;min-height:60px}
 .live-here{display:flex;align-items:center;gap:8px;color:var(--muted);white-space:nowrap}
@@ -139,4 +171,6 @@ button.live-bit[data-lit=true]{box-shadow:none}
 .live-used span{color:var(--muted);text-align:right}
 /* Too narrow to sit side by side, so the card takes the page. */
 @media (max-width:899px){.live-side{left:0;border-left:0}.live-side>header{padding-left:20px}.live-card-body{padding:20px}}
-@media (prefers-reduced-motion:reduce){.live-join,.live-answer{animation:none}.live-bit{transition:none}}
+/* Drawing needs a laptop. A phone still shows every mark. */
+@media (max-width:639px){.live-draw{display:none}}
+@media (prefers-reduced-motion:reduce){.live-dot{transition:none}.live-join,.live-answer{animation:none}.live-bit{transition:none}}

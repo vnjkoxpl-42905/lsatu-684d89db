@@ -5,14 +5,16 @@ import { fileURLToPath } from 'node:url'
 import { preview } from 'vite'
 import { PEOPLE, signIn, startBackend } from './backend.mjs'
 const { chromium } = createRequire(process.env.PLAYWRIGHT_FROM ?? 'C:/Users/Joshu/dev/agent-browser/package.json')('playwright')
-export const APP = `http://127.0.0.1:${process.env.SMALL ? 5198 : 5199}`
+/** SLOT=1, 2, 3 gives a run its own ports, so several can go at once. */
+const SLOT = Number(process.env.SLOT ?? 0), PORT = (process.env.SMALL ? 5198 : 5199) + 10 * SLOT, API = 54431
+export const APP = `http://127.0.0.1:${PORT}`
 export const SHOTS = process.env.SHOTS ?? new URL('./dist/shots/', import.meta.url).pathname.replace(/^\/(\w:)/, '$1')
 export { PEOPLE }
 export async function room({ sizes = {}, scheme = 'light' } = {}) {
   mkdirSync(SHOTS, { recursive: true })
   // Started fresh each time: a running preview does not see a rebuilt copy.
-  const [backend, site] = await Promise.all([startBackend(), preview({ configFile: fileURLToPath(new URL('./app.vite.config.ts', import.meta.url)), logLevel: 'error' })])
-  const browser = await chromium.launch({ headless: true, executablePath: process.env.CHROME ?? 'C:/Users/Joshu/dev/agent-browser/chromium/chrome.exe' })
+  const [backend, site] = await Promise.all([startBackend({ port: API + SLOT, pg: 55471 + 10 * SLOT }), preview({ preview: { port: PORT }, configFile: fileURLToPath(new URL('./app.vite.config.ts', import.meta.url)), logLevel: 'error' })])
+  const browser = await chromium.launch({ headless: true, args: SLOT ? [`--host-resolver-rules=MAP 127.0.0.1:${API} 127.0.0.1:${API + SLOT}`] : [], executablePath: process.env.CHROME ?? 'C:/Users/Joshu/dev/agent-browser/chromium/chrome.exe' })
   const faults = [], outside = new Set(), made = []
   const person = async (key, size = { width: 1440, height: 900 }) => {
     const context = await browser.newContext({ viewport: sizes[key] ?? size, colorScheme: scheme })

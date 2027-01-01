@@ -1,4 +1,4 @@
-import { eraseRange, replaceOverlappingHighlights, type Highlight } from "@/lib/highlightUtils";
+import { UNMARKED, ink, type InkAction, type Marked } from "./marks";
 
 /** t is the teacher, s the student. */
 export type Side = "t" | "s";
@@ -13,9 +13,7 @@ export type Action =
   | { k: "send" }
   | { k: "reply"; text: string }
   // Either
-  | { k: "ink"; op: "add"; h: Highlight }
-  | { k: "ink"; op: "erase"; section: Highlight["section"]; start: number; end: number }
-  | { k: "ink"; op: "remove"; id: string }
+  | InkAction
   // The teacher's
   | { k: "open"; qid: string }
   | { k: "limit"; ms: number | null }
@@ -38,14 +36,13 @@ export type Action =
   /** What the student gets in place of one of those. */
   | { k: "private" };
 
-export interface Item {
+export interface Item extends Marked {
   qid: string;
   pick: string;
   /** Every letter picked, in order. */
   log: string[];
   out: string[];
   flagged: boolean;
-  marks: Highlight[];
   /** Time worked before the clock last started, and when it did. */
   acc: number;
   since: number | null;
@@ -78,7 +75,7 @@ export interface State {
 
 export const START: State = { phase: "waiting", order: [], queue: [], cur: null, items: {}, held: false, auto: false, card: null, cards: {}, wide: false };
 
-const freshItem = (qid: string): Item => ({ qid, pick: "", log: [], out: [], flagged: false, marks: [], acc: 0, since: null, limit: null, sent: false, tries: [], shown: false, why: false, hidden: false, note: "" });
+const freshItem = (qid: string): Item => ({ qid, pick: "", log: [], out: [], flagged: false, ...UNMARKED, acc: 0, since: null, limit: null, sent: false, tries: [], shown: false, why: false, hidden: false, note: "" });
 
 export const spent = (item: Item, now: number) => item.acc + (item.since === null ? 0 : Math.max(0, now - item.since));
 /** Below zero once time is up. The clock never locks anything. */
@@ -88,7 +85,7 @@ export const clock = (ms: number) => {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 };
 
-export function step(s: State, e: Action, at: number): State {
+export function step(s: State, e: Action, at: number, by: Side): State {
   const cur = s.cur ? s.items[s.cur] : null;
   const put = (patch: Partial<Item>, rest: Partial<State> = {}): State =>
     cur ? { ...s, ...rest, items: { ...s.items, [cur.qid]: { ...cur, ...patch } } } : { ...s, ...rest };
@@ -108,7 +105,7 @@ export function step(s: State, e: Action, at: number): State {
       return { ...put(cur ? stopped(cur) : {}), phase: "ended", card: null, wide: false, held: false, auto: false };
     case "open": {
       const items = { ...s.items };
-      if (cur) items[cur.qid] = { ...cur, ...stopped(cur) };
+      if (cur) items[cur.qid] = { ...cur, ...stopped(cur), lit: [] };
       const next = items[e.qid] ?? freshItem(e.qid);
       items[e.qid] = { ...next, since: s.phase === "live" && !next.sent ? at : null };
       return { ...s, items, cur: e.qid, order: s.order.includes(e.qid) ? s.order : [...s.order, e.qid], held: false, auto: false, card: null, wide: false };
@@ -131,12 +128,7 @@ export function step(s: State, e: Action, at: number): State {
     case "flag":
       return cur ? put({ flagged: !cur.flagged }) : s;
     case "ink":
-      if (!cur) return s;
-      return put({
-        marks: e.op === "add" ? replaceOverlappingHighlights(cur.marks, e.h)
-          : e.op === "erase" ? eraseRange(cur.marks, e.section, e.start, e.end)
-            : cur.marks.filter((h) => h.id !== e.id),
-      });
+      return cur ? put(ink(cur, e, by)) : s;
     case "send":
       return cur && cur.pick && !cur.sent ? submit(cur.pick, false) : s;
     case "said":

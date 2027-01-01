@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { START, clock, left, spent, step, type Action, type State } from "./model";
 
-const run = (...list: [number, Action][]): State => list.reduce((s, [at, e]) => step(s, e, at), START);
+const run = (...list: [number, Action][]): State => list.reduce((s, [at, e]) => step(s, e, at, "s"), START);
 const live: [number, Action][] = [[0, { k: "open", qid: "q1" }], [1000, { k: "join" }]];
 
 describe("a live question", () => {
@@ -29,7 +29,7 @@ describe("a live question", () => {
   it("counts past zero without stopping, and adds time from now", () => {
     let s = run(...live, [1000, { k: "limit", ms: 60_000 }]);
     expect(left(s.items.q1, 71_000)).toBe(-10_000);
-    s = step(s, { k: "more", ms: 30_000 }, 71_000);
+    s = step(s, { k: "more", ms: 30_000 }, 71_000, "t");
     expect(left(s.items.q1, 71_000)).toBe(30_000);
     expect(clock(90_400)).toBe("1:30");
   });
@@ -42,11 +42,6 @@ describe("a live question", () => {
     expect(s).toMatchObject({ order: ["q1", "q2"], cur: "q1" });
     expect(s.items.q1.pick).toBe("C");
     expect(spent(s.items.q1, 10_000)).toBe(5000);
-  });
-  it("erases part of a highlight made by either person", () => {
-    const h = { id: "a", section: "stimulus" as const, start: 0, end: 10, text: "0123456789", color: "yellow" as const };
-    const s = run(...live, [2000, { k: "ink", op: "add", h }], [3000, { k: "ink", op: "erase", section: "stimulus", start: 3, end: 6 }]);
-    expect(s.items.q1.marks.map((m) => m.text)).toEqual(["012", "6789"]);
   });
 });
 
@@ -65,7 +60,7 @@ describe("a card", () => {
   it("switching cards still starts the clock once at the end, and each card keeps what was shown", () => {
     const s = run(...live, [11_000, open], [12_000, { k: "row", i: 0, on: true }], [13_000, { k: "card", id: "none" }], [14_000, open]);
     expect(s.cards["only-if"].rows).toEqual([0]);
-    expect(spent(step(s, { k: "card", id: null }, 20_000).items.q1, 21_000)).toBe(11_000);
+    expect(spent(step(s, { k: "card", id: null }, 20_000, "t").items.q1, 21_000)).toBe(11_000);
   });
   it("works with no question open, and before the student joins", () => {
     expect(run([0, open], [1000, { k: "join" }])).toMatchObject({ phase: "live", card: "only-if", held: false });
