@@ -1,0 +1,21 @@
+.live-student-history{margin:0 0 24px;padding:18px 20px;border:1px solid var(--border,#d7dce3);border-radius:12px;background:var(--card,#fff);color:var(--foreground,#20252b)}
+.live-student-history>h2{margin:0 0 12px;font-size:1rem;font-weight:650}
+.live-history-list{display:flex;flex-wrap:wrap;gap:8px;margin:0;padding:0;list-style:none}
+.live-history-list button,.live-history-controls button,.live-history-content button{min-height:38px;padding:7px 12px;border:1px solid var(--border,#d7dce3);border-radius:8px;background:var(--background,#fff);color:inherit;font:inherit;cursor:pointer}
+.live-history-list button[aria-expanded=true]{border-color:var(--primary,#3b82f6)}
+.live-history-detail{margin-top:16px;max-height:min(72vh,820px);overflow:auto}
+.live-history-content>p{margin:0 0 12px;color:var(--muted-foreground,#59636e)}
+.live-history-content table{width:100%;border-collapse:collapse;text-align:left;font-size:.9rem}
+.live-history-content th,.live-history-content td{padding:8px;border-bottom:1px solid var(--border,#d7dce3);vertical-align:top}
+.live-history-content>section{margin-top:22px}
+.live-history-content h3{margin:0 0 10px;font-size:1rem}
+.live-history-content article{margin:8px 0;padding:12px;border:1px solid var(--border,#d7dce3);border-radius:9px}
+.live-history-content h4{margin:0 0 8px;font-size:.95rem}
+.live-history-content article p{display:flex;flex-wrap:wrap;align-items:center;gap:9px;margin:8px 0}
+.live-history-content article p span{white-space:pre-wrap}
+.live-history-question{margin-top:18px}
+.live-history-controls{display:flex;gap:8px;margin-bottom:10px}
+.live-history-question .q-screen{height:min(620px,70vh);min-height:390px;border:1px solid var(--border,#d7dce3);border-radius:10px;overflow:hidden}
+@media(max-width:700px){.live-student-history{padding:14px}.live-history-content table{display:block;overflow:auto}.live-history-question .q-screen{min-height:340px}}
+.live-history-board{height:480px;overflow:hidden;border:1px solid var(--border,#d7dce3);border-radius:10px}
+.live-history-board .excalidraw{height:100%}

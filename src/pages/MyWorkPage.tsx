@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { ArrowRight, Search } from 'lucide-react';
 import { routeWithReturnTo, useAssignedTodoFeed, type AssignedTodoRow } from "@/hooks/useAssignedTodoFeed";
@@ -10,12 +10,17 @@ import { groupAssignedWork, workDisplayState, workProgressLine, WORK_ACTION_LABE
 import { WorkFilterSelect } from '@/components/my-work/WorkFilterSelect';
 import { notifyClassroomListIntent } from '@/hooks/useClassroomMotion';
 import AssignmentUpdate from '@/components/my-work/AssignmentUpdate';
+import { useAuth } from '@/contexts/AuthContext';
+import { canGoLive } from '@/features/live/gate';
 import './myWorkNotesRefinement.css';
 import './myWorkOrganization.css';
+
+const StudentLiveHistory = lazy(() => import('@/features/live/StudentLiveHistory'));
 
 export default function MyWorkPage({ completed }: { completed: boolean }) {
   const [pageParams] = useSearchParams();
   const groupId = pageParams.get("workGroup");
+  const { user } = useAuth();
   const permissions = useUserPermissions();
   const readingCenter = useReadingCenterAccess(!permissions.is_admin);
   const generalAccess = permissions.is_admin || permissions.has_classroom_access;
@@ -26,6 +31,7 @@ export default function MyWorkPage({ completed }: { completed: boolean }) {
   // query, so a failed plan read never hides assignments and vice versa.
   return (
     <>
+      {completed && canGoLive(user?.id) && <Suspense fallback={null}><StudentLiveHistory /></Suspense>}
       {completed || !generalAccess ? null : <PrescribedWeek />}
       <MyWorkList completed={completed} generalAccess={generalAccess} readingCenterAllowed={readingCenter.allowed && !permissions.is_admin} />
     </>

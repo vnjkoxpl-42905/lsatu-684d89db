@@ -18,12 +18,17 @@ const nothing = () => {};
 interface Props {
   asked: Asked; item: Item; side: Side; name: string; send: (e: Action) => void;
   tool: Tool; setTool?: (t: Tool) => void; wire?: Wire; size: number; search: string; locked: boolean; notes: InlineChoiceNotes | null;
+  /** A card or board covers the answer pane. The passage remains usable. */ covered?: boolean;
+  full?: boolean;
   /** The card, over the choices. */
   children?: React.ReactNode;
 }
 
 /** The ordinary question page, the same on both laptops. */
-export function LiveQuestion({ asked, item, side, name, send, tool, setTool = nothing, wire, size, search, locked, notes, children }: Props) {
+export function LiveQuestion({ asked, item, side, name, send: dispatch, tool, setTool = nothing, wire, size, search, locked, notes, covered = false, full = false, children }: Props) {
+  // Pointer-up and text blur can arrive while another tab changes the question.
+  const { qid, instanceId, attemptId } = item;
+  const send = React.useCallback((event: Action) => dispatch({ ...event, qid, instanceId, attemptId }), [dispatch, qid, instanceId, attemptId]);
   const box = React.useRef<HTMLDivElement>(null);
   const [host, setHost] = React.useState<HTMLDivElement | null>(null);
   const [fit, setFit] = React.useState({ w: 0, h: 0 });
@@ -44,6 +49,11 @@ export function LiveQuestion({ asked, item, side, name, send, tool, setTool = no
     was.current = passage;
     if (page?.animate && !matchMedia("(prefers-reduced-motion:reduce)").matches) page.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: "ease-out" });
   }, [host, item.qid, passage]);
+  React.useLayoutEffect(() => {
+    const pane = full || fit.w < 900 ? host?.parentElement : host?.querySelector<HTMLElement>(".q-right");
+    if (pane) pane.inert = covered;
+    return () => { if (pane) pane.inert = false; };
+  }, [host, fit.w, full, covered, item.qid, item.instanceId, item.attemptId]);
   const wide = fit.w >= NARROW;
   const k = wide ? fit.w / PAGE : 1;
   const student = side === "s";
@@ -57,7 +67,7 @@ export function LiveQuestion({ asked, item, side, name, send, tool, setTool = no
     <div className="live-box" ref={box} data-rc={!!asked.rc} data-side={side}>
       <div className="live-sheet" data-wide={wide} style={{ width: wide ? PAGE : "100%", height: fit.h ? fit.h / k : "100%", transform: k === 1 ? undefined : `scale(${k})`, ["--live-text" as string]: `${TEXT * size}px` }}>
         <div className="live-work" ref={setHost} data-tool={tool}>
-          {fit.w > 0 && asked.rc && <RcPanes {...asked.rc} item={item} own={own} student={student} name={name} mode={mode} search={search} locked={locked} theirs={theirs} send={send} />}
+          {fit.w > 0 && asked.rc && <RcPanes {...asked.rc} item={item} own={own} student={student} name={name} mode={mode} search={search} locked={locked || covered} theirs={theirs} send={send} />}
           {fit.w > 0 && q && (
             <QuestionPane
               question={{ qid: q.qid, stimulus: q.stimulus ?? "", questionStem: q.questionStem, answerChoices: q.answerChoices }}
@@ -66,10 +76,10 @@ export function LiveQuestion({ asked, item, side, name, send, tool, setTool = no
               eliminatedAnswers={new Set(item.out)}
               isFlagged={item.flagged}
               flagReadOnly={!student}
-              answerRevealed={item.shown}
-              correctAnswer={item.shown ? q.correctAnswer : undefined}
-              inlineNotes={item.why ? notes : null}
-              interactionLocked={locked}
+              answerRevealed={item.shown && (!!item.answer || !student)}
+              correctAnswer={item.shown ? (item.answer ?? q.correctAnswer) : undefined}
+              inlineNotes={item.why ? student && item.explanations ? Object.fromEntries(Object.entries(item.explanations).map(([letter, explanation]) => [letter, { note: explanation.whyCorrect ?? explanation.whyIncorrect ?? null }])) : notes : null}
+              interactionLocked={locked || covered}
               highlights={own}
               highlightMode={mode}
               searchTerm={search}
@@ -93,8 +103,9 @@ export function LiveQuestion({ asked, item, side, name, send, tool, setTool = no
               }}
             />
           )}
+          {student && item.shown && !item.answer && <p className="live-load" role="status">The answer isn’t available in this record.</p>}
         </div>
-        <Ink key={item.qid} host={host} item={item} side={side} tool={tool} setTool={setTool} send={send} wire={wire} stamp={stamp} follow={item.sent || locked} />
+        <Ink key={`${item.qid}:${item.instanceId}:${item.attemptId}`} host={host} item={item} side={side} tool={tool} setTool={setTool} send={send} wire={wire} stamp={stamp} follow={item.sent || locked} />
       </div>
       {children}
     </div>

@@ -19,6 +19,7 @@ interface Props {
   alone: boolean;
   /** The other person, as their pointer is labelled here. */
   peer: string;
+  onFlushReady?: (flush: (() => void) | null) => void;
 }
 
 const COLOR = { t: "#1c6dd0", s: "#191c1e" };
@@ -33,7 +34,7 @@ const TYPING_MS = 600;
 const LOST_MS = 12_000;
 
 /** The whiteboard, with both people on it. Each finished drawing is saved; the rest is only shown. */
-function Whiteboard({ els, side, send, wire, wide, alone, peer }: Props) {
+function Whiteboard({ els, side, send, wire, wide, alone, peer, onFlushReady }: Props) {
   const api = React.useRef<Api | null>(null);
   const [ready, setReady] = React.useState(false);
   const [templates, setTemplates] = React.useState(false);
@@ -86,6 +87,11 @@ function Whiteboard({ els, side, send, wire, wide, alone, peer }: Props) {
     const theirs = all.filter((e) => !mine.includes(e)).map((e) => L.els[e.id]);
     if (theirs.length && open.current) take(theirs, true);
   }, [take]);
+
+  React.useEffect(() => {
+    onFlushReady?.(save);
+    return () => onFlushReady?.(null);
+  }, [onFlushReady, save]);
 
   const look = React.useCallback(() => {
     const a = api.current, r = view.current.want;

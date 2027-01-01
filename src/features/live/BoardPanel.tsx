@@ -8,7 +8,7 @@ let here: typeof import("./Whiteboard").default | null = null;
 const load = () => import("./Whiteboard").then((m) => { here = m.default; return m; });
 const Later = safeLazy(load);
 
-interface Props { state: State; side: Side; send: (e: Action) => void; wire: Wire<BoardFlash>; peer: string; alone?: boolean }
+interface Props { state: State; side: Side; send: (e: Action) => void; wire: Wire<BoardFlash>; peer: string; alone?: boolean; onFlushReady?: (flush: (() => void) | null) => void }
 
 /** The whiteboard, over the choices. It is a large download, so it comes only to a live session. */
 export function BoardPanel({ state: s, alone = false, ...rest }: Props) {

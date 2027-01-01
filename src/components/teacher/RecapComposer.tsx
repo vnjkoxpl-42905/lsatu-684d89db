@@ -14,27 +14,40 @@ interface Props {
   studentId: string;
   adminUserId: string;
   onClose: () => void;
+  initialDraft?: { title: string; body: string; theme?: string };
 }
 
-export default function RecapComposer({ studentId, adminUserId, onClose }: Props) {
+export default function RecapComposer({ studentId, adminUserId, onClose, initialDraft }: Props) {
   const qc = useQueryClient();
-  const [title, setTitle] = useState('');
-  const [body, setBody] = useState('');
+  const [title, setTitle] = useState(initialDraft?.title ?? '');
+  const [body, setBody] = useState(initialDraft?.body ?? '');
   const [preview, setPreview] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const titleRef = useRef<HTMLInputElement>(null);
-  const dirty = title.trim().length > 0 || body.trim().length > 0;
+  const dirty = initialDraft ? title !== initialDraft.title || body !== initialDraft.body : title.trim().length > 0 || body.trim().length > 0;
 
   // The composer was a bare fixed overlay: no Escape, no focus move, nothing
   // naming it to a screen reader. Escape closes, but never out from under a
   // half-written recap — losing ten minutes of typing to a stray keypress is
   // worse than one confirm.
   useEffect(() => {
+    const trigger = document.activeElement;
     titleRef.current?.focus();
+    return () => { if (trigger instanceof HTMLElement) trigger.focus(); };
   }, []);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Tab') {
+        const controls = titleRef.current?.closest('[role="dialog"]')?.querySelectorAll<HTMLElement>('button:enabled, input:enabled, textarea:enabled, a[href]');
+        if (controls?.length) {
+          const first = controls[0], last = controls[controls.length - 1];
+          if (document.activeElement === (e.shiftKey ? first : last)) {
+            e.preventDefault();
+            (e.shiftKey ? last : first).focus();
+          }
+        }
+      }
       if (e.key !== 'Escape') return;
       e.stopPropagation();
       if (submitting) return;
@@ -74,18 +87,19 @@ export default function RecapComposer({ studentId, adminUserId, onClose }: Props
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-end md:items-center justify-center p-4"
+      className={`fixed inset-0 z-50 flex items-end md:items-center justify-center p-4 ${initialDraft ? 'live-recap-dialog bg-black/45' : 'bg-black/60 backdrop-blur-sm'}`}
+      data-theme={initialDraft?.theme}
       role="dialog"
       aria-modal="true"
       aria-labelledby="recap-composer-title"
     >
-      <div className="w-full max-w-lg rounded-xl bg-card border border-border shadow-xl p-5 space-y-4">
+      <div className={`w-full max-w-lg max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-xl bg-card border border-border p-5 space-y-4 ${initialDraft ? "" : "shadow-xl"}`}>
         <div>
           <h3 id="recap-composer-title" className="text-base font-semibold">
-            Post a session recap
+            {initialDraft ? 'Draft a session recap' : 'Post a session recap'}
           </h3>
           <p className="text-xs text-muted-foreground mt-0.5">
-            Posts immediately to the student's Classroom under Notes and recaps.
+            {initialDraft ? 'Review the draft. Only Post recap shares it with the student.' : "Posts immediately to the student's Classroom under Notes and recaps."}
           </p>
         </div>
         <div className="space-y-3">

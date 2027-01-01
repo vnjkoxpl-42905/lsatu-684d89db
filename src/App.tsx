@@ -23,7 +23,13 @@ import { usePresenceHeartbeat } from "./hooks/usePresenceHeartbeat";
 /** Hidden while Live Session is being built: see features/live/gate.ts. */
 function LiveJoinMount() {
   const { user } = useAuth();
-  return canGoLive(user?.id) ? <React.Suspense fallback={null}><LiveJoinBar userId={user.id} /></React.Suspense> : null;
+  const { pathname } = useLocation();
+  return pathname !== "/live" && canGoLive(user?.id) ? <React.Suspense fallback={null}><LiveJoinBar userId={user.id} /></React.Suspense> : null;
+}
+
+function LiveStudentRoute() {
+  const { user } = useAuth();
+  return canGoLive(user?.id) ? <StudentLive /> : <div className="live-page live-still"><h1>Live Session is not available for this account</h1><p>Return to Classroom to continue.</p></div>;
 }
 
 function PresenceHeartbeatMount() {
@@ -489,7 +495,7 @@ const App = () => {
             {/* Live Session: one permanent link for every student, and the teacher's side of it. */}
             <Route path="/live" element={
               <ProtectedRoute allowSignedIn>
-                <React.Suspense fallback={<AppLoading />}><QuestionBankProvider><StudentLive /></QuestionBankProvider></React.Suspense>
+                <React.Suspense fallback={<AppLoading />}><LiveStudentRoute /></React.Suspense>
               </ProtectedRoute>
             } />
             <Route path="/teacher/live/:studentId" element={

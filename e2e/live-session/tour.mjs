@@ -4,7 +4,7 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { room, APP, PEOPLE, SHOTS } from './kit.mjs'
 const scheme = process.argv[2] ?? 'light', OUT = `${SHOTS}../tour/${process.env.OUT ?? 'before'}-${scheme}/`; mkdirSync(OUT, { recursive: true })
 const r = await room({ scheme }), t = await r.person('joshua', { width: 1440, height: 900 }), s0 = await r.person('casey', { width: 1366, height: 768 })
-let s = s0, n = 0; const report = []
+let s = s0, n = 0, stopped = false; const report = []
 const open = (p, path) => p.goto(APP + path, { waitUntil: 'domcontentloaded', timeout: 20000 })
 const b = (p, name, exact = true) => p.getByRole('button', { name, exact }).first()
 const shot = async (name, wait = 650) => { await t.waitForTimeout(wait); const k = String(++n).padStart(2, '0'); await Promise.all([t.screenshot({ path: `${OUT}${k}-${name}-teacher.png` }), s.screenshot({ path: `${OUT}${k}-${name}-student.png` })]) }
@@ -40,6 +40,7 @@ try {
   await b(t, 'Stop the clock').click(); await shot('clock-stopped'); await b(t, 'Start the clock').click()
   await b(t, 'End session').click(); await shot('end-dialog', 400); await t.getByRole('alertdialog').getByRole('button', { name: 'End session' }).click(); await t.locator('.live-record table').waitFor(); await shot('ended')
   await open(s, '/live'); await shot('student-nothing-on', 1500)
-} catch (e) { console.log('STOPPED', e.message.split('\n').slice(0, 2).join(' ')); await shot('stopped') }
+} catch (e) { stopped = true; console.log('STOPPED', e.message.split('\n').slice(0, 2).join(' ')); await shot('stopped') }
 writeFileSync(OUT + 'changes.json', JSON.stringify(report, null, 1)); for (const x of report) console.log(x.name, x.ms ?? '', '\n  teacher', JSON.stringify(x.teacher), '\n  student', JSON.stringify(x.student)); console.log('shots', n, 'errors', r.faults)
-setTimeout(() => process.exit(0), 6000).unref(); await r.stop(); process.exit(0)
+const failed = stopped || r.faults.length > 0
+setTimeout(() => process.exit(1), 6000).unref(); await r.stop(); process.exit(failed ? 1 : 0)

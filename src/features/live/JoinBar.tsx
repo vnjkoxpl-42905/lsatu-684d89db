@@ -15,7 +15,6 @@ export default function JoinBar({ userId }: { userId: string }) {
   React.useEffect(() => {
     if (!id) return;
     void import("./StudentLive").catch(() => {});
-    void fetch("/data/_bank.generated.json", { cache: "force-cache" }).then((r) => r.blob()).catch(() => {});
   }, [id]);
   if (!mine || pathname === "/live") return null;
   return (

@@ -8,6 +8,8 @@
 .live-app{height:100vh;height:100dvh;display:flex;flex-direction:column}
 .live-app>.q-screen{flex:1;height:auto;min-height:0}
 .live-box{position:relative;flex:1;min-height:0;overflow:hidden}
+.live-app .q-find:focus-within{width:min(250px,calc(100vw - 76px));border-color:var(--ink)}
+.live-app .q-find:focus-within input{opacity:1;position:static;cursor:text}
 .live-sheet{position:absolute;inset:0 auto auto 0;transform-origin:0 0;display:flex}
 .live-work{flex:1;min-width:0;display:flex;flex-direction:column;container:question/inline-size}
 /* The pane sizes its text from the window height, which differs between laptops. */
@@ -219,12 +221,12 @@ button.live-bit[data-lit=true]{box-shadow:none}
 .live-tabs button{height:40px;padding:0 14px;border-radius:9px;font-weight:570;color:var(--muted)}
 .live-tabs button[aria-pressed=true]{background:var(--hue);color:var(--ink);box-shadow:none}
 .live-page :is(button,a):focus-visible{outline:2px solid var(--ink);outline-offset:2px}
-.live-join{position:fixed;inset:0 0 auto;z-index:70;display:flex;align-items:center;gap:14px;min-height:0;padding:12px 24px;background:var(--panel);border-bottom:1px solid var(--line);box-shadow:0 6px 20px #171b1f14;animation:live-fade .3s ease-out}
+.live-join{position:fixed;inset:0 0 auto;z-index:70;display:flex;align-items:center;gap:14px;min-height:0;padding:12px 24px;background:var(--panel);border-bottom:1px solid var(--line);animation:live-fade .3s ease-out}
 .live-join p{flex:1;margin:0}
 .live-go{display:inline-flex;align-items:center;height:44px;padding:0 24px;border-radius:30px;background:var(--ink);color:var(--on-ink);font-weight:570;white-space:nowrap}
 @keyframes live-fade{from{opacity:0}}
 .fixed:has(+.live-dialog){background:#12161a73}
-.live-dialog.live-dialog{max-width:440px;gap:22px;padding:26px 28px 24px;border:1px solid var(--line);border-radius:14px;background:var(--panel);box-shadow:0 18px 50px #171b1f33}
+.live-dialog.live-dialog{max-width:440px;gap:22px;padding:26px 28px 24px;border:1px solid var(--line);border-radius:14px;background:var(--panel)}
 .live-dialog h2{font:480 25px/1.2 var(--serif);letter-spacing:-.025em}
 .live-dialog p{font-size:15.5px;line-height:1.5}
 .live-dialog .q-pill{height:42px;padding:0 20px;border:1px solid var(--edge);border-radius:30px;background:var(--panel);color:var(--ink);font-size:14px}
@@ -264,4 +266,38 @@ button.live-bit[data-lit=true]{box-shadow:none}
 @media (max-width:899px){.live-side,.live-box[data-rc=true] .live-side:not([data-full=true]){left:0;border-left:0}.live-side>header{padding-left:20px}.live-card-body{padding:20px}}
 /* Drawing needs a laptop. A phone still shows every mark. */
 @media (max-width:639px){.live-draw{display:none}}
+/* Live teacher controls keep their clock, status, actions and next step in reserved rows. */
+.live-end-error{margin:10px 0 0;color:var(--wrong);font-size:14px}
+.live-compact-tools-trigger{display:none}
+.live-compact-tabs{display:flex;gap:4px;flex-wrap:wrap;margin:2px 0 8px}
+.live-compact-tabs button{min-height:40px;padding:0 12px;border-radius:8px;font-weight:560}
+.live-compact-tabs button[aria-pressed=true]{background:var(--hue);color:var(--ink)}
+.live-queue-editor{margin-top:8px}.live-queue-editor .live-queue-order{max-height:220px;overflow:auto;overscroll-behavior:contain;border-block-start:1px solid var(--line);margin-top:8px;padding-top:8px}.live-queue-editor .live-queue-order h2{font-size:13px;margin:0 0 6px}.live-question-tools{display:grid;gap:8px}.live-question-note{max-width:100%}
+.live-pick{max-height:min(680px,var(--radix-popover-content-available-height,calc(100vh - 24px)));overflow-y:auto;overscroll-behavior:contain}.live-compact-tools{max-height:min(680px,var(--radix-popover-content-available-height,calc(100vh - 24px)));overflow-y:auto;overscroll-behavior:contain}.live-queue-order ol{margin:0;padding-left:24px}.live-queue-order li{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;gap:6px;align-items:center;padding:4px 0}.live-queue-order li .live-word{min-height:32px;padding:0 9px}.live-lobby .live-queue-order{border:1px solid var(--line);border-radius:10px;padding:12px;margin-top:12px}.live-lobby .live-queue-order h2{font-size:16px;margin:0 0 8px}
+@media (max-width:1149px){
+  .live-foot.live-desk{height:auto;min-height:96px;display:grid;grid-template-columns:minmax(0,1fr) auto auto;grid-template-areas:"who known known" "kit moves next";align-content:center;gap:6px 10px;padding:8px 14px}
+  .live-desk>.live-here{grid-area:who;min-width:0;overflow:hidden;text-overflow:ellipsis}
+  .live-desk>.live-known{grid-area:known;min-width:0;border:0;padding:0;gap:8px}
+  .live-desk>.q-moves{grid-area:moves;min-width:0;margin:0;justify-content:flex-end}
+  .live-desk>.live-kit{grid-area:kit;justify-self:start;min-width:0}
+  .live-desk>.live-kit::before{display:none}
+  .live-desk>.live-next{grid-area:next;justify-self:end;min-height:42px}
+  .live-desk .live-turn{min-width:0}
+}
+@media (max-width:899px){
+  .live-desk>.live-kit{display:none}
+  .live-desk>.live-compact-tools-trigger{display:inline-flex;grid-area:kit;justify-self:start}
+  .live-compact-tools{max-width:min(440px,calc(100vw - 32px))}
+  .live-compact-tools .live-find input{font-size:16px}
+}
+@media (max-width:639px){
+  .live-foot.live-desk{min-height:96px;grid-template-areas:"who known known" "kit moves next";gap:4px 6px;padding:7px 10px}
+  .live-desk>.live-here{font-size:14px}
+  .live-desk>.live-known{min-height:28px}
+  .live-desk>.q-moves{justify-content:flex-end;min-height:42px;gap:3px}
+  .live-desk>.live-compact-tools-trigger{min-height:42px}
+  .live-desk>.live-next{min-width:108px;padding-inline:7px;font-size:13px}
+  .live-desk .live-reveal{min-width:112px}
+  .live-desk .live-word{padding-inline:7px}
+}
 @media (prefers-reduced-motion:reduce){.live-dot{transition:none}.live-join,.live-answer,.live-side,.live-load,.live-wait{animation:none}.live-canvas>div:first-child{transition:none}.live-bit{transition:none}}

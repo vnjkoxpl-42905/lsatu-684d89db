@@ -15,7 +15,8 @@ const negate = (id: string, title: string, text: Piece[], answer: Piece[]): Card
 });
 
 /** The blank card he types on. */
-export const OWN = "own";
+export { OWN, isOwnCard } from "./cardIdentity";
+import { OWN } from "./cardIdentity";
 export const CARDS: Card[] = [
   { id: OWN, set: "", title: "Your own example", ask: "", text: [], rows: [] },
   rule("only-if", "Only if", [{ t: "The gate opens", p: "a" }, { t: "only if", p: "i" }, { t: "the correct code is entered.", p: "b" }], { t: "Gate opens", p: "a" }, { t: "Correct code", p: "b" }),

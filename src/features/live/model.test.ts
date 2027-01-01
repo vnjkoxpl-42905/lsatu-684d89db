@@ -5,6 +5,29 @@ const run = (...list: [number, Action][]): State => list.reduce((s, [at, e]) => 
 const live: [number, Action][] = [[0, { k: "open", qid: "q1" }], [1000, { k: "join" }]];
 
 describe("a live question", () => {
+  it("keeps delayed work on its original question instance and attempt", () => {
+    const first = { qid: "q1", instanceId: "open-1", attemptId: "try-1" };
+    let s = run([0, { k: "open", qid: "q1", ...first }], [1, { k: "join" }]);
+    s = step(s, { k: "open", qid: "q2", instanceId: "open-2", attemptId: "try-2" }, 10, "t");
+    s = step(s, { k: "pick", l: "C", ...first }, 20, "s");
+    expect(s.items.q1.pick).toBe("C");
+    expect(s.items.q2.pick).toBe("");
+    s = step(s, { k: "open", qid: "q1", instanceId: "open-3", attemptId: "try-3" }, 30, "t");
+    s = step(s, { k: "pick", l: "D", ...first }, 40, "s");
+    expect(s.items.q1.pick).toBe("C");
+    expect(s.items.q1.instanceId).toBe("open-3");
+  });
+  it("invalidates callbacks from the prior try and requires Show before why", () => {
+    const a = { qid: "q1", instanceId: "open-1", attemptId: "try-1" };
+    let s = run([0, { k: "open", qid: "q1", ...a }], [1, { k: "join" }]);
+    s = step(s, { k: "said", l: "A", ...a }, 10, "t");
+    s = step(s, { k: "again", ...a, nextAttemptId: "try-2" }, 20, "t");
+    s = step(s, { k: "pick", l: "B", ...a }, 30, "s");
+    s = step(s, { k: "why", on: true, ...a }, 40, "t");
+    expect(s.items.q1).toMatchObject({ pick: "", why: false, shown: false });
+    s = step(s, { k: "show", on: true, answer: "C", qid: "q1", instanceId: "open-1", attemptId: "try-2" }, 50, "t");
+    expect(s.items.q1).toMatchObject({ shown: true, answer: "C", why: false });
+  });
   it("starts the clock when the student joins, not when the question is chosen", () => {
     expect(spent(run(...live).items.q1, 11_000)).toBe(10_000);
     expect(spent(run([0, { k: "open", qid: "q1" }]).items.q1, 11_000)).toBe(0);
@@ -47,6 +70,15 @@ describe("a live question", () => {
 
 describe("a card", () => {
   const open: Action = { k: "card", id: "only-if" };
+  it("keeps late typing on its closed card instance after the same card is reopened", () => {
+    let s = run(...live, [1100, { k: "card", id: "own", cardInstanceId: "card-1" }], [1200, { k: "own", text: "first draft", cardId: "own", cardInstanceId: "card-1" }]);
+    s = step(s, { k: "card", id: null, cardId: "own", cardInstanceId: "card-1" }, 1300, "t");
+    s = step(s, { k: "card", id: "own", cardInstanceId: "card-2" }, 1400, "t");
+    s = step(s, { k: "own", text: "new draft", cardId: "own", cardInstanceId: "card-2" }, 1500, "t");
+    s = step(s, { k: "own", text: "late first draft", cardId: "own", cardInstanceId: "card-1" }, 1600, "t");
+    expect(s.cards.own.text).toBe("new draft");
+    expect(s.cards.own.history["card-1"].text).toBe("late first draft");
+  });
   it("stops the clock, and closing it starts the clock again", () => {
     const s = run(...live, [11_000, open], [60_000, { k: "card", id: null }]);
     expect(spent(s.items.q1, 65_000)).toBe(15_000);

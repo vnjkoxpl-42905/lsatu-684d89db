@@ -11,6 +11,14 @@ describe("the board", () => {
     for (const order of [[a, b, c], [c, b, a], [b, a, c]]) expect(order.reduce((s, e) => merge(s, [e]), {} as Record<string, El>).a.x).toBe(2);
     expect(beats(b, a) && !beats(a, b)).toBe(true);
   });
+  it("keeps the winning version even when several changes arrive together", () => {
+    const gone = el("ink", 6, { isDeleted: true }), old = el("ink", 4);
+    const before = { ink: el("ink", 2) };
+    expect(merge(before, [gone, old]).ink).toBe(gone);
+    expect(merge(before, [old, gone]).ink).toBe(gone);
+    expect(before.ink.version).toBe(2);
+    expect(merge({}, [el("__proto__")])["__proto__"].id).toBe("__proto__");
+  });
   it("is not redrawn for something it already has", () => {
     const s = merge({}, [el("a", 2)]);
     expect(merge(s, [el("a", 2), el("a", 1)])).toBe(s);
@@ -30,6 +38,28 @@ describe("the board", () => {
     expect(size(e)).toBeLessThan(60_000);
     expect([p[0], p[p.length - 1]]).toEqual([[0, 0], [14813.49, 28145.69]]);
     expect((e.pressures as number[]).length).toBe(p.length);
+  });
+  it("bounds preview work even if a pen never lifts and matches pressure to each point", () => {
+    const count = 50_001;
+    let reads = 0;
+    const points = new Proxy(Array.from({ length: count }, (_, i) => [i, 0]), {
+      get(target, key, receiver) {
+        if (typeof key === "string" && /^\d+$/.test(key)) reads++;
+        return Reflect.get(target, key, receiver);
+      },
+    });
+    const source = el("long", 4, { type: "freedraw", points, pressures: Array.from({ length: count }, (_, i) => i) });
+    const [preview] = glimpse([source]);
+    expect(reads).toBeLessThan(1_000);
+    const [[saved]] = parcels([source]);
+    for (const copy of [preview, saved]) {
+      const xs = (copy.points as number[][]).map(([x]) => x);
+      expect([xs[0], xs[xs.length - 1]]).toEqual([0, count - 1]);
+      expect(copy.pressures).toEqual(xs);
+    }
+    expect(size(preview)).toBeLessThan(8_000);
+    expect(size(saved)).toBeLessThan(60_000);
+    expect(points.length).toBe(count);
   });
   it("leaves out pictures, embedded pages and links", () => {
     expect(parcels([el("a", 1, { type: "image" }), el("b", 1, { type: "embeddable" })])).toEqual([]);
