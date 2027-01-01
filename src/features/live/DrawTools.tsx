@@ -1,5 +1,5 @@
 import * as React from "react";
-import { ArrowUpRight, Focus, MousePointer2, PenLine, Presentation, Type, type LucideIcon } from "lucide-react";
+import { ArrowUpRight, Focus, MousePointer2, PenLine, Type, type LucideIcon } from "lucide-react";
 import type { DrawTool, Tool } from "./Ink";
 import type { Spot } from "./marks";
 import type { Action, Side } from "./model";
@@ -12,10 +12,10 @@ const TOOLS: { tool: DrawTool; label: string; icon: LucideIcon; his?: boolean }[
   { tool: "light", label: "Light up a sentence or choice", icon: Focus, his: true },
 ];
 
-interface Props { side: Side; tool: Tool; setTool: (t: Tool) => void; lit: Spot[]; send: (e: Action) => void; /** The other laptop can be shown where he points. */ points: boolean; disabled: boolean; /** His whiteboard button. */ board?: { on: boolean; toggle: () => void } }
+interface Props { side: Side; tool: Tool; setTool: (t: Tool) => void; lit: Spot[]; send: (e: Action) => void; /** The other laptop can be shown where he points. */ points: boolean; disabled: boolean }
 
 /** The pen and its neighbours, beside the reading tools the page already has. */
-export function DrawTools({ side, tool, setTool, lit, send, points, disabled, board }: Props) {
+export function DrawTools({ side, tool, setTool, lit, send, points, disabled }: Props) {
   const now = React.useRef({ setTool, send });
   now.current = { setTool, send };
   React.useEffect(() => {
@@ -45,7 +45,6 @@ export function DrawTools({ side, tool, setTool, lit, send, points, disabled, bo
           ><Icon size={18} strokeWidth={1.8} aria-hidden /></button>
         );
       })}
-      {board && <button type="button" className="q-btn" aria-label="Whiteboard" title="Whiteboard" aria-pressed={board.on} onClick={board.toggle}><Presentation size={18} strokeWidth={1.8} aria-hidden /></button>}
       <span className="q-rule" aria-hidden />
     </span>
   );

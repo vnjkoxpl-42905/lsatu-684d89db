@@ -84,6 +84,8 @@ interface Props {
     over?: boolean;
     /** Share of the time left, 0 to 1. Only a countdown draws the line under the bar. */
     left?: number;
+    /** Puts the time inside something else, such as the button that opens a timer. */
+    wrap?: (time: React.ReactNode) => React.ReactNode;
   };
   pause?: { paused?: boolean; label: string; onToggle: () => void; disabled?: boolean };
   finish?: { label: string; onClick: () => void; disabled?: boolean };
@@ -220,7 +222,8 @@ export default function QuestionTopBar({
         )}
         {(clock || pause) && (
           <div className="q-clock">
-            {clock && (
+            {clock?.wrap?.(<span role="timer" data-over={!!clock.over}>{clock.value}</span>)}
+            {clock && !clock.wrap && (
               <span role="group" aria-label={clock.label ?? (clock.kind === "remaining" ? "Section time remaining" : "Time elapsed")} title={clock.label ?? (clock.kind === "remaining" ? "Section time remaining" : "Time elapsed")}>
                 <span role="timer" data-over={!!clock.over}>{clock.value}</span>
               </span>

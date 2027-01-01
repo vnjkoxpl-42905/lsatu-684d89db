@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Maximize2, Minimize2, X } from "lucide-react";
+import { EyeOff, Maximize2, Minimize2, X } from "lucide-react";
 import { OWN, cardById, words, type Piece } from "./cards";
 import type { Action, Side, State } from "./model";
 
@@ -53,8 +53,8 @@ export function CardPanel({ state, send, side, name, alone }: Props) {
                   <dt>{pieces(r.label)}</dt>
                   <dd>
                     {shown ? <span className="live-answer">{pieces(r.answer)}</span>
-                      : mine ? <span className="live-answer live-private">{pieces(r.answer, false)}</span>
-                        : <span className="sr-only">Not shown yet</span>}
+                      : mine ? <span className="live-answer live-private" title="Only you see this"><EyeOff size={17} aria-hidden /><span className="sr-only">Only you see this: </span><span>{pieces(r.answer, false)}</span></span>
+                        : <span className="live-unseen">Not shown yet</span>}
                     {mine && (
                       <button type="button" className="q-pill" aria-label={`${shown ? "Hide" : "Show"} answer: ${words(r.label)}`} onClick={() => send({ k: "row", i, on: !shown })}>
                         {shown ? "Hide" : "Show answer"}
@@ -67,7 +67,7 @@ export function CardPanel({ state, send, side, name, alone }: Props) {
           </dl>
         )}
         <label className="live-reply">
-          <span>{mine ? `${name}’s answer` : "Your answer"}</span>
+          <span>{mine ? `${name}’s answer` : <>Your answer<small>Joshua sees it as you type.</small></>}</span>
           {mine ? <output>{at.reply || <em>Nothing written yet</em>}</output>
             : <textarea rows={3} maxLength={2000} value={at.reply} onChange={(e) => send({ k: "reply", text: e.target.value })} />}
         </label>

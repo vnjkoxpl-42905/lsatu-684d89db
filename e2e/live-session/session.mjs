@@ -93,7 +93,7 @@ try {
   b.state.mute = false
   // Refresh on each side.
   await Promise.all([live.reload({ waitUntil: 'domcontentloaded' }), t.reload({ waitUntil: 'domcontentloaded' })])
-  await until('refresh brings both back to the same place', async () => (await btn(live, 'Submitted').isVisible()) && (await t.locator('.live-here').innerText()).includes('Submitted'), 25000)
+  await until('refresh brings both back to the same place', async () => (await live.locator('.live-sent').isVisible()) && (await t.locator('.live-here').innerText()).includes('Submitted'), 25000)
   await until('his refresh keeps the first answer', async () => (await t.locator('.live-known').innerText()).includes(`First ${wrong}, now ${q14}`))
 
   // Cards.

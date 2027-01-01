@@ -53,6 +53,28 @@ describe("keeping two laptops in step", () => {
     expect(a.item()).toBeTruthy();
     expect(a.seen.view!.waiting).toBe(1);
   });
+  it("never falls back to the last question while an earlier step is still on its way", async () => {
+    const server = new Server(), link = server.link("t"), seen: (string | null)[] = [];
+    let answer = () => {};
+    const sync = new LiveSync({ ...link, act: async (events) => { const reply = await link.act(events); await new Promise<void>((done) => { answer = done; }); return reply; } }, "t", (v) => seen.push(v.state.cur));
+    sync.send({ k: "open", qid: "q1" }); await settle(); answer(); await settle();
+    seen.length = 0;
+    sync.send({ k: "queue", list: ["q3"] }); sync.send({ k: "open", qid: "q2" }); await settle();
+    // His line-up is left out of the broadcast, so the question arrives with a number missing before it.
+    sync.receive([server.rows[2]]); await settle(); answer(); await settle();
+    expect(seen.slice(1).every((cur) => cur === "q2")).toBe(true);
+    expect(server.rows.map((r) => r.body.k)).toEqual(["open", "queue", "open"]);
+  });
+  it("shows a step once, and sends it once, when its number comes early", async () => {
+    const server = new Server(), t = open(server, "t");
+    t.sync.send({ k: "open", qid: "q1" }); await settle();
+    server.rows.push({ rev: 2, cid: "hers", by: "s", at: Date.now(), body: { k: "pick", l: "B" } });
+    t.sync.send({ k: "more", ms: 0 }); await settle();
+    t.sync.send({ k: "said", l: "C" }); await settle(50);
+    expect(t.item().tries).toHaveLength(1);
+    expect(t.seen.view!.waiting).toBe(0);
+    expect(server.rows).toHaveLength(4);
+  });
   it("keeps work done offline, sends it in order, and saves it once", async () => {
     const server = new Server(), t = open(server, "t"), s = open(server, "s");
     t.sync.send({ k: "open", qid: "q1" }); await settle();

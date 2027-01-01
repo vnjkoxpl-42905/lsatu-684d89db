@@ -16,14 +16,14 @@ const TEXT = 17;
 const nothing = () => {};
 
 interface Props {
-  asked: Asked; number: number; item: Item; side: Side; name: string; send: (e: Action) => void;
+  asked: Asked; item: Item; side: Side; name: string; send: (e: Action) => void;
   tool: Tool; setTool?: (t: Tool) => void; wire?: Wire; size: number; search: string; locked: boolean; notes: InlineChoiceNotes | null;
   /** The card, over the choices. */
   children?: React.ReactNode;
 }
 
 /** The ordinary question page, the same on both laptops. */
-export function LiveQuestion({ asked, number, item, side, name, send, tool, setTool = nothing, wire, size, search, locked, notes, children }: Props) {
+export function LiveQuestion({ asked, item, side, name, send, tool, setTool = nothing, wire, size, search, locked, notes, children }: Props) {
   const box = React.useRef<HTMLDivElement>(null);
   const [host, setHost] = React.useState<HTMLDivElement | null>(null);
   const [fit, setFit] = React.useState({ w: 0, h: 0 });
@@ -35,6 +35,15 @@ export function LiveQuestion({ asked, number, item, side, name, send, tool, setT
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
+  // A new question fades in where the last one was. Only its opacity changes, so the words are in place from the first frame.
+  const was = React.useRef<number | undefined>();
+  const passage = asked.rc?.passage.passageId;
+  React.useLayoutEffect(() => {
+    if (!host) return;
+    const page = passage && passage === was.current ? host.querySelector(".q-right") : host.parentElement;
+    was.current = passage;
+    if (page?.animate && !matchMedia("(prefers-reduced-motion:reduce)").matches) page.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: "ease-out" });
+  }, [host, item.qid, passage]);
   const wide = fit.w >= NARROW;
   const k = wide ? fit.w / PAGE : 1;
   const student = side === "s";
@@ -45,14 +54,14 @@ export function LiveQuestion({ asked, number, item, side, name, send, tool, setT
   const theirs = (e: Action) => { if (student && !locked) send(e); };
 
   return (
-    <div className="live-box" ref={box} data-rc={!!asked.rc}>
+    <div className="live-box" ref={box} data-rc={!!asked.rc} data-side={side}>
       <div className="live-sheet" data-wide={wide} style={{ width: wide ? PAGE : "100%", height: fit.h ? fit.h / k : "100%", transform: k === 1 ? undefined : `scale(${k})`, ["--live-text" as string]: `${TEXT * size}px` }}>
         <div className="live-work" ref={setHost} data-tool={tool}>
           {fit.w > 0 && asked.rc && <RcPanes {...asked.rc} item={item} own={own} student={student} name={name} mode={mode} search={search} locked={locked} theirs={theirs} send={send} />}
           {fit.w > 0 && q && (
             <QuestionPane
               question={{ qid: q.qid, stimulus: q.stimulus ?? "", questionStem: q.questionStem, answerChoices: q.answerChoices }}
-              displayNumber={number}
+              displayNumber={q.qnum}
               selectedAnswer={item.pick}
               eliminatedAnswers={new Set(item.out)}
               isFlagged={item.flagged}

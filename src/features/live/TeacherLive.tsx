@@ -1,6 +1,7 @@
 import * as React from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Check, Eye, EyeOff, X } from "lucide-react";
+import { format } from "date-fns";
+import { Check, ChevronDown, Eye, EyeOff, X } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
 import QuestionScreen, { useQuestionSurface } from "@/components/drill/question/QuestionScreen";
 import QuestionTopBar from "@/components/drill/question/QuestionTopBar";
@@ -13,12 +14,13 @@ import { DrawTools } from "./DrawTools";
 import { isDraw, type Tool } from "./Ink";
 import { LiveQuestion } from "./LiveQuestion";
 import { LiveRecord } from "./LiveRecord";
-import { clock, left, spent } from "./model";
-import { CardList, LivePage, LrList, Menu, QuestionList, cardIn, nameOf, useChoiceNotes } from "./parts";
+import { clock, freshItem, left, spent } from "./model";
+import { CardList, LivePage, LrList, Menu, QuestionList, Wait, cardIn, nameOf, useChoiceNotes } from "./parts";
 import { passageOf } from "./rc";
 import { RcList } from "./RcList";
-import { useAsked } from "./useAsked";
+import { useAhead, useAsked } from "./useAsked";
 import { useLive, useTick, useWire, type Live } from "./useLive";
+import { cn } from "@/lib/utils";
 import { BoardPanel, useBoardReady } from "./BoardPanel";
 import "./live.css";
 
@@ -42,7 +44,7 @@ export default function TeacherLive() {
   const id = started ?? open.data ?? null;
 
   if (!canGoLive(studentId)) return <LivePage className="live-still"><h1>Live Session is not open for this student yet</h1><p><Link className="q-pill" to={`/teacher/students/${studentId}`}>Back to student</Link></p></LivePage>;
-  if (open.isPending) return <LivePage className="live-still"><p role="status">Loading…</p></LivePage>;
+  if (open.isPending) return <Wait>Loading…</Wait>;
   if (open.isError) return <LivePage className="live-still"><h1>This did not load</h1><p><button type="button" className="q-pill" onClick={() => void open.refetch()}>Try again</button></p></LivePage>;
   if (id) return <Room key={id} id={id} studentId={studentId} name={name} first={first} />;
   return <Lobby name={name} studentId={studentId} onStart={async (send, queue) => { const next = await startLive(studentId); setFirst({ send, queue }); setStarted(next); }} />;
@@ -59,16 +61,22 @@ function Lobby({ name, studentId, onStart }: { name: string; studentId: string; 
   const go = (key: string, then: string[] = []) => { if (state === "busy") return; setState("busy"); onStart(key, behind(queue, key, then)).catch(() => setState("failed")); };
   const { List } = LISTS[tab];
   return (
-    <LivePage>
+    <LivePage className="live-lobby">
       <Link className="live-back" to={`/teacher/students/${studentId}`}>Back to {name}</Link>
       <h1>Live session with {name}</h1>
-      <p>Choose what opens first. {name} sees a Join button on LSAT U as soon as you do.</p>
+      <p>Click what opens first. The session starts, and {name} sees a Join button on LSAT U. Use + to line up what comes after.</p>
       {state === "failed" && <p className="live-bad" role="alert">The session did not start. Check your connection and choose again.</p>}
       <div className="live-box-card" aria-busy={state === "busy"}>
         <div className="live-tabs" role="group" aria-label="Questions or cards">
           {(Object.keys(LISTS) as (keyof typeof LISTS)[]).map((k) => <button key={k} type="button" aria-pressed={tab === k} onClick={() => setTab(k)}>{LISTS[k].name}</button>)}
         </div>
         <List queue={queue} onSend={go} onQueue={setQueue} />
+        {queue.length > 0 && (
+          <div className="live-begin">
+            <p><b>{queue.length} lined up.</b> {nameOf(queue[0])} opens first.</p>
+            <button type="button" className="q-pill" data-main="true" onClick={() => go(queue[0])}>Start session</button>
+          </div>
+        )}
       </div>
     </LivePage>
   );
@@ -80,47 +88,60 @@ function Room({ id, studentId, name, first }: { id: string; studentId: string; n
   const [tool, setTool] = React.useState<Tool>("none"), [search, setSearch] = React.useState(""), [size, setSize] = React.useState(1);
   const [open, setOpen] = React.useState(""), [secret, setSecret] = React.useState(false), [ending, setEnding] = React.useState(false);
   const item = s.cur ? s.items[s.cur] : null;
+  // What he chose before the session began is on his screen from the click, not from when the session answers.
+  const coming = first.send && !s.cur && !s.card && !s.board && !s.order.length ? first.send : null;
+  const cur = s.cur ?? (coming && !cardIn(coming) ? coming : null), early = React.useMemo(() => (cur ? freshItem(cur) : null), [cur]);
   const now = useTick(live.now, !!item && item.since !== null);
-  const { asked: q, loading } = useAsked(s.cur), passage = passageOf(s.cur);
+  const { asked: q, loading } = useAsked(cur), passage = passageOf(cur);
   const notes = useChoiceNotes(q?.lr, !!item?.sent), explains = q?.rc ? q.rc.question.hasWrittenExplanation : !!notes;
 
   useBoardReady(live.ready);
+  useAhead(s.queue[0] ?? first.queue[0]);
 
   const begun = React.useRef(false);
   const fresh = live.ready && !item && !s.card && !s.board && !s.order.length;
-  React.useEffect(() => {
+  React.useLayoutEffect(() => {
     if (!fresh || begun.current || !first.send) return;
     begun.current = true;
     if (first.queue.length) send({ k: "queue", list: first.queue });
     sendKey({ send } as Live, first.send);
   }, [fresh, first, send]);
-  React.useEffect(() => { setSearch(""); setTool("none"); }, [passage ?? s.cur]);
+  React.useEffect(() => { setSearch(""); setTool("none"); }, [passage ?? cur]);
 
   const setQueue = (list: string[]) => send({ k: "queue", list });
   const go = (key: string, then: string[] = []) => { setOpen(""); if (then.length || s.queue.includes(key)) setQueue(behind(s.queue, key, then)); sendKey(live, key); };
 
-  if (s.phase === "ended") return <LivePage className="live-saved"><Link className="live-back" to={`/teacher/students/${studentId}/work`}>Back to {name}</Link><h1>{name}’s live session</h1><p>Saved to {name}’s work.</p><LiveRecord state={s} name={name} send={send} board={`/teacher/whiteboard?student=${studentId}&session=${id}`} /></LivePage>;
-  if (!live.ready) return <LivePage className="live-still"><p role="status">{live.online ? "Opening the session…" : "No connection. Trying again…"}</p></LivePage>;
+  if (s.phase === "ended") return <LivePage className="live-saved"><Link className="live-back" to={`/teacher/students/${studentId}/work`}>Back to {name}</Link><h1>{name}’s live session</h1><p>{format(new Date(), "EEEE, MMMM d")}. Saved to {name}’s work.</p><LiveRecord state={s} name={name} send={send} board={`/teacher/whiteboard?student=${studentId}&session=${id}`} /></LivePage>;
+  if (!live.ready && !coming) return <Wait>{live.online ? "Opening the session…" : "No connection. Trying again…"}</Wait>;
 
   const l = item ? left(item, now) : null, over = l !== null && l < 0;
   const right = !!q && item?.pick === q.answer;
   const tries = item?.tries ?? [];
-  const status = !live.online ? "Reconnecting" : s.phase === "waiting" ? "Waiting to join" : !live.peer ? "Not connected" : !item ? "Here" : item.sent ? "Submitted" : s.held ? "Clock stopped" : item.pick ? "Choosing" : "Reading";
+  const status = !live.online ? "Reconnecting" : !live.ready ? "Opening" : s.phase === "waiting" ? "Waiting to join" : !live.peer ? "Not connected" : !item ? "Here" : item.sent ? "Submitted" : s.held ? "Clock stopped" : item.pick ? "Choosing" : "Reading";
   const next = s.queue[0];
+  const times = (time: React.ReactNode) => (
+    <Menu title="Timer" side="bottom" align="end" size="live-times" open={open === "time"} set={(on) => setOpen(on ? "time" : "")}
+      trigger={<button type="button" className="q-btn live-clock" aria-label="Timer" title="Timer" disabled={!item || item.sent}>{time}<ChevronDown size={14} aria-hidden /></button>}>
+      {item?.limit && <button type="button" onClick={() => { send({ k: "more", ms: 30_000 }); setOpen(""); }}>Add 30 seconds</button>}
+      {TIMES.map(([t, ms]) => <button key={t} type="button" aria-pressed={!item?.limit?.of && (item?.limit?.ms ?? null) === ms} onClick={() => { send({ k: "limit", ms }); setOpen(""); }}>{t}</button>)}
+      {passage && <button type="button" aria-pressed={!!item?.limit?.of} onClick={() => { send({ k: "limit", ms: PASSAGE_MS, whole: true }); setOpen(""); }}>{clock(PASSAGE_MS)} for the whole passage</button>}
+    </Menu>
+  );
   const marked = !!item && [...item.marks, ...item.drawn].some((m) => m.by === "t");
   return (
-    <div className="live-app">
+    <div className="live-app" data-stopped={!!item && !item.sent && s.held}>
       <QuestionScreen
         subject={passage ? "rc" : "lr"}
         top={<QuestionTopBar
-          crumbs={[{ label: q ? q.title : `Live session with ${name}` }]} mode={isDraw(tool) ? "none" : tool} setMode={setTool} search={search} setSearch={setSearch} fontScale={size} setFontScale={setSize} toolsDisabled={!item}
-          extraTools={<DrawTools side="t" tool={tool} setTool={setTool} lit={item?.lit ?? []} send={send} points={up} disabled={!item} board={{ on: s.board, toggle: () => send({ k: "board", on: !s.board }) }} />}
+          crumbs={[{ label: cur ? q?.title ?? nameOf(cur) : `Live session with ${name}` }]} mode={isDraw(tool) ? "none" : tool} setMode={setTool} search={search} setSearch={setSearch} fontScale={size} setFontScale={setSize} toolsDisabled={!item}
+          extraTools={<DrawTools side="t" tool={tool} setTool={setTool} lit={item?.lit ?? []} send={send} points={up} disabled={!item} />}
           more={item ? [
             { label: item.veil ? "Show my marks" : "Hide my marks", onSelect: () => send({ k: "ink", op: "veil", on: !item.veil }), disabled: !marked },
             { label: "Clear my marks", onSelect: () => send({ k: "ink", op: "clear" }), disabled: !marked },
             { label: item.hidden ? "Show answer choices" : "Hide answer choices", onSelect: () => send({ k: "hide", on: !item.hidden }), disabled: item.shown }] : []}
-          clock={item ? (l !== null ? { kind: "remaining", label: "Time remaining", value: over ? `+${clock(-l)}` : clock(l), over, left: Math.max(0, Math.min(1, l / (item.limit!.of ?? item.limit!.ms))) } : { kind: "elapsed", value: clock(spent(item, now)) }) : undefined}
-          pause={item && s.phase === "live" && !item.sent ? { paused: s.held, label: s.held ? "Start the clock" : "Stop the clock", onToggle: () => send({ k: "hold", on: !s.held }) } : undefined}
+          clock={cur ? (item && l !== null ? { kind: "remaining", value: over ? `+${clock(-l)}` : clock(l), over, left: Math.max(0, Math.min(1, l / (item.limit!.of ?? item.limit!.ms))), wrap: times } : { kind: "elapsed", value: clock(item ? spent(item, now) : 0), wrap: times }) : undefined}
+          // It keeps its place when there is nothing to stop, so the tools beside it never move.
+          pause={cur ? { paused: s.held, label: s.held ? "Start the clock" : "Stop the clock", onToggle: () => send({ k: "hold", on: !s.held }), disabled: !item || item.sent || s.phase !== "live" } : undefined}
           finish={{ label: "End session", onClick: () => setEnding(true) }}
         />}
         foot={
@@ -140,47 +161,49 @@ function Room({ id, studentId, name, first }: { id: string; studentId: string; n
                 </button>
               </>}
             </span>
+            {/* What this question needs next. It opens and closes toward the middle, so what follows stays put. */}
             <div className="q-moves">
-              {item && !item.sent && <>
-                <Menu label="Timer" title="Timer" open={open === "time"} set={(on) => setOpen(on ? "time" : "")}>
-                  {item.limit && <button type="button" onClick={() => { send({ k: "more", ms: 30_000 }); setOpen(""); }}>Add 30 seconds</button>}
-                  {TIMES.map(([t, ms]) => <button key={t} type="button" aria-pressed={!item.limit?.of && (item.limit?.ms ?? null) === ms} onClick={() => { send({ k: "limit", ms }); setOpen(""); }}>{t}</button>)}
-                  {passage && <button type="button" aria-pressed={!!item.limit?.of} onClick={() => { send({ k: "limit", ms: PASSAGE_MS, whole: true }); setOpen(""); }}>{clock(PASSAGE_MS)} for the whole passage</button>}
-                </Menu>
-                <Menu label="Said aloud" title={`Record an answer ${name} said aloud`} open={open === "said"} set={(on) => setOpen(on ? "said" : "")}>
+              {item && !item.sent && (
+                <Menu label="Said aloud" title={`Record an answer ${name} said aloud`} align="end" size="live-said" open={open === "said"} set={(on) => setOpen(on ? "said" : "")}>
+                  <p>Submits it as {name}’s answer</p>
                   <div className="live-letters">{"ABCDE".split("").map((x) => <button key={x} type="button" aria-label={`${name} said ${x}`} onClick={() => { send({ k: "said", l: x }); setOpen(""); }}>{x}</button>)}</div>
                 </Menu>
-              </>}
+              )}
               {item?.sent && <>
-                <button type="button" className="q-pill" onClick={() => send({ k: "again" })}>Try again</button>
-                <button type="button" className="q-pill" onClick={() => send(!item.shown ? { k: "show", on: true } : !item.why && explains ? { k: "why", on: true } : { k: "show", on: false })}>
+                <button type="button" className="live-word" onClick={() => send({ k: "again" })}>Try again</button>
+                <button type="button" className="q-pill live-reveal" data-main={!item.shown} onClick={() => send(!item.shown ? { k: "show", on: true } : !item.why && explains ? { k: "why", on: true } : { k: "show", on: false })}>
                   {!item.shown ? "Show answer" : !item.why && explains ? "Show explanations" : "Hide answer"}
                 </button>
               </>}
-              <Menu label="Cards" title={`Put a card on ${name}’s screen`} align="end" wide open={open === "cards"} set={(on) => setOpen(on ? "cards" : "")}><CardList state={s} queue={s.queue} onSend={go} onQueue={setQueue} /></Menu>
-              <Menu label="Questions" title={`Put a question on ${name}’s screen`} main={!next && (!item || item.sent)} align="end" wide open={open === "next"} set={(on) => setOpen(on ? "next" : "")}><QuestionList state={s} queue={s.queue} onSend={go} onQueue={setQueue} /></Menu>
-              {next && <button type="button" className="q-pill" data-main={!item || item.sent} onClick={() => go(next)} title={nameOf(next)}>Next {cardIn(next) ? "card" : "question"}</button>}
             </div>
+            <div className="live-kit" role="group" aria-label={`Put on ${name}’s screen`}>
+              <Menu label="Cards" on={!!s.card} title={`Put a card on ${name}’s screen`} align="end" size="live-pick" open={open === "cards"} set={(on) => setOpen(on ? "cards" : "")}><CardList state={s} queue={s.queue} onSend={go} onQueue={setQueue} /></Menu>
+              <button type="button" className="live-word" aria-pressed={s.board} disabled={!live.ready} onClick={() => send({ k: "board", on: !s.board })}>Whiteboard</button>
+              <Menu label={<>Questions{s.queue.length > 0 && <small>{s.queue.length}</small>}</>} title={`Put a question on ${name}’s screen`} align="end" size="live-pick" open={open === "next"} set={(on) => setOpen(on ? "next" : "")}><QuestionList state={s} queue={s.queue} onSend={go} onQueue={setQueue} /></Menu>
+            </div>
+            {/* With nothing lined up it opens the list, so it is always the way on. */}
+            <button type="button" className="q-pill live-next" data-main={live.ready && (!item || item.shown)} disabled={!live.ready} onClick={() => (next ? go(next) : setOpen("next"))} title={next ? nameOf(next) : undefined}>{next ? `Next ${cardIn(next) ? "card" : "question"}` : "Choose next"}</button>
           </footer>
         }
       >
-        {item && q ? (
-          <LiveQuestion asked={q} number={s.order.indexOf(item.qid) + 1} item={item} side="t" name={name} send={send} tool={tool} setTool={setTool} wire={wire} size={size} search={search} locked notes={notes}>
+        {(item ?? early) && q ? (
+          <LiveQuestion asked={q} item={(item ?? early)!} side="t" name={name} send={send} tool={tool} setTool={setTool} wire={wire} size={size} search={search} locked notes={notes}>
             {s.card && <CardPanel key={s.card} state={s} send={send} side="t" name={name} />}
-            {s.board && <BoardPanel state={s} side="t" send={send} wire={board} peer={name} title={q.stem} />}
+            {s.board && <BoardPanel state={s} side="t" send={send} wire={board} peer={name} />}
           </LiveQuestion>
         ) : (
-          <div className="live-box">
+          <div className="live-box" data-empty={!!cur}>
             {s.card ? <CardPanel key={s.card} state={s} send={send} side="t" name={name} alone={!item} />
-              : s.board ? <BoardPanel state={s} side="t" send={send} wire={board} peer={name} title="Whiteboard" alone />
-              : <p className="live-load" role="status">{!item ? `Nothing is on ${name}’s screen. Choose a question or a card below, or open the whiteboard above.` : loading ? "Loading the question…" : "This question did not load. Choose another one."}</p>}
+              : s.board ? <BoardPanel state={s} side="t" send={send} wire={board} peer={name} alone />
+              : cur || coming ? <p className="live-load" role="status">{loading ? "Loading the question…" : cur ? "This question did not load. Choose another one." : "Opening the session…"}</p>
+              : <div className="live-nothing"><h2>Nothing is on {name}’s screen</h2><p>Choose a question or a card below, or open the whiteboard.</p></div>}
           </div>
         )}
       </QuestionScreen>
       <AlertDialog open={ending} onOpenChange={setEnding}>
-        <AlertDialogContent className={skin}>
+        <AlertDialogContent className={cn(skin, "live-dialog")}>
           <AlertDialogHeader><AlertDialogTitle>End this live session?</AlertDialogTitle><AlertDialogDescription className="live-soft">It closes on {name}’s screen too. Everything {name} did is saved.</AlertDialogDescription></AlertDialogHeader>
-          <AlertDialogFooter><AlertDialogCancel>Keep going</AlertDialogCancel><AlertDialogAction onClick={() => send({ k: "end" })}>End session</AlertDialogAction></AlertDialogFooter>
+          <AlertDialogFooter><AlertDialogCancel className="q-pill">Keep going</AlertDialogCancel><AlertDialogAction className="q-pill" data-main="true" onClick={() => send({ k: "end" })}>End session</AlertDialogAction></AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
     </div>
