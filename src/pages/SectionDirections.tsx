@@ -21,6 +21,7 @@ function FinishedSection({ assignment, section }: {
   assignment: { id: string; student_id: string; completed_at?: string | null };
   section: { pt: number; section: number };
 }) {
+  const navigate = useNavigate();
   const result = useQuery({
     queryKey: ["assigned-section-result", assignment.student_id, assignment.id],
     queryFn: () => findAssignedSectionHistoryId(assignment.student_id, assignment, section),
@@ -47,10 +48,25 @@ function FinishedSection({ assignment, section }: {
       </main>
     );
   }
+  // Some sections finished before reports were linked have nothing to open.
+  // History cannot show them either, so say what is true here.
+  if (!result.data) {
+    return (
+      <main className="section-directions">
+        <div className="section-directions-card">
+          <h1 className="section-directions-title">Section finished</h1>
+          <p className="section-directions-body">
+            Your answers are still saved. This section was finished before section reports were added, so there is no report to open.
+          </p>
+        </div>
+        <button type="button" className="section-directions-go" onClick={() => navigate("/my-work/completed")}>
+          BACK TO COMPLETED WORK
+        </button>
+      </main>
+    );
+  }
   return <Navigate
-    to={result.data
-      ? `/review/section/${encodeURIComponent(result.data)}?returnTo=${encodeURIComponent("/my-work/completed")}`
-      : "/history"}
+    to={`/review/section/${encodeURIComponent(result.data)}?returnTo=${encodeURIComponent("/my-work/completed")}`}
     replace
   />;
 }

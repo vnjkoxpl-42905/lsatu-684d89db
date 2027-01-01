@@ -180,10 +180,13 @@ describe('SectionDirectionsPage', () => {
       expect(screen.queryByRole('button', { name: 'GO TO QUESTIONS' })).not.toBeInTheDocument();
     });
 
-    it('falls back to History when an older result cannot be matched', async () => {
+    it('says so when an older section has no report, and never opens History', async () => {
       findResult.mockResolvedValue(null);
       mount();
-      expect(await screen.findByText('history')).toBeInTheDocument();
+      expect(await screen.findByText(/Your answers are still saved/)).toBeInTheDocument();
+      expect(screen.queryByText('history')).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'BACK TO COMPLETED WORK' }));
+      expect(navigate).toHaveBeenCalledWith('/my-work/completed');
     });
 
     it('says so and tries again when the result cannot be read', async () => {
