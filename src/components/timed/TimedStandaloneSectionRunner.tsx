@@ -478,7 +478,7 @@ export default function TimedStandaloneSectionRunner({ controllerFactory = facto
   const unanswered = Object.values(answers).filter(value => !value.selected).length;
   const leave = () => { if (state.snapshot.sitting.phase === 'running') setConfirmLeave(true); else void perform('exit'); };
   const finishFlow = <>
-  {finish === 'predict' && <ScorePrediction total={state.questions.length}
+  {finish === 'predict' && <ScorePrediction total={state.questions.length} answered={state.questions.length - unanswered}
     onSkip={() => setFinishStep({ identity, step: 'complete' })}
     onPredict={(score) => { setFinishStep({ identity, step: 'complete' }); void persistPrediction(score); }} />}
   {/* Assigned work is sealed until blind review, as on the Drill path: no peek and no skip to results. */}

@@ -352,6 +352,44 @@ export async function ownsSectionHistoryRow(
   return !!data;
 }
 
+/** Clock differences between the assignment row and the result row it closed with. */
+const ASSIGNED_SECTION_MATCH_MS = 10 * 60_000;
+
+/**
+ * The saved result of a finished assigned section, whether or not its blind
+ * review is done. Returns an id only, never a score.
+ *
+ * Results saved before they carried an assignment id are matched by section
+ * and finish time. Null means nothing certain was found; a failed read throws,
+ * so the page can offer to try again instead of guessing.
+ */
+export async function findAssignedSectionHistoryId(
+  userId: string,
+  assignment: { id: string; completed_at?: string | null },
+  section: { pt: number; section: number },
+): Promise<string | null> {
+  const { data, error } = await supabase
+    .from('section_history')
+    .select('id,assignment_id,completed_at')
+    .eq('user_id', userId)
+    .eq('pt', section.pt)
+    .eq('section', section.section)
+    .in('mode', SECTION_REPORT_MODES)
+    .is('practice_test_run_id', null)
+    .not('completed_at', 'is', null)
+    .order('completed_at', { ascending: false });
+  if (error) throw error;
+  const rows = (data ?? []) as unknown as Array<{ id: string; assignment_id: string | null; completed_at: string }>;
+  const linked = rows.find((row) => row.assignment_id === assignment.id);
+  if (linked) return linked.id;
+  const finished = Date.parse(assignment.completed_at ?? '');
+  if (!Number.isFinite(finished)) return null;
+  const gap = (row: { completed_at: string }) => Math.abs(Date.parse(row.completed_at) - finished);
+  return rows
+    .filter((row) => !row.assignment_id && gap(row) <= ASSIGNED_SECTION_MATCH_MS)
+    .sort((a, b) => gap(a) - gap(b))[0]?.id ?? null;
+}
+
 /**
  * Lays the review record over each row: blind review and its diagnosis only
  * when the record is complete, the prediction on its own. The reader has

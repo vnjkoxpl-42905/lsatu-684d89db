@@ -16,6 +16,7 @@ describe('SectionComplete sealed assignment guard (F1)', () => {
     );
 
     expect(screen.queryByRole('button', { name: 'Peek at score' })).toBeNull();
+    expect(screen.getByText(/Your answers are saved\. Finish blind review to see your score\./)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Skip to results' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Blind review' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Back to Home' })).toBeTruthy();

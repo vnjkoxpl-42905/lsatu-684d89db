@@ -418,7 +418,12 @@ export function EnhancedBlindReview({
         onHighlightClick={(id) => {
           if (highlightMode === 'erase') questionHighlights.removeHighlight(currentQid, id);
         }}
-        aboveChoices={
+        aboveChoices={<>
+          {sealed && (
+            <p className="mb-2 text-pretty text-[13px] text-slate-700">
+              Your timed answers are saved and stay hidden until you submit. A question you leave blank here keeps the answer you had.
+            </p>
+          )}
           <div className="flex items-center gap-1 border-b border-slate-200">
             {(sealed ? ['br'] as const : ['actual', 'br'] as const).map((tab) => (
               <button
@@ -449,7 +454,7 @@ export function EnhancedBlindReview({
               </span>
             </span>
           </div>
-        }
+        </>}
       />
 
       {/* Why this answer. The second pass is only worth reading back if she

@@ -51,7 +51,9 @@ export function SectionComplete({
   return (
     <SectionFinishDialog
       title="Section complete"
-      description="Review your answers untimed before you see the results."
+      description={sealed
+        ? 'Your answers are saved. Finish blind review to see your score. You can come back to it from Completed work.'
+        : 'Review your answers untimed before you see the results.'}
     >
       {pendingPrediction != null && onRetryPrediction && (
         <PredictionRetryBanner

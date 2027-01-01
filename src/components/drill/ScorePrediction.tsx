@@ -5,6 +5,8 @@ import { cn } from '@/lib/utils';
 interface ScorePredictionProps {
   /** Questions in the section, the top of the range. */
   total: number;
+  /** Questions answered. Said back, so the empty guess is never read as the result. */
+  answered?: number;
   onPredict: (score: number) => void;
   onSkip: () => void;
 }
@@ -21,12 +23,18 @@ interface ScorePredictionProps {
  *
  * Skipping is a plain link and costs nothing.
  */
-export function ScorePrediction({ total, onPredict, onSkip }: ScorePredictionProps) {
+export function ScorePrediction({ total, answered, onPredict, onSkip }: ScorePredictionProps) {
   const [value, setValue] = React.useState<number | null>(null);
 
   return (
     <SectionFinishDialog title="Section submitted" description="How many do you think you got right?">
+      {answered !== undefined && (
+        <p className="text-sm font-medium">
+          Your answers are saved. You answered {answered} of {total}.
+        </p>
+      )}
       <div className="space-y-5">
+        <div className="text-sm text-muted-foreground">Your guess</div>
         <div className="text-5xl font-semibold tabular-nums">
           {value ?? '–'} <span className="text-2xl text-muted-foreground">/ {total}</span>
         </div>
