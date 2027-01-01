@@ -6,6 +6,7 @@ import { useStudentAssignment } from "@/hooks/useStudentAssignments";
 import { useUserSettings } from "@/contexts/UserSettingsContext";
 import { singleSectionOf } from "@/lib/drillRunSpec";
 import { launchDrill } from "@/lib/drillLaunch";
+import { assignedAnswersReportId, hasSavedAssignmentAnswers } from "@/lib/assignedSectionAnswers";
 import { findAssignedSectionHistoryId } from "@/lib/sectionHistory";
 import { assignedRcSectionRoute, readSectionTimingMode, SECTION_DIRECTIONS, sectionMinutes } from "@/lib/sectionDirections";
 import { SectionDirectionsCard } from "@/components/drill/official/SectionDirectionsCard";
@@ -18,13 +19,14 @@ import "./section-directions.css";
  * History leaves those sections out.
  */
 function FinishedSection({ assignment, section }: {
-  assignment: { id: string; student_id: string; completed_at?: string | null };
+  assignment: { id: string; student_id: string; question_qids: string[]; started_at?: string | null; completed_at?: string | null };
   section: { pt: number; section: number };
 }) {
   const navigate = useNavigate();
   const result = useQuery({
     queryKey: ["assigned-section-result", assignment.student_id, assignment.id],
-    queryFn: () => findAssignedSectionHistoryId(assignment.student_id, assignment, section),
+    queryFn: async () => await findAssignedSectionHistoryId(assignment.student_id, assignment, section)
+      ?? (await hasSavedAssignmentAnswers(assignment.student_id, assignment) ? assignedAnswersReportId(assignment.id) : null),
   });
   if (result.isPending) {
     return (
@@ -48,15 +50,15 @@ function FinishedSection({ assignment, section }: {
       </main>
     );
   }
-  // Some sections finished before reports were linked have nothing to open.
-  // History cannot show them either, so say what is true here.
+  // Nothing was answered, or nothing certain was found. History cannot show
+  // it either, so say what is true here.
   if (!result.data) {
     return (
       <main className="section-directions">
         <div className="section-directions-card">
           <h1 className="section-directions-title">Section finished</h1>
           <p className="section-directions-body">
-            Your answers are still saved. This section was finished before section reports were added, so there is no report to open.
+            There are no saved answers to show for this section. If that looks wrong, message Joshua.
           </p>
         </div>
         <button type="button" className="section-directions-go" onClick={() => navigate("/my-work/completed")}>

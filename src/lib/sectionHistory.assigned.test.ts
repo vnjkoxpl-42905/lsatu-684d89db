@@ -42,6 +42,20 @@ describe('findAssignedSectionHistoryId', () => {
     expect(await find()).toBeNull();
   });
 
+  it('matches the first result saved after blind review, and none from before or a later sitting', async () => {
+    state.rows = [
+      { id: 'second-save', assignment_id: null, completed_at: '2026-12-29T22:25:00Z' },
+      { id: 'first-save', assignment_id: null, completed_at: '2026-12-29T22:22:00Z' },
+      { id: 'before', assignment_id: null, completed_at: '2026-12-29T21:35:00Z' },
+    ];
+    expect(await find()).toBe('first-save');
+    state.rows = [
+      { id: 'before', assignment_id: null, completed_at: '2026-12-29T21:35:00Z' },
+      { id: 'later', assignment_id: null, completed_at: '2026-12-30T01:10:00Z' },
+    ];
+    expect(await find()).toBeNull();
+  });
+
   it('throws on a failed read', async () => {
     state.error = new Error('offline');
     await expect(find()).rejects.toThrow('offline');
