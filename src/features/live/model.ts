@@ -1,3 +1,4 @@
+import { merge, type El } from "./board";
 import { UNMARKED, ink, type InkAction, type Marked } from "./marks";
 
 /** t is the teacher, s the student. */
@@ -14,6 +15,8 @@ export type Action =
   | { k: "reply"; text: string }
   // Either
   | InkAction
+  /** What was drawn, changed or erased on the whiteboard. */
+  | { k: "els"; els: El[] }
   // The teacher's
   | { k: "open"; qid: string }
   | { k: "limit"; ms: number | null }
@@ -29,6 +32,7 @@ export type Action =
   | { k: "lit"; p: string | null }
   | { k: "own"; text: string }
   | { k: "wide"; on: boolean }
+  | { k: "board"; on: boolean }
   | { k: "end" }
   // The teacher's, and never sent to the student
   | { k: "queue"; list: string[] }
@@ -66,14 +70,19 @@ export interface State {
   cur: string | null;
   items: Record<string, Item>;
   held: boolean;
-  /** Opening a card stopped the clock, so closing it starts the clock again. */
+  /** Opening a card or the whiteboard stopped the clock, so closing it starts the clock again. */
   auto: boolean;
   card: string | null;
   cards: Record<string, CardState>;
+  /** The card or the whiteboard fills the page. */
   wide: boolean;
+  /** The whiteboard is open. Only one of it and a card is. */
+  board: boolean;
+  /** The whiteboard, by id. It stays when the board is closed. */
+  els: Record<string, El>;
 }
 
-export const START: State = { phase: "waiting", order: [], queue: [], cur: null, items: {}, held: false, auto: false, card: null, cards: {}, wide: false };
+export const START: State = { phase: "waiting", order: [], queue: [], cur: null, items: {}, held: false, auto: false, card: null, cards: {}, wide: false, board: false, els: {} };
 
 const freshItem = (qid: string): Item => ({ qid, pick: "", log: [], out: [], flagged: false, ...UNMARKED, acc: 0, since: null, limit: null, sent: false, tries: [], shown: false, why: false, hidden: false, note: "" });
 
@@ -92,6 +101,11 @@ export function step(s: State, e: Action, at: number, by: Side): State {
   const stopped = (item: Item) => ({ acc: spent(item, at), since: null });
   const onCard = (patch: Partial<CardState>): State =>
     s.card ? { ...s, cards: { ...s.cards, [s.card]: { ...s.cards[s.card], ...patch } } } : s;
+  /** What covers the choices, or nothing. The clock waits for it. */
+  const cover = (on: boolean, rest: Partial<State>): State => {
+    if (on) return cur && cur.since !== null ? put(stopped(cur), { ...rest, held: true, auto: true }) : { ...s, ...rest };
+    return s.auto ? put(running ? { since: at } : {}, { ...rest, held: false, auto: false }) : { ...s, ...rest };
+  };
   const running = s.phase === "live" && !!cur && !cur.sent;
   const submit = (pick: string, said: boolean, more: Partial<Item> = {}) =>
     put({ ...stopped(cur!), ...more, pick, sent: true, tries: [...cur!.tries, { pick, ms: spent(cur!, at), said }] });
@@ -99,16 +113,16 @@ export function step(s: State, e: Action, at: number, by: Side): State {
   switch (e.k) {
     case "join":
       if (s.phase !== "waiting") return s;
-      if (s.card) return { ...s, phase: "live", held: !!cur && !cur.sent, auto: !!cur && !cur.sent };
+      if (s.card || s.board) return { ...s, phase: "live", held: !!cur && !cur.sent, auto: !!cur && !cur.sent };
       return { ...put(cur && !cur.sent && !s.held ? { since: at } : {}), phase: "live" };
     case "end":
-      return { ...put(cur ? stopped(cur) : {}), phase: "ended", card: null, wide: false, held: false, auto: false };
+      return { ...put(cur ? stopped(cur) : {}), phase: "ended", card: null, board: false, wide: false, held: false, auto: false };
     case "open": {
       const items = { ...s.items };
       if (cur) items[cur.qid] = { ...cur, ...stopped(cur), lit: [] };
       const next = items[e.qid] ?? freshItem(e.qid);
       items[e.qid] = { ...next, since: s.phase === "live" && !next.sent ? at : null };
-      return { ...s, items, cur: e.qid, order: s.order.includes(e.qid) ? s.order : [...s.order, e.qid], held: false, auto: false, card: null, wide: false };
+      return { ...s, items, cur: e.qid, order: s.order.includes(e.qid) ? s.order : [...s.order, e.qid], held: false, auto: false, card: null, board: false, wide: false };
     }
     case "limit":
       return cur ? put({ limit: e.ms ? { ms: e.ms, from: spent(cur, at) } : null }) : s;
@@ -139,14 +153,14 @@ export function step(s: State, e: Action, at: number, by: Side): State {
       return put({ shown: e.on, why: e.on && !!cur?.why, hidden: e.on ? false : !!cur?.hidden });
     case "why":
       return put({ why: e.on, shown: e.on || !!cur?.shown });
-    case "card": {
-      const rest = e.id
-        ? { card: e.id, cards: { ...s.cards, [e.id]: s.cards[e.id] ?? { rows: [], lit: null, reply: "", text: "" } } }
-        : { card: null, wide: false };
-      // A card covers the choices, so the clock waits for it.
-      if (e.id) return cur && cur.since !== null ? put(stopped(cur), { ...rest, held: true, auto: true }) : { ...s, ...rest };
-      return s.auto ? put(running ? { since: at } : {}, { ...rest, held: false, auto: false }) : { ...s, ...rest };
-    }
+    case "card":
+      if (!e.id) return s.card ? cover(false, { card: null, wide: false }) : s;
+      return cover(true, { card: e.id, board: false, cards: { ...s.cards, [e.id]: s.cards[e.id] ?? { rows: [], lit: null, reply: "", text: "" } } });
+    case "board":
+      if (!e.on) return s.board ? cover(false, { board: false, wide: false }) : s;
+      return cover(true, { board: true, card: null });
+    case "els":
+      return { ...s, els: merge(s.els, e.els) };
     case "row":
       return s.card ? onCard({ rows: [...s.cards[s.card].rows.filter((i) => i !== e.i), ...(e.on ? [e.i] : [])] }) : s;
     case "lit":

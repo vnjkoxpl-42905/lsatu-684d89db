@@ -4,7 +4,7 @@ import { liveTransport, myLive } from "./api";
 import { lookout } from "./lookout";
 import { START, type Action, type Side } from "./model";
 import { LiveSync, type Row, type View } from "./sync";
-import { Wire, type Flash } from "./wire";
+import { Wire, type BoardFlash, type Flash } from "./wire";
 
 export interface Live extends View { send: (e: Action) => void; now: () => number; peer: boolean }
 
@@ -61,23 +61,25 @@ export function useLive(id: string | null, side: Side): Live {
 
 /** The unsaved side of a session: pointing, and strokes as they are drawn. Without it, each mark still arrives once it is finished. */
 export function useWire(id: string, side: Side) {
-  const wire = React.useMemo(() => new Wire(), []);
+  const wire = React.useMemo(() => new Wire(), []), board = React.useMemo(() => new Wire<BoardFlash>(), []);
   const [up, setUp] = React.useState(false);
   React.useEffect(() => {
     let gone = false;
     const channel = supabase.channel(`ink:${id}`, { config: { private: true, broadcast: { self: false } } })
-      .on("broadcast", { event: "ink" }, ({ payload }) => { if (payload.by !== side) wire.hear(payload as Flash); });
+      .on("broadcast", { event: "ink" }, ({ payload }) => { if (payload.by !== side) wire.hear(payload as Flash); })
+      .on("broadcast", { event: "board" }, ({ payload }) => { if (payload.by !== side) board.hear(payload as BoardFlash); });
     void supabase.realtime.setAuth().then(() => {
       if (gone) return;
       channel.subscribe((status) => {
         const on = status === "SUBSCRIBED";
         wire.push = on ? (f) => void channel.send({ type: "broadcast", event: "ink", payload: { ...f, by: side } }) : null;
+        board.push = on ? (f) => void channel.send({ type: "broadcast", event: "board", payload: { ...f, by: side } }) : null;
         if (!gone) setUp(on);
       });
     });
-    return () => { gone = true; wire.stop(); void supabase.removeChannel(channel); };
-  }, [id, side, wire]);
-  return { wire, up };
+    return () => { gone = true; wire.stop(); board.stop(); void supabase.removeChannel(channel); };
+  }, [id, side, wire, board]);
+  return { wire, board, up };
 }
 
 /** The signed-in student's open session, if there is one. `undefined` until the first answer. */

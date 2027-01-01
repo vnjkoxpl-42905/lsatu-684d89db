@@ -1,7 +1,9 @@
 import * as React from "react";
 import { ChevronDown } from "lucide-react";
+import { Link } from "react-router-dom";
 import { useQuestionBank } from "@/contexts/QuestionBankContext";
 import { questionBank } from "@/lib/questionLoader";
+import { drawn } from "./board";
 import { OWN, cardById } from "./cards";
 import { LiveQuestion } from "./LiveQuestion";
 import { clock, type Action, type State } from "./model";
@@ -11,7 +13,7 @@ import "./live.css";
 const nothing = () => {};
 
 /** What happened in one live session, read back from its saved list. */
-export function LiveRecord({ state: s, name, send }: { state: State; name: string; send?: (e: Action) => void }) {
+export function LiveRecord({ state: s, name, send, board }: { state: State; name: string; send?: (e: Action) => void; /** Where the saved whiteboard opens. */ board?: string }) {
   const [open, setOpen] = React.useState("");
   const { isLoading } = useQuestionBank();
   if (isLoading) return <p role="status">Loading…</p>;
@@ -50,6 +52,7 @@ export function LiveRecord({ state: s, name, send }: { state: State; name: strin
           <ul>{cards.map(([id, c]) => <li key={id}><b>{id === OWN ? c.text || "Your own example" : `${cardById(id)?.set}: ${cardById(id)?.title}`}</b><span>{c.reply ? `${name} wrote: ${c.reply}` : "Nothing written"}</span></li>)}</ul>
         </section>
       )}
+      {board && drawn(s.els).length > 0 && <section className="live-used"><h2>Whiteboard</h2><p><Link className="q-pill" to={board}>Open the whiteboard</Link></p></section>}
     </div>
   );
 }

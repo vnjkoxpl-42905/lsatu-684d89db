@@ -39,7 +39,7 @@ export default function TeacherSmartboard() {
   const studentId = searchParams.get('student');
   const sessionParam = searchParams.get('session');
 
-  const { data: sessions = [] } = useSmartboardSessions(studentId);
+  const { data: sessions = [], isSuccess, isFetching } = useSmartboardSessions(studentId);
   const { rows: students = [] } = useHubStudents();
 
   type ExcalidrawApi = {
@@ -83,15 +83,22 @@ export default function TeacherSmartboard() {
     }
   };
 
-  // When loading a previous session, prefill scene + title.
+  // The saved board now on the canvas. Excalidraw reads a scene only when it
+  // mounts, so the canvas waits for the board and is remounted for each one
+  // opened. Showing it sooner left it blank, and autosave then saved the blank.
+  const [openedId, setOpenedId] = useState<string | null>(null);
+  const [canvasKey, setCanvasKey] = useState('new');
+  const found = sessions.find((s) => s.id === sessionParam);
+  const opening =
+    !!studentId && !!sessionParam && sessionParam !== openedId && (!!found || !isSuccess || isFetching);
   useEffect(() => {
-    if (!sessionParam) return;
-    const found = sessions.find((s) => s.id === sessionParam);
-    if (found) {
-      setTitle(found.title);
-      setScene((found.excalidraw_scene_json ?? null) as ExcalidrawSceneJson);
-    }
-  }, [sessionParam, sessions]);
+    if (!found || found.id === openedId) return;
+    setTitle(found.title);
+    setScene((found.excalidraw_scene_json ?? null) as ExcalidrawSceneJson);
+    setOpenedId(found.id);
+    setCanvasKey(found.id);
+    apiRef.current = null;
+  }, [found, openedId]);
 
   const getScene = useCallback((): ExcalidrawSceneJson | null => {
     const api = apiRef.current;
@@ -107,10 +114,12 @@ export default function TeacherSmartboard() {
     studentId,
     sessionId: sessionParam,
     title,
-    enabled: !!studentId,
+    enabled: !!studentId && !opening,
     getScene,
     onSaved: (id) => {
       if (id !== sessionParam) {
+        // This is the board already on the canvas.
+        setOpenedId(id);
         setSearchParams((p) => {
           const c = new URLSearchParams(p);
           c.set('session', id);
@@ -137,7 +146,8 @@ export default function TeacherSmartboard() {
     if (!scene) return undefined;
     return {
       elements: (scene.elements ?? []) as never,
-      appState: (scene.appState ?? {}) as never,
+      // Saved as plain JSON, where its list of people is no longer a Map.
+      appState: { ...(scene.appState as object | undefined), collaborators: undefined } as never,
     };
   }, [scene]);
 
@@ -195,13 +205,15 @@ export default function TeacherSmartboard() {
           {studentId && sessions.length > 0 && (
             <Select
               value={sessionParam ?? undefined}
-              onValueChange={(id) =>
+              onValueChange={async (id) => {
+                // Save this one first, or its last changes would go to the next board.
+                await autosave.saveNow();
                 setSearchParams((p) => {
                   const c = new URLSearchParams(p);
                   c.set('session', id);
                   return c;
-                })
-              }
+                });
+              }}
             >
               <SelectTrigger className="h-8 w-[170px] text-sm shrink-0">
                 <SelectValue placeholder="Previous boards" />
@@ -251,13 +263,14 @@ export default function TeacherSmartboard() {
         <div data-motion="off" className="flex-1 min-h-0 flex">
           <div className="flex-1 min-w-0">
             <Suspense fallback={<div className="h-full flex items-center justify-center text-black/45">Loading board…</div>}>
-              <Excalidraw
+              {opening ? <div role="status" className="h-full flex items-center justify-center text-black/55">Loading board…</div> : <Excalidraw
+                key={canvasKey}
                 excalidrawAPI={(a: unknown) => {
                   apiRef.current = a as ExcalidrawApi;
                 }}
                 initialData={initialData}
                 onChange={() => autosave.bumpChange()}
-              />
+              />}
             </Suspense>
           </div>
           {showTemplates && (

@@ -18,6 +18,7 @@ import { LiveRecord } from "./LiveRecord";
 import { clock, left, spent } from "./model";
 import { CardList, LivePage, Menu, QuestionList, cardIn, nameOf, titleOf, useChoiceNotes } from "./parts";
 import { useLive, useTick, useWire, type Live } from "./useLive";
+import { BoardPanel, useBoardReady } from "./BoardPanel";
 import "./live.css";
 
 const TIMES: [string, number | null][] = [["1:00", 60_000], ["1:30", 90_000], ["1:45", 105_000], ["2:00", 120_000], ["Untimed", null]];
@@ -69,7 +70,7 @@ function Lobby({ name, studentId, onStart }: { name: string; studentId: string; 
 }
 
 function Room({ id, studentId, name, first }: { id: string; studentId: string; name: string; first: { send: string | null; queue: string[] } }) {
-  const live = useLive(id, "t"), { state: s, send } = live, { wire, up } = useWire(id, "t");
+  const live = useLive(id, "t"), { state: s, send } = live, { wire, board, up } = useWire(id, "t");
   const { isLoading } = useQuestionBank();
   const skin = useQuestionSurface();
   const [tool, setTool] = React.useState<Tool>("none"), [search, setSearch] = React.useState(""), [size, setSize] = React.useState(1);
@@ -79,8 +80,10 @@ function Room({ id, studentId, name, first }: { id: string; studentId: string; n
   const q = item && !isLoading ? questionBank.getQuestion(item.qid) : undefined;
   const notes = useChoiceNotes(q, !!item?.sent);
 
+  useBoardReady(live.ready);
+
   const begun = React.useRef(false);
-  const fresh = live.ready && !item && !s.card && !s.order.length;
+  const fresh = live.ready && !item && !s.card && !s.board && !s.order.length;
   React.useEffect(() => {
     if (!fresh || begun.current || !first.send) return;
     begun.current = true;
@@ -92,7 +95,7 @@ function Room({ id, studentId, name, first }: { id: string; studentId: string; n
   const setQueue = (list: string[]) => send({ k: "queue", list });
   const go = (key: string) => { setOpen(""); if (s.queue.includes(key)) setQueue(s.queue.filter((x) => x !== key)); sendKey(live, key); };
 
-  if (s.phase === "ended") return <LivePage className="live-saved"><Link className="live-back" to={`/teacher/students/${studentId}/work`}>Back to {name}</Link><h1>{name}’s live session</h1><p>Saved to {name}’s work.</p><LiveRecord state={s} name={name} send={send} /></LivePage>;
+  if (s.phase === "ended") return <LivePage className="live-saved"><Link className="live-back" to={`/teacher/students/${studentId}/work`}>Back to {name}</Link><h1>{name}’s live session</h1><p>Saved to {name}’s work.</p><LiveRecord state={s} name={name} send={send} board={`/teacher/whiteboard?student=${studentId}&session=${id}`} /></LivePage>;
   if (!live.ready) return <LivePage className="live-still"><p role="status">{live.online ? "Opening the session…" : "No connection. Trying again…"}</p></LivePage>;
 
   const l = item ? left(item, now) : null, over = l !== null && l < 0;
@@ -106,7 +109,7 @@ function Room({ id, studentId, name, first }: { id: string; studentId: string; n
       <QuestionScreen
         top={<QuestionTopBar
           crumbs={[{ label: q ? titleOf(q) : `Live session with ${name}` }]} mode={isDraw(tool) ? "none" : tool} setMode={setTool} search={search} setSearch={setSearch} fontScale={size} setFontScale={setSize} toolsDisabled={!item}
-          extraTools={<DrawTools side="t" tool={tool} setTool={setTool} lit={item?.lit ?? []} send={send} points={up} disabled={!item} />}
+          extraTools={<DrawTools side="t" tool={tool} setTool={setTool} lit={item?.lit ?? []} send={send} points={up} disabled={!item} board={{ on: s.board, toggle: () => send({ k: "board", on: !s.board }) }} />}
           more={item ? [
             { label: item.veil ? "Show my marks" : "Hide my marks", onSelect: () => send({ k: "ink", op: "veil", on: !item.veil }), disabled: !marked },
             { label: "Clear my marks", onSelect: () => send({ k: "ink", op: "clear" }), disabled: !marked },
@@ -158,11 +161,13 @@ function Room({ id, studentId, name, first }: { id: string; studentId: string; n
         {item && q ? (
           <LiveQuestion question={q} number={s.order.indexOf(item.qid) + 1} item={item} side="t" name={name} send={send} tool={tool} setTool={setTool} wire={wire} size={size} search={search} locked notes={notes}>
             {s.card && <CardPanel key={s.card} state={s} send={send} side="t" name={name} />}
+            {s.board && <BoardPanel state={s} side="t" send={send} wire={board} peer={name} title={q.questionStem} />}
           </LiveQuestion>
         ) : (
           <div className="live-box">
             {s.card ? <CardPanel key={s.card} state={s} send={send} side="t" name={name} alone={!item} />
-              : <p className="live-load" role="status">{!item ? `Nothing is on ${name}’s screen. Choose a question or a card below.` : isLoading ? "Loading the question…" : "This question did not load. Choose another one."}</p>}
+              : s.board ? <BoardPanel state={s} side="t" send={send} wire={board} peer={name} title="Whiteboard" alone />
+              : <p className="live-load" role="status">{!item ? `Nothing is on ${name}’s screen. Choose a question or a card below, or open the whiteboard above.` : isLoading ? "Loading the question…" : "This question did not load. Choose another one."}</p>}
           </div>
         )}
       </QuestionScreen>
