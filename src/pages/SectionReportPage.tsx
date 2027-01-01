@@ -116,7 +116,7 @@ function SectionReportSession({ historyId, userId }: { historyId?: string; userI
       const { row } = latest;
       if (row.brUsed) {
         toast.info('Blind review for this section is already done.');
-      } else if (!row.practiceTestRunId && row.questions.length > 0) {
+      } else if (!row.answersOnly && !row.practiceTestRunId && row.questions.length > 0) {
         next = {
           historyId: row.id,
           pt: row.pt,
@@ -145,7 +145,7 @@ function SectionReportSession({ historyId, userId }: { historyId?: string; userI
     void fetchOwnedSectionReport(userId, historyId).then((result) => {
       if (!active || result.state !== 'released') return;
       const { row } = result;
-      if (row.brUsed || row.practiceTestRunId || row.questions.length === 0) return;
+      if (row.brUsed || row.answersOnly || row.practiceTestRunId || row.questions.length === 0) return;
       const questionQids = row.questions.map((question) => question.qid);
       const context = { historyId, pt: row.pt, section: row.section, questionQids, row };
       setBrContext({ ...context, session: buildDeferredBrSession(context) });

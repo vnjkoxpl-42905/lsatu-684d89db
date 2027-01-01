@@ -140,6 +140,14 @@ describe('SectionReport', () => {
     expect(screen.queryByText(/Replay is available/)).not.toBeInTheDocument();
   });
 
+  it('opens a section rebuilt from saved answers, without a blind review that could not be saved', async () => {
+    mockFetchOwnedSectionReport.mockResolvedValue({ state: 'released', row: { ...baseRow, id: 'assignment-hw-1', answersOnly: true } });
+    render(<MemoryRouter><SectionReport historyId="assignment-hw-1" onBack={vi.fn()} onReviewSection={vi.fn()} onStartBlindReview={vi.fn()} /></MemoryRouter>);
+    await waitFor(() => expect(screen.getByText(/PT130\.S2/)).toBeTruthy());
+    expect(screen.queryByRole('button', { name: 'Do blind review' })).not.toBeInTheDocument();
+    expect(screen.queryByText('No prediction saved')).not.toBeInTheDocument();
+  });
+
   it('shows score, explicit no prediction saved, first-pass diagnosis label, overtime split, and Do blind review', async () => {
     mockFetchOwnedSectionReport.mockResolvedValue({ state: 'released', row: baseRow });
     render(

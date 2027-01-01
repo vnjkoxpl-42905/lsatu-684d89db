@@ -208,7 +208,7 @@ export function SectionReport({
   }
 
   const row = result.row;
-  const data = sectionHistoryToReportData(row, sectionClock);
+  const data = { ...sectionHistoryToReportData(row, sectionClock), ...(row.answersOnly ? { showPredictionStatus: false } : {}) };
   const canStartOver =
     Boolean(onStartOver) &&
     !row.practiceTestRunId &&
@@ -235,7 +235,7 @@ export function SectionReport({
       retryingPrediction={retryingPrediction}
       onRetryPrediction={onRetryPrediction}
       onStartBlindReview={
-        !row.brUsed && !row.practiceTestRunId && onStartBlindReview && row.questions.length > 0
+        !row.brUsed && !row.answersOnly && !row.practiceTestRunId && onStartBlindReview && row.questions.length > 0
           ? () =>
               onStartBlindReview({
                 historyId: row.id,

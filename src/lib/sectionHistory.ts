@@ -22,6 +22,7 @@ import { TRAINING_MODE, isTrainingMode } from '@/lib/trainingSittings';
 import type { SectionQuestionStat } from '@/lib/sectionHistorySave';
 import type { SectionAnalysis } from '@/lib/sectionAnalysis';
 import { buildBlindReviewAnalysisFromSaved, fetchSectionReviewRecords, hasCompletedBlindReview, type SectionReviewRecord } from '@/lib/sectionReviewRecord';
+import { assignmentIdOfReport, ownsAssignedAnswersReport, readAssignedAnswersReport } from '@/lib/assignedSectionAnswers';
 import {
   completedBlindReviewIds,
   readReleasedSectionRows,
@@ -69,6 +70,8 @@ export interface SectionHistoryRow {
   /** Blind review answers from the review record, when one was completed. */
   brResults?: SectionReviewRecord['brResults'];
   completedAt: string;
+  /** Laid out from saved answers because no report row exists, so nothing can be saved onto it. */
+  answersOnly?: boolean;
   /** Loaded by the owner-scoped report reader only, after release. */
   eventsJson?: unknown;
 }
@@ -173,6 +176,11 @@ export async function fetchOwnedSectionReport(
   historyId: string,
   { standaloneOnly = false }: { standaloneOnly?: boolean } = {},
 ): Promise<OwnedSectionReportResult> {
+  const answersOnlyAssignment = assignmentIdOfReport(historyId);
+  if (answersOnlyAssignment) {
+    const row = standaloneOnly ? null : await readAssignedAnswersReport(userId, answersOnlyAssignment);
+    return row ? { state: 'released', row } : { state: 'not-found' };
+  }
   let query = supabase
     .from('section_history')
     .select(NON_OUTCOME_COLUMNS as '*')
@@ -340,6 +348,8 @@ export async function ownsSectionHistoryRow(
   userId: string,
   historyId: string,
 ): Promise<boolean> {
+  const assignmentId = assignmentIdOfReport(historyId);
+  if (assignmentId) return ownsAssignedAnswersReport(userId, assignmentId).catch(() => false);
   const { data, error } = await supabase
     .from('section_history')
     .select('id')
@@ -354,13 +364,16 @@ export async function ownsSectionHistoryRow(
 
 /** Clock differences between the assignment row and the result row it closed with. */
 const ASSIGNED_SECTION_MATCH_MS = 10 * 60_000;
+/** Older results were saved when the student left blind review, some time after the assignment closed. */
+const BLIND_REVIEW_SAVE_MS = 3 * 60 * 60_000;
 
 /**
  * The saved result of a finished assigned section, whether or not its blind
  * review is done. Returns an id only, never a score.
  *
  * Results saved before they carried an assignment id are matched by section
- * and finish time. Null means nothing certain was found; a failed read throws,
+ * and finish time: the closest one, or the first saved after a blind review
+ * that followed straight on. Null means nothing certain was found; a failed read throws,
  * so the page can offer to try again instead of guessing.
  */
 export async function findAssignedSectionHistoryId(
@@ -385,9 +398,9 @@ export async function findAssignedSectionHistoryId(
   const finished = Date.parse(assignment.completed_at ?? '');
   if (!Number.isFinite(finished)) return null;
   const gap = (row: { completed_at: string }) => Math.abs(Date.parse(row.completed_at) - finished);
-  return rows
-    .filter((row) => !row.assignment_id && gap(row) <= ASSIGNED_SECTION_MATCH_MS)
-    .sort((a, b) => gap(a) - gap(b))[0]?.id ?? null;
+  const unlinked = rows.filter((row) => !row.assignment_id).sort((a, b) => gap(a) - gap(b));
+  return (unlinked.find((row) => gap(row) <= ASSIGNED_SECTION_MATCH_MS)
+    ?? unlinked.find((row) => Date.parse(row.completed_at) > finished && gap(row) <= BLIND_REVIEW_SAVE_MS))?.id ?? null;
 }
 
 /**

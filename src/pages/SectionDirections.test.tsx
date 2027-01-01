@@ -17,6 +17,11 @@ vi.mock('@/hooks/useStudentAssignments', () => ({
 }));
 
 const findResult = vi.fn();
+const hasAnswers = vi.fn();
+vi.mock('@/lib/assignedSectionAnswers', () => ({
+  assignedAnswersReportId: (id: string) => `assignment-${id}`,
+  hasSavedAssignmentAnswers: (...args: unknown[]) => hasAnswers(...args),
+}));
 vi.mock('@/lib/sectionHistory', () => ({ findAssignedSectionHistoryId: (...args: unknown[]) => findResult(...args) }));
 
 const settings = vi.fn();
@@ -67,6 +72,8 @@ describe('SectionDirectionsPage', () => {
   beforeEach(() => {
     navigate.mockReset();
     findResult.mockReset();
+    hasAnswers.mockReset();
+    hasAnswers.mockResolvedValue(false);
     client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     profileTiming.status = 'saved';
     settings.mockReturnValue({ defaultTimingMode: '35' });
@@ -180,10 +187,17 @@ describe('SectionDirectionsPage', () => {
       expect(screen.queryByRole('button', { name: 'GO TO QUESTIONS' })).not.toBeInTheDocument();
     });
 
-    it('says so when an older section has no report, and never opens History', async () => {
+    it('opens an older section from its saved answers when no result row exists', async () => {
+      findResult.mockResolvedValue(null);
+      hasAnswers.mockResolvedValue(true);
+      mount();
+      expect(await screen.findByText('report /review/section/assignment-hw-9?returnTo=%2Fmy-work%2Fcompleted')).toBeInTheDocument();
+    });
+
+    it('says so when there is nothing saved to show, and never opens History', async () => {
       findResult.mockResolvedValue(null);
       mount();
-      expect(await screen.findByText(/Your answers are still saved/)).toBeInTheDocument();
+      expect(await screen.findByText(/no saved answers to show/)).toBeInTheDocument();
       expect(screen.queryByText('history')).not.toBeInTheDocument();
       fireEvent.click(screen.getByRole('button', { name: 'BACK TO COMPLETED WORK' }));
       expect(navigate).toHaveBeenCalledWith('/my-work/completed');
