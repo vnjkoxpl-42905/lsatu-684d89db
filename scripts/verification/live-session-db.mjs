@@ -1,4 +1,4 @@
-// Runs migrations 0062 and 0063 on a throwaway Postgres and checks who can start, join, act in and read a live session.
+// Runs migrations 0062, 0063 and 0064 on a throwaway Postgres and checks who can start, join, act in and read a live session.
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { PEOPLE, startDb } from '../../e2e/live-session/backend.mjs'
@@ -63,7 +63,27 @@ try {
   await act(joshua, s, ev('end')); ok(await rpc(casey, 'live_mine'), null)
   await no(act(casey, s, ev('pick', { l: 'C' })), '55000'); await no(act(joshua, s, ev('open', { qid: 'x' })), '55000'); await act(joshua, s, ev('note', { text: 'after' })); checks++
   ok([await reads(casey, `live:${s}`), await reads(casey, `ink:${s}`)], [false, false]); await no(join(casey, `ink:${s}`, 'broadcast'), '42501'); const s2 = await rpc(joshua, 'live_start', casey.id); assert.notEqual(s2, s); checks++
-  await db.sql`update profiles set archived_at = now() where class_id = ${casey.id}`; ok(await rpc(casey, 'live_mine'), null); await no(rpc(casey, 'live_state', s2, 0), '42501')
+  // The whiteboard
+  const boards = () => db.sql`select * from smartboard_sessions`
+  ok((await boards()).length, 0, 'a session with nothing drawn leaves no board')
+  const el = (id, version, more = {}) => ({ id, type: 'freedraw', version, versionNonce: 50, x: 300, y: 200, index: 'a1', isDeleted: false, ...more }), els = (...list) => ev('els', { els: list })
+  for (const k of ['board', 'wide']) await no(act(casey, s2, ev(k, { on: true })), '22023')
+  await act(joshua, s2, ev('board', { on: true }), els(el('one', 1), el('two', 1, { index: 'a2', x: 40, y: -60 }))); await act(casey, s2, els(el('one', 2, { from: 'casey' }), el('three', 1, { index: 'Zz' }))); checks += 2
+  for (const who of [drew, other, gone]) await no(act(who, s2, els(el('one', 9))), '42501')
+  for (const bad of [{ els: 'x' }, {}, { els: [1] }, { els: [{ id: 'a' }] }, { els: [el('a', 'x')] }, { els: [el('a', 1, { versionNonce: 'x' })] }, { els: [el('a', 1, { x: 'x' })] }, { els: [el('a', 1, { id: 4 })] }, { els: [el('a', 1, { type: 'iframe' })] }, { els: [el('a', 1, { type: 'image' })] }, { els: [el('a', 1, { more: 'x'.repeat(100001) })] }]) await no(act(casey, s2, ev('els', bad)), '22023')
+  await act(casey, s2, els(el('big', 1, { more: 'x'.repeat(60000), isDeleted: true }))); checks++
+  // The same change from both: the lower nonce wins, whichever came first. An older one never does.
+  await act(joshua, s2, els(el('tie', 4, { versionNonce: 7, from: 'joshua', index: 'a3' }))); await act(casey, s2, els(el('tie', 4, { versionNonce: 9, from: 'casey' }), el('tie', 3, { versionNonce: 1 }), el('two', 2, { isDeleted: true }), el('blank', 1, { type: 'text', text: '' })))
+  ok((await boards()).length, 0, 'nothing is kept before the end'); const close = ev('end'); await act(joshua, s2, close); await act(joshua, s2, close)
+  const [board, ...more] = await boards(), scene = board.excalidraw_scene_json
+  ok([more.length, board.id, board.student_id, board.created_by, board.title], [0, s2, casey.id, joshua.id, 'Live session'])
+  ok(scene.elements.map((e) => [e.id, e.version, e.from ?? null]), [['three', 1, null], ['one', 2, 'casey'], ['tie', 4, 'joshua']], 'the newest of each, back to front, without what was erased')
+  ok([scene.appState.scrollX, scene.appState.scrollY, scene.files], [-220, -80, {}])
+  ok((await db.as(casey.id, (t) => t`select id from smartboard_sessions`)).length, 1); ok((await db.as(drew.id, (t) => t`select id from smartboard_sessions`)).length, 0)
+  await no(act(casey, s2, els(el('late', 1))), '55000'); await no(db.as(joshua.id, (t) => t`select public.live_keep_board(x) from public.live_sessions x`), '42501')
+  const s3 = await rpc(joshua, 'live_start', casey.id); await act(joshua, s3, els(el('a', 1)), els(el('a', 2, { isDeleted: true })), ev('end')); ok((await boards()).length, 1, 'a board rubbed clean is not kept')
+  const s4 = await rpc(joshua, 'live_start', casey.id)
+  await db.sql`update profiles set archived_at = now() where class_id = ${casey.id}`; ok(await rpc(casey, 'live_mine'), null); await no(rpc(casey, 'live_state', s4, 0), '42501')
   ok(await db.sql`select * from attempts`, before, 'existing work is untouched')
   console.log(`PASS ${checks} checks`)
 } finally { await db.stop() }

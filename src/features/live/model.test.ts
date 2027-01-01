@@ -72,3 +72,36 @@ describe("a card", () => {
     expect(spent(s.items.q1, 9000)).toBe(1000);
   });
 });
+
+describe("the whiteboard", () => {
+  const card: Action = { k: "card", id: "only-if" }, open: Action = { k: "board", on: true }, shut: Action = { k: "board", on: false };
+  const el = (id: string, version: number) => ({ id, type: "freedraw", version, versionNonce: 1, x: 0, y: 0 });
+  it("stops the clock, and closing it starts the clock again", () => {
+    const s = run(...live, [11_000, open], [60_000, shut]);
+    expect(s).toMatchObject({ board: false, held: false });
+    expect(spent(s.items.q1, 65_000)).toBe(15_000);
+  });
+  it("leaves a clock the teacher stopped himself stopped", () => {
+    const s = run(...live, [11_000, { k: "hold", on: true }], [12_000, open], [60_000, shut]);
+    expect(s.held).toBe(true);
+    expect(spent(s.items.q1, 65_000)).toBe(10_000);
+  });
+  it("takes turns with a card, and the clock waits for both", () => {
+    const s = run(...live, [11_000, card], [20_000, open]);
+    expect(s).toMatchObject({ board: true, card: null, held: true });
+    expect(step(s, { k: "card", id: null }, 25_000, "t")).toBe(s);
+    const t = step(s, card, 30_000, "t");
+    expect(t).toMatchObject({ board: false, card: "only-if" });
+    expect(step(t, shut, 35_000, "t")).toBe(t);
+    expect(spent(step(t, { k: "card", id: null }, 40_000, "t").items.q1, 45_000)).toBe(15_000);
+  });
+  it("keeps the drawing when it closes, when the question changes and when the session ends", () => {
+    const s = run(...live, [2000, open], [3000, { k: "wide", on: true }], [4000, { k: "els", els: [el("a", 1)] }], [5000, { k: "open", qid: "q2" }], [6000, { k: "els", els: [el("a", 2), el("b", 1)] }], [7000, { k: "end" }]);
+    expect(s).toMatchObject({ board: false, wide: false, phase: "ended" });
+    expect([s.els.a.version, s.els.b.version]).toEqual([2, 1]);
+  });
+  it("open before the student joins, the clock starts when it closes", () => {
+    const s = run([0, { k: "open", qid: "q1" }], [1, open], [1000, { k: "join" }], [5000, shut]);
+    expect(spent(s.items.q1, 7000)).toBe(2000);
+  });
+});

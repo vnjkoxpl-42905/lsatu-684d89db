@@ -117,7 +117,7 @@ export function Ink({ host, item, side, tool, setTool, send, wire, stamp, follow
         g: g ?? id, x: e.clientX, y: e.clientY, on: !!g,
       };
     };
-    const keep = () => { const L = latest.current; L.wire?.saved(); L.send({ k: "ink", op: "draw", g: run!.g, d: run!.d }); };
+    const keep = () => { const L = latest.current; L.wire?.drop("stroke"); L.send({ k: "ink", op: "draw", g: run!.g, d: run!.d }); };
     const down = (e: PointerEvent) => {
       if (e.button || !e.isPrimary || outside(e)) return;
       drew = false;
@@ -313,7 +313,7 @@ export function Ink({ host, item, side, tool, setTool, send, wire, stamp, follow
           tell={(text) => wire?.tell({ qid, stroke: text.trim() ? { id: typing.id, kind: "text", a: typing.a, p: typing.p, text } : null })}
           done={(text) => {
             setTyping(null);
-            if (text.trim()) { wire?.saved(); send({ k: "ink", op: "draw", d: { id: typing.id, kind: "text", a: typing.a, p: typing.p, text: text.trim() } }); } else wire?.tell({ qid, stroke: null });
+            if (text.trim()) { wire?.drop("stroke"); send({ k: "ink", op: "draw", d: { id: typing.id, kind: "text", a: typing.a, p: typing.p, text: text.trim() } }); } else wire?.tell({ qid, stroke: null });
             setTool("none");
           }}
         />

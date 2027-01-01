@@ -23,7 +23,7 @@ export default function DossierLive({ studentId, name }: { studentId: string; na
               <span className="font-medium">{format(new Date(s.joined_at!), "EEE, MMM d, h:mm a")}</span>
               <span className="flex items-center gap-2 text-xs text-muted-foreground">{s.status === "ended" ? `${Math.max(1, Math.round((+new Date(s.ended_at!) - +new Date(s.joined_at!)) / 60_000))} min` : "Still open"}<ChevronDown className="h-3.5 w-3.5" aria-hidden /></span>
             </button>
-            {open === s.id && <QuestionBankProvider><Saved id={s.id} name={name} /></QuestionBankProvider>}
+            {open === s.id && <QuestionBankProvider><Saved id={s.id} name={name} board={s.status === "ended" ? `/teacher/whiteboard?student=${studentId}&session=${s.id}` : undefined} /></QuestionBankProvider>}
           </li>
         ))}
       </ul>
@@ -31,8 +31,8 @@ export default function DossierLive({ studentId, name }: { studentId: string; na
   );
 }
 
-function Saved({ id, name }: { id: string; name: string }) {
+function Saved({ id, name, board }: { id: string; name: string; board?: string }) {
   const { data, isError, refetch } = useQuery({ queryKey: ["live-record", id], queryFn: async () => replay(await liveRecord(id)) });
   if (isError) return <p role="alert" className="px-3 pb-3 text-xs text-destructive">This session did not load. <button type="button" className="underline" onClick={() => void refetch()}>Try again</button></p>;
-  return data ? <div className="live-page live-in"><LiveRecord state={data} name={name} /></div> : <p role="status" className="px-3 pb-3 text-xs text-muted-foreground">Loading…</p>;
+  return data ? <div className="live-page live-in"><LiveRecord state={data} name={name} board={board} /></div> : <p role="status" className="px-3 pb-3 text-xs text-muted-foreground">Loading…</p>;
 }

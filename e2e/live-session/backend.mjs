@@ -24,10 +24,14 @@ const SCHEMA = `
   create table public.user_roles(user_id uuid, role public.app_role);
   create table public.profiles(class_id text primary key, display_name text, archived_at timestamptz, has_classroom_access boolean default true, has_drill_access boolean default true, has_practice_access boolean default true);
   create table public.attempts(id serial primary key, class_id text, qid text, correct boolean);
+  create table public.smartboard_sessions(id uuid primary key default gen_random_uuid(), student_id uuid not null, created_by uuid not null, title text not null default 'Smartboard session', excalidraw_scene_json jsonb not null default '{}'::jsonb, preview_image_path text, export_pdf_path text, session_date date not null default current_date, posted_to_classroom boolean not null default false, linked_recap_item_id uuid, created_at timestamptz not null default now(), updated_at timestamptz not null default now());
   create function public.has_role(_user_id uuid, _role public.app_role) returns boolean language sql stable security definer set search_path to 'public' as $$ select exists(select 1 from public.user_roles where user_id=_user_id and role=_role) $$;
   grant select on public.profiles, public.user_roles to authenticated; alter table public.profiles enable row level security; alter table public.user_roles enable row level security;
   create policy own on public.profiles for select to authenticated using (class_id = auth.uid()::text or public.has_role(auth.uid(),'admin'));
   create policy own on public.user_roles for select to authenticated using (user_id = auth.uid());
+  alter table public.smartboard_sessions enable row level security; grant select, insert, update, delete on public.smartboard_sessions to authenticated;
+  create policy "Admins manage smartboard sessions" on public.smartboard_sessions for all to authenticated using (public.has_role(auth.uid(),'admin')) with check (public.has_role(auth.uid(),'admin'));
+  create policy "Students view own smartboard sessions" on public.smartboard_sessions for select to authenticated using (student_id = auth.uid());
   create function public.get_student_access_notice() returns jsonb language sql as $$ select '[]'::jsonb $$;
   create schema realtime; grant usage on schema realtime to authenticated;
   create table realtime.messages(id uuid default gen_random_uuid(), topic text, extension text, payload jsonb, event text, private boolean, inserted_at timestamptz default now());
@@ -63,7 +67,7 @@ export async function startDb(port = 55471) {
     if (p.admin) await sql`insert into user_roles values (${p.id}, 'admin')`
   }
   await sql`insert into attempts(class_id, qid, correct) values (${PEOPLE.casey.id}, 'PT1-S1-Q1', true)`
-  for (const file of ['0062_live_session.sql', ...(process.env.NO_INK ? [] : ['0063_live_ink.sql'])]) await sql.unsafe(readFileSync(path.join(here, '../../drizzle/migrations/', file), 'utf8'))
+  for (const file of ['0062_live_session.sql', ...(process.env.NO_INK ? [] : ['0063_live_ink.sql']), ...(process.env.NO_BOARD ? [] : ['0064_live_board.sql'])]) await sql.unsafe(readFileSync(path.join(here, '../../drizzle/migrations/', file), 'utf8'))
   /** Run as a signed-in person, with only the rights a browser would have. */
   const as = (who, work) => sql.begin(async (t) => { await t`select set_config('request.jwt.claim.sub', ${who ?? ''}, true)`; await t.unsafe(`set local role ${who ? 'authenticated' : 'anon'}`); return work(t) })
   return { sql, as, stop: async () => { await sql.end(); run('pg_ctl.exe', ['-D', dir, '-m', 'fast', 'stop']) } }
@@ -96,6 +100,11 @@ export async function startBackend({ port = 54431, pg = 55471 } = {}) {
       }
       const table = url.pathname.match(/^\/rest\/v1\/(\w+)$/)?.[1], one = /pgrst\.object/.test(req.headers.accept ?? '')
       let rows = []
+      if (table === 'smartboard_sessions' && (req.method === 'POST' || req.method === 'PATCH')) {
+        const body = JSON.parse(raw), cols = Object.keys(body), vals = cols.map((c) => (typeof body[c] === 'object' ? sql.json(body[c]) : body[c]))
+        rows = await as(who, (t) => req.method === 'POST' ? t.unsafe(`insert into public.${table}(${cols}) values (${cols.map((_, i) => `$${i + 1}`)}) returning *`, vals)
+          : t.unsafe(`update public.${table} set ${cols.map((c, i) => `${c} = $${i + 1}`)} where id = $${cols.length + 1} returning *`, [...vals, url.searchParams.get('id').slice(3)]))
+      }
       if (table && req.method !== 'POST' && req.method !== 'PATCH' && (await sql`select 1 from pg_tables where schemaname = 'public' and tablename = ${table}`).length) {
         const where = [...url.searchParams].filter(([, v]) => v.startsWith('eq.')), order = url.searchParams.get('order')?.split(',')[0].split('.')
         rows = await as(who, (t) => t.unsafe(`select * from public.${table}${where.length ? ' where ' + where.map(([k], i) => `${k}::text = $${i + 1}`).join(' and ') : ''}${order ? ` order by ${order[0]} ${order[1] === 'desc' ? 'desc' : 'asc'}` : ''}`, where.map(([, v]) => v.slice(3))))
