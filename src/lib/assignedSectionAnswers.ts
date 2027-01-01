@@ -7,6 +7,7 @@
  * same report. It only reads: nothing is written, regraded or changed.
  */
 import { supabase } from '@/integrations/supabase/client';
+import { excludeUncountedAttempts } from '@/lib/attemptsFilter';
 import { singleSectionOf } from '@/lib/drillRunSpec';
 import { questionBank } from '@/lib/questionLoader';
 import { UNANSWERED } from '@/lib/sectionAnswer';
@@ -53,7 +54,7 @@ async function savedAnswers(userId: string, assignment: FinishedAssignment): Pro
   const from = Date.parse(assignment.started_at ?? '');
   if (!section || !Number.isFinite(from) || !closedBeforeReports(assignment)) return new Map();
   const to = Date.parse(assignment.completed_at!) + SAVE_SLACK_MS;
-  const { data, error } = await supabase
+  const { data, error } = await excludeUncountedAttempts(supabase
     .from('attempts')
     .select('qid,selected_answer,correct,time_ms,br_marked')
     .eq('class_id', userId)
@@ -63,7 +64,7 @@ async function savedAnswers(userId: string, assignment: FinishedAssignment): Pro
     .is('timed_pt_run_id', null)
     .is('timed_section_sitting_id', null)
     .gte('timestamp_iso', new Date(from).toISOString())
-    .lte('timestamp_iso', new Date(to).toISOString())
+    .lte('timestamp_iso', new Date(to).toISOString()))
     .order('timestamp_iso', { ascending: true });
   if (error) throw error;
   return new Map(((data ?? []) as unknown as SavedAnswer[]).map((answer) => [answer.qid, answer]));

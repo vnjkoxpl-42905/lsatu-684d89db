@@ -13,7 +13,7 @@ vi.mock('@/integrations/supabase/client', () => ({
         maybeSingle: async () => reply(),
         then: (resolve: (value: unknown) => void) => resolve(reply()),
       };
-      for (const op of ['select', 'eq', 'is', 'gte', 'lte', 'order']) {
+      for (const op of ['select', 'eq', 'neq', 'not', 'is', 'gte', 'lte', 'order']) {
         builder[op] = (...args: unknown[]) => { db.filters.push([table, op, ...args]); return builder; };
       }
       return builder;
@@ -83,6 +83,11 @@ describe('a finished section rebuilt from its saved answers', () => {
     await readAssignedAnswersReport('student', 'hw-1');
     expect(db.filters).toContainEqual(['attempts', 'gte', 'timestamp_iso', '2026-09-17T20:22:29.000Z']);
     expect(db.filters).toContainEqual(['attempts', 'lte', 'timestamp_iso', '2026-09-18T14:09:33.000Z']);
+  });
+
+  it('never lets an old blind review answer stand in for a first answer', async () => {
+    await readAssignedAnswersReport('student', 'hw-1');
+    expect(db.filters).toContainEqual(['attempts', 'not', 'br_selected', 'is', true]);
   });
 
   it('never opens newer work, whose score waits for blind review', async () => {

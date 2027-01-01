@@ -104,6 +104,7 @@ describe('attempts readers', () => {
   it('reads attempts directly only where no unreleased section answer can be shown', () => {
     const reviewed: Record<string, string> = {
       'src/lib/releasedLrAnswers.ts': 'applies the release rule',
+      'src/lib/assignedSectionAnswers.ts': 'finished assigned sections from before 2026-10-03 only; none of those wait for blind review',
       'src/lib/firstAnswerSources.ts': 'keeps drill modes only; sections come from readReleasedSectionRows',
       'src/components/hub/StudentOverview.tsx': 'a count of rows, with no answers',
       'src/components/teacher/bootcamps/hooks/useBootcampMetrics.ts': 'bootcamp drill modes only',
