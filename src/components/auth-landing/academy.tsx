@@ -132,7 +132,10 @@ export const ACADEMY_CSS = `
   .aca .aca-hero-inner { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; }
   .aca .aca-hero h1 { font-size: clamp(56px, 9.6vw, 148px); line-height: 0.94; letter-spacing: -0.022em; font-weight: 340; margin: 34px 0 0; text-shadow: 0 6px 60px rgba(0,0,0,0.75); }
   .aca .aca-hero h1 .it { font-style: italic; font-weight: 380; color: #E9D9B4; }
-  .aca .aca-hero h1 .it .aca-glyph { color: transparent; background: linear-gradient(172deg, #F2E9D6 6%, ${T.bronzeBright} 44%, #B98F52 96%); -webkit-background-clip: text; background-clip: text; }
+  /* The gold is painted per letter box, so the box must hold the whole italic:
+     padding makes room for the tails and overhangs, the equal negative margin
+     keeps every letter where it was. Gradient stops are re-based to match. */
+  .aca .aca-hero h1 .it .aca-glyph { padding: 0.12em 0.24em 0.3em; margin: -0.12em -0.24em -0.3em; color: transparent; background: linear-gradient(172deg, #F2E9D6 13%, ${T.bronzeBright} 39%, #B98F52 75%); -webkit-background-clip: text; background-clip: text; }
   .aca .aca-hero-tag { font-family: ${T.serif}; font-style: italic; font-weight: 350; font-size: clamp(17px, 1.9vw, 22px); color: ${T.marbleSec}; margin-top: 30px; letter-spacing: 0.005em; text-shadow: 0 2px 24px rgba(0,0,0,0.9); }
   .aca .aca-hero-note { font-family: ${T.mono}; font-size: 10.5px; letter-spacing: 0.2em; text-transform: uppercase; color: ${T.marbleMut}; margin-top: 26px; text-shadow: 0 1px 12px rgba(0,0,0,0.95); text-wrap: balance; max-width: 34ch; }
 
@@ -595,8 +598,10 @@ const HeroFilm = () => {
           onError={() => setReady(true)}
         >
           {/* 2K film for large canvases; the 720p cut for small screens where
-              the decode cost outweighs the extra grain. */}
-          <source src={typeof window !== 'undefined' && window.innerWidth < 760 ? '/auth/bust-loop-sd.mp4' : '/auth/bust-loop.mp4'} type="video/mp4" />
+              the decode cost outweighs the extra grain. Both cuts ease out and
+              back along one path and rest at frame 0, so the loop restart lands
+              while the bust is still. ?v=2 skips cached copies of the old cut. */}
+          <source src={typeof window !== 'undefined' && window.innerWidth < 760 ? '/auth/bust-loop-sd.mp4?v=2' : '/auth/bust-loop.mp4?v=2'} type="video/mp4" />
         </video>
       )}
     </div>
