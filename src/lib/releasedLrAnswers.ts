@@ -85,6 +85,21 @@ export function practiceTestLegWindows(runs: ReadonlyArray<{ pt: number | null; 
   }));
 }
 
+/** When each finished section was being sat, from its sitting's own start and finish. */
+export function finishedSectionWindows(
+  sections: ReadonlyArray<{ client_sitting_id: string; pt: number; section: number }>,
+  sittings: ReadonlyArray<{ id: string; created_at: string; closed_at: string | null }>,
+): PracticeTestLegWindow[] {
+  const byId = new Map(sittings.map((sitting) => [sitting.id, sitting]));
+  return sections.flatMap(({ client_sitting_id, pt, section }) => {
+    const sitting = byId.get(client_sitting_id);
+    const from = Date.parse(sitting?.created_at ?? '');
+    const to = Date.parse(sitting?.closed_at ?? '');
+    if (!Number.isFinite(from) || !Number.isFinite(to)) return [];
+    return [{ pt, section, from: from - CLOSEOUT_SLACK_MS, to: to + CLOSEOUT_SLACK_MS }];
+  });
+}
+
 /** True when an answer was saved while that practice test section was being sat. */
 export function savedDuringLeg(
   windows: readonly PracticeTestLegWindow[],

@@ -1,7 +1,7 @@
 import { supabase } from '@/integrations/supabase/client';
 import type { Json } from '@/integrations/supabase/types';
 import { brSealedSittingIds } from '@/lib/sectionRelease';
-import { practiceTestLegWindows, savedDuringLeg, type PracticeTestLegWindow } from '@/lib/releasedLrAnswers';
+import { finishedSectionWindows, practiceTestLegWindows, savedDuringLeg, type PracticeTestLegWindow } from '@/lib/releasedLrAnswers';
 
 export interface WAJHistoryItem {
   attempt_at_iso: string;
@@ -201,6 +201,55 @@ async function unfinishedTestWindows(studentId: string): Promise<PracticeTestLeg
   return practiceTestLegWindows((data ?? []) as Array<{ pt: number | null; legs: unknown }>);
 }
 
+/**
+ * Flagging a question partway through a section used to save the answer showing
+ * at that moment as a scored result, with no time and no sitting id. It was not
+ * the final answer, and nothing could hold it back until blind review.
+ */
+const isUnlinkedFlagAnswer = (item: WAJHistoryItem | null | undefined) => !item?.sitting_id && item?.time_ms === 0;
+
+/** When each finished section of this student's was being sat. Throws on a failed read. */
+async function finishedSections(studentId: string): Promise<PracticeTestLegWindow[]> {
+  const { data: results, error } = await supabase
+    .from('section_history')
+    .select('client_sitting_id,pt,section')
+    .eq('class_id', studentId)
+    .not('client_sitting_id', 'is', null);
+  if (error) throw error;
+  const sections = (results ?? []) as unknown as Array<{ client_sitting_id: string; pt: number; section: number }>;
+  if (sections.length === 0) return [];
+  const { data: sittings, error: sittingError } = await supabase
+    .from('standalone_section_sittings')
+    .select('id,created_at,closed_at')
+    .eq('user_id', studentId);
+  if (sittingError) throw sittingError;
+  return finishedSectionWindows(sections, (sittings ?? []) as Array<{ id: string; created_at: string; closed_at: string | null }>);
+}
+
+/**
+ * Leaves those mid-section answers out of what is shown. The saved rows are not
+ * changed, and a question stays in the journal as flagged when nothing else is
+ * recorded for it, so a student's notes on it stay reachable.
+ */
+async function withoutFlagAnswers(studentId: string, entries: WAJEntry[]): Promise<WAJEntry[]> {
+  const history = (entry: WAJEntry) => Array.isArray(entry.history_json) ? entry.history_json : [];
+  if (!entries.some((entry) => history(entry).some(isUnlinkedFlagAnswer))) return entries;
+  const windows = await finishedSections(studentId);
+  if (windows.length === 0) return entries;
+  return entries.map((entry) => {
+    const kept = history(entry).filter((item) => !(isUnlinkedFlagAnswer(item) && item.attempt_at_iso
+      && savedDuringLeg(windows, { pt: entry.pt, section: entry.section, at: item.attempt_at_iso })));
+    if (kept.length === history(entry).length) return entry;
+    return {
+      ...entry,
+      history_json: kept,
+      last_status: kept[kept.length - 1]?.result === 0 ? 'wrong' as const : 'right' as const,
+      revisit_count: Math.max(0, kept.length - 1),
+      first_wrong_at_iso: kept.find((item) => item.result === 0)?.attempt_at_iso ?? entry.first_wrong_at_iso,
+    };
+  });
+}
+
 export async function getWAJEntries(class_id: string, filters?: {
   qtype?: string;
   level?: number;
@@ -223,7 +272,7 @@ export async function getWAJEntries(class_id: string, filters?: {
   if (filters?.pt) {
     query = query.eq('pt', filters.pt);
   }
-  const entries: WAJEntry[] = [];
+  let entries: WAJEntry[] = [];
   const pageSize = 500;
   for (let from = 0; ; from += pageSize) {
     const { data, error } = await query.range(from, from + pageSize - 1);
@@ -234,6 +283,7 @@ export async function getWAJEntries(class_id: string, filters?: {
   }
 
   if (entries.length === 0) return entries;
+  entries = await withoutFlagAnswers(class_id, entries);
   // A practice test section journals its misses without a sitting id, so match
   // them by when that section was being sat. A miss on the same question from
   // any other day stays visible.

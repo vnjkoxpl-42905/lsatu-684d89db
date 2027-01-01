@@ -3860,6 +3860,9 @@ function DrillContent() {
         // Flag -> journal bridge: surface this question in the Wrong Answer
         // Journal too, recording the current attempt if one was made. Failure
         // here must not undo the flag, but must not be swallowed either.
+        // An answer inside a full section is not final and not scored yet, so
+        // the flag goes in without one. Finishing the section records the misses.
+        const midSection = session?.mode === 'full-section';
         try {
           const { ensureJournalEntry } = await import('@/lib/wajService');
           await ensureJournalEntry({
@@ -3870,8 +3873,8 @@ function DrillContent() {
             qnum: currentQuestion.qnum,
             qtype: currentQuestion.qtype,
             level: currentQuestion.difficulty,
-            chosen_answer: selectedAnswer || null,
-            correct_answer: currentQuestion.correctAnswer,
+            chosen_answer: midSection ? null : selectedAnswer || null,
+            correct_answer: midSection ? null : currentQuestion.correctAnswer,
           });
         } catch (journalErr) {
           toast.error("Flagged, but couldn't add to Journal", {
@@ -4172,6 +4175,7 @@ function DrillContent() {
       return (
         <ScorePrediction
           total={session.questionQueue.length}
+          answered={session.questionQueue.filter((qid) => session.attempts.get(qid)?.selectedAnswer).length}
           onPredict={(score) => {
             setPredictedScore(score);
             continueAfterSectionPrediction();

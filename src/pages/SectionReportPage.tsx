@@ -44,7 +44,9 @@ function SectionReportSession({ historyId, userId }: { historyId?: string; userI
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedReturn = searchParams.get('returnTo');
-  const returnTo = safeReviewHubReturn(requestedReturn) ?? '/review/history';
+  const returnTo = requestedReturn === '/my-work/completed'
+    ? requestedReturn
+    : safeReviewHubReturn(requestedReturn) ?? '/review/history';
   const walkParam = searchParams.get('walk') === '1';
   const qidParam = searchParams.get('qid');
 

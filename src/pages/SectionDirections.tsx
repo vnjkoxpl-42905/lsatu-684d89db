@@ -1,13 +1,59 @@
 import * as React from "react";
 import { useLoadedStudentWorkAcknowledgment } from '@/hooks/useStudentWorkState';
 import { Navigate, useNavigate, useParams } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
 import { useStudentAssignment } from "@/hooks/useStudentAssignments";
 import { useUserSettings } from "@/contexts/UserSettingsContext";
 import { singleSectionOf } from "@/lib/drillRunSpec";
 import { launchDrill } from "@/lib/drillLaunch";
+import { findAssignedSectionHistoryId } from "@/lib/sectionHistory";
 import { assignedRcSectionRoute, readSectionTimingMode, SECTION_DIRECTIONS, sectionMinutes } from "@/lib/sectionDirections";
 import { SectionDirectionsCard } from "@/components/drill/official/SectionDirectionsCard";
 import "./section-directions.css";
+
+/**
+ * Finished work is a record, not a door: it opens that section's own result.
+ * A result still waiting on blind review opens there too, saying the answers
+ * are saved and offering the review. History cannot stand in for it, because
+ * History leaves those sections out.
+ */
+function FinishedSection({ assignment, section }: {
+  assignment: { id: string; student_id: string; completed_at?: string | null };
+  section: { pt: number; section: number };
+}) {
+  const result = useQuery({
+    queryKey: ["assigned-section-result", assignment.student_id, assignment.id],
+    queryFn: () => findAssignedSectionHistoryId(assignment.student_id, assignment, section),
+  });
+  if (result.isPending) {
+    return (
+      <main className="section-directions" aria-busy="true">
+        <p className="section-directions-status" role="status">Opening your section…</p>
+      </main>
+    );
+  }
+  if (result.isError) {
+    return (
+      <main className="section-directions">
+        <div className="section-directions-card">
+          <h1 className="section-directions-title">Section finished</h1>
+          <p className="section-directions-body" role="alert">
+            Your section could not be opened just now. Check your connection and try again.
+          </p>
+        </div>
+        <button type="button" className="section-directions-go" onClick={() => void result.refetch()}>
+          TRY AGAIN
+        </button>
+      </main>
+    );
+  }
+  return <Navigate
+    to={result.data
+      ? `/review/section/${encodeURIComponent(result.data)}?returnTo=${encodeURIComponent("/my-work/completed")}`
+      : "/history"}
+    replace
+  />;
+}
 
 /**
  * The screen before an assigned section, laid out the way LawHub lays out its
@@ -76,9 +122,8 @@ export default function SectionDirectionsPage() {
     return <Navigate to={`/classroom/${encodeURIComponent(assignmentId)}`} replace />;
   }
 
-  // Finished work is a record, not a door. Results live in History.
   if (assignment.status === "completed") {
-    return <Navigate to="/history" replace />;
+    return <FinishedSection assignment={assignment} section={section} />;
   }
 
   const timingMode = assignedTimingMode ?? settings.defaultTimingMode;
