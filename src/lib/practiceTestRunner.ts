@@ -246,7 +246,9 @@ export async function readRcLegResult(
 
   const wanted = [...passageIds].sort((a, b) => a - b).join(',');
   const session = sessions.find(
-    (s) => [...(s.passage_ids ?? [])].sort((a, b) => a - b).join(',') === wanted,
+    (s) => [...(s.passage_ids ?? [])].sort((a, b) => a - b).join(',') === wanted
+      // Chosen questions from the same passages are not this section.
+      && (s.config as { questionIds?: unknown } | null)?.questionIds === undefined,
   );
   if (!session) return null;
 

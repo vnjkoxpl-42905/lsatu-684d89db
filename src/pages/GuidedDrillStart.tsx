@@ -19,6 +19,8 @@ import {
 import { GuidedDrillLaunchFrame } from '@/components/drill/GuidedDrillLaunchFrame';
 import { InteractiveGuidedDrillFrame } from '@/components/drill/InteractiveGuidedDrillFrame';
 import { ProtectedKeywordWorkbook } from '@/components/drill/ProtectedKeywordWorkbook';
+import { RcGuidedDrillStart } from '@/features/rc/components/RcGuidedDrillStart';
+import { rcGuidedDrill } from '@/lib/rcGuidedDrills';
 import { guidedDrillRunnerMode } from '@/lib/interactiveGuidedDrill';
 import { buildGuidedDrillLaunchHtml } from '@/lib/guidedDrillLaunch';
 import { toast } from 'sonner';
@@ -61,6 +63,8 @@ type AssignmentWithDrill = GuidedDrillAssignment & { guided_drill: GuidedDrill }
  *     from the local seed; otherwise keep the DB row as-is.
  */
 function reconcileWithLocal(drill: GuidedDrill | null, slug: string): GuidedDrill | null {
+  // An RC drill opens only from its live row, which stays hidden from students until it is published.
+  if (rcGuidedDrill(slug)) return drill;
   const local = getLocalGuidedDrillBySlug(slug);
   if (!drill) return local;
   if (!local) return drill;
@@ -106,7 +110,7 @@ export default function GuidedDrillStart({
   const { isLoading: qbLoading } = useQuestionBank();
   const { user } = useAuth();
 
-  const stateBootcampOverride = (location.state as any)?.bootcampOverride as PracticePool | undefined;
+  const stateBootcampOverride = (location.state as { bootcampOverride?: PracticePool } | null)?.bootcampOverride;
   const slugBootcampOverride = slug ? getPracticePool(slug) : undefined;
   const bootcampOverride: PracticePool | undefined = stateBootcampOverride ?? slugBootcampOverride;
   const originReturnTo = safeGuidedReturnPath(
@@ -279,7 +283,7 @@ export default function GuidedDrillStart({
         setResolvedGuidedDrillId(resolved?.id ?? null);
         setLoading(false);
       }).catch((e: unknown) => {
-        const local = getLocalGuidedDrillBySlug(slug);
+        const local = reconcileWithLocal(null, slug);
         if (local) {
           setDirectDrill(local);
           setResolvedGuidedDrillId(local.id);
@@ -295,10 +299,11 @@ export default function GuidedDrillStart({
   }, [assignmentId, slug]);
 
   const drill = assignment?.guided_drill ?? directDrill;
+  const rcDrill = rcGuidedDrill(drill?.slug);
   const launchPage = React.useMemo(() => (
     findGuidedDrillHtmlByDrill(drill) ?? findGuidedDrillHtmlBySlug(slug)
   ), [drill, slug]);
-  useLoadedStudentWorkAcknowledgment({sourceTable:'guided_drill_assignments',sourceId:assignment?.id,studentId:assignment?.student_id,ready:!launchPage?.workbook && !!assignment && !!drill && !loading && !qbLoading});
+  useLoadedStudentWorkAcknowledgment({sourceTable:'guided_drill_assignments',sourceId:assignment?.id,studentId:assignment?.student_id,ready:!launchPage?.workbook && !!assignment && !!drill && !loading && (!!rcDrill || !qbLoading)});
 
   // Pool size for the native launch fallback (drills without a curated HTML page).
   const fallbackPoolSize = React.useMemo(() => {
@@ -315,6 +320,8 @@ export default function GuidedDrillStart({
   }, [onReturn, navigate, originReturnTo]);
 
   const handleStart = React.useCallback(async () => {
+    // RC drills start from RcGuidedDrillStart. Nothing below may hand one LR questions.
+    if (rcDrill) return;
     if (!drill && !bootcampOverride) {
       // eslint-disable-next-line no-console
       console.error('[guided-drill] start blocked: no drill or override resolved', { slug });
@@ -420,7 +427,7 @@ export default function GuidedDrillStart({
     }
     const launch = launchDrill(launchSpec);
     navigate(`/drill?${launch}${resumeRun ? `&run=${encodeURIComponent(resumeRun.id)}` : ''}`);
-  }, [assignment, drill, navigate, qbLoading, bootcampOverride, slug, resumeQids, resumeIndex, storedGuided, launchReturnTo, requestedRunId, guidedRuns, activeGuidedRun, onLaunch]);
+  }, [assignment, drill, rcDrill, navigate, qbLoading, bootcampOverride, slug, resumeQids, resumeIndex, storedGuided, launchReturnTo, requestedRunId, guidedRuns, activeGuidedRun, onLaunch]);
 
   if (loading) {
     return <div className="min-h-screen bg-background text-foreground p-8">Loading...</div>;
@@ -443,6 +450,19 @@ export default function GuidedDrillStart({
 
   if (!drill && !bootcampOverride) {
     return <div className="min-h-screen bg-background text-foreground p-8">Guided drill not found.</div>;
+  }
+
+  if (rcDrill) {
+    if (!launchPage) return <div className="min-h-screen bg-background text-foreground p-8">Guided drill not found.</div>;
+    return (
+      <RcGuidedDrillStart
+        drill={rcDrill}
+        assignment={assignment}
+        src={launchPage.htmlPath}
+        returnTo={launchReturnTo}
+        onReturn={handleReturn}
+      />
+    );
   }
 
   // Full-interactive drills: the HTML is the whole drill. Never route to /drill.

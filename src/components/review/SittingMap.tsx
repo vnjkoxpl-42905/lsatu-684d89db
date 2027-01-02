@@ -128,7 +128,7 @@ function Sheet({ part, leg, top, timed, only, self, jump, matches, markRef, onOp
   const q = shown && questions[shown.index];
 
   return (
-    <div className="sheet-part" data-untimed={!questions.some((q) => (q.timeMs ?? 0) > 0) || undefined} style={{ "--n": Math.max(questions.length, notice ? 12 : 1) } as React.CSSProperties}>
+    <div className="sheet-part" data-few={(!only && !notice && questions.length < 4) || undefined} data-untimed={!questions.some((q) => (q.timeMs ?? 0) > 0) || undefined} style={{ "--n": Math.max(questions.length, notice ? 12 : 1) } as React.CSSProperties}>
       {(!only || notice) && (
         <div className="sheet-part-name">
           {only

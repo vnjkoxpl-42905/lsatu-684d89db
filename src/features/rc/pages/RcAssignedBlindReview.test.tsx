@@ -4,13 +4,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AssignedRcSeal } from '../api/rcAssignedReview';
 
 const saved = vi.hoisted(() => ({
-  navigate: vi.fn(), saveSelfChosen: vi.fn(), save: vi.fn(), seal: null as unknown as AssignedRcSeal,
+  navigate: vi.fn(), saveSelfChosen: vi.fn(), save: vi.fn(), seal: null as unknown as AssignedRcSeal, limit: undefined as number[] | undefined,
   activity: vi.fn(),
 }));
 vi.mock('react-router-dom', async () => ({ ...await vi.importActual('react-router-dom'), useNavigate: () => saved.navigate }));
 vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: { id: 'owner' } }) }));
 vi.mock('../api/rcProgress', () => ({
-  getSession: async () => ({ id: 'assigned-child', userId: 'owner', status: 'completed', passageIds: [1188], config: { timedSectionSittingId: 'sitting-1', timing: { mode: 'unlimited' } } }),
+  getSession: async () => ({ id: 'assigned-child', userId: 'owner', status: 'completed', passageIds: [1188], config: { timedSectionSittingId: 'sitting-1', timing: { mode: 'unlimited' }, ...(saved.limit ? { questionIds: saved.limit } : {}) } }),
   getSessionReviewActivity: (...args: unknown[]) => saved.activity(...args),
 }));
 vi.mock('../api/rcAssignedReview', async () => ({
@@ -57,6 +57,15 @@ describe('assigned RC blind review page (B7)', () => {
     await waitFor(() => expect(saved.save).toHaveBeenCalledWith('sitting-1', [expect.objectContaining({ questionId: 10, letter: 'B' })], false));
     expect(screen.getByTestId('reader')).toHaveTextContent('Q20 picked none');
     expect(screen.queryByText(/correct|credited/i)).toBeNull();
+  });
+
+  it('reviews only the chosen questions of a limited session', async () => {
+    saved.limit = [20, 40];
+    open();
+    expect(await screen.findByTestId('reader')).toHaveTextContent('Q20 picked none');
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Next' })));
+    expect(screen.getByTestId('reader')).toHaveTextContent('Q40 picked none');
+    saved.limit = undefined;
   });
 
   it('restores saved progress', async () => {

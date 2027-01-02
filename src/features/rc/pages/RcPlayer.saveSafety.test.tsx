@@ -16,6 +16,8 @@ vi.mock('../api/rcAssignedReview', async importOriginal => ({
   ...await importOriginal<typeof import('../api/rcAssignedReview')>(),
   loadAssignedRcSeal: loadReviewSeal,
 }));
+const guided = vi.hoisted(() => ({ complete: vi.fn() }));
+vi.mock('../api/rcGuidedRuns', () => ({ completeRcGuidedAssignment: guided.complete }));
 vi.mock('../api/rcProtectedRelease', () => ({ assertRcParentReleased: parentRelease.check }));
 vi.mock('../api/rcProgress', () => ({ ...api }));
 vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: { id: 'student-one' } }) }));
@@ -118,6 +120,83 @@ beforeEach(() => {
   api.setAttemptFlag.mockResolvedValue(undefined);
 });
 afterEach(() => { cleanup(); vi.useRealTimers(); });
+
+describe('a guided drill that asks chosen questions', () => {
+  const limited = { reveal: 'per_question' as const, source: 'assignment' as const, timing: { mode: 'unlimited' as const },
+    questionIds: [2], guidedDrill: { slug: 'w1-04-framework-sampler', assignmentId: 'ga-1' } };
+  const finish = async () => {
+    fireEvent.click(await screen.findByRole('button', { name: 'Complete Drill' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Confirm submission' }));
+  };
+  beforeEach(() => { guided.complete.mockReset().mockResolvedValue(undefined); });
+
+  it('shows only the chosen question, under the drill name', async () => {
+    api.getSession.mockResolvedValue(session(limited));
+    mount();
+    expect(await screen.findByText('Question 1: blank')).toBeInTheDocument();
+    expect(screen.getByTestId('pager-statuses').textContent?.split(' / ')).toHaveLength(1);
+    expect(screen.getByTestId('source-breadcrumb')).toHaveTextContent('Framework Sampler');
+  });
+
+  it('resumes the saved answer on the chosen question', async () => {
+    api.getSession.mockResolvedValue(session(limited));
+    api.getSessionAttempts.mockResolvedValue([{ ...attempt, questionId: 2 }]);
+    mount();
+    expect(await screen.findByText('Question 1: B')).toBeInTheDocument();
+  });
+
+  it('stops when the saved question list is damaged instead of showing every question', async () => {
+    api.getSession.mockResolvedValue(session({ ...limited, questionIds: [999] }));
+    mount();
+    expect(await screen.findByText(/could not be verified/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Back to your drill' }));
+    expect(screen.getByTestId('location')).toHaveTextContent('/guided/ga-1');
+  });
+
+  it('completes the assignment after the answers and the session are saved', async () => {
+    api.getSession.mockResolvedValue(session(limited));
+    api.completeSession.mockResolvedValue(undefined);
+    guided.complete.mockImplementation(async () => { expect(api.completeSession).toHaveBeenCalledTimes(1); });
+    mount();
+    fireEvent.click(await screen.findByRole('button', { name: 'Choose B' }));
+    await finish();
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/rc/results/session-one'));
+    expect(guided.complete).toHaveBeenCalledWith('student-one', expect.objectContaining({ status: 'completed', config: expect.objectContaining(limited) }));
+  });
+
+  it('still reaches the results when only the assignment did not save', async () => {
+    api.getSession.mockResolvedValue(session(limited));
+    api.completeSession.mockResolvedValue(undefined);
+    guided.complete.mockRejectedValue(new Error('offline'));
+    mount();
+    fireEvent.click(await screen.findByRole('button', { name: 'Choose B' }));
+    await finish();
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/rc/results/session-one'));
+  });
+
+  it('does not complete the assignment when the session did not save, or when nothing was answered', async () => {
+    api.getSession.mockResolvedValue(session(limited));
+    api.completeSession.mockRejectedValue(new Error('offline'));
+    mount();
+    await finish();
+    expect(api.completeSession).not.toHaveBeenCalled();
+    fireEvent.click(await screen.findByRole('button', { name: 'Choose B' }));
+    fireEvent.click(screen.queryByRole('button', { name: 'Confirm submission' }) ?? screen.getByRole('button', { name: 'Complete Drill' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Confirm submission' }));
+    await waitFor(() => expect(api.completeSession).toHaveBeenCalled());
+    expect(guided.complete).not.toHaveBeenCalled();
+  });
+
+  it('leaves an ordinary drill alone', async () => {
+    api.completeSession.mockResolvedValue(undefined);
+    mount();
+    expect(await screen.findByText('Question 1: blank')).toBeInTheDocument();
+    expect(screen.getByTestId('pager-statuses').textContent?.split(' / ')).toHaveLength(3);
+    await finish();
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/rc/results/session-one'));
+    expect(guided.complete).not.toHaveBeenCalled();
+  });
+});
 
 describe('RC account save safety', () => {
   it('restores acknowledged review answers as history and offers a fresh blind answer without changing the first take', async () => {

@@ -1,6 +1,7 @@
 import { supabase } from '@/integrations/supabase/client';
 import { questionBank } from '@/lib/questionLoader';
 import { completeLinkedTodo } from '@/lib/todoActions';
+import { rcGuidedDrill } from '@/lib/rcGuidedDrills';
 import {
   resolveLeveledDrillQids,
   type LeveledDrillResolution,
@@ -193,6 +194,8 @@ export function resolveGuidedDrillQidsForLevel(args: {
   empiricalWeight?: number;
 }): LeveledDrillResolution {
   const { drill, assignment, rng } = args;
+  // Its own questions are RC. An empty bank filter would otherwise match every LR question there is.
+  if (rcGuidedDrill(drill.slug)) return resolveLeveledDrillQids({ pool: [], questionCount: 0, knownQids: new Set(), level: null });
   if (!questionBank.isReady()) throw new QuestionBankNotLoadedError();
 
   const level =

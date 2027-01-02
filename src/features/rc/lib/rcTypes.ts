@@ -235,6 +235,14 @@ export interface RcDrillConfig {
   practiceTestRunId?: string;
   practiceTestLegIndex?: number;
   timedSectionSittingId?: string;
+  /**
+   * The chosen questions, when a session asks fewer than every question of its
+   * passages. Absent on ordinary sessions, which ask all of them. Read it
+   * through `rcQuestionLimit`, never directly.
+   */
+  questionIds?: number[];
+  /** The guided drill this session belongs to, and the assignment it finishes. */
+  guidedDrill?: { slug: string; assignmentId?: string };
 }
 
 export type RcSessionStatus = 'in_progress' | 'completed' | 'abandoned';

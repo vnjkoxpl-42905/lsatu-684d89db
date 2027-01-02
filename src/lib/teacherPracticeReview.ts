@@ -43,6 +43,7 @@ interface RcSectionRecord {
   resultsRevealedAt: unknown;
   practiceTestRunId: unknown;
   timedSectionSittingId: unknown;
+  questionIds?: unknown;
 }
 
 interface RcSeal {
@@ -121,14 +122,15 @@ async function listRc(ownerId: string): Promise<{ rows: RcSitting[]; protectedUn
     readPages((from, to) => supabase.from('rc_drill_sessions')
       // Project release metadata only. Widen the select literal so the type
       // checker doesn't recursively infer a shape from three JSON paths.
-      .select('id,passage_ids,completed_at,started_at,config->resultsRevealedAt,config->practiceTestRunId,config->timedSectionSittingId,timed_section_sitting_id' as string)
+      .select('id,passage_ids,completed_at,started_at,config->resultsRevealedAt,config->practiceTestRunId,config->timedSectionSittingId,config->questionIds,timed_section_sitting_id' as string)
       .eq('user_id', ownerId).eq('status', 'completed').is('practice_test_run_id', null).order('id').range(from, to)
       .returns<RcSectionRecord[]>()),
     loadAllIndexPassages(),
   ]);
   const passages = new Map(index.map((passage) => [passage.passageId, passage]));
   const candidates = sessions.flatMap((session) => {
-    if (session.practiceTestRunId || new Set(session.passage_ids).size !== 4 || session.passage_ids.length !== 4) return [];
+    // A session of chosen questions is not a sitting of the whole section.
+    if (session.practiceTestRunId || session.questionIds != null || new Set(session.passage_ids).size !== 4 || session.passage_ids.length !== 4) return [];
     const first = passages.get(session.passage_ids[0]);
     if (!first || !session.passage_ids.every((id) => {
       const passage = passages.get(id);

@@ -1,3 +1,4 @@
+import { rcGuidedDrill } from '@/lib/rcGuidedDrills';
 import { findGuidedDrillHtmlByDrill } from '@/data/guidedDrillHtmlManifest';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Play, Plus, Send } from 'lucide-react';
@@ -62,7 +63,7 @@ export function DeskLibraryGuidedDrillsSurface({
   );
 
   const poolSize = (d: GuidedDrill) =>
-    qbLoading ? null : resolveGuidedDrillPool(d.bank_filter).length;
+    rcGuidedDrill(d.slug)?.set.length ?? (qbLoading ? null : resolveGuidedDrillPool(d.bank_filter).length);
 
   const sheetItem = (d: GuidedDrill): AssignWorkSheetItem => ({
     item: { kind: 'guided_drill', drillId: d.id },

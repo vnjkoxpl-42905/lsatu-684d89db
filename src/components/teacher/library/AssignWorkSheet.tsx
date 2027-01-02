@@ -12,6 +12,7 @@ import {
   resolveGuidedDrillQidsForLevel,
   type GuidedDrill,
 } from '@/lib/guidedDrills';
+import { rcGuidedDrill } from '@/lib/rcGuidedDrills';
 import { BEGINNER_GRADE_PCT, summarizePool } from '@/lib/guidedDrillLevel';
 import { questionStats } from '@/lib/questionStats';
 import {
@@ -148,8 +149,8 @@ export function AssignWorkSheet({
     [items],
   );
   const hasGuidedDrill = items.some((i) => i.item.kind === 'guided_drill');
-  /** Sizing and per-student counts only make sense for a single drill. */
-  const soleDrill = drills.length === 1 && items.length === 1 ? drills[0] : null;
+  /** Sizing and per-student counts only make sense for a single drill that draws from the LR bank. */
+  const soleDrill = drills.length === 1 && items.length === 1 && !rcGuidedDrill(drills[0].slug) ? drills[0] : null;
 
   /** The drill's pool, resolved once. Empty until the bank finishes loading. */
   const pool = useMemo(
