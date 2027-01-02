@@ -13,10 +13,12 @@
 
 import * as React from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { X, ChevronLeft, ChevronRight, CheckCircle2, XCircle } from "lucide-react";
+import { Check, X } from "lucide-react";
 import { toast } from "sonner";
-import OfficialQuestionPane from "@/components/drill/official/OfficialQuestionPane";
-import OfficialDrillToolbar from "@/components/drill/official/OfficialDrillToolbar";
+import QuestionFoot from "@/components/drill/question/QuestionFoot";
+import QuestionPane from "@/components/drill/question/QuestionPane";
+import QuestionScreen from "@/components/drill/question/QuestionScreen";
+import QuestionTopBar from "@/components/drill/question/QuestionTopBar";
 import type { HighlightMode } from "@/lib/highlightUtils";
 import { useQuestionHighlights } from "@/hooks/useQuestionHighlights";
 import {
@@ -90,7 +92,7 @@ export default function LRQuestionModal(props: Props) {
 
   const inline = isInline ? props.inline! : null;
 
-  // Normalized question for OfficialQuestionPane
+  // Normalized question for QuestionPane
   const renderQuestion = React.useMemo(() => {
     if (inline) {
       return {
@@ -255,166 +257,73 @@ export default function LRQuestionModal(props: Props) {
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
         transition={{ duration: 0.15, ease: [0.23, 1, 0.32, 1] }}
-        className="fixed inset-0 z-[100] bg-black/80 backdrop-blur-sm flex items-stretch justify-center"
+        className="fixed inset-0 z-[100]"
+        role="dialog"
+        aria-modal="true"
+        aria-label={headerLabel}
       >
-        <motion.div
-          initial={{ y: 16, opacity: 0, scale: 0.99 }}
-          animate={{ y: 0, opacity: 1, scale: 1 }}
-          exit={{ y: 12, opacity: 0, scale: 0.99 }}
-          transition={{ duration: 0.2, ease: [0.23, 1, 0.32, 1] }}
-          className="w-full h-full sm:h-auto sm:my-6 sm:max-h-[94vh] sm:max-w-6xl sm:mx-auto bg-white text-black sm:rounded-2xl overflow-hidden shadow-2xl flex flex-col"
+        <QuestionScreen
+          top={
+            <QuestionTopBar
+              crumbs={[{ label: "Close", onClick: props.onClose }, { label: headerMeta ? `${headerLabel} · ${headerMeta}` : headerLabel, short: headerLabel }]}
+              mode={highlightMode} setMode={setHighlightMode} search={searchTerm} setSearch={setSearchTerm}
+              fontScale={fontScale} setFontScale={setFontScale} toolsDisabled={loading || !renderQuestion}
+              directions={null}
+            />
+          }
+          foot={
+            <QuestionFoot
+              progress={submitted ? (
+                <strong role="status" className="inline-flex items-center gap-1.5">
+                  {correct ? <Check size={16} strokeWidth={2.4} aria-hidden /> : <X size={16} strokeWidth={2.4} aria-hidden />}
+                  {correct ? "Correct" : `Incorrect, the answer is ${correctAnswer}`}
+                </strong>
+              ) : showQueueNav ? `${idx + 1} of ${queue.length}` : " "}
+              actions={[
+                ...(showQueueNav ? [{ label: "Previous", ariaLabel: "Previous question", disabled: idx === 0, onClick: goPrev }] : []),
+                // Skipping ahead stays possible before an answer is in.
+                ...(showQueueNav && !(submitted && idx >= queue.length - 1) ? [{ label: "Next", ariaLabel: "Next question", main: submitted, disabled: idx >= queue.length - 1, onClick: goNext }] : []),
+                ...(!submitted
+                  ? [{ label: "Submit answer", main: true, disabled: !selected || !renderQuestion, onClick: () => void handleSubmit() }]
+                  : showQueueNav && idx < queue.length - 1 ? [] : [{ label: "Done", main: true, onClick: props.onClose }]),
+              ]}
+            />
+          }
         >
-          {/* Header */}
-          <div className="flex items-center justify-between px-5 py-3 border-b border-slate-200 bg-slate-50">
-            <div className="flex items-center gap-3 text-sm">
-              <span className="font-bold text-slate-800">{headerLabel}</span>
-              {headerMeta && (
-                <span className="text-[11px] uppercase tracking-widest text-slate-500">
-                  {headerMeta}
-                </span>
-              )}
-              {showQueueNav && (
-                <span className="text-[11px] text-slate-400">
-                  {idx + 1} / {queue.length}
-                </span>
-              )}
+          {loading || !renderQuestion ? (
+            <div className="q-wait">
+              <p role="status">{qbLoading ? "Loading question bank…" : "This question is not in the LSAT U bank yet."}</p>
             </div>
-            <div className="flex items-center gap-1">
-              {showQueueNav && (
-                <>
-                  <button
-                    onClick={goPrev}
-                    disabled={idx === 0}
-                    className="p-1.5 rounded hover:bg-slate-200 active:scale-[0.92] transition-transform duration-100 disabled:opacity-30"
-                    aria-label="Previous question"
-                  >
-                    <ChevronLeft className="w-5 h-5" />
-                  </button>
-                  <button
-                    onClick={goNext}
-                    disabled={idx >= queue.length - 1}
-                    className="p-1.5 rounded hover:bg-slate-200 active:scale-[0.92] transition-transform duration-100 disabled:opacity-30"
-                    aria-label="Next question"
-                  >
-                    <ChevronRight className="w-5 h-5" />
-                  </button>
-                </>
-              )}
-              <button
-                onClick={props.onClose}
-                className="ml-1 p-1.5 rounded hover:bg-slate-200 active:scale-[0.92] transition-transform duration-100"
-                aria-label="Close"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-          </div>
-
-          {/* Body */}
-          <div className="flex-1 overflow-y-auto">
-            {loading || !renderQuestion ? (
-              <div className="p-12 text-center text-slate-500">
-                {qbLoading ? "Loading question bank…" : "This question is not in the LSAT U bank yet."}
-              </div>
-            ) : (
-              <>
-                {/* No Directions here: the dialog would open beneath this
-                    modal's own layer, and a capstone item carries its own
-                    framing. */}
-                <OfficialDrillToolbar
-                  highlightMode={highlightMode}
-                  setHighlightMode={setHighlightMode}
-                  timerLabel=""
-                  searchTerm={searchTerm}
-                  setSearchTerm={setSearchTerm}
-                  fontScale={fontScale}
-                  setFontScale={setFontScale}
-                  directions={null}
-                />
-                <OfficialQuestionPane
-                  question={renderQuestion}
-                  displayNumber={Number(renderQuestion.qnum) || idx + 1}
-                  selectedAnswer={selected}
-                  eliminatedAnswers={eliminated}
-                  isFlagged={false}
-                  answerRevealed={submitted}
-                  correctAnswer={correctAnswer}
-                  inlineNotes={inlineNotes}
-                  highlights={questionHighlights.highlightsFor(renderQuestion.qid)}
-                  highlightMode={highlightMode}
-                  searchTerm={searchTerm}
-                  fontScale={fontScale}
-                  onAnswerSelect={(k) => !submitted && setSelected(k)}
-                  onEliminate={handleEliminate}
-                  onToggleFlag={() => {}}
-                  onTextSelection={(regions) =>
-                    questionHighlights.applySelection(renderQuestion.qid, highlightMode, regions)
-                  }
-                  onHighlightClick={(id) => {
-                    if (highlightMode === "erase") {
-                      questionHighlights.removeHighlight(renderQuestion.qid, id);
-                    }
-                  }}
-                />
-
-                {submitted && (
-                  <div className="px-6 sm:px-8 pb-8">
-                    <div
-                      className={`flex items-center gap-2 p-3 rounded-lg border ${
-                        correct
-                          ? "bg-emerald-50 border-emerald-200 text-emerald-800"
-                          : "bg-rose-50 border-rose-200 text-rose-800"
-                      }`}
-                    >
-                      {correct ? <CheckCircle2 className="w-5 h-5" /> : <XCircle className="w-5 h-5" />}
-                      <span className="font-semibold">
-                        {correct ? "Correct" : `Incorrect — answer is ${correctAnswer}`}
-                      </span>
-                    </div>
-                    {/* Per-choice explanations render inline under each choice
-                        above, not as a separate block down here. */}
-                  </div>
-                )}
-              </>
-            )}
-          </div>
-
-          {/* Footer */}
-          <div className="flex items-center justify-between px-5 py-3 border-t border-slate-200 bg-slate-50">
-            <button
-              onClick={props.onClose}
-              className="text-sm text-slate-600 hover:text-slate-900"
-            >
-              Close
-            </button>
-            <div className="flex items-center gap-2">
-              {!submitted ? (
-                <button
-                  onClick={handleSubmit}
-                  disabled={!selected || !renderQuestion}
-                  className="px-4 py-2 rounded-lg bg-slate-900 text-white text-sm font-semibold disabled:opacity-40 hover:bg-slate-700 transition-colors active:scale-[0.97] transition-transform duration-100"
-                >
-                  Submit answer
-                </button>
-              ) : showQueueNav ? (
-                <button
-                  onClick={goNext}
-                  disabled={idx >= queue.length - 1}
-                  className="px-4 py-2 rounded-lg bg-emerald-600 text-white text-sm font-semibold disabled:opacity-40 hover:bg-emerald-500 transition-colors active:scale-[0.97] transition-transform duration-100 inline-flex items-center gap-1"
-                >
-                  Next <ChevronRight className="w-4 h-4" />
-                </button>
-              ) : (
-                <button
-                  onClick={props.onClose}
-                  className="px-4 py-2 rounded-lg bg-emerald-600 text-white text-sm font-semibold hover:bg-emerald-500 transition-colors active:scale-[0.97] transition-transform duration-100"
-                >
-                  Done
-                </button>
-              )}
-            </div>
-          </div>
-        </motion.div>
+          ) : (
+            <QuestionPane
+              question={renderQuestion}
+              displayNumber={Number(renderQuestion.qnum) || idx + 1}
+              selectedAnswer={selected}
+              eliminatedAnswers={eliminated}
+              // Nothing here keeps a flag, so there is none to set.
+              isFlagged={false}
+              flagReadOnly
+              answerRevealed={submitted}
+              correctAnswer={correctAnswer}
+              inlineNotes={inlineNotes}
+              highlights={questionHighlights.highlightsFor(renderQuestion.qid)}
+              highlightMode={highlightMode}
+              searchTerm={searchTerm}
+              fontScale={fontScale}
+              onAnswerSelect={(k) => !submitted && setSelected(k)}
+              onEliminate={handleEliminate}
+              onToggleFlag={() => {}}
+              onTextSelection={(regions) =>
+                questionHighlights.applySelection(renderQuestion.qid, highlightMode, regions)
+              }
+              onHighlightClick={(id) => {
+                if (highlightMode === "erase") {
+                  questionHighlights.removeHighlight(renderQuestion.qid, id);
+                }
+              }}
+            />
+          )}
+        </QuestionScreen>
       </motion.div>
     </AnimatePresence>
   );

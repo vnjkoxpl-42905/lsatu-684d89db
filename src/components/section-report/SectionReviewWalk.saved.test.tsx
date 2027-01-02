@@ -114,9 +114,9 @@ describe('SectionReviewWalk with saved section history', () => {
       screen.getByText(/Current question wording\. Graded from the credited answer saved with this section\./),
     ).toBeTruthy();
 
-    // Switch to Actual tab and toggle Show answers
+    // Switch to Actual tab and press Answer
     fireEvent.click(screen.getByRole('tab', { name: 'Actual' }));
-    fireEvent.click(screen.getByRole('switch', { name: 'Show answers' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Answer' }));
 
     // Choice B should be marked correct (from savedCorrectAnswers), not D.
     expect(screen.getByText(/First answer: B/)).toBeTruthy();
@@ -142,8 +142,8 @@ describe('SectionReviewWalk with saved section history', () => {
     expect(screen.getByText(/Missed/)).toBeTruthy();
     expect(screen.getByText(/Blind review answer:/)).toBeTruthy();
 
-    // Toggle Show answers to reveal saved credited answer C
-    fireEvent.click(screen.getByRole('switch', { name: 'Show answers' }));
+    // Press Answer to reveal saved credited answer C
+    fireEvent.click(screen.getByRole('button', { name: 'Answer' }));
     expect(screen.getByText(/Saved credited answer:/)).toBeTruthy();
   });
 });

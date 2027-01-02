@@ -44,7 +44,7 @@ test('finish four RC passages and revise only the flagged answer', async ({ page
   await expect(page.getByRole('heading', { name: 'Section complete' })).toBeVisible();
   await expect(page.getByText('First answers', { exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: 'Blind review', exact: true }).click();
-  await page.getByRole('navigation', { name: 'Review questions' }).getByRole('button').first().click();
+  await page.getByRole('group', { name: 'Questions', exact: true }).getByRole('button').first().click();
   await page.getByRole('button', { name: 'Choice A', exact: true }).click();
   await page.getByRole('button', { name: 'Save and leave review' }).click();
   await page.getByRole('button', { name: /^(Resume )?blind review$/i }).click();
@@ -92,12 +92,12 @@ test('leaving blind review from passage 3 keeps its flag, cross-out, highlight a
   await page.getByRole('button', { name: 'Finish section', exact: true }).click();
   await page.getByRole('button', { name: 'Confirm finish' }).click();
   await page.getByRole('button', { name: 'Blind review', exact: true }).click();
-  const questions = page.getByRole('navigation', { name: 'Review questions' });
+  const questions = page.getByRole('group', { name: 'Questions', exact: true });
   await questions.getByRole('button').nth(13).click();
   await expect(page.getByText('Synthetic question 14', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Flag question', exact: true }).click();
   await page.getByRole('button', { name: 'Cross out choice C', exact: true }).click();
-  await page.getByLabel('Marker').selectOption('yellow');
+  await page.getByRole('button', { name: 'Yellow highlighter' }).click();
   const line = page.locator('p').filter({ hasText: 'A claim needs evidence' }).first();
   const box = (await line.boundingBox())!;
   await page.mouse.move(box.x + 5, box.y + 5);
@@ -160,7 +160,7 @@ test('a highlight made under time is there when blind review opens', async ({ pa
   await page.getByRole('button', { name: 'Finish section', exact: true }).click();
   await page.getByRole('button', { name: 'Confirm finish' }).click();
   await page.getByRole('button', { name: 'Blind review', exact: true }).click();
-  await page.getByRole('navigation', { name: 'Review questions' }).getByRole('button').first().click();
+  await page.getByRole('group', { name: 'Questions', exact: true }).getByRole('button').first().click();
   await expect(page.getByText('Synthetic question 1', { exact: true })).toBeVisible();
   await expect(page.locator('[data-rc-highlight]').first()).toHaveText(marked!);
 });

@@ -155,9 +155,6 @@ mark[data-rc-evidence]{color:inherit;padding:0;background:color-mix(in srgb,var(
 .q-overview li small[data-verdict=incorrect]{color:var(--wrong);font-weight:600}
 .q-overview li svg{fill:var(--ink);flex:none}
 
-/* Loading, and a drill that could not open. */
-.q-wait{flex:1;display:grid;place-content:center;justify-items:center;gap:16px;padding:32px;text-align:center;font-size:16px}
-.q-wait p{margin:0;max-width:44ch}
 
 /* Review and optional exercises, which other pages show in the site's own colors. */
 .q-screen .rc-verdict{border-radius:10px;margin-bottom:10px}

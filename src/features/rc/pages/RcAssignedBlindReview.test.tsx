@@ -73,8 +73,8 @@ describe('assigned RC blind review page (B7)', () => {
     open();
     expect(await screen.findByText('1 question worth a second look.')).toBeTruthy();
     expect(saved.activity).toHaveBeenCalledWith('assigned-child', 'owner');
-    expect(screen.queryByRole('button', { name: 'Question 1, recommended' })).toBeNull();
-    expect(screen.getByRole('button', { name: 'Question 2, recommended' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^Question 1,.*recommended/ })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Question 2, recommended, current' })).toBeTruthy();
     expect(screen.getByText('You flagged this.')).toBeTruthy();
     expect(screen.getByTestId('reader')).toHaveTextContent('Q20 picked none');
   });
@@ -106,8 +106,10 @@ describe('assigned RC blind review page (B7)', () => {
     expect(next).toBeDisabled();
     expect(screen.queryByText(notice)).not.toBeInTheDocument();
     for (const number of [1, 2, 3, 4, 5]) {
-      const name = number === 2 || number === 4 ? `Question ${number}, recommended` : String(number);
-      await act(async () => fireEvent.click(screen.getByRole('button', { name })));
+      const button = screen.getByRole('button', { name: new RegExp(`^Question ${number}(,|$)`) });
+      if (number === 2 || number === 4) expect(button).toHaveAccessibleName(expect.stringContaining('recommended'));
+      else expect(button).not.toHaveAccessibleName(expect.stringContaining('recommended'));
+      await act(async () => fireEvent.click(button));
       expect(reader).toHaveTextContent(`Q${number * 10} picked none`);
     }
   });

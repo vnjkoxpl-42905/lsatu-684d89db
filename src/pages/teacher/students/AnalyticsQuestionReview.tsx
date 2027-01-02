@@ -1,8 +1,10 @@
 import * as React from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { ChevronLeft } from "lucide-react";
 import SectionReviewWalk from "@/components/drill/SectionReviewWalk";
+import QuestionScreen from "@/components/drill/question/QuestionScreen";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
-import { RcExamPane, rcTypeStyles } from "@/features/rc/components/RcExamPane";
+import { RcExamPane, rcScreenTypeStyles } from "@/features/rc/components/RcExamPane";
 import { RcPassagePane } from "@/features/rc/components/RcPassagePane";
 import { RcQuestionPane } from "@/features/rc/components/RcQuestionPane";
 import { loadPassage } from "@/features/rc/lib/rcBank";
@@ -33,17 +35,19 @@ export default function AnalyticsQuestionReview({ target, onClose, returnFocus, 
         {target.kind === "lr"
           ? <SectionReviewWalk
               session={{ questionQueue: [target.qid], attempts: new Map([[target.qid, { selectedAnswer: target.selectedAnswer }]]) }}
-              variant="drill" initialTab="actual" notepadEnabled={false} flagReadOnly pickLabel={self ? undefined : "Student's answer"} backLabel={backLabel} onBack={onClose}
-              headerExtras={() => <span className="text-sm font-semibold text-slate-800">{target.label}</span>}
+              variant="drill" initialTab="actual" notepadEnabled={false} flagReadOnly pickLabel={self ? undefined : "Student's answer"} backLabel={backLabel} title={target.label} onBack={onClose}
             />
           : (
-            <div className="flex h-dvh min-h-0 flex-col bg-white text-slate-900">
-              <header className="flex shrink-0 flex-wrap items-center gap-x-4 border-b border-slate-200 px-4">
-                <button type="button" onClick={onClose} className="min-h-11 font-semibold text-sky-800 hover:underline">{backLabel}</button>
-                <span className="text-sm font-semibold">{target.label}</span>
+            <QuestionScreen subject="rc" top={
+              <header className="q-top">
+                <nav aria-label="Breadcrumb" className="q-crumbs">
+                  <button type="button" className="q-back" onClick={onClose}><ChevronLeft size={16} aria-hidden /><span>{backLabel}</span></button>
+                  <h1 className="q-title" aria-current="page">{target.label}</h1>
+                </nav>
               </header>
+            }>
               <RcReviewBody target={target} pickLabel={self ? undefined : "Student's answer"} />
-            </div>
+            </QuestionScreen>
           )}
       </DialogContent>
     </Dialog>
@@ -51,7 +55,7 @@ export default function AnalyticsQuestionReview({ target, onClose, returnFocus, 
 }
 
 const noop = () => {};
-const rcStyles = rcTypeStyles(1, 0);
+const rcStyles = rcScreenTypeStyles(1, 0);
 const passageQuery = (passageId: number) => ({
   queryKey: ["analytics-review-rc-passage", passageId],
   queryFn: () => loadPassage(passageId),
@@ -66,7 +70,7 @@ export function usePassageAhead(passageId: number | undefined) {
   }, [client, passageId]);
 }
 
-/** A saved RC question beside its passage, locked. The page around it brings the header. */
+/** A saved RC question beside its passage, locked. Goes inside a `QuestionScreen`, which brings the header. */
 export function RcReviewBody({ target, pickLabel, quiet = false }: {
   target: Extract<AnalyticsReviewTarget, { kind: "rc" }>;
   /** Names the pick. Left out, it speaks to the student. */
@@ -83,25 +87,20 @@ export function RcReviewBody({ target, pickLabel, quiet = false }: {
   // Dropped on the way out too, or coming back to a passage would reopen it partway down.
   if (scroll.passageId !== target.passageId) setScroll({ passageId: target.passageId, top: 0 });
   const scrollTop = scroll.passageId === target.passageId ? scroll.top : 0;
-  // Stepping starts each question at its top, not where the last one was left.
-  const questionRef = React.useRef<HTMLDivElement>(null);
-  React.useEffect(() => { questionRef.current?.querySelector(".rc-exam-col")?.scrollTo?.(0, 0); }, [target.questionId]);
   if (isLoading) return <p role="status" className="p-6 text-sm">Loading passage…</p>;
   if (isError) return <p role="alert" className="p-6 text-sm">The passage couldn’t load. <button type="button" onClick={() => void refetch()} className="min-h-11 px-1 font-semibold underline">Try again</button></p>;
   if (!passage || !question) return <p role="status" className="p-6 text-sm">This question is unavailable.</p>;
   return (
-        <div className="min-h-0 flex-1">
           <RcExamPane responsive questionFocusKey={String(target.questionId)} schemeClassName="" passageOnly={false}
             passage={<RcPassagePane annotationsDisabled passage={passage} highlights={[]} color="yellow" highlightMode="none"
               onColorChange={noop} onAddHighlight={noop} onRemoveHighlight={noop} onRemoveRange={noop}
               findQuery="" findIndex={0} onFindCount={noop} scrollTop={scrollTop} onScroll={(top) => setScroll({ passageId: target.passageId, top })} textStyle={rcStyles.passage} />}
-            question={<div ref={questionRef} className="contents"><RcQuestionPane annotationsDisabled interactionDisabled flagReadOnly reviewQuiet={quiet} pickLabel={pickLabel} showTutorPrompt={false}
+            question={<RcQuestionPane annotationsDisabled interactionDisabled flagReadOnly reviewQuiet={quiet} pickLabel={pickLabel} showTutorPrompt={false}
               item={{ passage, question, number: question.position, passageIndex: 0 }} selected={selected}
               eliminations={[]} revealed reattemptMode={false} reattemptPick={null} flagged={target.flagged === true}
               onToggleFlag={noop} onSelect={noop} onToggleElimination={noop} onSkipToAnswer={noop}
               type={rcStyles} highlights={[]} color="yellow" highlightMode="none" onColorChange={noop}
-              onAddHighlight={noop} onRemoveHighlight={noop} onRemoveRange={noop} /></div>}
+              onAddHighlight={noop} onRemoveHighlight={noop} onRemoveRange={noop} />}
           />
-        </div>
   );
 }

@@ -2,7 +2,9 @@ import * as React from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { safeRcReturnTo } from '../lib/rcReturnTo';
 import { useAuth } from '@/contexts/AuthContext';
-import { Button } from '@/components/ui/button';
+import QuestionFoot from '@/components/drill/question/QuestionFoot';
+import QuestionScreen from '@/components/drill/question/QuestionScreen';
+import QuestionTopBar, { TIMED_FONT_SCALES } from '@/components/drill/question/QuestionTopBar';
 import { RcTimedReader } from '@/components/timed/RcTimedReader';
 import { readTimedSectionRcMarks } from '@/components/timed/rcTimedReaderStorage';
 import type { TimedChildAnswer } from '@/lib/timedChildController';
@@ -10,7 +12,6 @@ import type { TimedLetter } from '@/lib/timedWorkClient';
 import type { HighlightMode } from '@/lib/highlightUtils';
 import { getSession, getSessionReviewActivity } from '../api/rcProgress';
 import { NO_MORE_RECOMMENDATIONS, recommend, type BlindReviewRecommendation } from '@/lib/blindReviewRecommendations';
-import { cn } from '@/lib/utils';
 import {
   loadAssignedRcSeal,
   saveAssignedRcReview,
@@ -18,13 +19,16 @@ import {
   RcReviewConflictError,
   type AssignedRcReviewAnswer,
 } from '../api/rcAssignedReview';
+import { useRcFind } from '../hooks/useRcFind';
 import { loadPassages } from '../lib/rcBank';
-import { buildItems, type RcSessionItem } from '../lib/rcSession';
+import { RC_DIRECTIONS_TIMED } from '../lib/rcDirections';
+import { buildItems, passageGroups, type RcSessionItem } from '../lib/rcSession';
 import { buildReviewWorkspace, readReviewWorkspace } from '../lib/rcReviewWorkspace';
 import type { RcHighlight, RcHighlightColor } from '../lib/rcTypes';
 
 type ReviewAnswer = TimedChildAnswer;
 const isAnswerLetter = (value: string | null): value is TimedLetter => !!value && /^[A-E]$/.test(value);
+const WAITING_BAR = <header className="q-top"><h1 className="q-title">Blind review</h1></header>;
 const blank = (): ReviewAnswer => ({ selected: null, timeMs: 0, flagged: false, switchCount: 0, eliminations: [] });
 
 export function reviewPayload(items: RcSessionItem[], answers: Record<number, ReviewAnswer>): AssignedRcReviewAnswer[] {
@@ -156,6 +160,11 @@ function RcBlindReviewReader({ owner, sessionId, onReload }: { owner: string; se
   }, [sessionId, owner, navigate, reportUrl]);
 
   const item = items[index];
+  // Reading aids for this visit. Nothing here is saved with the review.
+  const [find, setFind] = React.useState('');
+  const rcFind = useRcFind(find, item?.passage.passageId);
+  const [fontScale, setFontScale] = React.useState(1);
+  const [passageOnly, setPassageOnly] = React.useState(false);
   const current = item ? answersRef.current[item.question.questionId] ?? blank() : blank();
 
   const update = (change: (answer: ReviewAnswer) => ReviewAnswer) => {
@@ -217,12 +226,15 @@ function RcBlindReviewReader({ owner, sessionId, onReload }: { owner: string; se
     }
   };
 
-  if (error) return <main className="mx-auto max-w-2xl space-y-4 p-8 text-center">
-    <h1 className="text-xl font-semibold">Blind review</h1>
-    <p role="alert">{error}</p>
-    <Button variant="outline" onClick={() => navigate(-1)}>Go back</Button>
-  </main>;
-  if (!item) return <main className="p-8 text-center text-muted-foreground">Loading your section…</main>;
+  if (error) return <QuestionScreen subject="rc" top={WAITING_BAR}>
+    <div className="q-wait">
+      <p role="alert">{error}</p>
+      <button type="button" className="q-pill" onClick={() => navigate(-1)}>Go back</button>
+    </div>
+  </QuestionScreen>;
+  if (!item) return <QuestionScreen subject="rc" top={WAITING_BAR}>
+    <div className="q-wait"><p role="status">Loading your section…</p></div>
+  </QuestionScreen>;
 
   const answered = items.filter(value => answersRef.current[value.question.questionId]?.selected).length;
   const passageId = item.passage.passageId;
@@ -232,20 +244,54 @@ function RcBlindReviewReader({ owner, sessionId, onReload }: { owner: string; se
     : index + 1;
   const noMoreRecommended = next < 0 && index < items.length - 1;
 
-  return <div className="light flex min-h-screen flex-col bg-white text-slate-900">
-    <header className="flex flex-wrap items-center gap-3 border-b px-4 py-3">
-      <strong>Blind review</strong>
-      <span className="text-sm text-muted-foreground">{selfChosen ? 'Your timed choices are selected. Revisit any question and change any answer before you finish.' : 'Untimed. Answer the questions again. Any you leave alone keep their timed answer. Your score opens when you finish.'}</span>
-      {selfChosen && <Button variant="outline" size="sm" disabled={finishing} onClick={() => void finish(true)}>Save and leave review</Button>}
-      <label className="ml-auto text-sm">Marker{' '}
-        <select aria-label="Marker" value={marker} onChange={event => setMarker(event.target.value as HighlightMode)}>
-          <option value="none">Select</option><option value="yellow">Yellow</option><option value="pink">Pink</option>
-          <option value="orange">Orange</option><option value="underline">Underline</option><option value="erase">Erase</option>
-        </select>
-      </label>
-    </header>
-    <RcTimedReader item={item} answer={current} reviewReason={reasons.get(String(item.question.questionId))} blocked={finishing || !!conflict} fontScale={1} find="" marker={marker} color={color} onColorChange={setColor}
-      passageOnly={false} marks={marks[passageId] ?? []} onMarksChange={next => {
+  return <QuestionScreen subject="rc"
+    top={<QuestionTopBar
+      crumbs={[{ label: `Blind review · Question ${item.number} of ${items.length}` }]}
+      mode={marker} setMode={setMarker} search={find} setSearch={setFind} matches={rcFind.matches}
+      fontScale={fontScale} setFontScale={setFontScale} fontScaleOptions={TIMED_FONT_SCALES} directions={RC_DIRECTIONS_TIMED}
+      passageOnly={{ on: passageOnly, onToggle: () => setPassageOnly(value => !value) }}
+      finish={{ label: 'Finish blind review', onClick: () => setConfirming(true), disabled: finishing }} />}
+    foot={<QuestionFoot
+      end={selfChosen ? { label: 'Save and leave review', onClick: () => void finish(true), disabled: finishing } : undefined}
+      numbers={{
+        questionQueue: items.map(value => String(value.question.questionId)), currentIndex: index, jumpEnabled: !finishing, onJumpTo: go,
+        passages: passageGroups(items), recommendedQids: new Set(reasons.keys()),
+        answeredQids: new Set(items.filter(value => answers[value.question.questionId]?.selected).map(value => String(value.question.questionId))),
+        flaggedQids: new Set(items.filter(value => answers[value.question.questionId]?.flagged).map(value => String(value.question.questionId))),
+      }}
+      actions={[
+        { label: 'Previous', disabled: index === 0 || finishing, onClick: () => go(index - 1) },
+        { label: 'Next', main: true, disabled: next < 0 || next >= items.length || finishing, onClick: () => go(next) },
+      ]} />}>
+    {conflict && <div role="alert" className="q-notice">
+      <p>{conflict.message}</p>
+      {conflict.kind === 'finished'
+        ? <button type="button" className="q-pill" data-main="true" onClick={() => navigate(reportUrl, { replace: true })}>Open results</button>
+        : <button type="button" className="q-pill" data-main="true" onClick={onReload}>Reload review</button>}
+    </div>}
+    {saveError && <div role="alert" className="q-notice">
+      <p>{saveError}</p>
+      {!finishing && <button type="button" className="q-pill" onClick={() => accrueAndSave()}>Try saving again</button>}
+    </div>}
+    {confirming && <div role="dialog" aria-label="Finish blind review" className="q-notice">
+      <p>{selfChosen ? 'Finish blind review and see your results? Your timed answers count for questions you left unchanged.' : `${answered} of ${items.length} answered.${answered < items.length ? ' The rest keep their timed answer.' : ''} Finish blind review?`}</p>
+      <button type="button" className="q-pill" disabled={finishing} onClick={() => setConfirming(false)}>Keep reviewing</button>
+      <button type="button" className="q-pill" data-main="true" disabled={finishing} onClick={() => void finish()}>{finishing ? 'Saving…' : 'Finish'}</button>
+    </div>}
+    <div className="q-notice">
+      <small>{selfChosen ? 'Your timed choices are selected. Revisit any question and change any answer before you finish.' : 'Untimed. Answer the questions again. Any you leave alone keep their timed answer. Your score opens when you finish.'}</small>
+      {reasons.size > 0 && <>
+        <p>{reasons.size} {reasons.size === 1 ? 'question' : 'questions'} worth a second look.</p>
+        <label>
+          <input type="checkbox" checked={skipToRecommended} onChange={event => setSkipToRecommended(event.target.checked)} />
+          Skip to recommended
+        </label>
+        {noMoreRecommended && <p role="status">{NO_MORE_RECOMMENDATIONS}</p>}
+      </>}
+    </div>
+    <RcTimedReader item={item} answer={current} reviewReason={reasons.get(String(item.question.questionId))} blocked={finishing || !!conflict} fontScale={fontScale}
+      find={find} findIndex={rcFind.findIndex} onFindCount={rcFind.onFindCount} findFocusKey={rcFind.focusKey} marker={marker} color={color} onColorChange={setColor}
+      passageOnly={passageOnly} marks={marks[passageId] ?? []} onMarksChange={next => {
         if (conflict) return;
         marksRef.current = { ...marksRef.current, [passageId]: next }; setMarks(marksRef.current);
         if (selfChosen) accrueAndSave();
@@ -263,44 +309,5 @@ function RcBlindReviewReader({ owner, sessionId, onReload }: { owner: string; se
         update(answer => ({ ...answer, flagged: !answer.flagged }));
         if (selfChosen) accrueAndSave();
       }} />
-    {conflict && <div role="alert" className="flex flex-wrap items-center gap-3 border-t bg-amber-50 px-4 py-2 text-sm">
-      <span>{conflict.message}</span>
-      {conflict.kind === 'finished'
-        ? <Button size="sm" onClick={() => navigate(reportUrl, { replace: true })}>Open results</Button>
-        : <Button size="sm" onClick={onReload}>Reload review</Button>}
-    </div>}
-    {saveError && <div role="alert" className="flex flex-wrap items-center gap-3 border-t bg-amber-50 px-4 py-2 text-sm">
-      <span>{saveError}</span>
-      {!finishing && <Button size="sm" variant="outline" onClick={() => accrueAndSave()}>Try saving again</Button>}
-    </div>}
-    {confirming && <div role="dialog" aria-label="Finish blind review" className="flex flex-wrap items-center gap-3 border-t px-4 py-3">
-      <p>{selfChosen ? 'Finish blind review and see your results? Your timed answers count for questions you left unchanged.' : `${answered} of ${items.length} answered.${answered < items.length ? ' The rest keep their timed answer.' : ''} Finish blind review?`}</p>
-      <Button disabled={finishing} onClick={() => void finish()}>{finishing ? 'Saving…' : 'Finish'}</Button>
-      <Button variant="outline" disabled={finishing} onClick={() => setConfirming(false)}>Keep reviewing</Button>
-    </div>}
-    <footer className="flex flex-wrap gap-2 border-t p-3">
-      {reasons.size > 0 && <div className="flex w-full flex-wrap items-center justify-between gap-x-4 gap-y-1 text-sm text-slate-700">
-        <p>{reasons.size} {reasons.size === 1 ? 'question' : 'questions'} worth a second look.</p>
-        <label className="inline-flex min-h-8 cursor-pointer items-center gap-2">
-          <input type="checkbox" checked={skipToRecommended} onChange={event => setSkipToRecommended(event.target.checked)} className="size-4 accent-[#8a6f3e]" />
-          Skip to recommended
-        </label>
-        {noMoreRecommended && <p role="status" className="basis-full text-pretty text-right text-xs">{NO_MORE_RECOMMENDATIONS}</p>}
-      </div>}
-      <Button variant="outline" disabled={index === 0 || finishing} onClick={() => go(index - 1)}>Previous</Button>
-      <nav aria-label="Review questions" className="flex flex-1 flex-wrap gap-1">
-        {items.map((value, position) => {
-          const recommended = reasons.has(String(value.question.questionId));
-          return <button key={value.question.questionId} type="button" disabled={finishing}
-          aria-current={position === index ? 'step' : undefined} onClick={() => go(position)}
-          aria-label={recommended ? `Question ${value.number}, recommended` : undefined}
-          className={cn('rounded border px-2 py-1 aria-[current=step]:border-slate-900', recommended && 'border-[#8a6f3e] ring-1 ring-inset ring-[#8a6f3e]')}>
-          {value.number}{answers[value.question.questionId]?.selected ? ' •' : ''}
-        </button>;
-        })}
-      </nav>
-      <Button variant="outline" disabled={next < 0 || next >= items.length || finishing} onClick={() => go(next)}>Next</Button>
-      <Button disabled={finishing} onClick={() => setConfirming(true)}>Finish blind review</Button>
-    </footer>
-  </div>;
+  </QuestionScreen>;
 }

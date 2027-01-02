@@ -21,7 +21,7 @@ const passages = vi.hoisted(() => ({ load: vi.fn() }));
 vi.mock("@/features/rc/lib/rcBank", () => ({ loadPassage: passages.load }));
 vi.mock("@/features/rc/components/RcExamPane", () => ({
   RcExamPane: ({ passage, question }: { passage: React.ReactNode; question: React.ReactNode }) => <div>{passage}{question}</div>,
-  rcTypeStyles: () => ({ passage: {} }),
+  rcScreenTypeStyles: () => ({ passage: {} }),
 }));
 vi.mock("@/features/rc/components/RcPassagePane", () => ({ RcPassagePane: ({ scrollTop, onScroll }: { scrollTop: number; onScroll: (top: number) => void }) =>
     <button type="button" data-testid="passage" data-top={scrollTop} onClick={() => onScroll(500)}>passage pane</button> }));
@@ -87,11 +87,10 @@ describe("Analytics question review", () => {
     const view = (passageId: number, questionId: number) => <QueryClientProvider client={client}><AnalyticsQuestionReview
       target={{ kind: "rc", passageId, questionId, label: `Q${questionId}`, selectedAnswer: null }} onClose={vi.fn()} returnFocus={vi.fn()} /></QueryClientProvider>;
     const { rerender } = render(view(9, 5));
-    const scrollTo = vi.fn();
-    (await screen.findByTestId("rc-question")).scrollTo = scrollTo;
-
+    // The question column puts itself back at the top (RcQuestionScreen.test.tsx).
+    await screen.findByTestId("rc-question");
     rerender(view(9, 6));
-    expect(scrollTo).toHaveBeenCalledWith(0, 0);
+    expect(screen.getByTestId("passage")).toHaveAttribute("data-top", "0");
 
     rerender(view(10, 7));
     fireEvent.click(await screen.findByTestId("passage"));

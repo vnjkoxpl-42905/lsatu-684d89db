@@ -19,6 +19,8 @@ interface NumbersProps {
   answeredQids: ReadonlySet<string>;
   /** The student's own marker. It never says whether an answer was right. */
   flaggedQids?: ReadonlySet<string>;
+  /** Blind review: questions worth a second look. It never says why, or how they went. */
+  recommendedQids?: ReadonlySet<string>;
   jumpEnabled: boolean;
   jumpDisabledReason?: string;
   /** A full section uses the printed number, which can have gaps. */
@@ -37,7 +39,7 @@ interface NumbersProps {
  * where you are, what you answered and what you flagged (ADR 0011). The Reading
  * Comprehension drill is the one exception, and only after it reveals answers.
  */
-export function QuestionNumbers({ questionQueue, currentIndex, answeredQids, flaggedQids, jumpEnabled, jumpDisabledReason, useOfficialQuestionNumbers, onJumpTo, passages, nameFor, verdictFor }: NumbersProps) {
+export function QuestionNumbers({ questionQueue, currentIndex, answeredQids, flaggedQids, recommendedQids, jumpEnabled, jumpDisabledReason, useOfficialQuestionNumbers, onJumpTo, passages, nameFor, verdictFor }: NumbersProps) {
   const strip = React.useRef<HTMLElement>(null);
   React.useLayoutEffect(() => {
     const row = strip.current;
@@ -54,6 +56,7 @@ export function QuestionNumbers({ questionQueue, currentIndex, answeredQids, fla
     const current = index === currentIndex;
     const answered = answeredQids.has(qid);
     const flagged = flaggedQids?.has(qid) ?? false;
+    const recommended = recommendedQids?.has(qid) ?? false;
     const blocked = !jumpEnabled && !current;
     const verdict = verdictFor?.(index);
     return (
@@ -64,9 +67,10 @@ export function QuestionNumbers({ questionQueue, currentIndex, answeredQids, fla
           disabled={blocked}
           aria-current={current ? "true" : undefined}
           data-done={answered}
+          data-recommended={recommended || undefined}
           data-verdict={verdict}
           title={blocked ? jumpDisabledReason : undefined}
-          aria-label={nameFor?.(index) ?? `Question ${number}${flagged ? ", flagged" : ""}${answered ? ", answered" : ""}${current ? ", current" : ""}${blocked && jumpDisabledReason ? `, ${jumpDisabledReason}` : ""}`}
+          aria-label={nameFor?.(index) ?? `Question ${number}${flagged ? ", flagged" : ""}${answered ? ", answered" : ""}${recommended ? ", recommended" : ""}${current ? ", current" : ""}${blocked && jumpDisabledReason ? `, ${jumpDisabledReason}` : ""}`}
         >
           {number}
           {flagged && <Flag size={13} aria-hidden />}
