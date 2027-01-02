@@ -26,4 +26,3 @@ export function lookout<T>(ask: () => Promise<T>, found: (answer: T) => void, en
 export const livePollDelay = (healthy: boolean, waitingPage: boolean) => healthy ? 60_000 : waitingPage ? 7_500 : 20_000;
 export const liveActiveFallbackMs = 10_000;
 export const livePendingPollMs = 2_500;
-

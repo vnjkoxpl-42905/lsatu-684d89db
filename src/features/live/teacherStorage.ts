@@ -44,4 +44,3 @@ export function keepExample(storage: Store, key: string, text: string, savedAt =
   const next = [{ id: crypto.randomUUID(), text: clean, savedAt }, ...items.filter((item) => item.text !== clean)];
   try { storage.setItem(key, JSON.stringify(next)); return true; } catch { return false; }
 }
-
