@@ -14,32 +14,32 @@
  * has always rendered both. What was missing was a way to READ the section
  * back.
  *
- * So this is the same exam chrome the section and the blind review already run
- * in — `OfficialDrillFrame` / `OfficialDrillToolbar` / `OfficialQuestionPane` /
- * `OfficialAnswerNavigator` — with temporary study marks. The sitting stays read-only.
+ * So this is the same question screen the section and the drill run in
+ * (`QuestionScreen` and its parts), with temporary study marks. The sitting
+ * stays read-only.
  *
  * Three tabs, which is the whole idea:
  *   Clean   the question with no answer marked, the way it looked on test day
  *   Actual  what was chosen under the clock
  *   BR      the blind review answer, present only when a review was actually sat
  *
- * `Show answers` is off by default and reveals the correct answer together with
+ * `Answer` is off by default and reveals the correct answer together with
  * the per-choice explanations. Off-by-default matters: the most useful thing a
  * student can do with a finished section is re-read a question cold and catch
  * their own error before being told it.
  */
 
 import * as React from 'react';
-import OfficialDrillFrame from '@/components/drill/official/OfficialDrillFrame';
+import DrillNotepad from '@/components/drill/DrillNotepad';
 import OfficialDrillToolbar from '@/components/drill/official/OfficialDrillToolbar';
-import OfficialQuestionPane from '@/components/drill/official/OfficialQuestionPane';
-import OfficialAnswerNavigator from '@/components/drill/official/OfficialAnswerNavigator';
+import QuestionFoot from '@/components/drill/question/QuestionFoot';
+import QuestionPane from '@/components/drill/question/QuestionPane';
+import QuestionScreen from '@/components/drill/question/QuestionScreen';
+import QuestionTopBar from '@/components/drill/question/QuestionTopBar';
 import { type InlineChoiceNotes } from '@/components/drill/official/InlineChoiceExplanation';
 import { useLrExplanation, type LrStyleKey } from '@/hooks/useLrExplanation';
 import ArgumentBreakdown from '@/components/drill/official/ArgumentBreakdown';
 import { questionBank } from '@/lib/questionLoader';
-import { Switch } from '@/components/ui/switch';
-import { cn } from '@/lib/utils';
 import type { DrillSession, BlindReviewResult } from '@/types/drill';
 import type { HighlightMode } from '@/lib/highlightUtils';
 import { useQuestionHighlights } from '@/hooks/useQuestionHighlights';
@@ -64,13 +64,15 @@ interface Props {
   initialIndex?: number;
   initialTab?: ReviewTab;
   notepadEnabled?: boolean;
+  /** The page title, where "Question 1 of 1" says nothing. */
+  title?: string;
   /** Told whenever the open question changes, so a page can keep it in its URL. */
   onIndexChange?: (index: number) => void;
   /**
    * 'drill' is the finished-drill review (7Sage's tester shape): every choice
-   * has its own note toggle from the start, Show analysis sits under the
-   * stimulus, and the switch reads "Show correct". 'section' (default) keeps
-   * the timed-section behaviour, where notes arrive only with Show answers.
+   * has its own note toggle from the start, and the argument breakdown sits
+   * under the stimulus. 'section' (default) keeps the timed-section behaviour,
+   * where notes arrive only with Answer.
    */
   variant?: 'section' | 'drill';
   /** Extra header controls for the open question, e.g. Notes and Bookmark. */
@@ -86,7 +88,7 @@ interface Props {
   useQuestionNumbers?: boolean;
   /**
    * For a page that brings its own header and step buttons: the question only,
-   * no exam frame or question strip, always on `initialIndex`. Every choice
+   * no top bar or question numbers, always on `initialIndex`. Every choice
    * shows its tag and share, and the pick and the credited answer start
    * explained. Try again hides all of it until the student asks.
    */
@@ -118,7 +120,7 @@ const BARE_TAB_LABELS: Record<ReviewTab, string> = {
   clean: 'Try again',
 };
 
-export default function SectionReviewWalk({ session, brResults, onBack, backLabel = 'Section results', initialIndex, initialTab = 'clean', notepadEnabled, onIndexChange, variant = 'section', headerExtras, savedCorrectAnswers, savedStatsByQid, useQuestionNumbers = false, bare = false, pickLabel = 'Your answer', flagReadOnly = false, onAnswerShownChange }: Props) {
+export default function SectionReviewWalk({ session, brResults, onBack, backLabel = 'Section results', initialIndex, initialTab = 'clean', notepadEnabled = true, title, onIndexChange, variant = 'section', headerExtras, savedCorrectAnswers, savedStatsByQid, useQuestionNumbers = false, bare = false, pickLabel = 'Your answer', flagReadOnly = false, onAnswerShownChange }: Props) {
   const drillVariant = variant === 'drill';
   const [analysisOpen, setAnalysisOpen] = React.useState(false);
   const [analysisStyle, setAnalysisStyle] = React.useState<LrStyleKey | null>(null);
@@ -226,39 +228,40 @@ export default function SectionReviewWalk({ session, brResults, onBack, backLabe
     );
   }
 
+  const top = (
+    <QuestionTopBar
+      crumbs={[
+        { label: backLabel, onClick: onBack },
+        { label: title ?? `Review · Question ${currentIndex + 1} of ${qids.length}` },
+      ]}
+      mode={highlightMode}
+      setMode={setHighlightMode}
+      search={searchTerm}
+      setSearch={setSearchTerm}
+      fontScale={fontScale}
+      setFontScale={setFontScale}
+      toolsDisabled={!question}
+      extraTools={<>
+        {notepadEnabled && <DrillNotepad />}
+        {question && headerExtras && <div className="flex gap-0.5">{headerExtras(currentQid)}</div>}
+      </>}
+      answer={{ on: showAnswers, onToggle: () => setShowAnswers((value) => !value) }}
+    />
+  );
+  const foot = (
+    <QuestionFoot
+      numbers={{ questionQueue: qids, currentIndex, answeredQids, jumpEnabled: true, onJumpTo: setCurrentIndex }}
+      actions={[
+        { label: 'Previous', ariaLabel: 'Previous question', disabled: currentIndex === 0, onClick: () => setCurrentIndex((i) => Math.max(0, i - 1)) },
+        { label: 'Next', ariaLabel: 'Next question', main: true, disabled: currentIndex >= qids.length - 1, onClick: () => setCurrentIndex((i) => Math.min(qids.length - 1, i + 1)) },
+      ]}
+    />
+  );
+
   if (!question) {
     return (
-      <OfficialDrillFrame
-        notepadEnabled={notepadEnabled}
-        header={
-          <div className="flex w-full flex-wrap items-center justify-between gap-x-4 gap-y-2 text-[14px]">
-            <nav
-              aria-label="Breadcrumb"
-              className="flex min-w-0 flex-1 items-center gap-2 truncate text-[15px]"
-            >
-              <button
-                type="button"
-                onClick={onBack}
-                className="font-semibold text-blue-700 transition-colors hover:text-blue-800"
-              >
-                {backLabel}
-              </button>
-              <span aria-hidden className="text-slate-300">/</span>
-              <span className="font-semibold text-slate-900" aria-current="page">
-                Review · Question {currentIndex + 1} of {qids.length}
-              </span>
-            </nav>
-            <label className="flex shrink-0 cursor-pointer items-center gap-2 text-[13px] font-medium text-slate-700">
-              <Switch
-                checked={showAnswers}
-                onCheckedChange={setShowAnswers}
-                aria-label={drillVariant ? 'Show correct' : 'Show answers'}
-              />
-              {drillVariant ? 'Show correct' : 'Show answers'}
-            </label>
-          </div>
-        }
-      >
+      <QuestionScreen top={top} foot={foot}>
+        <div className="min-h-0 flex-1 overflow-y-auto px-4">
         <div className="mx-auto my-8 max-w-2xl rounded-xl border border-slate-200 bg-white p-6 space-y-4 text-slate-900">
           <p className="text-base font-semibold">Question text is no longer available.</p>
           <p className="text-sm text-slate-600">
@@ -301,19 +304,8 @@ export default function SectionReviewWalk({ session, brResults, onBack, backLabe
             )}
           </div>
         </div>
-        <OfficialAnswerNavigator
-          questionQueue={qids}
-          currentIndex={currentIndex}
-          attemptedQids={answeredQids}
-          jumpEnabled
-          showQuestionList
-          prevDisabled={currentIndex === 0}
-          nextDisabled={currentIndex >= qids.length - 1}
-          onJumpTo={setCurrentIndex}
-          onPrev={() => setCurrentIndex((i) => Math.max(0, i - 1))}
-          onNext={() => setCurrentIndex((i) => Math.min(qids.length - 1, i + 1))}
-        />
-      </OfficialDrillFrame>
+        </div>
+      </QuestionScreen>
     );
   }
 
@@ -348,8 +340,8 @@ export default function SectionReviewWalk({ session, brResults, onBack, backLabe
             setFontScale={setFontScale}
           />
         </div>
-        <OfficialQuestionPane
-          // A new question starts at its top, in both columns.
+        <QuestionScreen embedded>
+        <QuestionPane
           key={question.qid}
           question={{
             qid: question.qid,
@@ -364,7 +356,6 @@ export default function SectionReviewWalk({ session, brResults, onBack, backLabe
           eliminatedAnswers={(!bareRevealed && eliminatedByQid.get(currentQid)) || new Set<string>()}
           isFlagged={savedStat?.flagged === true}
           flagReadOnly
-          stackedScroll
           answerRevealed={bareRevealed}
           correctAnswer={effectiveCorrectAnswer}
           inlineNotes={bareRevealed ? inlineNotes : null}
@@ -398,20 +389,14 @@ export default function SectionReviewWalk({ session, brResults, onBack, backLabe
             if (highlightMode === 'erase') questionHighlights.removeHighlight(question.qid, id);
           }}
           aboveChoices={
-            <div className="flex flex-wrap items-center justify-between gap-x-4 border-b border-slate-200">
-              <div role="group" aria-label="Answer shown" className="flex">
+            <div className="q-views">
+              <div role="group" aria-label="Answer shown">
                 {bareTabs.map((t) => (
                   <button
                     key={t}
                     type="button"
                     aria-pressed={bareTab === t}
                     onClick={() => setBareView({ qid: currentQid, tab: t, answer: false })}
-                    className={cn(
-                      '-mb-px min-h-11 border-b-2 px-3 text-sm font-semibold transition-colors',
-                      bareTab === t
-                        ? 'border-slate-900 text-slate-900'
-                        : 'border-transparent text-slate-600 hover:text-slate-900',
-                    )}
                   >
                     {BARE_TAB_LABELS[t]}
                   </button>
@@ -421,7 +406,6 @@ export default function SectionReviewWalk({ session, brResults, onBack, backLabe
                 <button
                   type="button"
                   onClick={() => setBareView({ qid: currentQid, tab: 'clean', answer: !bareRevealed })}
-                  className="min-h-11 px-1 text-sm font-semibold text-slate-900 underline underline-offset-4 hover:no-underline"
                 >
                   {bareRevealed ? 'Hide answer' : 'Show answer'}
                 </button>
@@ -429,61 +413,14 @@ export default function SectionReviewWalk({ session, brResults, onBack, backLabe
             </div>
           }
         />
+        </QuestionScreen>
       </>
     );
   }
 
   return (
-    <OfficialDrillFrame
-      notepadEnabled={notepadEnabled}
-      header={
-        <div className="flex w-full flex-wrap items-center justify-between gap-x-4 gap-y-2 text-[14px]">
-          <nav
-            aria-label="Breadcrumb"
-            className="flex min-w-0 flex-1 items-center gap-2 truncate text-[15px]"
-          >
-            <button
-              type="button"
-              onClick={onBack}
-              className="font-semibold text-blue-700 transition-colors hover:text-blue-800"
-            >
-              {backLabel}
-            </button>
-            <span aria-hidden className="text-slate-300">
-              /
-            </span>
-            <span className="font-semibold text-slate-900" aria-current="page">
-              Review · Question {currentIndex + 1} of {qids.length}
-            </span>
-          </nav>
-
-          {/* A switch, not a checkbox. A bare checkbox renders here as a solid
-              dark square with no accent colour, so OFF reads as ON — the one
-              thing this control must never do. */}
-          {headerExtras && <div className="flex shrink-0 items-center gap-1">{headerExtras(currentQid)}</div>}
-          <label className="flex shrink-0 cursor-pointer items-center gap-2 text-[13px] font-medium text-slate-700">
-            <Switch
-              checked={showAnswers}
-              onCheckedChange={setShowAnswers}
-              aria-label={drillVariant ? 'Show correct' : 'Show answers'}
-            />
-            {drillVariant ? 'Show correct' : 'Show answers'}
-          </label>
-        </div>
-      }
-    >
-      {/* The section's toolbar without the clock. Nothing here is timed. */}
-      <OfficialDrillToolbar
-        highlightMode={highlightMode}
-        setHighlightMode={setHighlightMode}
-        timerLabel=""
-        searchTerm={searchTerm}
-        setSearchTerm={setSearchTerm}
-        fontScale={fontScale}
-        setFontScale={setFontScale}
-      />
-
-      <OfficialQuestionPane
+    <QuestionScreen top={top} foot={foot}>
+      <QuestionPane
         question={{
           qid: question.qid,
           qnum: question.qnum,
@@ -532,31 +469,21 @@ export default function SectionReviewWalk({ session, brResults, onBack, backLabe
           if (highlightMode === 'erase') questionHighlights.removeHighlight(question.qid, id);
         }}
         aboveChoices={
-          <div className="space-y-1.5">
+          <>
             {savedCorrectAnswers && (
-              <p className="text-[12px] text-slate-500">
+              <p className="q-aid">
                 Current question wording. Graded from the credited answer saved with this section.
               </p>
             )}
-            <div className="flex items-center gap-1 border-b border-slate-200">
-              {tabs.map((t) => (
-                <button
-                  key={t}
-                  type="button"
-                  role="tab"
-                  aria-selected={tab === t}
-                  onClick={() => setTab(t)}
-                  className={cn(
-                    '-mb-px border-b-2 px-3 py-2 text-[14px] font-semibold transition-colors',
-                    tab === t
-                      ? 'border-slate-900 text-slate-900'
-                      : 'border-transparent text-slate-500 hover:text-slate-900',
-                  )}
-                >
-                  {TAB_LABELS[t]}
-                </button>
-              ))}
-              <span className="ml-auto text-[13px] text-slate-500">
+            <div className="q-views">
+              <div role="tablist" aria-label="Answer shown">
+                {tabs.map((t) => (
+                  <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => setTab(t)}>
+                    {TAB_LABELS[t]}
+                  </button>
+                ))}
+              </div>
+              <span>
                 {tab === 'clean'
                   ? freshPicks[currentQid]
                     ? `Fresh pick: ${freshPicks[currentQid]} · not saved`
@@ -570,22 +497,9 @@ export default function SectionReviewWalk({ session, brResults, onBack, backLabe
                       : 'Not revisited in blind review'}
               </span>
             </div>
-          </div>
+          </>
         }
       />
-
-      <OfficialAnswerNavigator
-        questionQueue={qids}
-        currentIndex={currentIndex}
-        attemptedQids={answeredQids}
-        jumpEnabled
-        showQuestionList
-        prevDisabled={currentIndex === 0}
-        nextDisabled={currentIndex >= qids.length - 1}
-        onJumpTo={setCurrentIndex}
-        onPrev={() => setCurrentIndex((i) => Math.max(0, i - 1))}
-        onNext={() => setCurrentIndex((i) => Math.min(qids.length - 1, i + 1))}
-      />
-    </OfficialDrillFrame>
+    </QuestionScreen>
   );
 }

@@ -1,10 +1,10 @@
 import * as React from 'react';
-import OfficialDrillFrame from '@/components/drill/official/OfficialDrillFrame';
-import OfficialDrillToolbar from '@/components/drill/official/OfficialDrillToolbar';
-import OfficialQuestionPane from '@/components/drill/official/OfficialQuestionPane';
-import OfficialAnswerNavigator from '@/components/drill/official/OfficialAnswerNavigator';
+import DrillNotepad from '@/components/drill/DrillNotepad';
+import QuestionFoot from '@/components/drill/question/QuestionFoot';
+import QuestionPane from '@/components/drill/question/QuestionPane';
+import QuestionScreen from '@/components/drill/question/QuestionScreen';
+import QuestionTopBar from '@/components/drill/question/QuestionTopBar';
 import { questionBank } from '@/lib/questionLoader';
-import { cn } from '@/lib/utils';
 import { QuestionTimer } from '@/lib/questionTimer';
 import { LeaveBlindReviewDialog } from '@/components/drill/LeaveBlindReviewDialog';
 import type { DrillSession, BlindReviewResult } from '@/types/drill';
@@ -266,108 +266,77 @@ export function EnhancedBlindReview({
     if ((brAnswers.get(qid) || '') !== '') attemptedQids.add(qid);
   }
 
-  const headerNode = (
-    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 w-full text-[14px]">
-      <nav aria-label="Breadcrumb" className="flex min-w-0 basis-full flex-wrap items-center gap-x-2 gap-y-0.5 text-[13px] leading-tight md:flex-1 md:flex-nowrap md:text-[15px]">
-        <button
-          type="button"
-          onClick={() => { if (hasUnsavedWork) setConfirmLeave(true); else onBack(); }}
-          className="shrink-0 text-blue-700 hover:text-blue-800 font-semibold transition-colors"
-        >
-          Section complete
-        </button>
-        <span aria-hidden className="hidden text-slate-300 md:inline">/</span>
-        <span className="whitespace-nowrap text-[#7f1d1d] font-semibold" aria-current="page">
-          Blind Review · <span className="sr-only md:not-sr-only">Question </span>{currentIndex + 1} of {reviewQids.length}
-        </span>
-      </nav>
-      <div className="flex items-center gap-2 shrink-0">
-        <button
-          type="button"
-          onClick={handleFinish}
-          className="rounded-full bg-slate-100 hover:bg-slate-200 border border-slate-300 text-blue-900 px-3 sm:px-5 py-1.5 text-[13px] font-medium whitespace-nowrap transition-colors"
-        >
-          Submit blind review
-        </button>
-      </div>
-    </div>
+  // The section's own bar, minus the clock: blind review is untimed.
+  const top = (
+    <QuestionTopBar
+      crumbs={[
+        { label: 'Section complete', onClick: () => { if (hasUnsavedWork) setConfirmLeave(true); else onBack(); } },
+        { label: `Blind review · Question ${currentIndex + 1} of ${reviewQids.length}` },
+      ]}
+      mode={highlightMode}
+      setMode={setHighlightMode}
+      search={searchTerm}
+      setSearch={setSearchTerm}
+      fontScale={fontScale}
+      setFontScale={setFontScale}
+      toolsDisabled={!currentQuestion}
+      extraTools={<DrillNotepad />}
+      finish={{ label: 'Submit blind review', onClick: handleFinish }}
+    />
   );
 
-  const navigatorNode = (
-    <OfficialAnswerNavigator
-      questionQueue={reviewQids}
-      currentIndex={currentIndex}
-      attemptedQids={attemptedQids}
-      flaggedQids={flaggedQuestions}
-      recommendedQids={recommendationCount > 0 ? recommendedQids : undefined}
-      aboveNavigation={recommendationCount > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 pt-2 text-[13px] text-slate-700 sm:px-6">
-          <p>{recommendationCount} {recommendationCount === 1 ? 'question' : 'questions'} worth a second look.</p>
-          <label className="inline-flex min-h-8 cursor-pointer items-center gap-2">
-            <input
-              type="checkbox"
-              checked={skipToRecommended}
-              onChange={(event) => setSkipToRecommended(event.target.checked)}
-              className="size-4 accent-[#8a6f3e]"
-            />
-            Skip to recommended
-          </label>
-          {noMoreRecommended && (
-            <p role="status" className="basis-full text-pretty text-right text-xs">{NO_MORE_RECOMMENDATIONS}</p>
-          )}
-        </div>
-      )}
-      jumpEnabled
-      showQuestionList
-      prevDisabled={currentIndex === 0}
-      nextDisabled={!hasNext}
-      onJumpTo={(idx) => {
-        timerRef.current.pause();
-        setCurrentIndex(idx);
+  const foot = (
+    <QuestionFoot
+      numbers={{
+        questionQueue: reviewQids,
+        currentIndex,
+        answeredQids: attemptedQids,
+        flaggedQids: flaggedQuestions,
+        recommendedQids,
+        jumpEnabled: true,
+        onJumpTo: (idx) => {
+          timerRef.current.pause();
+          setCurrentIndex(idx);
+        },
       }}
-      onPrev={handlePrevious}
-      onNext={handleNext}
+      actions={[
+        { label: 'Previous', ariaLabel: 'Previous question', disabled: currentIndex === 0, onClick: handlePrevious },
+        { label: 'Next', ariaLabel: 'Next question', main: true, disabled: !hasNext, onClick: handleNext },
+      ]}
     />
+  );
+
+  const secondLook = recommendationCount > 0 && (
+    <div className="q-notice">
+      <p>{recommendationCount} {recommendationCount === 1 ? 'question' : 'questions'} worth a second look.</p>
+      <label>
+        <input type="checkbox" checked={skipToRecommended} onChange={(event) => setSkipToRecommended(event.target.checked)} />
+        Skip to recommended
+      </label>
+      {noMoreRecommended && <p role="status">{NO_MORE_RECOMMENDATIONS}</p>}
+    </div>
   );
 
   if (!currentQuestion) {
     return (
-      <OfficialDrillFrame header={headerNode}>
-        <div className="flex-1 flex items-center justify-center p-6 bg-white">
-          <div className="max-w-md w-full rounded-lg border border-slate-200 bg-slate-50 p-6 text-center space-y-3">
-            <h2 className="text-base font-semibold text-slate-900">
-              Question text is no longer available.
-            </h2>
-            <p className="text-sm text-slate-600">
-              You can skip past this retired question and keep your blind review moving.
-              {!sealed && previousAttempt?.selectedAnswer
-                ? ` Your timed answer (${previousAttempt.selectedAnswer}) stays saved.`
-                : ''}
-            </p>
-            <div className="pt-2 flex items-center justify-center gap-2">
-              {hasNext ? (
-                <button
-                  type="button"
-                  onClick={handleNext}
-                  className="rounded-md bg-blue-700 hover:bg-blue-800 px-4 py-2 text-sm font-medium text-white transition-colors"
-                >
-                  Continue to next question
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={handleFinish}
-                  className="rounded-md bg-blue-700 hover:bg-blue-800 px-4 py-2 text-sm font-medium text-white transition-colors"
-                >
-                  Submit blind review
-                </button>
-              )}
-            </div>
-          </div>
+      <QuestionScreen top={top} foot={foot}>
+        {secondLook}
+        <div className="q-wait">
+          <h2 className="text-base font-semibold">Question text is no longer available.</h2>
+          <p>
+            You can skip past this retired question and keep your blind review moving.
+            {!sealed && previousAttempt?.selectedAnswer
+              ? ` Your timed answer (${previousAttempt.selectedAnswer}) stays saved.`
+              : ''}
+          </p>
+          {hasNext ? (
+            <button type="button" className="q-pill" data-main="true" onClick={handleNext}>Continue to next question</button>
+          ) : (
+            <button type="button" className="q-pill" data-main="true" onClick={handleFinish}>Submit blind review</button>
+          )}
         </div>
-        {navigatorNode}
         {leaveDialog}
-      </OfficialDrillFrame>
+      </QuestionScreen>
     );
   }
 
@@ -376,20 +345,9 @@ export function EnhancedBlindReview({
   const readOnly = answerTab === 'actual';
 
   return (
-    <OfficialDrillFrame header={headerNode}>
-      {/* Same toolbar as the section, minus the clock. A blind review is
-          untimed, so there is no timer to show and none is passed. */}
-      <OfficialDrillToolbar
-        highlightMode={highlightMode}
-        setHighlightMode={setHighlightMode}
-        timerLabel=""
-        searchTerm={searchTerm}
-        setSearchTerm={setSearchTerm}
-        fontScale={fontScale}
-        setFontScale={setFontScale}
-      />
-
-      <OfficialQuestionPane
+    <QuestionScreen top={top} foot={foot}>
+      {secondLook}
+      <QuestionPane
         key={currentQid}
         question={{
           qid: currentQuestion.qid,
@@ -420,53 +378,36 @@ export function EnhancedBlindReview({
         }}
         aboveChoices={<>
           {sealed && (
-            <p className="mb-2 text-pretty text-[13px] text-slate-700">
+            <p className="q-aid">
               Your timed answers are saved and stay hidden until you submit. A question you leave blank here keeps the answer you had.
             </p>
           )}
-          <div className="flex items-center gap-1 border-b border-slate-200">
-            {(sealed ? ['br'] as const : ['actual', 'br'] as const).map((tab) => (
-              <button
-                key={tab}
-                type="button"
-                role="tab"
-                aria-selected={answerTab === tab}
-                onClick={() => setAnswerTab(tab)}
-                className={cn(
-                  '-mb-px border-b-2 px-3 py-2 text-[14px] font-semibold transition-colors',
-                  answerTab === tab
-                    ? 'border-[#7f1d1d] text-slate-900'
-                    : 'border-transparent text-slate-500 hover:text-slate-900',
-                )}
-              >
-                {tab === 'actual' ? 'Actual' : 'BR'}
-              </button>
-            ))}
-            <span className="ml-auto flex items-center gap-3 text-[13px] text-slate-500">
-              <span>
-                {readOnly
-                  ? previousAttempt?.selectedAnswer
-                    ? `You chose ${previousAttempt.selectedAnswer} under the clock`
-                    : 'You left this one blank'
-                  : currentAnswer
-                    ? `Reviewed answer: ${currentAnswer}`
-                    : 'No change yet'}
-              </span>
+          <div className="q-views">
+            <div role="tablist" aria-label="Answer shown">
+              {(sealed ? ['br'] as const : ['actual', 'br'] as const).map((tab) => (
+                <button key={tab} type="button" role="tab" aria-selected={answerTab === tab} onClick={() => setAnswerTab(tab)}>
+                  {tab === 'actual' ? 'Actual' : 'BR'}
+                </button>
+              ))}
+            </div>
+            <span>
+              {readOnly
+                ? previousAttempt?.selectedAnswer
+                  ? `You chose ${previousAttempt.selectedAnswer} under the clock`
+                  : 'You left this one blank'
+                : currentAnswer
+                  ? `Reviewed answer: ${currentAnswer}`
+                  : 'No change yet'}
             </span>
           </div>
         </>}
       />
 
       {/* Why this answer. The second pass is only worth reading back if she
-          says what changed her mind, so the box rides directly under the
-          choices. Read-only when looking at the timed attempt. */}
-      <div className="px-4 py-3 border-t border-slate-200 bg-white">
-        <label
-          htmlFor="br-rationale"
-          className="block text-[13px] font-semibold text-slate-700 mb-1.5"
-        >
-          Your rationale
-        </label>
+          says what changed her mind, so the line rides directly under the
+          question. Read-only when looking at the timed attempt. */}
+      <div className="q-why">
+        <label htmlFor="br-rationale">Your rationale</label>
         <input
           id="br-rationale"
           type="text"
@@ -474,14 +415,9 @@ export function EnhancedBlindReview({
           disabled={readOnly}
           onChange={(e) => handleRationaleChange(e.target.value)}
           placeholder="Why this answer?"
-          className="w-full rounded-md border border-slate-300 px-3 py-2 text-[14px] text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#7f1d1d]/30 disabled:bg-slate-50 disabled:text-slate-400"
         />
       </div>
-
-
-
-      {navigatorNode}
       {leaveDialog}
-    </OfficialDrillFrame>
+    </QuestionScreen>
   );
 }

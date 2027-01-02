@@ -31,6 +31,8 @@
 /* One bar: where you are, the tools, the clock. */
 .q-top{display:flex;align-items:center;gap:6px;min-height:56px;padding:0 20px;background:var(--panel);border-bottom:1px solid var(--line);flex:none}
 .q-crumbs{display:flex;align-items:center;gap:10px;min-width:0;flex:0 1 auto;margin-right:6px}
+/* Inside the student and teacher pages, their h1 rule would otherwise win. */
+.q-top h1.q-title{font:480 20px/1.25 var(--serif);letter-spacing:-.02em}
 .q-title{font:480 20px/1.25 var(--serif);letter-spacing:-.02em;margin:0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .q-back{display:inline-flex;align-items:center;gap:2px;min-height:36px;color:var(--muted);font-weight:550;white-space:nowrap;flex:0 6 auto;min-width:26px}
 .q-back svg{flex:none}.q-back span{overflow:hidden;text-overflow:ellipsis}.q-official{font-style:normal}
@@ -44,7 +46,7 @@ button.q-back:hover:not(:disabled){color:var(--ink);text-decoration:underline;te
 .q-progress[data-beside=true]{flex:none}
 .q-progress [role=status]{color:var(--muted)}
 .q-progress strong{color:var(--ink)}
-@container question (max-width:540px){.q-foot .q-progress{order:-1;flex-basis:100%}}
+@container question (max-width:540px){.q-foot .q-progress{order:-1;flex-basis:100%;white-space:normal}}
 .q-rule{width:1px;height:22px;background:var(--line);margin:0 8px;flex:none}
 .q-btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-width:36px;height:36px;padding:0 9px;border-radius:9px;border:1px solid transparent;background:transparent;transition:background-color .15s,border-color .15s;white-space:nowrap;flex:none}
 .q-btn:hover:not(:disabled){background:var(--soft)}
@@ -86,6 +88,16 @@ button.q-back:hover:not(:disabled){color:var(--ink);text-decoration:underline;te
 /* A message or a check that belongs to the section: failed marks, leave, finish. */
 .q-notice{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;padding:10px 20px;background:var(--panel);border-bottom:1px solid var(--line);flex:none}
 .q-notice p{margin:0;margin-right:auto;font-size:15px;font-weight:550}
+.q-notice small{font-size:14px;font-weight:450;color:var(--muted);flex:1 1 24em;text-wrap:pretty}
+.q-notice label{display:inline-flex;align-items:center;gap:8px;min-height:36px;font-weight:550;cursor:pointer}
+.q-notice input[type=checkbox]{width:16px;height:16px;accent-color:var(--ink)}
+.q-notice [role=status]{flex-basis:100%;font-size:14px;font-weight:450;color:var(--muted)}
+/* One written line under the question: blind review asks why. */
+.q-why{display:flex;align-items:center;gap:14px;padding:9px 20px;background:var(--panel);border-top:1px solid var(--line);flex:none}
+.q-why label{font-weight:600;white-space:nowrap}
+.q-why input{flex:1;min-width:0;height:38px;padding:0 12px;border:1px solid var(--edge);border-radius:9px;background:var(--panel);font-size:15px}
+.q-why input:focus-visible{outline:0;border-color:var(--ink);box-shadow:0 0 0 1px var(--ink)}
+.q-why input::placeholder{color:var(--muted)}.q-why input:disabled{opacity:.55}
 .q-split{flex:1;min-width:0;min-height:0;display:grid;grid-template-columns:minmax(0,43fr) minmax(0,57fr)}
 .q-left,.q-right{min-width:0;min-height:0;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column}
 .q-left{border-right:1px solid var(--line);background:var(--paper)}
@@ -105,6 +117,15 @@ button.q-back:hover:not(:disabled){color:var(--ink);text-decoration:underline;te
 .q-flag[aria-pressed=true]{color:var(--ink);background:transparent;border-color:transparent}
 .q-flag[aria-pressed=true] svg{fill:currentColor}
 
+.q-embedded{flex:1;height:auto;min-height:0}
+/* Review: which answer is showing, on one line above the choices. */
+.q-views{display:flex;flex-wrap:wrap;align-items:center;gap:0 4px;margin:0 0 -1px 44px;font-size:14px}
+.q-views [role=tab],.q-views [role=group] button{min-height:40px;padding:0 10px;border-bottom:2px solid transparent;font-weight:570;color:var(--muted)}
+.q-views :is([role=tab],[role=group] button):hover{color:var(--ink)}
+.q-views :is([aria-selected=true],[aria-pressed=true]){color:var(--ink);border-bottom-color:var(--ink);font-weight:650}
+.q-views>span{margin-left:auto;padding-right:6px;color:var(--muted)}
+.q-views>button{margin-left:auto;min-height:40px;padding:0 6px;font-weight:570;text-decoration:underline;text-underline-offset:4px}
+.q-aid{margin:0 0 6px 54px;font-size:13.5px;line-height:1.5;color:var(--muted);text-wrap:pretty}
 .q-reason{margin:0 0 10px 54px;font-size:13.5px;font-weight:550;color:var(--muted)}
 .q-extra{display:flex}
 .q-list{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
@@ -189,6 +210,8 @@ button.q-back:hover:not(:disabled){color:var(--ink);text-decoration:underline;te
 .q-nums button[data-verdict=correct]:not([aria-current]){box-shadow:inset 0 -2px 0 var(--right)}
 .q-nums button[data-verdict=incorrect]:not([aria-current]){box-shadow:inset 0 -2px 0 var(--wrong)}
 .q-nums button i>svg,.q-nums button[aria-current] i>svg{position:static;fill:none;stroke:currentColor}
+/* Worth a second look: a dot, which says nothing about how the question went. */
+.q-nums button[data-recommended=true]::after{content:"";position:absolute;top:-3px;left:-3px;width:9px;height:9px;border-radius:50%;background:var(--ink);box-shadow:0 0 0 1.5px var(--panel)}
 .q-pill{height:42px;padding:0 20px;border-radius:30px;border:1px solid var(--edge);background:var(--panel);font-weight:570!important;white-space:nowrap;flex:none;transition:background-color .15s,border-color .15s}
 .q-pill:hover:not(:disabled){border-color:var(--ink)}
 .q-pill:disabled{opacity:.42}
@@ -204,6 +227,10 @@ button.q-back:hover:not(:disabled){color:var(--ink);text-decoration:underline;te
 .q-paused p{margin:0 0 12px;color:var(--muted);font-size:15px}
 .q-paused::after{content:"LSAT University";position:absolute;inset:auto 0 28px;font:450 15px/1.4 var(--serif);letter-spacing:.01em;color:var(--muted)}
 
+/* Loading, and a question or drill that could not open. */
+.q-wait{flex:1;display:grid;place-content:center;justify-items:center;gap:16px;padding:32px;text-align:center;font-size:16px}
+.q-wait p{margin:0;max-width:44ch}
+
 /* Menus and the directions dialog. */
 .q-pop{background:var(--panel)!important;color:var(--ink)!important;border:1px solid var(--line)!important;border-radius:12px}
 .q-menu{padding:6px}
@@ -213,6 +240,8 @@ button.q-back:hover:not(:disabled){color:var(--ink);text-decoration:underline;te
 .q-menu button:disabled:hover{background:none}
 .q-menu button[aria-pressed=true]{font-weight:650;box-shadow:inset 0 0 0 1.5px var(--ink)}
 .q-menu button:focus-visible{outline:2px solid var(--ink);outline-offset:-2px}
+/* Some reviews open over the page, so the directions open over those. */
+.q-dialog.q-dialog{z-index:1001}
 .q-dialog{padding:32px;font-size:17px;line-height:1.55}
 .q-dialog h2{font:470 28px/1.15 var(--serif);letter-spacing:-.02em}
 .q-dialog p{margin:0}
@@ -272,7 +301,7 @@ button.q-back:hover:not(:disabled){color:var(--ink);text-decoration:underline;te
   .q-scrim{display:block;position:absolute;inset:0;z-index:11;background:#16181933;border:0}
 }
 @media (max-width:639px){
-  .q-top{padding-inline:14px}.q-title{font-size:18px}.q-back~.q-back,.q-title-number{display:none}
+  .q-top{padding-inline:14px}.q-title,.q-top h1.q-title{font-size:18px}.q-back~.q-back,.q-title-number{display:none}
   .q-crumbs{flex-basis:calc(100% - 130px)}
   .q-clock{border:0;padding:0;margin:0}
   .q-directions{order:3;margin-left:-9px}.q-review{order:4;border:0;padding:0;margin-left:auto}.q-finish{order:5;margin-left:4px}
@@ -283,6 +312,8 @@ button.q-back:hover:not(:disabled){color:var(--ink);text-decoration:underline;te
   .q-tools-row>div:not(.q-marks) button[aria-label="Bookmarks and study marks"]{min-width:30px}
   .q-word{padding:0 10px}
   .q-top[data-review=true]:has(.q-finish) .q-tools-row{flex:1 1 220px}.q-top[data-review=true] .q-finish{order:10;padding:0 8px;font-size:13px}
+  .q-aid{margin-left:0}.q-views{margin-left:0}.q-views :is([role=tab],[role=group] button),.q-views>button{min-height:44px}
+  .q-why input{height:44px;font-size:16px}
   .q-find{width:44px;height:44px;padding:0 13px;border-color:transparent;position:relative}
   .q-find:focus-within,.q-find:has(input:not(:placeholder-shown)){width:136px;border-color:var(--ink)}
   .q-find:not(:focus-within) input:placeholder-shown{opacity:0;position:absolute;inset:0;cursor:pointer}

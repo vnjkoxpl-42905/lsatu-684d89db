@@ -26,7 +26,7 @@ const crumbText = (label: string) => {
 
 /** The question's number is printed large beside it, so the title drops it first when space runs out. */
 const titleText = (label: string) => {
-  const number = / · Question \d+$/.exec(label)?.[0];
+  const number = / · Question \d+(?: of \d+)?$/.exec(label)?.[0];
   return number ? <>{label.slice(0, -number.length)}<span className="q-title-number">{number}</span></> : label;
 };
 
@@ -56,8 +56,8 @@ interface Props {
   fontScaleOptions?: readonly { key: string; label: string; value: number }[];
   /** Turns the page to the section's directions. Omit and they open in a dialog. */
   onOpenDirections?: () => void;
-  /** What the directions dialog says. Logical Reasoning's unless given. */
-  directions?: ToolbarDirections;
+  /** What the directions dialog says. Logical Reasoning's unless given; null leaves the button out. */
+  directions?: ToolbarDirections | null;
   /** Reading Comprehension: the passage takes the whole page. */
   passageOnly?: Toggle;
   /** Where Find has landed, and the way to the next match. Omit and Find only marks them. */
@@ -146,7 +146,7 @@ export default function QuestionTopBar({
           ) : <span key={`${crumb.label}-${index}`} className="q-back">{crumbText(crumb.label)}</span>)}
           <h1 className="q-title" aria-current="page" title={title.label} aria-label={title.short && title.label}>{title.short ?? titleText(title.label)}</h1>
         </nav>
-        {!more && <button type="button" className="q-btn q-directions" onClick={openDirections} disabled={toolsDisabled}>Directions</button>}
+        {!more && directions && <button type="button" className="q-btn q-directions" onClick={openDirections} disabled={toolsDisabled}>Directions</button>}
         {more && passageOnly?.on && <button type="button" className="q-btn q-word q-show-questions" onClick={passageOnly.onToggle} disabled={toolsDisabled || passageOnly.disabled}>Show questions</button>}
         {!more && passageOnly && <button type="button" className="q-btn q-word q-passage-only" aria-pressed={passageOnly.on} onClick={passageOnly.onToggle} disabled={toolsDisabled || passageOnly.disabled}>Passage only</button>}
         <div className="q-tools q-tools-row" role="group" aria-label="Reading tools">
@@ -242,10 +242,10 @@ export default function QuestionTopBar({
           {/* Opened from the ⋯ menu it has no trigger of its own, so say where focus goes back to. */}
           <DialogContent className={cn(surface, "q-dialog max-w-2xl")} onCloseAutoFocus={more && ((event) => { event.preventDefault(); moreRef.current?.focus(); })}>
             <DialogHeader>
-              <DialogTitle>{directions.title}</DialogTitle>
-              <DialogDescription className="sr-only">{directions.srDescription}</DialogDescription>
+              <DialogTitle>{directions?.title}</DialogTitle>
+              <DialogDescription className="sr-only">{directions?.srDescription}</DialogDescription>
             </DialogHeader>
-            {directions.body}
+            {directions?.body}
           </DialogContent>
         </Dialog>
       )}

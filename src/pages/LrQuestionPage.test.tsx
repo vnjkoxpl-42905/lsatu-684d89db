@@ -70,15 +70,17 @@ describe("LrQuestionPage", () => {
     expect(check.disabled).toBe(false);
     fireEvent.click(check);
 
-    expect(screen.getByRole("img", { name: "Correct answer" })).toBeTruthy();
-    expect(screen.getByRole("img", { name: "Your answer, incorrect" })).toBeTruthy();
+    const row = (letter: string) => screen.getByRole("button", { name: letter }).closest("li")!;
+    expect(row("B")).toHaveTextContent("Correct");
+    expect(row("D")).toHaveTextContent("Your answer, incorrect");
     expect(screen.getByText("Incorrect, the answer is B")).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "Show explanation for B" }));
     expect(screen.getByText("Why B is supported.")).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
-    expect(screen.queryByRole("img", { name: "Correct answer" })).toBeNull();
+    expect(row("B")).toHaveAttribute("data-state", "idle");
+    expect(row("B")).not.toHaveTextContent("Correct");
   });
 
   it("shows the session notes only when asked, beside an unmarked passage", async () => {

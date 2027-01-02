@@ -3,6 +3,7 @@ import { ArrowLeft, ArrowRight, Check, Flag, X } from "lucide-react";
 import { Link } from "react-router-dom";
 import SectionReviewWalk from "@/components/drill/SectionReviewWalk";
 import { sectionHistoryToWalkSession, type SavedWalkData } from "@/components/section-report/sectionWalkAdapter";
+import QuestionScreen from "@/components/drill/question/QuestionScreen";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { useQuestionBank } from "@/contexts/QuestionBankContext";
 import { UNANSWERED } from "@/lib/sectionHistorySave";
@@ -19,14 +20,6 @@ import "./review.css";
  */
 
 const focusRing = "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2";
-
-/**
- * The exam panes' choice controls, toned for review. Two notes start open, so
- * their toggles stay quiet: Next is the one dark button. They are full size on
- * phones too. A cross-out that cannot be used is not shown. RC notes line up
- * under their choice.
- */
-const QUIET_CHOICES = "[&_.choice-note-toggle]:!-my-1.5 [&_.choice-note-toggle]:!h-11 [&_.choice-note-toggle]:!w-11 [&_.choice-note-toggle]:!border-transparent [&_.choice-note-toggle]:!bg-transparent [&_.choice-note-toggle]:!text-slate-700 [&_.choice-note-toggle:hover]:!bg-black/5 [&_button[aria-label*='ross']:disabled]:!invisible [&_.rc-disclosure]:!ml-0 [&_.rc-choice-text_p]:!mb-0";
 
 /** Keys typed into these belong to them, not to the viewer. */
 const OWN_ARROWS = "input,textarea,select,[contenteditable='true'],[role='slider'],[role='tab'],[role='radio'],[role='menu'],[role='listbox']";
@@ -114,10 +107,12 @@ export default function ReviewViewer({ items, current, title, self, backLabel, o
           )}
         </header>
 
-        <div className={cn("flex min-h-0 flex-1 flex-col", QUIET_CHOICES)}>
+        <div className="flex min-h-0 flex-1 flex-col">
           {q.rc
-            ? <RcReviewBody quiet pickLabel={pickLabel}
-                target={{ kind: "rc", label: q.label, questionId: q.rc.questionId, passageId: q.rc.passageId, selectedAnswer: q.answer, flagged: q.flagged === true }} />
+            ? <QuestionScreen embedded subject="rc">
+                <RcReviewBody quiet pickLabel={pickLabel}
+                  target={{ kind: "rc", label: q.label, questionId: q.rc.questionId, passageId: q.rc.passageId, selectedAnswer: q.answer, flagged: q.flagged === true }} />
+              </QuestionScreen>
             : <LrBody part={part} q={q} pickLabel={pickLabel} onClose={onClose} onAnswerShownChange={(shown) => setHiddenFor(shown ? null : q.key)} />}
         </div>
 

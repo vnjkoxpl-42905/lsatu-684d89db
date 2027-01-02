@@ -640,6 +640,16 @@ const App = () => {
                     </ActivityLibraryGate>
                   } />
 
+                  {/* One LR question by address; notes link here. Full screen, like the drills. Signed-in
+                      only, and it reads a single section file, so /question is bank-free in QuestionBankContext. */}
+                  <Route path="/question/lr/:pt/:section/:qnum" element={
+                    <ProtectedRoute allowSignedIn>
+                      <React.Suspense fallback={<div className="min-h-screen" />}>
+                        <LrQuestionPage />
+                      </React.Suspense>
+                    </ProtectedRoute>
+                  } />
+
                   {/* The Classroom frame. Every route drawn by it hangs off
                       THIS ONE pathless layout route, which is what keeps the
                       rail mounted across navigations — two sibling routes each
@@ -749,15 +759,6 @@ const App = () => {
                     {/* Review keeps both historic URL families. The shared tabs
                         switch between them while each route retains its own
                         permission gate and data surface. */}
-                    {/* One LR question by address; notes link here. Signed-in only, and it reads
-                        a single section file, so /question is bank-free in QuestionBankContext. */}
-                    <Route path="/question/lr/:pt/:section/:qnum" element={
-                      <ProtectedRoute allowSignedIn>
-                        <React.Suspense fallback={<div className="min-h-screen" />}>
-                          <LrQuestionPage />
-                        </React.Suspense>
-                      </ProtectedRoute>
-                    } />
                     <Route path="/flagged" element={<RedirectWithSearch to="/review/flagged" />} />
                     <Route path="/flagged/:qid" element={
                       <ProtectedRoute flag="has_flagged_access"><FlaggedQuestionView /></ProtectedRoute>
