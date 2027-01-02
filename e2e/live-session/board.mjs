@@ -119,7 +119,10 @@ try {
   await pause(400); const last = await list(t)
   await btn(t, 'End session').click(); await t.getByRole('alertdialog').getByRole('button', { name: 'End session' }).click(); await until('it ends on hers too', () => s.getByText('Session ended').isVisible())
   const kept = await b.sql`select * from smartboard_sessions`; check('one board is kept', kept.length === 1 && kept[0].student_id === PEOPLE.casey.id); check('with everything on it', JSON.stringify(kept[0].excalidraw_scene_json.elements.map((e) => e.id)) === JSON.stringify(last.map((e) => e.id)))
-  await shot(t, 'record'); await open(t, '/teacher/students/x/work'); await t.getByRole('button', { name: /min/ }).click(); await t.getByRole('link', { name: 'Open the whiteboard' }).click()
+  await shot(t, 'record')
+  await open(t, '/teacher/students/' + PEOPLE.casey.id + '/work')
+  await t.getByRole('region', { name: 'Live sessions' }).getByRole('button').first().click({ timeout: 25000 })
+  await t.getByRole('link', { name: 'Open the whiteboard' }).click()
   await until('it opens from her Work page', async () => (await list(t))?.length === n, 15000); await pause(6500); await shot(t, 'kept')
   check('and opening it changes nothing', JSON.stringify((await b.sql`select * from smartboard_sessions`)[0].excalidraw_scene_json.elements.map((e) => e.id)) === JSON.stringify(last.map((e) => e.id)))
   // The same page when the saved boards load slowly, and when he changes from one to another.
