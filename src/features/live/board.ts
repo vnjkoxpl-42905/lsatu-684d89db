@@ -16,23 +16,43 @@ export const keyOf = (e: El) => `${e.version}:${e.versionNonce}`;
 export const beats = (a: El, b: El | undefined) => !b || a.version > b.version || (a.version === b.version && a.versionNonce < b.versionNonce);
 
 export function merge(els: Record<string, El>, next: El[]): Record<string, El> {
-  const won = next.filter((e) => beats(e, els[e.id]));
-  return won.length ? { ...els, ...Object.fromEntries(won.map((e) => [e.id, e])) } : els;
+  const changes = new Map<string, El>();
+  for (const e of next) {
+    const previous = changes.get(e.id) ?? (Object.prototype.hasOwnProperty.call(els, e.id) ? els[e.id] : undefined);
+    if (beats(e, previous)) changes.set(e.id, e);
+  }
+  return changes.size ? { ...els, ...Object.fromEntries(changes) } : els;
 }
 
 /** What is on the board now, back to front. */
 export const drawn = (els: Record<string, El>) =>
   Object.values(els).filter((e) => !e.isDeleted).sort((a, b) => ((a.index ?? "") < (b.index ?? "") ? -1 : (a.index ?? "") > (b.index ?? "") ? 1 : a.id < b.id ? -1 : 1));
 
-const bytes = (v: unknown) => new TextEncoder().encode(JSON.stringify(v)).length;
+const encoder = new TextEncoder();
+const bytes = (v: unknown) => encoder.encode(JSON.stringify(v)).length;
 const round = (v: unknown, k: number): unknown =>
   typeof v === "number" ? Math.round(v * k) / k
     : Array.isArray(v) ? v.map((x) => round(x, k))
       : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([key, x]) => [key, round(x, key === "points" || key === "pressures" ? 100 : k)])) : v;
 
-/** A copy to send: finer than anyone can see, and no finer. A very long stroke loses every other point until it fits. */
+/** Take the same points as repeated halving without reading the whole stroke on every preview. */
+function sample(values: unknown[], stride: number) {
+  const kept = [];
+  for (let i = 0; i < values.length - 1; i += stride) kept.push(values[i]);
+  if (values.length) kept.push(values[values.length - 1]);
+  return kept;
+}
+
 function tidy(e: El, max: number): El {
-  let out: El = { ...(round(e, 10_000) as El), link: null };
+  // Even the smallest [0,0] pair needs six bytes with its comma. The saved
+  // stroke keeps full detail if it fits. Only the moving preview is coarser.
+  const limit = max === SAVE ? SAVE / 6 : 512;
+  let source = e;
+  if (Array.isArray(e.points) && e.points.length > limit) {
+    const stride = 2 ** Math.ceil(Math.log2(e.points.length / limit));
+    source = { ...e, points: sample(e.points, stride), ...(Array.isArray(e.pressures) ? { pressures: sample(e.pressures, stride) } : {}) };
+  }
+  let out: El = { ...(round(source, 10_000) as El), link: null };
   while (bytes(out) > max && Array.isArray(out.points) && out.points.length > 40) {
     const keep = (_: unknown, i: number, all: unknown[]) => i % 2 === 0 || i === all.length - 1;
     out = { ...out, points: out.points.filter(keep), ...(Array.isArray(out.pressures) ? { pressures: out.pressures.filter(keep) } : {}) };
@@ -58,7 +78,15 @@ export function parcels(list: El[]): El[][] {
 /** What to show before it is saved. Whatever does not fit arrives once it is finished. */
 export function glimpse(list: El[]): El[] {
   let room = SHOW;
-  return list.filter(canShare).map((e) => tidy(e, SHOW / 2)).filter((e) => (room -= bytes(e)) > 0);
+  const preview = [];
+  for (const e of list) {
+    if (!canShare(e)) continue;
+    const copy = tidy(e, SHOW / 2);
+    room -= bytes(copy);
+    if (room <= 0) break;
+    preview.push(copy);
+  }
+  return preview;
 }
 
 /** The position that shows all of `r` on a screen `w` by `h`, in the middle. */

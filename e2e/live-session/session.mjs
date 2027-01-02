@@ -93,7 +93,7 @@ try {
   b.state.mute = false
   // Refresh on each side.
   await Promise.all([live.reload({ waitUntil: 'domcontentloaded' }), t.reload({ waitUntil: 'domcontentloaded' })])
-  await until('refresh brings both back to the same place', async () => (await btn(live, 'Submitted').isVisible()) && (await t.locator('.live-here').innerText()).includes('Submitted'), 25000)
+  await until('refresh brings both back to the same place', async () => (await live.locator('.live-sent').isVisible()) && (await t.locator('.live-here').innerText()).includes('Submitted'), 25000)
   await until('his refresh keeps the first answer', async () => (await t.locator('.live-known').innerText()).includes(`First ${wrong}, now ${q14}`))
 
   // Cards.
@@ -108,6 +108,9 @@ try {
   await until('one answer shows, the other stays closed', async () => (await live.locator('.live-answer').count()) === 1)
   await t.locator('.live-card-text .live-bit').first().click()
   await until('the matching piece lights up in the sentence and the diagram', async () => (await live.locator('.live-side [data-lit=true]').allInnerTexts()).join('|') === 'The gate opens|Gate opens')
+  const dimmed = live.locator('.live-card-text .live-bit[data-dim=true]').first()
+  await dimmed.evaluate(async el => Promise.allSettled(el.getAnimations().map(animation => animation.finished)))
+  check('the rest of the sentence stays legible during a highlight', await dimmed.evaluate(el => Number(getComputedStyle(el).opacity) >= 0.7))
   await t.waitForTimeout(250); await shot(live, '6-student-card'); await shot(t, '6-teacher-card')
   await btn(t, 'Fill the page').click()
   await until('card fills the student page', async () => (await live.locator('.live-side').getAttribute('data-full')) === 'true')

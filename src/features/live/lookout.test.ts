@@ -1,11 +1,20 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { lookout } from "./lookout";
+import { liveActiveFallbackMs, livePendingPollMs, livePollDelay, lookout } from "./lookout";
 
 beforeEach(() => { vi.useFakeTimers(); });
 afterEach(() => { vi.useRealTimers(); });
 const settle = () => vi.advanceTimersByTimeAsync(0);
 
 describe("lookout", () => {
+  it("uses a slow healthy fallback and distinct idle and waiting fallbacks", () => {
+    expect(livePollDelay(true, false)).toBe(60_000);
+    expect(livePollDelay(false, false)).toBe(20_000);
+    expect(livePollDelay(false, true)).toBe(7_500);
+  });
+  it("catches active session missed broadcasts within ten seconds", () => {
+    expect(liveActiveFallbackMs).toBe(10_000);
+    expect(livePendingPollMs).toBe(2_500);
+  });
   it("asks again within a second when a question fails", async () => {
     const ask = vi.fn().mockRejectedValueOnce(new Error("lock")).mockResolvedValue("session"), found = vi.fn();
     lookout(ask, found).look();
@@ -24,13 +33,15 @@ describe("lookout", () => {
     expect(ask).toHaveBeenCalledTimes(15);
   });
 
-  it("ignores an old answer that arrives after a newer one", async () => {
+  it("serializes repeated look requests so an old answer cannot arrive last", async () => {
     const reply: ((x: string | null) => void)[] = [], found = vi.fn();
     const w = lookout(() => new Promise<string | null>((r) => reply.push(r)), found);
     w.look(); w.look();
-    reply[1]("session"); await settle();
+    expect(reply).toHaveLength(1);
     reply[0](null); await settle();
-    expect(found.mock.calls).toEqual([["session"]]);
+    expect(reply).toHaveLength(2);
+    reply[1]("session"); await settle();
+    expect(found.mock.calls).toEqual([[null], ["session"]]);
   });
 
   it("says nothing and asks nothing after it stops", async () => {

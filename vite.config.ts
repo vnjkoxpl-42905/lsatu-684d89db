@@ -4,6 +4,7 @@ import path from "path";
 import { execSync } from "child_process";
 import { componentTagger } from "lovable-tagger";
 import { supabaseMcpPlugin } from "./scripts/mcp-vite";
+import { liveStudentDataPlugin } from "./scripts/live-student-data-vite";
 
 
 function resolveBuildSha(): string {
@@ -40,6 +41,7 @@ export default defineConfig(({ mode }) => ({
     react(),
     mode === "development" && componentTagger(),
     supabaseMcpPlugin(),
+    liveStudentDataPlugin(),
   ].filter(Boolean),
   resolve: {
     alias: {

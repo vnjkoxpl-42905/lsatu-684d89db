@@ -1,3 +1,4 @@
+import * as React from "react";
 import { useLocation } from "react-router-dom";
 import { useTheme } from "@/contexts/ThemeContext";
 import { cn } from "@/lib/utils";
@@ -9,12 +10,18 @@ export default function JoinBar({ userId }: { userId: string }) {
   const mine = useMyLive(userId);
   const dark = useTheme().theme === "dark";
   const { pathname } = useLocation();
+  const id = mine?.id;
+  // What the new tab needs is on its way while they reach for the button.
+  React.useEffect(() => {
+    if (!id) return;
+    void import("./StudentLive").catch(() => {});
+  }, [id]);
   if (!mine || pathname === "/live") return null;
   return (
     <div className={cn("live-page live-join", dark && "dark")} role="status">
       <i aria-hidden />
       <p><b>Joshua is ready for you.</b> Your live session opens in a new tab.</p>
-      <a className="live-go" href="/live" target="_blank" rel="noopener">Join session</a>
+      <a className="live-go" href={`/live?s=${mine.id}`} target="_blank" rel="noopener">Join session</a>
     </div>
   );
 }

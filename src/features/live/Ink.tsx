@@ -99,7 +99,7 @@ export function Ink({ host, item, side, tool, setTool, send, wire, stamp, follow
   /* ---- drawing ---- */
   React.useEffect(() => {
     if (!host || !isDraw(tool)) return;
-    let run: { d: Drawing; g: string; x: number; y: number; on: boolean } | null = null;
+    let run: { d: Drawing; g: string; x: number; y: number; on: boolean; send: Props["send"] } | null = null;
     let drew = false, last = 0;
     const grab = (e: PointerEvent) => {
       const a = anchorAt(host, e.clientX, e.clientY), s = a && spot(a);
@@ -114,10 +114,10 @@ export function Ink({ host, item, side, tool, setTool, send, wire, stamp, follow
       const id = crypto.randomUUID();
       run = {
         d: tool === "pen" ? { id, kind: "pen", a: from.a, pts: [...from.p] } : { id, kind: "arrow", a: from.a, p: from.p, b: from.a, q: from.p },
-        g: g ?? id, x: e.clientX, y: e.clientY, on: !!g,
+        g: g ?? id, x: e.clientX, y: e.clientY, on: !!g, send: latest.current.send,
       };
     };
-    const keep = () => { const L = latest.current; L.wire?.drop("stroke"); L.send({ k: "ink", op: "draw", g: run!.g, d: run!.d }); };
+    const keep = () => { const L = latest.current; L.wire?.drop("stroke"); run!.send({ k: "ink", op: "draw", g: run!.g, d: run!.d }); };
     const down = (e: PointerEvent) => {
       if (e.button || !e.isPrimary || outside(e)) return;
       drew = false;

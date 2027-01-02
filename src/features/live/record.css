@@ -1,0 +1,27 @@
+.live-shared-page{max-width:68ch;margin-inline:auto;line-height:1.65;overflow-wrap:anywhere;color:var(--ink)}
+.live-shared-page h2{font:520 clamp(1.45rem,2vw,1.85rem)/1.22 var(--serif,Georgia,serif);letter-spacing:-.02em}
+.live-shared-page :is(h1,h3,h4){margin-block:1.25em .35em;font-size:1.15em;font-weight:600}
+.live-shared-page :is(ul,ol){list-style:revert;margin:.75rem 0;padding-inline-start:1.5rem}
+.live-shared-page :is(li,blockquote){margin-block:.35rem}
+.live-shared-page blockquote{border-inline-start:3px solid var(--line);padding-inline-start:1rem}
+.live-shared-page pre{overflow:auto}
+.live-shared-page a.live-more{color:var(--tone);text-decoration:underline;text-underline-offset:4px}
+.live-shared-page :is(p,li){font-size:1.05rem}
+.live-shared-page p{white-space:pre-wrap;margin:1.25rem 0}
+.live-record-actions{display:flex;align-items:center;flex-wrap:wrap;gap:12px;margin-block:12px}
+.live-record-actions button:focus-visible,.live-shared-page a:focus-visible{outline:2px solid var(--tone);outline-offset:3px}
+.live-record-actions .live-more:hover,.live-shared-page .live-more:hover{background:var(--hue)}
+.live-record .live-note span,.live-record .live-used b{white-space:pre-wrap;overflow-wrap:anywhere}
+.live-record .live-note textarea:focus-visible{outline:2px solid var(--tone);outline-offset:2px}
+.live-record .live-note [role=alert]{color:var(--wrong)}
+.live-record .live-used b{min-width:0}
+.live-record .live-shot>.q-screen{color-scheme:inherit}
+.live-recap-dialog{--card:0 0% 100%;--background:0 0% 100%;--foreground:210 9% 10%;--muted-foreground:210 7% 35%;--border:210 10% 78%;--input:210 8% 54%;--ring:211 56% 26%;--primary:210 9% 10%;--primary-foreground:0 0% 100%;--accent:212 63% 95%;--accent-foreground:210 9% 10%;color:hsl(var(--foreground));font-family:Inter693,Arial,sans-serif;backdrop-filter:none}
+.live-recap-dialog[data-theme=dark]{--card:210 10% 13%;--background:210 10% 10%;--foreground:0 0% 96%;--muted-foreground:210 9% 78%;--border:210 8% 33%;--input:210 8% 56%;--ring:210 55% 82%;--primary:0 0% 96%;--primary-foreground:210 10% 9%;--accent:210 26% 21%;--accent-foreground:0 0% 96%;color-scheme:dark}
+.live-recap-dialog>div{padding:clamp(18px,3vw,30px);max-width:600px}
+.live-recap-dialog :is(input,textarea){font-size:1rem;line-height:1.55;border-radius:8px;background:hsl(var(--background));box-shadow:none}
+.live-recap-dialog h3{font:500 26px/1.3 News693,Georgia,serif;letter-spacing:-.02em}
+.live-recap-dialog :is(p,label,button){font-size:14px;line-height:1.4}
+.live-recap-dialog button{min-height:40px}
+.live-recap-dialog :is(button,input,textarea):focus-visible{outline:2px solid hsl(var(--ring));outline-offset:2px;box-shadow:none}
+@media(max-width:780px){.live-record{overflow-x:auto}.live-record-actions{position:sticky;left:0;width:fit-content}}

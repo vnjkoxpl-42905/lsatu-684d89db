@@ -48,6 +48,13 @@ try {
   check('the argument stays in view', (await shown(board(s)))[0] > 400); check('no other buttons for the student', !(await board(s).locator('header button').count()))
 
   if (PART === 'draw') {
+  const styles = board(t).locator('.App-menu__left').first()
+  await btn(t, 'Show pen options').waitFor()
+  check('split view leaves the drawing area free', !(await styles.isVisible()))
+  await btn(t, 'Show pen options').press('Enter')
+  await until('the teacher can still reach pen styles', () => styles.isVisible())
+  await btn(t, 'Hide pen options').press('Enter')
+  await until('the style panel closes again', async () => !(await styles.isVisible()))
   // Both draw, and each sees it happen.
   await draw(t, [[.3, .4], [.4, .5], [.5, .4]], async () => { await until('the student sees his line while he draws it', async () => (await list(s)).length === 1); check('and it is not saved yet', !(await events()).length) })
   await same('the finished line is the same on both', 1); await until('and saved', async () => (await events()).length === 1)
@@ -112,7 +119,10 @@ try {
   await pause(400); const last = await list(t)
   await btn(t, 'End session').click(); await t.getByRole('alertdialog').getByRole('button', { name: 'End session' }).click(); await until('it ends on hers too', () => s.getByText('Session ended').isVisible())
   const kept = await b.sql`select * from smartboard_sessions`; check('one board is kept', kept.length === 1 && kept[0].student_id === PEOPLE.casey.id); check('with everything on it', JSON.stringify(kept[0].excalidraw_scene_json.elements.map((e) => e.id)) === JSON.stringify(last.map((e) => e.id)))
-  await shot(t, 'record'); await open(t, '/teacher/students/x/work'); await t.getByRole('button', { name: /min/ }).click(); await t.getByRole('link', { name: 'Open the whiteboard' }).click()
+  await shot(t, 'record')
+  await open(t, '/teacher/students/' + PEOPLE.casey.id + '/work')
+  await t.getByRole('region', { name: 'Live sessions' }).getByRole('button').first().click({ timeout: 25000 })
+  await t.getByRole('link', { name: 'Open the whiteboard' }).click()
   await until('it opens from her Work page', async () => (await list(t))?.length === n, 15000); await pause(6500); await shot(t, 'kept')
   check('and opening it changes nothing', JSON.stringify((await b.sql`select * from smartboard_sessions`)[0].excalidraw_scene_json.elements.map((e) => e.id)) === JSON.stringify(last.map((e) => e.id)))
   // The same page when the saved boards load slowly, and when he changes from one to another.

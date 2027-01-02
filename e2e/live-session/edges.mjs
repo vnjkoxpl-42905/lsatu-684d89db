@@ -12,6 +12,7 @@ try {
     insert into lr_answer_choices select 'q', l, 'x', 'Out of Scope', 20, l = 'A' from unnest(array['A','B','C','D','E']) l; insert into lr_explanation_choice_notes select 'e', l, 'Sample note for choice ' || l || E'\\n\\nIt is **far** too *strong*.' from unnest(array['A','B','C','D','E']) l;
     grant select on lr_questions, lr_answer_choices, lr_explanations, lr_explanation_steps, lr_explanation_choice_notes to authenticated`)
   const t = await r.person('joshua', { width: 1280, height: 720 }), s = await r.person('casey', { width: 1366, height: 768 }), d = await r.person('drew'), o = await r.person('other')
+  const deniedRequests = []; let watchDenied = false; d.on('request', (request) => { if (watchDenied && /\/rpc\/live_|_bank\.generated|\/data\/rc\/RC-PT/i.test(request.url())) deniedRequests.push(request.url()) })
   await Promise.all([open(d, '/classroom'), open(s, '/live'), open(t, `/teacher/live/${PEOPLE.casey.id}`), open(o, `/teacher/live/${PEOPLE.drew.id}`)])
   await until('/live waits when nothing is open', () => s.getByText('No live session right now').isVisible(), 20000)
   await until('a student not on the list cannot be started with', () => o.getByText('not open for this student yet').isVisible())
@@ -21,7 +22,8 @@ try {
   await d.waitForTimeout(500)
   check('a student not on the list makes no live calls at all', said('drew').length === 0, said('drew').slice(0, 2))
   check('and sees no Join bar', !(await d.locator('.live-join').count()))
-  await open(d, '/live'); await until('another student on /live sees no session', () => d.getByText('No live session right now').isVisible(), 15000)
+  watchDenied = true; await open(d, '/live'); await until('a non-tester is stopped at the Live gate', () => d.getByText('Live Session is not available for this account').isVisible(), 15000); watchDenied = false
+  check('a non-tester makes no live RPC or bank request', deniedRequests.length === 0, deniedRequests)
   const id = (await b.sql`select id from live_sessions`)[0].id
   check('another student cannot read it by its id', await b.as(PEOPLE.drew.id, (x) => x`select live_state(${id}, 0)`).then(() => false, () => true))
 
@@ -50,7 +52,24 @@ try {
   await t.keyboard.press('Escape'); await t2.close()
   check('the student is never told about the line-up', !said('casey').some((l) => /"queue"/.test(l.text)))
   // Explanations.
-  await btn(s, 'Submit').click(); await btn(t, 'Show answer').click(); await btn(t, 'Show explanations').click()
+  // A click already heading toward Said aloud must never reveal a new submission.
+  const spokenTargets = []
+  for (const width of [690, 1024, 1280]) {
+    await t.setViewportSize({ width, height: 720 })
+    const box = await btn(t, 'Record an answer', false).boundingBox()
+    spokenTargets.push({ width, x: box.x + box.width / 2, y: box.y + box.height / 2 })
+  }
+  await btn(s, 'Submit').click()
+  await btn(t, 'Show answer').waitFor()
+  for (const { width, x, y } of spokenTargets) {
+    await t.setViewportSize({ width, height: 720 })
+    const hit = await t.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest('.q-moves button')?.textContent, [x, y])
+    check('the spoken-answer target is safe at ' + width, !hit, hit)
+    if (!hit) await t.mouse.click(x, y)
+  }
+  check('the student still has no verdict', await btn(t, 'Show answer').isVisible() && !(await s.locator('.q-verdict').count()))
+  check('the submitted timer stays legible', await btn(t, 'Timer').evaluate(el => getComputedStyle(el).opacity === '1'))
+  await btn(t, 'Show answer').click(); await btn(t, 'Show explanations').click()
   await until('explanations open on the student side', () => s.getByText('Sample note for choice C').isVisible())
   check('marked words are drawn, not typed', (await s.locator('.note-prose__para strong').first().innerText()) === 'far' && !(await s.locator('.live-app').innerText()).includes('*'))
   check('no Help button over the question', !(await btn(s, 'Get help from Joshua').count()))

@@ -11,6 +11,7 @@ import questions from './questions.json'
 import expected from './expected.json'
 /** Lays out real questions the way a live session does and compares every line break with the laptop this file was made on. */
 const list = questions as unknown as LRQuestion[], want = expected as Record<string, number[][]>
+const asked = (q: LRQuestion) => ({ title: `PrepTest ${q.pt} · Section ${q.section} · Question ${q.qnum}`, type: q.qtype, answer: q.correctAnswer, stem: q.questionStem, lr: q })
 const item = (qid: string) => step(START, { k: 'open', qid }, 0, 't').items[qid]
 /** For each block of text: the number of the word that starts each line. */
 function read(root: Element) {
@@ -38,8 +39,8 @@ function Page() {
     <p id="verdict" style={{ font: '600 22px/1.4 system-ui', margin: 0, padding: '20px 28px', borderBottom: '1px solid #ccc' }}>
       {!out ? 'Checking…' : narrow ? 'Make this window at least 1000 pixels wide, then refresh.' : bad.length ? `${bad.length} of ${list.length} questions break lines differently here: ${bad.join(', ')}` : `Same on this laptop. ${list.length} questions, ${lines} lines, every line breaks in the same place.`}
       <br /><small style={{ font: '400 13px system-ui' }}>{navigator.userAgent}</small></p>
-    {list.map((q, i) => <div key={q.qid} data-q={q.qid} className="q-screen" style={{ height: 760, borderBottom: '6px solid #ddd' }}><div className="q-stage">
-      <LiveQuestion question={q} number={i + 1} item={item(q.qid)} side="s" name="" send={() => {}} tool="none" size={1} search="" locked={false} notes={null} /></div></div>)}
+    {list.map((q) => <div key={q.qid} data-q={q.qid} className="q-screen" style={{ height: 760, borderBottom: '6px solid #ddd' }}><div className="q-stage">
+      <LiveQuestion asked={asked(q)} item={item(q.qid)} side="s" name="" send={() => {}} tool="none" size={1} search="" locked={false} notes={null} /></div></div>)}
   </>
 }
 /** #draw: one question to draw on. The browser driver does the drawing and asks where things landed. */
@@ -61,7 +62,7 @@ function Draw() {
     box: (sel: string) => { const all = document.querySelectorAll(sel), b = all[all.length - 1]?.getBoundingClientRect(); return b ? { x: b.left, y: b.top, w: b.width, h: b.height, n: all.length } : { n: 0 } },
   } })
   return <div data-q={q.qid} className="q-screen" style={{ height: 760 }}><div style={{ height: 40 }}><DrawTools side={side} tool={tool} setTool={setTool} lit={it.lit} send={send} points disabled={false} /></div>
-    <div className="q-stage"><LiveQuestion question={q} number={1} item={it} side={side} name="" send={send} tool={tool} setTool={setTool} size={1} search="" locked={false} notes={null} /></div></div>
+    <div className="q-stage"><LiveQuestion asked={asked(q)} item={it} side={side} name="" send={send} tool={tool} setTool={setTool} size={1} search="" locked={false} notes={null} /></div></div>
 }
 // #control: slightly wider letters, which the line check must catch or it proves nothing.
 if (location.hash === '#control') document.head.append(Object.assign(document.createElement('style'), { textContent: '.q-stim{letter-spacing:.12px!important}' }))

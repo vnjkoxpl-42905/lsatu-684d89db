@@ -9,7 +9,8 @@ import { useLrExplanation } from "@/hooks/useLrExplanation";
 import { questionBank, type LRQuestion } from "@/lib/questionLoader";
 import { cn } from "@/lib/utils";
 import { RcList } from "./RcList";
-import { CARDS, OWN, cardById, words } from "./cards";
+import { usePickerHistory } from "./PickerHistory";
+import { SharedPagePicker } from "./SharedPage";
 import type { State } from "./model";
 import { passageOf, rcIn } from "./rc";
 import { titleOf } from "./useAsked";
@@ -20,8 +21,10 @@ export const cardIn = (key: string) => (key.startsWith(CARD) ? key.slice(CARD.le
 /** What a lined-up question or card is called. */
 export function nameOf(key: string) {
   const id = cardIn(key);
-  if (id) { const c = cardById(id); return c ? (c.set ? `${c.set}: ${c.title}` : c.title) : "Card"; }
-  const q = rcIn(key) ?? questionBank.getQuestion(key);
+  if (id) return "Card";
+  // The line-up can restore before the teacher's bank has loaded.
+  const lr = /^PT(\d+)-S(\d+)-Q(\d+)$/.exec(key);
+  const q = rcIn(key) ?? (lr ? { pt: Number(lr[1]), section: Number(lr[2]), qnum: Number(lr[3]) } : questionBank.getQuestion(key));
   return q ? titleOf(q) : "Question";
 }
 
@@ -30,13 +33,21 @@ export function LivePage({ children, className }: { children: React.ReactNode; c
   return <main className={cn("live-page", useTheme().theme === "dark" && "dark", className)}><div className="live-page-body">{children}</div></main>;
 }
 
-export function Menu({ label, title, open, set, main, align = "start", wide, children }: { label: React.ReactNode; title: string; open: boolean; set: (on: boolean) => void; main?: boolean; align?: "start" | "end"; wide?: boolean; children: React.ReactNode }) {
+/** While something is on its way. Most of the time it is here before the words are. */
+export function Wait({ children }: { children: React.ReactNode }) {
+  return <LivePage className="live-still"><p className="live-wait" role="status">{children}</p></LivePage>;
+}
+
+interface MenuProps { label?: React.ReactNode; /** What it puts up is on the page now. */ on?: boolean; title: string; open: boolean; set: (on: boolean) => void; align?: "start" | "end"; side?: "top" | "bottom"; /** How wide it opens. */ size?: string; /** Its button, when it is not one of the words on the bar. */ trigger?: React.ReactElement; children: React.ReactNode }
+export function Menu({ label, on, title, open, set, align = "start", side = "top", size = "w-56", trigger, children }: MenuProps) {
   const skin = useQuestionSurface();
   return (
     <Popover open={open} onOpenChange={set}>
-      <PopoverTrigger asChild><button type="button" className="q-pill live-pill" data-main={main} aria-label={title}>{label}<ChevronUp size={15} aria-hidden /></button></PopoverTrigger>
+      <PopoverTrigger asChild>{trigger ?? <button type="button" className="live-word" data-on={on} aria-label={title}>{label}<ChevronUp size={14} aria-hidden /></button>}</PopoverTrigger>
       <PopoverContent
-        side="top" align={align} sideOffset={12} aria-label={title} className={cn(skin, "q-menu", wide ? "live-pick" : "w-56")}
+        side={side} align={align} sideOffset={12} aria-label={title} className={cn(skin, "q-menu live-menu", size)}
+        // He opens a list to look for something, so he can type at once.
+        onOpenAutoFocus={(e) => { const box = (e.currentTarget as HTMLElement).querySelector("input"); if (box) { e.preventDefault(); box.focus(); } }}
         // Choosing the blank card puts him straight into typing on it.
         onCloseAutoFocus={(e) => { const own = document.querySelector<HTMLElement>(".live-own"); if (own) { e.preventDefault(); own.focus(); } }}
       >{children}</PopoverContent>
@@ -90,14 +101,15 @@ export const More = ({ count }: { count: number }) => (count > 0 ? <li className
 
 /** Both sections, starting on the one that is open. */
 export function QuestionList(props: Chooser) {
-  const [rc, setRc] = React.useState(!!passageOf(props.state?.cur));
+  const [section, setSection] = React.useState(passageOf(props.state?.cur) ? "rc" : "lr");
   return (
     <>
       <div className="live-tabs" role="group" aria-label="Section">
-        <button type="button" aria-pressed={!rc} onClick={() => setRc(false)}>Logical Reasoning</button>
-        <button type="button" aria-pressed={rc} onClick={() => setRc(true)}>Reading Comprehension</button>
+        <button type="button" aria-pressed={section === "lr"} onClick={() => setSection("lr")}>Logical Reasoning</button>
+        <button type="button" aria-pressed={section === "rc"} onClick={() => setSection("rc")}>Reading Comprehension</button>
+        <button type="button" aria-pressed={section === "notes"} onClick={() => setSection("notes")}>Notes</button>
       </div>
-      {rc ? <RcList {...props} /> : <LrList {...props} />}
+      {section === "notes" ? <SharedPagePicker onSend={props.onSend} /> : section === "rc" ? <RcList {...props} /> : <LrList {...props} />}
     </>
   );
 }
@@ -105,6 +117,7 @@ export function QuestionList(props: Chooser) {
 export const SHOWN = 40;
 /** Every Logical Reasoning question, found by number, type or its own words. */
 export function LrList({ state, queue, onSend, onQueue }: Chooser) {
+  const history = usePickerHistory();
   const [find, setFind] = React.useState("");
   const typed = React.useDeferredValue(find);
   const { isLoading } = useQuestionBank();
@@ -118,35 +131,16 @@ export function LrList({ state, queue, onSend, onQueue }: Chooser) {
     <>
       <Find value={find} set={setFind} label="Find a question" hint="PT101 S2 Q14, Flaw, level4, or words from it" />
       <ul className="live-list">
-        {!find && <LinedUp queue={queue} onSend={onSend} onQueue={onQueue} />}
-        {!find && queue.length > 0 && <li className="live-set">All questions</li>}
-        {hits.slice(0, SHOWN).map(({ q }) => <Line key={q.qid} ids={[q.qid]} title={titleOf(q)} sub={`${q.qtype} · Level ${q.difficulty}`} disabled={state?.cur === q.qid} note={noteOn(state, q.qid)} queue={queue} onSend={onSend} onQueue={onQueue} />)}
+        {state && !find && <LinedUp queue={queue} onSend={onSend} onQueue={onQueue} />}
+        {state && !find && queue.length > 0 && <li className="live-set">All questions</li>}
+        {history.notice}
+        {hits.slice(0, SHOWN).map(({ q }) => <Line key={q.qid} ids={[q.qid]} title={titleOf(q)} sub={`${q.qtype} · Level ${q.difficulty}`} disabled={state?.cur === q.qid} note={noteOn(state, q.qid) || history.label?.([{ id: q.qid }])} queue={queue} onSend={onSend} onQueue={onQueue} />)}
         {!hits.length && <li className="live-none">{isLoading ? "Loading questions…" : "No question matches that."}</li>}
         <More count={hits.length - SHOWN} />
       </ul>
     </>
   );
 }
-export function CardList({ state, queue, onSend, onQueue }: Chooser) {
-  const [find, setFind] = React.useState("");
-  const list = CARDS.filter((c) => `${c.set} ${c.title} ${words(c.text)} ${c.rows.map((r) => words(r.label)).join(" ")}`.toLowerCase().includes(find.toLowerCase()));
-  return (
-    <>
-      <Find value={find} set={setFind} label="Find a card" hint="Unless, negation, flaw" />
-      <ul className="live-list">
-        {list.map((c, i) => (
-          <React.Fragment key={c.id}>
-            {c.set && c.set !== list[i - 1]?.set && <li className="live-set">{c.set}</li>}
-            <Line ids={[cardKey(c.id)]} title={c.title} sub={c.id === OWN ? "Type it live" : words(c.text)} disabled={state?.card === c.id}
-              note={state?.card === c.id ? "On screen" : state?.cards[c.id] ? "Used today" : ""} queue={queue} onSend={onSend} onQueue={onQueue} />
-          </React.Fragment>
-        ))}
-        {!list.length && <li className="live-none">No card matches that.</li>}
-      </ul>
-    </>
-  );
-}
-
 /** The written explanation of each choice, or null when this question has none. */
 export function useChoiceNotes(q: LRQuestion | undefined, on: boolean): InlineChoiceNotes | null {
   const { data } = useLrExplanation({ pt: q?.pt, section: q?.section, questionNumber: q?.qnum }, on && !!q);

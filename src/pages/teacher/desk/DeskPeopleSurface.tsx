@@ -27,6 +27,7 @@ import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { supabase } from '@/integrations/supabase/client';
 import { useHubStudents, type HubStudentRow } from '@/hooks/useHubStudents';
+import { canGoLive } from '@/features/live/gate';
 import {
   ACCESS_TIERS,
   ALL_FLAG_KEYS,
@@ -601,6 +602,15 @@ function PersonRow({
             >
               {person.display_name || 'No name'}
             </Link>
+            {person.role !== 'admin' && !person.archived_at && canGoLive(person.class_id) && (
+              <Link
+                to={`/teacher/live/${person.class_id}`}
+                aria-label={`Live session with ${person.display_name || 'student'}`}
+                className="inline-flex min-h-8 items-center rounded-md border border-sky-900/25 px-2.5 text-xs font-semibold text-sky-950 hover:bg-sky-100 focus-visible:outline-2 focus-visible:outline-sky-800"
+              >
+                Live session
+              </Link>
+            )}
             <RoleBadge user={person} />
             {person.role !== 'admin' && !person.archived_at && <TierBadge tier={person.access_tier} />}
             {isOnline && (

@@ -91,7 +91,21 @@ export async function startBackend({ port = 54431, pg = 55471 } = {}) {
     try {
       if (url.pathname.startsWith('/auth/v1/user')) return say(200, signIn(Object.values(PEOPLE).find((p) => p.id === who)).user)
       if (url.pathname.startsWith('/auth/v1/token')) return say(200, signIn(Object.values(PEOPLE).find((p) => p.id === JSON.parse(raw).refresh_token)))
+      const admin = Object.values(PEOPLE).some((p) => p.admin && p.id === who)
+      if (url.pathname === '/functions/v1/admin-manage-users' && req.method === 'GET' && admin) {
+        if (req.headers['x-mode'] === 'analytics') return say(200, null)
+        return say(200, Object.values(PEOPLE).map((p) => ({
+          class_id: p.id, display_name: p.name, email: signIn(p).user.email, role: p.admin ? 'admin' : 'user',
+          archived_at: p.archived ? '2026-01-01T12:00:00Z' : null, access_tier: null, last_seen_at: null,
+          has_drill_access: true, has_classroom_access: true, has_practice_access: true, created_at: '2026-01-01T00:00:00Z',
+        })))
+      }
       const fn = url.pathname.match(/^\/rest\/v1\/rpc\/(\w+)$/)?.[1]
+      if (fn === 'get_assignment_counts_per_student' && admin) return say(200, [])
+      if (fn === 'get_student_work_receipts' && who) return say(200, [])
+      if (fn === 'get_student_work_access' && who) return say(200, who === PEOPLE.casey.id ? [
+        { source_table: 'classroom_items', source_id: id(8), issuance: 1, available: true },
+      ] : [])
       if (fn) {
         const args = raw ? JSON.parse(raw) : {}, names = Object.keys(args)
         if (!(await sql`select 1 from pg_proc where proname = ${fn} and pronamespace = 'public'::regnamespace`).length) return say(404, { code: 'PGRST202', message: `no function ${fn}` })
@@ -100,6 +114,20 @@ export async function startBackend({ port = 54431, pg = 55471 } = {}) {
       }
       const table = url.pathname.match(/^\/rest\/v1\/(\w+)$/)?.[1], one = /pgrst\.object/.test(req.headers.accept ?? '')
       let rows = []
+      if (table === 'classroom_items' && req.method === 'GET' && (admin || who === PEOPLE.casey.id)
+        && url.searchParams.get('student_id') === 'eq.' + PEOPLE.casey.id
+        && (!url.searchParams.has('id') || url.searchParams.get('id') === 'eq.' + id(8))) {
+        const note = { id: id(8), type: 'note', title: 'Test reading page', student_id: PEOPLE.casey.id, status: 'assigned',
+          visible_to_student: true, unlock_at: null, source_table: null, source_id: null, content_markdown: 'Our shared test note.' }
+        return say(200, one ? note : [note])
+      }
+      if (table === 'attempts' && req.method === 'GET' && admin && url.searchParams.get('class_id') === 'eq.' + PEOPLE.casey.id) {
+        return say(200, [{ qid: 'PT101-S2-Q6', mode: 'drill', correct: false, selected_answer: 'D', timestamp_iso: '2026-12-01T00:00:00Z' }])
+      }
+      if (table === 'live_events' && url.searchParams.get('body->>k') === 'eq.open' && admin) {
+        const ids = (url.searchParams.get('session_id') ?? '').slice(4, -1).split(',').filter(Boolean)
+        return say(200, await as(who, (t) => t`select body->>'qid' as qid from live_events where session_id::text in ${t(ids)} and body->>'k' = 'open'`))
+      }
       if (table === 'smartboard_sessions' && (req.method === 'POST' || req.method === 'PATCH')) {
         const body = JSON.parse(raw), cols = Object.keys(body), vals = cols.map((c) => (typeof body[c] === 'object' ? sql.json(body[c]) : body[c]))
         rows = await as(who, (t) => req.method === 'POST' ? t.unsafe(`insert into public.${table}(${cols}) values (${cols.map((_, i) => `$${i + 1}`)}) returning *`, vals)
