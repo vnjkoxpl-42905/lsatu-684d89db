@@ -30,13 +30,21 @@ export function LivePage({ children, className }: { children: React.ReactNode; c
   return <main className={cn("live-page", useTheme().theme === "dark" && "dark", className)}><div className="live-page-body">{children}</div></main>;
 }
 
-export function Menu({ label, title, open, set, main, align = "start", wide, children }: { label: React.ReactNode; title: string; open: boolean; set: (on: boolean) => void; main?: boolean; align?: "start" | "end"; wide?: boolean; children: React.ReactNode }) {
+/** While something is on its way. Most of the time it is here before the words are. */
+export function Wait({ children }: { children: React.ReactNode }) {
+  return <LivePage className="live-still"><p className="live-wait" role="status">{children}</p></LivePage>;
+}
+
+interface MenuProps { label?: React.ReactNode; /** What it puts up is on the page now. */ on?: boolean; title: string; open: boolean; set: (on: boolean) => void; align?: "start" | "end"; side?: "top" | "bottom"; /** How wide it opens. */ size?: string; /** Its button, when it is not one of the words on the bar. */ trigger?: React.ReactElement; children: React.ReactNode }
+export function Menu({ label, on, title, open, set, align = "start", side = "top", size = "w-56", trigger, children }: MenuProps) {
   const skin = useQuestionSurface();
   return (
     <Popover open={open} onOpenChange={set}>
-      <PopoverTrigger asChild><button type="button" className="q-pill live-pill" data-main={main} aria-label={title}>{label}<ChevronUp size={15} aria-hidden /></button></PopoverTrigger>
+      <PopoverTrigger asChild>{trigger ?? <button type="button" className="live-word" data-on={on} aria-label={title}>{label}<ChevronUp size={14} aria-hidden /></button>}</PopoverTrigger>
       <PopoverContent
-        side="top" align={align} sideOffset={12} aria-label={title} className={cn(skin, "q-menu", wide ? "live-pick" : "w-56")}
+        side={side} align={align} sideOffset={12} aria-label={title} className={cn(skin, "q-menu live-menu", size)}
+        // He opens a list to look for something, so he can type at once.
+        onOpenAutoFocus={(e) => { const box = (e.currentTarget as HTMLElement).querySelector("input"); if (box) { e.preventDefault(); box.focus(); } }}
         // Choosing the blank card puts him straight into typing on it.
         onCloseAutoFocus={(e) => { const own = document.querySelector<HTMLElement>(".live-own"); if (own) { e.preventDefault(); own.focus(); } }}
       >{children}</PopoverContent>

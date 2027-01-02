@@ -71,22 +71,25 @@ export class LiveSync {
 
   receive(rows: Row[]) {
     let moved = false;
-    for (const r of rows) if (r.rev > this.rev) this.early.set(r.rev, r);
+    const here = new Set<string>();
+    for (const r of rows) { if (r.rev > this.rev) this.early.set(r.rev, r); else here.add(r.cid); }
     for (let r = this.early.get(this.rev + 1); r; r = this.early.get(this.rev + 1)) {
       this.early.delete(r.rev);
       this.rev = r.rev;
       this.base = step(this.base, r.body, r.at, r.by);
+      here.add(r.cid);
       moved = true;
     }
-    if (rows.length) {
-      const saved = new Set(rows.map((r) => r.cid));
-      const keep = this.waiting.filter((w) => !saved.has(w.cid));
-      if (keep.length !== this.waiting.length) { this.waiting = keep; moved = true; }
-    }
+    // One that came ahead of its turn stays in view from `waiting`, or the page would fall back to how it was.
+    const keep = this.waiting.filter((w) => !here.has(w.cid));
+    if (keep.length !== this.waiting.length) { this.waiting = keep; moved = true; }
     if (moved) this.emit();
     // A number is missing, so ask for what came between.
     if (this.early.size) void this.pull();
   }
+
+  /** Saved already, and waiting only for the numbers before it. */
+  private ahead() { return new Set([...this.early.values()].map((r) => r.cid)); }
 
   async pull() {
     if (this.pulling || this.stopped) return;
@@ -104,11 +107,11 @@ export class LiveSync {
   }
 
   async flush(size = BATCH): Promise<void> {
-    if (this.busy || this.stopped || !this.waiting.length) return;
+    const saved = this.ahead(), batch = this.waiting.filter((w) => !saved.has(w.cid)).slice(0, size);
+    if (this.busy || this.stopped || !batch.length) return;
     clearTimeout(this.timer);
     this.busy = true;
-    const batch = this.waiting.slice(0, size);
-    this.out = batch.length;
+    this.out = this.waiting.indexOf(batch[batch.length - 1]) + 1;
     let next = BATCH;
     try {
       const reply = await this.timed(() => this.to.act(batch.map((w) => ({ cid: w.cid, ago: Math.max(0, Math.round(this.now() - w.at)), body: w.body }))));
@@ -116,7 +119,8 @@ export class LiveSync {
       // Anything the database had no use for (joining twice) is done with too.
       const done = new Set(batch.map((w) => w.cid));
       this.receive(reply.rows);
-      this.waiting = this.waiting.filter((w) => !done.has(w.cid));
+      const ahead = this.ahead();
+      this.waiting = this.waiting.filter((w) => !done.has(w.cid) || ahead.has(w.cid));
       this.emit();
       if (reply.rev > this.rev) void this.pull();
     } catch (error) {

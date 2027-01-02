@@ -91,7 +91,7 @@ export interface State {
 
 export const START: State = { phase: "waiting", order: [], read: {}, queue: [], cur: null, items: {}, held: false, auto: false, card: null, cards: {}, wide: false, board: false, els: {} };
 
-const freshItem = (qid: string): Item => ({ qid, pick: "", log: [], out: [], flagged: false, ...UNMARKED, acc: 0, since: null, limit: null, rest: null, sent: false, tries: [], shown: false, why: false, hidden: false, note: "" });
+export const freshItem = (qid: string): Item => ({ qid, pick: "", log: [], out: [], flagged: false, ...UNMARKED, acc: 0, since: null, limit: null, rest: null, sent: false, tries: [], shown: false, why: false, hidden: false, note: "" });
 
 export const spent = (item: Item, now: number) => item.acc + (item.since === null ? 0 : Math.max(0, now - item.since));
 /** Below zero once time is up. The clock never locks anything. */

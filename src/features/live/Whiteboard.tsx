@@ -2,6 +2,7 @@ import * as React from "react";
 import { CaptureUpdateAction, Excalidraw, reconcileElements } from "@excalidraw/excalidraw";
 import "@excalidraw/excalidraw/index.css";
 import { Maximize2, Minimize2, PanelRight, X } from "lucide-react";
+import { useTheme } from "@/contexts/ThemeContext";
 import { TemplatePalette, type ExcalidrawTemplateApi } from "@/components/whiteboard/TemplatePalette";
 import { beats, canShare, drawn, fit, glimpse, keyOf, parcels, replaced, type El, type Rect } from "./board";
 import type { Action, Side } from "./model";
@@ -18,7 +19,6 @@ interface Props {
   alone: boolean;
   /** The other person, as their pointer is labelled here. */
   peer: string;
-  title: string;
 }
 
 const COLOR = { t: "#1c6dd0", s: "#191c1e" };
@@ -33,10 +33,11 @@ const TYPING_MS = 600;
 const LOST_MS = 12_000;
 
 /** The whiteboard, with both people on it. Each finished drawing is saved; the rest is only shown. */
-function Whiteboard({ els, side, send, wire, wide, alone, peer, title }: Props) {
+function Whiteboard({ els, side, send, wire, wide, alone, peer }: Props) {
   const api = React.useRef<Api | null>(null);
   const [ready, setReady] = React.useState(false);
   const [templates, setTemplates] = React.useState(false);
+  const dark = useTheme().theme === "dark";
   const now = React.useRef({ els, send, wire });
   now.current = { els, send, wire };
   /** The copy of each thing the other laptop has already, or sent us. */
@@ -174,7 +175,7 @@ function Whiteboard({ els, side, send, wire, wide, alone, peer, title }: Props) 
     // The board has its own keys. Left to reach the page, they would also undo marks on the question.
     <section className="live-side live-board" aria-label="Whiteboard" data-full={full} onKeyDown={(e) => e.stopPropagation()}>
       <header>
-        <p title={title}>{title}</p>
+        <p>Whiteboard</p>
         {teacher && <>
           <button type="button" className="q-btn" aria-pressed={templates} onClick={() => setTemplates(!templates)} aria-label="Templates" title="Templates"><PanelRight size={17} aria-hidden /></button>
           {!alone && (
@@ -185,9 +186,9 @@ function Whiteboard({ els, side, send, wire, wide, alone, peer, title }: Props) 
           <button type="button" className="q-btn" onClick={() => send({ k: "board", on: false })} aria-label="Close whiteboard" title="Close whiteboard"><X size={18} aria-hidden /></button>
         </>}
       </header>
-      <div className="live-canvas">
+      <div className="live-canvas" data-ready={ready}>
         <div onPointerLeave={() => wire.tell({ at: null })}>
-          <Excalidraw excalidrawAPI={onApi} initialData={start} onChange={onChange as never} onPointerUpdate={onPointer} UIOptions={UI as never} />
+          <Excalidraw theme={dark ? "dark" : "light"} excalidrawAPI={onApi} initialData={start} onChange={onChange as never} onPointerUpdate={onPointer} UIOptions={UI as never} />
         </div>
         {templates && <TemplatePalette getApi={getApi} className="live-templates" />}
       </div>
