@@ -7,18 +7,22 @@ const CHECK_MS = 3_000;
 export class FinishCheck {
   private tab = crypto.randomUUID();
   private pending?: { id: string; replies: Set<string>; count: number; resolve: (saved: boolean) => void };
+  private retry?: ReturnType<typeof setInterval>;
   private timer?: ReturnType<typeof setTimeout>;
   push?: (message: SaveMessage) => void;
   flush?: () => Promise<void>;
 
   ask(count: number): Promise<boolean> {
     this.resolve(false);
-    if (!this.push || count < 1) return Promise.resolve(false);
+    if (count < 1) return Promise.resolve(false);
     return new Promise((resolve) => {
       const id = crypto.randomUUID();
       this.pending = { id, count, resolve, replies: new Set() };
       this.timer = setTimeout(() => this.resolve(false), CHECK_MS);
-      this.push?.({ by: "t", id, tab: this.tab });
+      // Presence can reconnect a moment before either broadcast channel.
+      const check = () => this.push?.({ by: "t", id, tab: this.tab });
+      this.retry = setInterval(check, 500);
+      check();
     });
   }
 
@@ -41,6 +45,7 @@ export class FinishCheck {
   }
 
   private resolve(saved: boolean) {
+    clearInterval(this.retry);
     clearTimeout(this.timer);
     this.pending?.resolve(saved);
     this.pending = undefined;

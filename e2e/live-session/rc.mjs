@@ -119,7 +119,21 @@ try {
     // One question alone, by type.
     await btn(t, 'Put a question on', false).click(); await t.locator('.live-pick .live-find input').fill('pt101 s1 q3'); await until('one question can be found by number', async () => (await count(t, '.live-pick .live-line')) === 1 && (await t.locator('.live-pick .live-line b').innerText()) === 'PrepTest 101 · Section 1 · Question 3'); await t.locator('.live-pick .live-find input').fill('main point law'); await until('or by type and topic', async () => (await count(t, '.live-pick .live-line')) > 5); await shot(t, 'search'); await t.locator('.live-pick .live-find input').fill('zzzz'); await until('or not at all', () => t.getByText('No passage or question matches that.').isVisible())
     // The download fails on the student's side.
-    await s.context().route('**/RC-PT103.json', (x) => x.abort()); await t.locator('.live-pick .live-find input').fill('pt103 s'); await t.locator('.live-pick .live-line button').first().click(); await until('a slow passage says so', () => s.getByText('Loading the question…').isVisible()); await s.context().unroute('**/RC-PT103.json'); await until('and opens once it can', async () => (await count(s, P)) === 1 && (await on(s)).includes('PrepTest 103'), 20000)
+    // Only the answer-free question file goes to a student. Hold its first
+    // request until the loading state is visible, then let the retry through.
+    let failFirst
+    const held = new Promise((resolve) => { failFirst = resolve })
+    let requested = false
+    await s.context().route('**/__live-data/fronts/PT103.json', async (route) => {
+      requested = true
+      await held
+      await route.abort()
+    }, { times: 1 })
+    await t.locator('.live-pick .live-find input').fill('pt103 s')
+    await t.locator('.live-pick .live-line button').first().click()
+    await until('a slow passage says so', () => requested && s.getByText('Loading the question…').isVisible())
+    failFirst()
+    await until('and opens once it can', async () => (await count(s, P)) === 1 && (await on(s)).includes('PrepTest 103'), 20000)
   }
 } catch (e) { check('ran to the end: ' + e.message.split('\n').slice(0, 4).join(' '), false); await shot(t, `${part}-err-t`); await shot(s, `${part}-err-s`) }
 check('no page errors', !r.faults.length, r.faults.slice(0, 5))

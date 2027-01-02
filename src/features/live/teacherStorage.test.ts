@@ -14,6 +14,15 @@ describe("teacher session storage", () => {
     expect(readLineup(storage, key)).toEqual(["q1", "card:x", "q2"]);
     expect(moveLineup(["q1", "q2", "q3"], 1, -1)).toEqual(["q2", "q1", "q3"]);
   });
+  it("keeps a long line-up intact and reports when storage is unavailable", () => {
+    const storage = store(), queue = Array.from({ length: 112 }, (_, i) => "q" + i);
+    expect(writeLineup(storage, "long", queue)).toBe(true);
+    expect(readLineup(storage, "long")).toEqual(queue);
+    const blocked = { getItem: () => { throw Error("denied"); }, setItem: () => { throw Error("denied"); } };
+    expect(readLineup(blocked, "blocked")).toEqual([]);
+    expect(writeLineup(blocked, "blocked", queue)).toBe(false);
+    expect(keepExample(blocked, "blocked", "draft")).toBe(false);
+  });
   it("keeps only teacher example text and recovers from invalid storage", () => {
     const storage = store();
     expect(readLineup(storage, "missing")).toEqual([]);

@@ -177,6 +177,40 @@ describe("keeping two laptops in step", () => {
     const calls = server.calls; await settle(30_000); await t.sync.pull();
     expect(server.calls).toBe(calls);
   });
+  it("keeps a rejected post-sleep change available after the server closes a stale session", async () => {
+    const server = new Server(), seen: View[] = [];
+    const sync = new LiveSync({ ...server.link("s"), act: async () => ({ closed: true, now: Date.now(), rev: 0, rows: [] }) }, "s", (v) => seen.push(v), "closed");
+    sync.send({ k: "pick", l: "B" });
+    await settle();
+    const [error] = seen.at(-1)!.errors;
+    expect(error).toMatchObject({ action: "pick", recoverable: false });
+    const next = open(server, "s", "closed");
+    await next.sync.pull();
+    expect(next.sync.unsaved(error.cid)).toMatchObject({ k: "pick", l: "B" });
+    await expect(next.sync.drain()).rejects.toThrow("refused");
+    next.sync.discard(error.cid);
+    await expect(next.sync.drain()).resolves.toBeUndefined();
+    expect(next.sync.unsaved(error.cid)).toBeUndefined();
+    expect(server.rows).toEqual([]);
+  });
+  it("rechecks a previously blocked read and allows a transient refusal to be retried", async () => {
+    sessionStorage.setItem("read", JSON.stringify({ errors: [{ cid: "read", action: "read", reason: "access-denied", recoverable: false }] }));
+    const server = new Server(), t = open(server, "s", "read");
+    server.refuseRead = "P0001";
+    await t.sync.pull();
+    expect(t.seen.view!.errors).toMatchObject([{ cid: "read", recoverable: true }]);
+    server.refuseRead = null;
+    t.sync.retry("read"); await settle();
+    expect(t.seen.view).toMatchObject({ ready: true, errors: [] });
+  });
+  it("accepts an acknowledged change even if the browser blocks storage access", async () => {
+    const server = new Server();
+    const store = { getItem: () => { throw new Error("blocked"); }, setItem: () => { throw new Error("blocked"); } };
+    const sync = new LiveSync(server.link("t"), "t", () => {}, "blocked", store);
+    sync.send({ k: "open", qid: "q1" }); await settle();
+    await expect(sync.drain()).resolves.toBeUndefined();
+    expect(server.rows).toHaveLength(1);
+  });
   it("surfaces sessionStorage failures and lets the caller retry persistence", async () => {
     const server = new Server(); let fail = true, current: View | null = null;
     const store = { getItem: () => null, setItem: () => { if (fail) throw new Error("quota"); } };

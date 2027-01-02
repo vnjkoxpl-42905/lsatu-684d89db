@@ -30,6 +30,9 @@ export async function liveSessionsFor(studentId: string, teacherId: string): Pro
   if (error) throw error;
   return data;
 }
+/** Only available with the separate 0065 proposal. No student ID is accepted. */
+export const accountLiveHistory = () => call<LiveSessionRow[]>("live_history");
+
 export async function liveRecord(id: string): Promise<Row[]> {
   return (await call<{ rows: Row[] }>("live_state", { p_session: id, p_after: 0 })).rows;
 }

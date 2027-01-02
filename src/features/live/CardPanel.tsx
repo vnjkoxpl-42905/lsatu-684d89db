@@ -1,7 +1,6 @@
 import * as React from "react";
 import { useQuery } from "@tanstack/react-query";
 import { EyeOff, Maximize2, Minimize2, X } from "lucide-react";
-import { cn } from "@/lib/utils";
 import { isOwnCard } from "./cardIdentity";
 import { loadLiveCardFronts, type LiveCardFront, type LiveCardPiece } from "./studentData";
 import type { Action, Side, State } from "./model";

@@ -19,11 +19,11 @@ export function usePickerHistory() {
     },
   });
   const notice = (
-    <li className="live-set" role="status">
+    <li className="live-set"><span role="status">
       {result.isPending ? "Checking past work…" : result.isError || result.data?.partial
         ? <>Some past work is unavailable. <button type="button" className="live-more" onClick={() => void result.refetch()}>Try again</button></>
         : "Latest results and recent questions"}
-    </li>
+    </span></li>
   );
   return { notice, label: result.data?.label };
 }

@@ -22,39 +22,16 @@ const passageScroll = new Map<string, number>();
 
 interface Props {
   passage: RcPassage; question: RcQuestion; item: Item; /** The student's own marks. */ own: Highlight[];
-  student: boolean; name: string; mode: HighlightMode; search: string; locked: boolean;
+  readOnly?: boolean; student: boolean; name: string; mode: HighlightMode; search: string; locked: boolean;
   /** What only the student can do. */
   theirs: (e: Action) => void; send: (e: Action) => void;
 }
 
 /** The ordinary Reading Comprehension page, with its marks kept by the session. */
-export function RcPanes({ passage, question, item, own, student, name, mode, search, locked, theirs, send }: Props) {
+export function RcPanes({ passage, question, item, own, readOnly, student, name, mode, search, locked, theirs, send }: Props) {
   const box = React.useRef<HTMLDivElement>(null);
   const id = question.questionId;
   const scrollKey = `${student ? "student" : "teacher"}:${passage.passageId}`;
-  React.useLayoutEffect(() => {
-    const root = box.current;
-    if (!root) return;
-    const update = () => {
-      for (const [selector, label] of [[".q-left", "Passage"], [".q-split", "Passage and question"]] as const) {
-        const el = root.querySelector<HTMLElement>(selector);
-        if (!el) continue;
-        const needsKeyboardScroll = el.scrollHeight > el.clientHeight + 1;
-        if (needsKeyboardScroll) {
-          el.tabIndex = 0;
-          if (selector === ".q-split") el.setAttribute("aria-label", label);
-        } else {
-          el.removeAttribute("tabindex");
-          if (selector === ".q-split") el.removeAttribute("aria-label");
-        }
-      }
-    };
-    update();
-    const observer = new ResizeObserver(update);
-    observer.observe(root);
-    root.querySelectorAll<HTMLElement>(".q-left,.q-split").forEach((el) => observer.observe(el));
-    return () => observer.disconnect();
-  }, [passage.passageId, question.questionId]);
   const shownQuestion = React.useMemo(() => {
     const answer = student ? item.answer : question.correctAnswer;
     const explanations = student ? item.explanations : undefined;
@@ -104,7 +81,7 @@ export function RcPanes({ passage, question, item, own, student, name, mode, sea
         <RcQuestionPane
           item={{ passage, question: shownQuestion, number: question.position, passageIndex: 0 }} type={TYPE} {...marks}
           onAddHighlight={(_target, _a, _b, color, kind) => add(color, kind)} onRemoveHighlight={remove} onRemoveRange={erase}
-          selected={(item.pick || null) as RcLetter | null} eliminations={item.out as RcLetter[]} flagged={item.flagged} flagReadOnly={!student} flagDisabled={false}
+          selected={(item.pick || null) as RcLetter | null} eliminations={item.out as RcLetter[]} flagged={item.flagged} flagReadOnly={!student || readOnly} flagDisabled={false}
           revealed={item.shown && (!!item.answer || !student)} explained={item.why && (!student || !!item.explanations || !!item.explanationBlocks)} showTutorPrompt={false} reattemptMode={false} reattemptPick={null} onSkipToAnswer={nothing}
           pickLabel={student ? "Your answer" : name} interactionDisabled={locked}
           choicesHidden={item.hidden} choicesHiddenMessage={student ? "Say what the answer should be before you see the choices." : "Answer choices are hidden."}

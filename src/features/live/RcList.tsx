@@ -42,7 +42,7 @@ export function RcList({ state, queue, onSend, onQueue }: Chooser) {
       <Find value={find} set={setFind} label="Find a passage or question" hint="PT101 S1 P2, Main Point, Law, or a title" />
       <ul className="live-list">
         {!find && on && <><li className="live-set">This passage</li>{on.questions.map(line)}</>}
-        {!find && <LinedUp {...rest} shown={queue.filter((x) => !ours.has(x))} />}
+        {state && !find && <LinedUp {...rest} shown={queue.filter((x) => !ours.has(x))} />}
         {!find && (on || queue.length > 0) && <li className="live-set">All passages</li>}
         {history.notice}
         {shown.map((p) => {

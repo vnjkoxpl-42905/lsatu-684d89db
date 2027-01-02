@@ -1,4 +1,5 @@
 import * as React from "react";
+import "@/components/drill/question/question.css";
 import QuestionPane from "@/components/drill/question/QuestionPane";
 import type { InlineChoiceNotes } from "@/components/drill/official/InlineChoiceExplanation";
 import { captureSelectionAcross } from "@/lib/highlightUtils";
@@ -54,6 +55,34 @@ export function LiveQuestion({ asked, item, side, name, send: dispatch, tool, se
     if (pane) pane.inert = covered;
     return () => { if (pane) pane.inert = false; };
   }, [host, fit.w, full, covered, item.qid, item.instanceId, item.attemptId]);
+  // Only the panes that scroll need a keyboard stop. Narrow layouts scroll the whole question.
+  React.useLayoutEffect(() => {
+    if (!host || !fit.w) return;
+    const panes = host.querySelectorAll<HTMLElement>(".q-split,.q-left,.q-right");
+    const update = () => {
+      for (const el of panes) {
+        const isScrollable = el.scrollHeight > el.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(el).overflowY);
+        if (isScrollable) el.tabIndex = 0;
+        else el.removeAttribute("tabindex");
+        if (el.classList.contains("q-split")) {
+          if (isScrollable) {
+            el.setAttribute("role", "region");
+            el.setAttribute("aria-label", passage ? "Passage and question" : "Argument and question");
+          } else {
+            el.removeAttribute("role");
+            el.removeAttribute("aria-label");
+          }
+        }
+      }
+    };
+    update();
+    const observer = new ResizeObserver(update);
+    panes.forEach((el) => {
+      observer.observe(el);
+      if (el.firstElementChild) observer.observe(el.firstElementChild);
+    });
+    return () => observer.disconnect();
+  }, [host, fit.w, item.qid, item.instanceId, item.attemptId, item.hidden, item.why, passage, size]);
   const wide = fit.w >= NARROW;
   const k = wide ? fit.w / PAGE : 1;
   const student = side === "s";
@@ -67,7 +96,7 @@ export function LiveQuestion({ asked, item, side, name, send: dispatch, tool, se
     <div className="live-box" ref={box} data-rc={!!asked.rc} data-side={side}>
       <div className="live-sheet" data-wide={wide} style={{ width: wide ? PAGE : "100%", height: fit.h ? fit.h / k : "100%", transform: k === 1 ? undefined : `scale(${k})`, ["--live-text" as string]: `${TEXT * size}px` }}>
         <div className="live-work" ref={setHost} data-tool={tool}>
-          {fit.w > 0 && asked.rc && <RcPanes {...asked.rc} item={item} own={own} student={student} name={name} mode={mode} search={search} locked={locked || covered} theirs={theirs} send={send} />}
+          {fit.w > 0 && asked.rc && <RcPanes {...asked.rc} item={item} own={own} readOnly={!wire} student={student} name={name} mode={mode} search={search} locked={locked || covered} theirs={theirs} send={send} />}
           {fit.w > 0 && q && (
             <QuestionPane
               question={{ qid: q.qid, stimulus: q.stimulus ?? "", questionStem: q.questionStem, answerChoices: q.answerChoices }}
@@ -75,7 +104,7 @@ export function LiveQuestion({ asked, item, side, name, send: dispatch, tool, se
               selectedAnswer={item.pick}
               eliminatedAnswers={new Set(item.out)}
               isFlagged={item.flagged}
-              flagReadOnly={!student}
+              flagReadOnly={!student || !wire}
               answerRevealed={item.shown && (!!item.answer || !student)}
               correctAnswer={item.shown ? (item.answer ?? q.correctAnswer) : undefined}
               inlineNotes={item.why ? student && item.explanations ? Object.fromEntries(Object.entries(item.explanations).map(([letter, explanation]) => [letter, { note: explanation.whyCorrect ?? explanation.whyIncorrect ?? null }])) : notes : null}

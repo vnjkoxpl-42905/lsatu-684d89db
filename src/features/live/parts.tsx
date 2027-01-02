@@ -131,8 +131,8 @@ export function LrList({ state, queue, onSend, onQueue }: Chooser) {
     <>
       <Find value={find} set={setFind} label="Find a question" hint="PT101 S2 Q14, Flaw, level4, or words from it" />
       <ul className="live-list">
-        {!find && <LinedUp queue={queue} onSend={onSend} onQueue={onQueue} />}
-        {!find && queue.length > 0 && <li className="live-set">All questions</li>}
+        {state && !find && <LinedUp queue={queue} onSend={onSend} onQueue={onQueue} />}
+        {state && !find && queue.length > 0 && <li className="live-set">All questions</li>}
         {history.notice}
         {hits.slice(0, SHOWN).map(({ q }) => <Line key={q.qid} ids={[q.qid]} title={titleOf(q)} sub={`${q.qtype} · Level ${q.difficulty}`} disabled={state?.cur === q.qid} note={noteOn(state, q.qid) || history.label?.([{ id: q.qid }])} queue={queue} onSend={onSend} onQueue={onQueue} />)}
         {!hits.length && <li className="live-none">{isLoading ? "Loading questions…" : "No question matches that."}</li>}

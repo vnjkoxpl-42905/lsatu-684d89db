@@ -33,6 +33,22 @@ describe("saving before End", () => {
     await vi.advanceTimersByTimeAsync(3500);
     await expect(lost).resolves.toBe(false);
     teacher.stop();
-    await expect(teacher.ask(1)).resolves.toBe(false);
+    const stopped = teacher.ask(1);
+    await vi.advanceTimersByTimeAsync(3500);
+    await expect(stopped).resolves.toBe(false);
+  });
+  it("retries during a staggered reconnect without counting the same student tab twice", async () => {
+    vi.useFakeTimers();
+    const teacher = new FinishCheck(), student = new FinishCheck();
+    const done = teacher.ask(1);
+    await vi.advanceTimersByTimeAsync(600);
+    teacher.push = (message) => void student.hear("s", message);
+    student.flush = vi.fn(async () => {});
+    await vi.advanceTimersByTimeAsync(600);
+    student.push = (message) => void teacher.hear("t", message);
+    await vi.advanceTimersByTimeAsync(2500);
+    await expect(done).resolves.toBe(true);
+    expect(student.flush).toHaveBeenCalledTimes(2);
+    expect(vi.getTimerCount()).toBe(0);
   });
 });

@@ -2,7 +2,7 @@ import * as React from "react";
 import { CARDS, OWN, cardById, words } from "./cards";
 import { cardKey } from "./parts";
 import { isOwnCard } from "./cardIdentity";
-import { exampleStorageKey, readExamples } from "./teacherStorage";
+import { exampleStorageKey, readExamples, teacherStorage } from "./teacherStorage";
 import type { Chooser } from "./parts";
 import { Find, Line, nameOf } from "./parts";
 
@@ -11,7 +11,7 @@ export function CardList({ state, queue, onSend, onQueue, onReopenExample, teach
   void savedVersion;
   const [find, setFind] = React.useState("");
   const list = CARDS.filter((c) => `${c.set} ${c.title} ${words(c.text)} ${c.rows.map((r) => words(r.label)).join(" ")}`.toLowerCase().includes(find.toLowerCase()));
-  const saved = teacherId ? readExamples(localStorage, exampleStorageKey(teacherId)) : [];
+  const saved = teacherId ? readExamples(teacherStorage, exampleStorageKey(teacherId)).filter((item) => item.text.toLowerCase().includes(find.toLowerCase())) : [];
   return (
     <>
       <Find value={find} set={setFind} label="Find a card" hint="Unless, negation, flaw" />
@@ -41,7 +41,7 @@ function OwnLine({ queue, onSend, onQueue }: Pick<Chooser, "queue" | "onSend" | 
   const add = () => onQueue(lined ? queue.filter((key) => key !== lined) : [...queue, `card:own:${crypto.randomUUID()}`]);
   const open = () => onSend(lined ?? `card:own:${crypto.randomUUID()}`);
   return <li className="live-line">
-    <button type="button" onClick={open}><span><b>Your own example</b><small>Type it live</small></span>{!lined && <em>Start</em>}</button>
+    <button type="button" onClick={open}><span><b>Your own example</b><small>Type it live</small></span></button>
     <button type="button" className="live-add" aria-pressed={!!lined} aria-label={`${lined ? "Take out of the line-up" : "Line up"}: Your own example`} onClick={add} title={lined ? "Take out of the line-up" : "Line up for later"}>{lined ? "✓" : "+"}</button>
   </li>;
 }

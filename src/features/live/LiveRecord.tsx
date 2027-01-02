@@ -27,6 +27,7 @@ interface Cols { again: boolean; out: boolean }
 type SaveNote = (qid: string, text: string) => Promise<void>;
 
 function Row({ item, cols, name, save, edit, open, toggle }: { item: Item; cols: Cols; name: string; save?: SaveNote; edit: boolean; open: boolean; toggle: () => void }) {
+  const { theme } = useTheme();
   const [editing, setEditing] = React.useState(edit || !item.note);
   const [draft, setDraft] = React.useState<string | null>(null);
   const [status, setStatus] = React.useState<"saving" | "saved" | "error">();
@@ -53,7 +54,7 @@ function Row({ item, cols, name, save, edit, open, toggle }: { item: Item; cols:
       </tr>
       {open && (
         <tr><td colSpan={4 + +cols.again + +cols.out} className="live-marked">
-          {q && <div className="live-shot"><div className="q-screen" data-subject={q.rc ? "rc" : "lr"}><div className="q-stage"><LiveQuestion asked={q} item={{ ...item, pick: z?.pick ?? item.pick, shown: true, why: false, hidden: false, lit: [], veil: false }} side="t" name={name} send={nothing} tool="none" size={1} search="" locked notes={null} /></div></div></div>}
+          {q && <div className="live-shot"><div className={theme === "dark" ? "q-screen dark" : "q-screen"} data-subject={q.rc ? "rc" : "lr"}><div className="q-stage"><LiveQuestion asked={q} item={{ ...item, pick: z?.pick ?? item.pick, shown: true, why: false, hidden: false, lit: [], veil: false }} side="t" name={name} send={nothing} tool="none" size={1} search="" locked notes={null} /></div></div></div>}
           {save && editing ? (
             <div className="live-note">
               <label>Private note<textarea value={draft ?? item.note} maxLength={4000} placeholder="Only you see this" onBlur={commit} onChange={(e) => { setDraft(e.target.value); setStatus(undefined); }} /></label>

@@ -39,7 +39,7 @@ function Page() {
     <p id="verdict" style={{ font: '600 22px/1.4 system-ui', margin: 0, padding: '20px 28px', borderBottom: '1px solid #ccc' }}>
       {!out ? 'Checking…' : narrow ? 'Make this window at least 1000 pixels wide, then refresh.' : bad.length ? `${bad.length} of ${list.length} questions break lines differently here: ${bad.join(', ')}` : `Same on this laptop. ${list.length} questions, ${lines} lines, every line breaks in the same place.`}
       <br /><small style={{ font: '400 13px system-ui' }}>{navigator.userAgent}</small></p>
-    {list.map((q, i) => <div key={q.qid} data-q={q.qid} className="q-screen" style={{ height: 760, borderBottom: '6px solid #ddd' }}><div className="q-stage">
+    {list.map((q) => <div key={q.qid} data-q={q.qid} className="q-screen" style={{ height: 760, borderBottom: '6px solid #ddd' }}><div className="q-stage">
       <LiveQuestion asked={asked(q)} item={item(q.qid)} side="s" name="" send={() => {}} tool="none" size={1} search="" locked={false} notes={null} /></div></div>)}
   </>
 }
