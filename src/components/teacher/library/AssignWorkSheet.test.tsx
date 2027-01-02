@@ -124,6 +124,17 @@ beforeEach(() => {
   mockAssignBundle.mockResolvedValue({ ok: [{ studentId: 'x' }], failed: [] });
 });
 
+describe('AssignWorkSheet — a drill that asks RC', () => {
+  it('offers no LR question count and freezes no LR questions', async () => {
+    const drill = { ...DRILL, slug: 'w1-04-framework-sampler', title: 'Framework Sampler', bank_filter: {} };
+    renderSheet([{ ...ITEM, title: drill.title, drill }]);
+    selectStudent('Priya Shah');
+    fireEvent.click(screen.getByRole('button', { name: /^Assign/ }));
+    await waitFor(() => expect(mockAssignBundle).toHaveBeenCalled());
+    expect(JSON.stringify(mockAssignBundle.mock.calls[0][0])).not.toMatch(/d1-0|d5-0/);
+  });
+});
+
 describe('AssignWorkSheet — level and size', () => {
   it('shows each selected student their own band and at-level count', async () => {
     renderSheet();

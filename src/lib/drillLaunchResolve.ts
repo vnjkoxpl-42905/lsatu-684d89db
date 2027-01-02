@@ -34,6 +34,7 @@ import {
   type GuidedDrill,
   type GuidedDrillAssignment,
 } from '@/lib/guidedDrills';
+import { rcGuidedDrill } from '@/lib/rcGuidedDrills';
 import {
   getLocalGuidedDrillBySlug,
   isEmptyBankFilter,
@@ -225,6 +226,9 @@ export async function resolveDrillLaunch(
         }
       }
 
+      if (rcGuidedDrill(drill.slug)) {
+        throw new DeadDrillLinkError('This drill is Reading Comprehension. Open it from its own page to start.');
+      }
       const resolution = resolveGuidedDrillQidsForLevel({ drill, assignment });
       if (resolution.warning === 'empty' || resolution.qids.length === 0) {
         throw new DeadDrillLinkError('That guided drill has no questions to give yet.');

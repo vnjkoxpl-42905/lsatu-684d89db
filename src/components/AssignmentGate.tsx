@@ -9,6 +9,7 @@ import LockedModule from "@/components/LockedModule";
 import { useReadingCenterAccess } from '@/hooks/useReadingCenterAccess';
 import { loadPracticeTestRun } from "@/lib/practiceTest";
 import { classroomItemMatchesBootcamp } from '@/lib/bootcamps';
+import { rcGuidedDrill } from '@/lib/rcGuidedDrills';
 import { getPracticePool } from '@/bootcamps/main-conclusion/data/practiceDrillPools';
 import {
   launchFromRouteState,
@@ -355,7 +356,8 @@ async function authoriseDrill(auth: NonNullable<DrillAuthorisation>, uid: string
       if (launch?.kind !== 'questions') return false;
       const { getGuidedDrill, resolveGuidedDrillPool } = await import('@/lib/guidedDrills');
       const drill = await getGuidedDrill(data.guided_drill_id);
-      if (!drill) return false;
+      // An RC drill has no LR questions to carry.
+      if (!drill || rcGuidedDrill(drill.slug)) return false;
       const assignmentQids = (data as unknown as { question_qids?: string[] }).question_qids;
       const exact = assignmentQids?.length ? assignmentQids : drill.question_qids;
       const qids = exact?.length ? exact : resolveGuidedDrillPool(drill.bank_filter).map((q) => q.qid);
@@ -414,8 +416,8 @@ function authKeyOf(auth: DrillAuthorisation): string | null {
 /**
  * /drill, /rc and /rc/drill. The runner is shared, so the Drill switch opens it
  * for anything, and an assignment opens it for that one run: a homework set, an
- * assigned guided drill, an assigned bootcamp's days, or a leg of an assigned
- * PrepTest sitting.
+ * assigned guided drill, an assigned bootcamp's days, a leg of an assigned
+ * PrepTest sitting, or a saved run of an assigned guided drill that asks RC.
  */
 export function DrillAssignmentGate({ children }: { children: ReactNode }) {
   const [searchParams] = useSearchParams();
@@ -434,12 +436,14 @@ export function DrillAssignmentGate({ children }: { children: ReactNode }) {
   const auth = drillAuthorisation(launch, ptRunId, undefined, searchParams.get("assignmentId"));
   const rcSessionId = location.pathname === '/rc/drill' ? searchParams.get('sessionId') : null;
   const rcLegParam = searchParams.get('ptLeg');
+  /** A saved RC run with no other proof in its address. Only its own row can say it was assigned. */
+  const rcGuidedRunId = !ptRunId && !auth ? rcSessionId : null;
   const rcLegIndex = rcLegParam !== null && /^\d+$/.test(rcLegParam) ? Number(rcLegParam) : null;
 
   return (
     <AssignmentGate
       flag="has_drill_access"
-      authKey={ptRunId ? `practice-leg:${ptRunId}:${launch?.kind === 'section' ? `${launch.ptLeg?.legIndex}:${launch.pt}:${launch.section}` : rcSessionId ? `rc:${rcSessionId}:${rcLegIndex}` : 'invalid'}` : auth ? `${authKeyOf(auth)}:${JSON.stringify(launch)}` : null}
+      authKey={ptRunId ? `practice-leg:${ptRunId}:${launch?.kind === 'section' ? `${launch.ptLeg?.legIndex}:${launch.pt}:${launch.section}` : rcSessionId ? `rc:${rcSessionId}:${rcLegIndex}` : 'invalid'}` : auth ? `${authKeyOf(auth)}:${JSON.stringify(launch)}` : rcGuidedRunId ? `rc-guided:${rcGuidedRunId}` : null}
       authorize={async (uid) => {
         if (ptRunId) {
           const { data, error } = await supabase.from("practice_test_runs" as never)
@@ -463,7 +467,9 @@ export function DrillAssignmentGate({ children }: { children: ReactNode }) {
           if (sessionError || !session || !isActivePracticeTestRcLeg(run, session, uid, ptRunId, rcLegIndex)) return false;
           return hasPracticeTestAssignment(uid, run.pt);
         }
-        return auth ? authoriseDrill(auth, uid, launch) : false;
+        if (auth) return authoriseDrill(auth, uid, launch);
+        if (!rcGuidedRunId) return false;
+        return (await import('@/features/rc/api/rcGuidedRuns')).ownsAssignedRcGuidedRun(uid, rcGuidedRunId);
       }}
     >
       {children}

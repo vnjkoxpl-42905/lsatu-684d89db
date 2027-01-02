@@ -240,7 +240,9 @@ export async function listPracticeSectionAttempts(userId: string): Promise<Pract
   }
 
   const rc = await Promise.all(rcSessions.filter((session) =>
-    session.status !== 'abandoned' && !session.config.practiceTestRunId && !session.config.timedSectionSittingId,
+    session.status !== 'abandoned' && !session.config.practiceTestRunId && !session.config.timedSectionSittingId
+      // Chosen questions are not a whole section, whatever passages they come from.
+      && session.config.questionIds === undefined,
   ).map(async (session) => {
     const passages = session.passageIds.map((id) => passageMap.get(id));
     const first = passages[0];

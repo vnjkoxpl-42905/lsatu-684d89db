@@ -6,6 +6,7 @@ import {
   resolveGuidedDrillPool,
   type GuidedDrill,
 } from '@/lib/guidedDrills';
+import { rcGuidedDrill } from '@/lib/rcGuidedDrills';
 import { assignWork, describeAssignResult } from '@/lib/assignWork';
 import { useHubStudents } from '@/hooks/useHubStudents';
 import { useQuestionBank } from '@/contexts/QuestionBankContext';
@@ -56,7 +57,7 @@ export default function AdminGuidedDrills() {
     return true;
   });
 
-  const poolSize = (d: GuidedDrill) => qbLoading ? null : resolveGuidedDrillPool(d.bank_filter).length;
+  const poolSize = (d: GuidedDrill) => rcGuidedDrill(d.slug)?.set.length ?? (qbLoading ? null : resolveGuidedDrillPool(d.bank_filter).length);
 
   const handleAssign = async () => {
     if (!assignDrill || !user || selectedStudents.size === 0) return;

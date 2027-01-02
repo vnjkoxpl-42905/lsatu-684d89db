@@ -1,9 +1,9 @@
 import { describe, it, expect, vi } from 'vitest';
-const reads = vi.hoisted(() => ({ filters: [] as unknown[][], columns: [] as string[], attemptsError: null as Error | null }));
+const reads = vi.hoisted(() => ({ filters: [] as unknown[][], columns: [] as string[], attemptsError: null as Error | null, limit: undefined as number[] | undefined }));
 vi.mock('@/integrations/supabase/client', () => ({ supabase: {
   from: (table: string) => {
     const result = () => table === 'rc_drill_sessions'
-      ? { data: [{ id: 'rc-one', passage_ids: [1, 2], config: { clockElapsedSeconds: 120 } }], error: null }
+      ? { data: [{ id: 'rc-one', passage_ids: [1, 2], config: { clockElapsedSeconds: 120, ...(reads.limit ? { questionIds: reads.limit } : {}) } }], error: null }
       : { data: [{ selected: 'A', is_correct: true, time_ms: 24_000 }, { selected: null, is_correct: false, time_ms: 99_000 }], error: reads.attemptsError };
     const query = {
       select: (columns: string) => { reads.columns.push(columns); return query; },
@@ -26,6 +26,13 @@ describe('RC leg result readback', () => {
     expect(reads.filters).toContainEqual(['rc_drill_sessions', 'practice_test_run_id', 'pt-one']);
     expect(reads.filters).toContainEqual(['rc_drill_sessions', 'practice_test_leg', 0]);
     expect(reads.filters).toContainEqual(['rc_attempts', 'user_id', 'student-one']);
+  });
+
+  it('does not read a session of chosen questions as the whole section', async () => {
+    reads.limit = [11, 21];
+    expect(await readRcLegResult('student-one', [1, 2], '', { runId: 'pt-one', legIndex: 0 })).toBeNull();
+    reads.limit = undefined;
+    expect(await readRcLegResult('student-one', [1, 2], '', { runId: 'pt-one', legIndex: 0 })).not.toBeNull();
   });
 
   it('does not score stale partial data accompanying a failed attempt read', async () => {

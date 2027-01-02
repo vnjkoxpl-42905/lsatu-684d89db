@@ -41,20 +41,45 @@ export interface RcSessionState {
   submitted: boolean;
 }
 
-export function buildItems(passages: RcPassage[]): RcSessionItem[] {
+/**
+ * The question ids a session is limited to, or undefined when it asks every
+ * question of its passages. A saved limit that cannot be read comes back empty,
+ * so a damaged row can never widen into the whole passage.
+ */
+export function rcQuestionLimit(config: Pick<RcDrillConfig, 'questionIds'>): number[] | undefined {
+  const saved: unknown = config.questionIds;
+  if (saved === undefined) return undefined;
+  return Array.isArray(saved) && saved.every((id) => Number.isSafeInteger(id) && id > 0)
+    && new Set(saved).size === saved.length ? saved as number[] : [];
+}
+
+/** Throws unless every chosen question was loaded and every passage has one. */
+export function assertRcQuestionLimit(passages: RcPassage[], config: Pick<RcDrillConfig, 'questionIds'>): void {
+  const limit = rcQuestionLimit(config);
+  if (!limit) return;
+  const items = buildItems(passages, limit);
+  if (!limit.length || items.length !== limit.length || new Set(items.map((i) => i.passageIndex)).size !== passages.length) {
+    throw new Error('The saved question list for this drill could not be verified.');
+  }
+}
+
+/** `questionIds` comes from `rcQuestionLimit`. Left out, every question is in the session. */
+export function buildItems(passages: RcPassage[], questionIds?: readonly number[]): RcSessionItem[] {
+  const chosen = questionIds && new Set(questionIds);
   const items: RcSessionItem[] = [];
   let number = 1;
   passages.forEach((passage, passageIndex) => {
     for (const question of passage.questions) {
+      if (chosen && !chosen.has(question.questionId)) continue;
       items.push({ question, passage, number: number++, passageIndex });
     }
   });
   return items;
 }
 
-export function initialState(passages: RcPassage[]): RcSessionState {
+export function initialState(passages: RcPassage[], questionIds?: readonly number[]): RcSessionState {
   return {
-    items: buildItems(passages),
+    items: buildItems(passages, questionIds),
     currentIndex: 0,
     answers: new Map(),
     eliminations: new Map(),

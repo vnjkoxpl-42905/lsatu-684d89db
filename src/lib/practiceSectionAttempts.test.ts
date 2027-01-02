@@ -17,6 +17,8 @@ const mockState = vi.hoisted(() => ({
   sectionHistory: [] as Record<string, unknown>[],
   localRows: [] as unknown[],
   upserts: [] as Array<Record<string, unknown>>,
+  rcSessions: [] as unknown[],
+  rcPreptests: [] as unknown[],
 }));
 
 vi.mock('@/integrations/supabase/client', () => ({
@@ -83,11 +85,11 @@ vi.mock('@/bootcamps/main-conclusion/persistence/factory', () => ({
 }));
 
 vi.mock('@/features/rc/lib/rcBank', () => ({
-  loadRcIndex: async () => ({ preptests: [] }),
+  loadRcIndex: async () => ({ preptests: mockState.rcPreptests }),
 }));
 
 vi.mock('@/features/rc/api/rcProgress', () => ({
-  listSessions: async () => [],
+  listSessions: async () => mockState.rcSessions,
   getSessionAttempts: async () => [],
 }));
 
@@ -152,6 +154,14 @@ describe('listPracticeSectionAttempts adoption & sitting dedupe (Phase 5.1)', ()
     mockState.sectionHistory = [];
     mockState.localRows = [];
     mockState.upserts = [];
+  });
+
+  it('lists a whole RC section but not chosen questions from the same passages', async () => {
+    mockState.rcPreptests = [{ preptest: 103, passages: [1, 2].map((passageId) => ({ passageId, section: 4, questionCount: 6 })) }];
+    const whole = { id: 'whole', status: 'completed', passageIds: [1, 2], startedAt: '2027-01-01', completedAt: '2027-01-01', config: {} };
+    mockState.rcSessions = [whole, { ...whole, id: 'chosen', config: { questionIds: [11, 21] } }];
+    expect((await listPracticeSectionAttempts(USER_ID)).map((row) => row.id)).toEqual(['whole']);
+    mockState.rcSessions = []; mockState.rcPreptests = [];
   });
 
   it('keeps a rejected local save out of the account when the attempts list loads', async () => {

@@ -4,11 +4,12 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { DrillAssignmentGate, assignedQuestionScope } from './AssignmentGate';
 import { launchDrill } from '@/lib/drillLaunch';
+import { rcGuidedConfig, rcGuidedDrill, rcGuidedPassageIds } from '@/lib/rcGuidedDrills';
 
 const state = vi.hoisted(() => ({
   runStatus: 'in-progress', sessionStatus: 'in_progress', sessionOwner: 'student-1',
   sessionRun: 'run-1', sessionLeg: 0,
-  classroom: true,
+  classroom: true, guidedRun: null as unknown,
 }));
 
 vi.mock('@/contexts/AuthContext', () => ({
@@ -37,7 +38,7 @@ vi.mock('@/integrations/supabase/client', () => ({
               : null,
             error: null,
           };
-          if (table === 'rc_drill_sessions') return {
+          if (table === 'rc_drill_sessions' && filters.id !== 'guided-run') return {
             data: filters.id === 'session-1' && filters.user_id === state.sessionOwner &&
               filters.practice_test_run_id === state.sessionRun && filters.practice_test_leg === state.sessionLeg
               ? { user_id: state.sessionOwner, practice_test_run_id: state.sessionRun,
@@ -45,6 +46,15 @@ vi.mock('@/integrations/supabase/client', () => ({
               : null,
             error: null,
           };
+          if (table === 'rc_drill_sessions' && filters.id === 'guided-run') return {
+            data: filters.user_id === state.sessionOwner ? state.guidedRun : null, error: null,
+          };
+          if (table === 'guided_drill_assignments') return {
+            data: filters.id === 'guided-1' && filters.student_id === 'student-1'
+              ? { id: 'guided-1', guided_drill_id: 'drill-1', guided_drill: { slug: 'w1-04-framework-sampler' } } : null,
+            error: null,
+          };
+          if (table === 'guided_drills') return { data: { id: 'drill-1', slug: 'w1-04-framework-sampler', bank_filter: {} }, error: null };
           if (table === 'homework_assignments') return {
             data: filters.id === 'homework-1' && filters.student_id === 'student-1'
               ? { question_qids: ['PT140-S2-Q1', 'PT140-S2-Q2'] } : null,
@@ -99,6 +109,36 @@ describe('assigned-only PrepTest RC route', () => {
 
   it('locks a mismatched leg', async () => {
     renderRoute('/rc/drill?sessionId=session-1&ptRun=run-1&ptLeg=1');
+    expect(await screen.findByText('Access locked')).toBeTruthy();
+  });
+});
+
+describe('an assigned guided drill that asks RC', () => {
+  const drill = rcGuidedDrill('w1-04-framework-sampler')!;
+  beforeEach(() => {
+    state.classroom = true;
+    state.sessionOwner = 'student-1';
+    state.guidedRun = { passage_ids: rcGuidedPassageIds(drill), config: rcGuidedConfig(drill, 'guided-1') };
+  });
+  it.each(['', '&returnTo=%2Fguided%2Fguided-1', '&review=1&q=6479'])('opens the student own run without Drill access%s', async (rest) => {
+    renderRoute('/rc/drill?sessionId=guided-run' + rest);
+    expect(await screen.findByText('RC player opened')).toBeTruthy();
+  });
+  it('stays locked for another student run, an ordinary run, and no run at all', async () => {
+    state.sessionOwner = 'other-student';
+    const first = renderRoute('/rc/drill?sessionId=guided-run');
+    expect(await screen.findByText('Access locked')).toBeTruthy();
+    first.unmount();
+    state.sessionOwner = 'student-1';
+    state.guidedRun = { passage_ids: [861], config: { reveal: 'per_passage', timing: { mode: 'unlimited' }, source: 'manual' } };
+    const second = renderRoute('/rc/drill?sessionId=guided-run');
+    expect(await screen.findByText('Access locked')).toBeTruthy();
+    second.unmount();
+    renderRoute('/rc/drill?passage=861');
+    expect(await screen.findByText('Access locked')).toBeTruthy();
+  });
+  it('does not let the assignment open Logical Reasoning questions', async () => {
+    renderRoute(`/drill?${launchDrill({ kind: 'questions', qids: ['PT140-S2-Q1'], carry: { mode: 'adaptive', sealed: false, isGuidedDrill: true, guidedAssignmentId: 'guided-1' } })}`);
     expect(await screen.findByText('Access locked')).toBeTruthy();
   });
 });

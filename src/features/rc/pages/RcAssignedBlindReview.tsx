@@ -19,7 +19,7 @@ import {
   type AssignedRcReviewAnswer,
 } from '../api/rcAssignedReview';
 import { loadPassages } from '../lib/rcBank';
-import { buildItems, type RcSessionItem } from '../lib/rcSession';
+import { assertRcQuestionLimit, buildItems, rcQuestionLimit, type RcSessionItem } from '../lib/rcSession';
 import { buildReviewWorkspace, readReviewWorkspace } from '../lib/rcReviewWorkspace';
 import type { RcHighlight, RcHighlightColor } from '../lib/rcTypes';
 
@@ -95,7 +95,8 @@ function RcBlindReviewReader({ owner, sessionId, onReload }: { owner: string; se
             return [];
           }),
         ]);
-        const built = buildItems(passages);
+        assertRcQuestionLimit(passages, session.config);
+        const built = buildItems(passages, rcQuestionLimit(session.config));
         const restored: Record<number, ReviewAnswer> = {};
         if (seal.selfChosen) {
           const timedIds = new Set(activity.map(row => row.question_id));

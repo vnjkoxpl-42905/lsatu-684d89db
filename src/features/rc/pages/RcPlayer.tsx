@@ -26,6 +26,9 @@ import { readActiveRcAnswerBackups, readRcAnswerBackups, writeRcAnswerBackup, re
 import { completedRcDestination, rcReviewRedirect } from '../lib/rcSessionDestination';
 import { safeRcReturnTo } from '../lib/rcReturnTo';
 import { canRevealRcResults } from '../lib/rcResultsReveal';
+import { toast } from 'sonner';
+import { rcGuidedHome } from '@/lib/rcGuidedDrills';
+import { completeRcGuidedAssignment } from '../api/rcGuidedRuns';
 import { assertRcParentReleased } from '../api/rcProtectedRelease';
 import { loadAssignedRcSeal, isAssignedRcSealed } from '../api/rcAssignedReview';
 import { RC_FONT_SIZES, RC_LINE_HEIGHTS, useRcA11y } from '../hooks/useRcA11y';
@@ -50,12 +53,14 @@ import { hydrateFromAttempts } from '../lib/rcHydration';
 import { openingRcAttempts, openingRcSession } from '../lib/rcSmartDrillOpen';
 import { rcDrillSaved } from '../lib/rcUnsavedDrills';
 import {
+  assertRcQuestionLimit,
   currentItem as getCurrentItem,
   initialState,
   isRevealed,
   itemsForPassage,
   pagerEntries,
   passageComplete,
+  rcQuestionLimit,
   rcSessionReducer,
   totalBudgetSeconds,
   unansweredCount,
@@ -134,12 +139,13 @@ function RcPlayerRunner() {
   const returnTo = safeRcReturnTo(returnToParam) ?? null;
   /**
    * The way out of the player. A leg of a practice test says where it came
-   * from; anything else lands on the RC hub. The LR/RC toggle is a different
-   * errand and keeps its own hub navigation below.
+   * from, and a guided drill goes back to its own page; anything else lands on
+   * the RC hub. The LR/RC toggle is a different errand and keeps its own hub
+   * navigation below.
    */
-  const exitPath = returnTo ?? '/rc';
-
   const [config, setConfig] = React.useState<RcDrillConfig>(DEFAULT_CONFIG);
+  const guidedHome = rcGuidedHome(config);
+  const exitPath = returnTo ?? guidedHome?.href ?? '/rc';
   const [passages, setPassages] = React.useState<RcPassage[] | null>(null);
   const [sessionId, setSessionId] = React.useState<string | null>(null);
   const [sessionOwnerId, setSessionOwnerId] = React.useState<string | null>(null);
@@ -280,7 +286,9 @@ function RcPlayerRunner() {
           }
           const loaded = await loadPassages(session.passageIds);
           if (cancelled) return;
+          // Kept before the check, so a drill that cannot open still knows its way back.
           setConfig(session.config);
+          assertRcQuestionLimit(loaded, session.config);
           setSessionOwnerId(session.userId);
           setSessionStatus(session.status);
           setElapsed(Math.max(session.config.clockElapsedSeconds ?? 0, readClockBackup(session.id)));
@@ -332,6 +340,7 @@ function RcPlayerRunner() {
           }
           const loaded = await loadPassages(routed.passageIds);
           if (cancelled) return;
+          assertRcQuestionLimit(loaded, session.config);
           setConfig(session?.config ?? nextConfig);
           if (session) {
             setSessionOwnerId(session.userId);
@@ -364,7 +373,7 @@ function RcPlayerRunner() {
     if (!passages) return;
     setLoadingAnswers(true);
     setAnswerLoadError(false);
-    const seeded = initialState(passages);
+    const seeded = initialState(passages, rcQuestionLimit(config));
     const targetIndex = targetQuestionId
       ? seeded.items.findIndex((item) => item.question.questionId === targetQuestionId)
       : -1;
@@ -886,6 +895,10 @@ function RcPlayerRunner() {
   const handleSubmit = React.useCallback(async () => {
     if (answerWriteGenerationRef.current !== answerWriteGeneration) return;
     if (trainingCommandRef.current || navigationInFlightRef.current || submitting) return;
+    if (config.guidedDrill && state.answers.size === 0) {
+      toast.error('Answer at least one question before you finish this drill.');
+      return;
+    }
     navigationInFlightRef.current = true;
     setSubmitting(true);
     const targets = state.items.filter((target) => !state.recorded.has(target.question.questionId));
@@ -916,6 +929,13 @@ function RcPlayerRunner() {
         return false;
       }
       if (answerWriteGenerationRef.current !== answerWriteGeneration) return false;
+      if (sessionOwnerId && config.guidedDrill) {
+        // The answers are safe by now, so this never holds the student here.
+        // The results page finishes it if it did not arrive.
+        await completeRcGuidedAssignment(sessionOwnerId, { status: 'completed', userId: sessionOwnerId, config })
+          .catch((err) => console.error('[rc:guided-assignment] completion did not save', err));
+        if (answerWriteGenerationRef.current !== answerWriteGeneration) return false;
+      }
       completedRef.current = true;
       completionPendingRef.current = false;
       dispatch({ type: 'submit' });
@@ -947,7 +967,7 @@ function RcPlayerRunner() {
         navigationInFlightRef.current = false;
       }
     }
-  }, [trainingCommandRef, answerWriteGeneration, state, writeAttempt, sessionId, sessionOwnerId, navigate, returnTo, config.practiceTestRunId, failAccountSave, submitting]);
+  }, [trainingCommandRef, answerWriteGeneration, state, writeAttempt, sessionId, sessionOwnerId, navigate, returnTo, config, failAccountSave, submitting]);
 
   const handleSaveExit = React.useCallback(async () => {
     if (trainingCommandRef.current) return;
@@ -1182,7 +1202,7 @@ function RcPlayerRunner() {
         <div className="q-wait">
           <p>{error}</p>
           <button type="button" className="q-pill" data-main="true" onClick={() => navigate(error.includes('another device') ? '/testing' : exitPath)}>
-            {error.includes('another device') ? 'Practice Exams' : 'Go to Reading Comprehension'}
+            {error.includes('another device') ? 'Practice Exams' : exitPath.startsWith('/guided') ? 'Back to your drill' : 'Go to Reading Comprehension'}
           </button>
         </div>
       </QuestionScreen>
@@ -1291,7 +1311,7 @@ function RcPlayerRunner() {
 
   // The passage, not the question's number on the real test: a "Q7" up here beside a question numbered 1 reads as a mistake.
   const crumbs = [
-    { label: 'Reading Comprehension', onClick: () => navigate(exitPath) },
+    { label: guidedHome?.title ?? 'Reading Comprehension', onClick: () => navigate(exitPath) },
     {
       label: `PrepTest ${item.passage.preptest} · Section ${item.passage.section} · Passage ${item.passage.setNumber}`,
       short: `PT${item.passage.preptest} · Section ${item.passage.section} · Passage ${item.passage.setNumber}`,

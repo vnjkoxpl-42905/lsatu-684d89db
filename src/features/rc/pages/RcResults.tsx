@@ -22,7 +22,9 @@ import {
   revealSessionResults,
 } from '../api/rcProgress';
 import { loadPassages } from '../lib/rcBank';
-import { buildItems } from '../lib/rcSession';
+import { assertRcQuestionLimit, buildItems, rcQuestionLimit } from '../lib/rcSession';
+import { completeRcGuidedAssignment } from '../api/rcGuidedRuns';
+import { rcGuidedHome } from '@/lib/rcGuidedDrills';
 import {
   type RcAttempt,
   type RcDrillSession,
@@ -118,6 +120,7 @@ export default function RcResults() {
           getSessionAttempts(sessionId),
         ]);
         if (cancelled) return;
+        assertRcQuestionLimit(ps, s.config);
         setSession(s);
         setExcluded(s.excludedFromAnalytics);
         setPassages(ps);
@@ -131,7 +134,24 @@ export default function RcResults() {
     };
   }, [sessionId, user?.id, reload]);
 
-  const items = React.useMemo(() => buildItems(passages), [passages]);
+  const items = React.useMemo(() => buildItems(passages, session ? rcQuestionLimit(session.config) : undefined), [passages, session]);
+
+  // Finishing the drill completes its assignment. This repairs a write that did not arrive.
+  const [assignmentUnsaved, setAssignmentUnsaved] = React.useState(false);
+  const [assignmentTry, retryAssignment] = React.useReducer((n: number) => n + 1, 0);
+  const finishedRun = session?.config.guidedDrill?.assignmentId ? session : null;
+  React.useEffect(() => {
+    setAssignmentUnsaved(false);
+    if (!finishedRun || !user?.id) return;
+    let cancelled = false;
+    completeRcGuidedAssignment(user.id, finishedRun).catch((err) => {
+      console.error('[rc:guided-assignment] completion did not save', err);
+      if (!cancelled) setAssignmentUnsaved(true);
+    });
+    return () => { cancelled = true; };
+    // One check for each finished run, not one for each change to its settings.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [finishedRun?.id, user?.id, assignmentTry]);
 
   /** Scoring uses first attempts only, so a review re-answer never inflates it. */
   const firstAttempts = React.useMemo(() => firstRcAttempts(attempts), [attempts]);
@@ -143,7 +163,7 @@ export default function RcResults() {
           <div className="review-card space-y-4 px-6 py-8">
             <h1 className="review-serif text-3xl">Results</h1>
             <p className="text-[15px] text-muted-foreground">{error}</p>
-            <button type="button" className="review-btn review-cta" onClick={() => navigate('/rc')}>Go to Reading Comprehension</button>
+            <button type="button" className="review-btn review-cta" onClick={() => navigate(returnTo?.startsWith('/guided') ? returnTo : '/rc')}>{returnTo?.startsWith('/guided') ? 'Back to your drill' : 'Go to Reading Comprehension'}</button>
           </div>
         </div>
       </div>
@@ -305,6 +325,9 @@ export default function RcResults() {
     if (isCurrent()) setSession(saved);
   });
 
+  // A guided drill belongs to its own page. The student may have no other way into Reading Comprehension.
+  const guided = rcGuidedHome(session.config);
+  const home = { href: guided ? returnTo ?? guided.href : '/rc', label: `Back to ${guided?.title ?? 'Reading Comprehension'}` };
   const named = protectedSection && passages[0]?.preptest && passages[0]?.section;
   const openQuestion = (questionId: number) => navigate(`/rc/drill?sessionId=${session.id}&review=1&q=${questionId}`);
   const reviewScore = assignedReview?.completedAt ? assignedReviewRight : null;
@@ -321,9 +344,9 @@ export default function RcResults() {
     <div data-student-report={student||undefined} className="review-page review-ground review-report pb-16">
       <div className="mx-auto max-w-7xl space-y-8 px-4 pt-4 sm:px-6 sm:pt-6">
         {!revealed && <>
-          <button type="button" onClick={() => navigate('/rc')}
+          <button type="button" onClick={() => navigate(home.href)}
             className="-ml-2 inline-flex min-h-11 items-center gap-2 rounded-lg px-2 text-sm font-semibold hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">
-            <ArrowLeft className="h-4 w-4" aria-hidden />Back to Reading Comprehension
+            <ArrowLeft className="h-4 w-4" aria-hidden />{home.label}
           </button>
           <section className="review-card max-w-2xl space-y-5 px-6 py-8 sm:px-9 sm:py-10">
             <h1 className="review-serif text-3xl">Your drill is complete</h1>
@@ -359,30 +382,30 @@ export default function RcResults() {
               ...(total > answered ? [{ label: 'Unanswered', value: total - answered }] : []),
             ]}
             insight={sittingInsight(rcReportParts(passages, items, firstAttempts))}
-            backLabel="Back to Reading Comprehension"
-            onBack={() => navigate('/rc')}
+            backLabel={home.label}
+            onBack={() => navigate(home.href)}
             heading="h1"
           >
             {historical && <p role="status">A saved response has a recorded score that differs from the corrected answer key. This report preserves the recorded score and shows the current credited answer. Your saved answers and timing have not changed.</p>}
           </SittingHeader>
         )}
 
-        {(returnTo || revealed) && (
+        {(returnTo && !guided || revealed) && (
           <div className="review-actions flex flex-wrap items-center gap-3">
             {/* Inside a practice test the sitting is not over, so getting back to it
                 is the primary action and everything else waits until the end. */}
-            {returnTo && (
+            {returnTo && !guided && (
               <button type="button" className="review-btn review-cta w-full sm:w-auto" onClick={() => navigate(returnTo)}>
                 {session.config.practiceTestRunId ? 'Back to your practice test' : returnTo.startsWith('/classroom') ? 'Back to classroom' : 'Back to Practice'}
               </button>
             )}
             {revealed && (
-              <button type="button" className={cn('review-btn w-full sm:w-auto', returnTo ? 'review-btn-quiet' : 'review-cta')}
+              <button type="button" className={cn('review-btn w-full sm:w-auto', returnTo && !guided ? 'review-btn-quiet' : 'review-cta')}
                 onClick={() => navigate(`/rc/drill?sessionId=${session.id}&review=1`)}>
                 Review all
               </button>
             )}
-            {revealed && (
+            {revealed && !guided && (
               <button type="button" className="review-btn review-btn-quiet"
                 disabled={actionBusy || protectedSection || missedPassageIds.length === 0}
                 title={
@@ -392,8 +415,8 @@ export default function RcResults() {
                 Drill your misses
               </button>
             )}
-            <button type="button" className="review-btn review-btn-quiet" onClick={() => navigate('/rc')}>New drill</button>
-            {revealed && !protectedSection && (
+            {!guided && <button type="button" className="review-btn review-btn-quiet" onClick={() => navigate('/rc')}>New drill</button>}
+            {revealed && !protectedSection && !guided && (
               <div className="w-full text-sm text-muted-foreground">
                 <label className="flex min-h-11 items-center gap-2">
                   <input type="checkbox" checked={includeSkipped} disabled={actionBusy} onChange={event => setIncludeSkipped(event.target.checked)} />
@@ -405,6 +428,12 @@ export default function RcResults() {
           </div>
         )}
         {actionError && <p role="alert" className="review-wrong text-sm font-semibold">{actionError}</p>}
+        {assignmentUnsaved && (
+          <div role="alert" className="flex flex-wrap items-center gap-3 text-sm">
+            <p>Your answers are saved, but this drill is not marked complete yet.</p>
+            <button type="button" className="review-btn review-btn-quiet" onClick={retryAssignment}>Mark it complete</button>
+          </div>
+        )}
         {!protectedSection && <RcReviewSuggestions key={`${user!.id}:${session.id}`} actorId={user!.id} sessionId={session.id} items={items} firstAttempts={firstAttempts} />}
 
         {revealed && (

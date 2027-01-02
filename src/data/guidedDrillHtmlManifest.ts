@@ -56,7 +56,7 @@ export const guidedDrillHtmlManifest: GuidedDrillHtmlManifestEntry[] = [
     htmlPath: "/guided-drill-html/04_framework_sampler_drill.html",
     sourceFile: "04_framework_sampler_drill.html",
     time: "40 min",
-    questions: null,
+    questions: 4,
   },
   {
     order: 5,

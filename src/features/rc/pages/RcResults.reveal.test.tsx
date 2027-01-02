@@ -8,6 +8,8 @@ vi.mock('react-router-dom', async () => ({ ...await vi.importActual('react-route
 vi.mock('../api/rcProgress', () => ({ getSession: (...args: unknown[]) => mocks.get(...args), getSessionAttempts: async () => mocks.correctWithSkips
   ? [{ questionId: 10, selected: 'A', isCorrect: true, isFirstAttempt: true, timeMs: 1000 }, { questionId: 11, selected: null, isCorrect: false, isFirstAttempt: true, timeMs: 0 }]
   : [{ questionId: 10, selected: 'B', isCorrect: false, isFirstAttempt: true, timeMs: 1000 }], revealSessionResults: (...args: unknown[]) => mocks.reveal(...args), setSessionExcluded: (...args: unknown[]) => mocks.exclude(...args), createSession: (...args: unknown[]) => mocks.create(...args) }));
+const guided = vi.hoisted(() => ({ complete: vi.fn() }));
+vi.mock('../api/rcGuidedRuns', () => ({ completeRcGuidedAssignment: guided.complete }));
 vi.mock('../lib/rcBank', () => ({ loadPassages: async () => [{ passageId: 7, preptest: 139, section: 3, setNumber: 1, title: 'Saved passage', frameworks: [], difficulty: 3, questions: (mocks.correctWithSkips ? [10, 11, 12] : [10]).map((questionId, index) => ({ questionId, position: index + 1, correctAnswer: 'A', questionType: 'Main point', difficulty: 3, choices: [{ letter: 'A', text: 'Alpha' }, { letter: 'B', text: 'Beta' }] })) }] }));
 import RcResults from './RcResults';
 const show = () => render(<MemoryRouter initialEntries={['/rc/results/done']}><Routes><Route path="/rc/results/:sessionId" element={<RcResults />} /></Routes></MemoryRouter>);
@@ -17,6 +19,38 @@ beforeEach(() => {
   mocks.get.mockImplementation(async (id: string) => id === 'done' ? mocks.session : null);
   mocks.exclude.mockResolvedValue(undefined);
 });
+describe('results of a guided drill that asks chosen questions', () => {
+  beforeEach(() => {
+    guided.complete.mockReset().mockResolvedValue(undefined);
+    mocks.correctWithSkips = true;
+    mocks.session.config = { source: 'assignment', reveal: 'per_question', timing: { mode: 'unlimited' }, resultsRevealedAt: '2027-01-02T12:00:00Z',
+      questionIds: [10], guidedDrill: { slug: 'w1-04-framework-sampler', assignmentId: 'ga-1' } };
+  });
+  it('counts only the chosen questions and goes back to the drill, not to a page the student cannot open', async () => {
+    show();
+    expect(await screen.findByText('Your answer sheet')).toBeInTheDocument();
+    expect(document.body).toHaveTextContent('1 of 1');
+    expect(screen.queryByRole('button', { name: 'Drill your misses' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'New drill' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Back to Framework Sampler' }));
+    expect(mocks.navigate).toHaveBeenCalledWith('/guided/ga-1');
+  });
+  it('offers another try when the assignment did not save', async () => {
+    guided.complete.mockRejectedValueOnce(new Error('offline'));
+    show();
+    fireEvent.click(await screen.findByRole('button', { name: 'Mark it complete' }));
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Mark it complete' })).toBeNull());
+    expect(guided.complete).toHaveBeenCalledTimes(2);
+  });
+  it('counts every question of an older session that has no limit', async () => {
+    mocks.session.config = { source: 'manual', reveal: 'end_of_set', timing: { mode: 'unlimited' }, resultsRevealedAt: '2027-01-02T12:00:00Z' };
+    show();
+    await screen.findByText('Your answer sheet'); expect(document.body).toHaveTextContent('1 of 3');
+    expect(screen.getByRole('button', { name: 'New drill' })).toBeInTheDocument();
+    expect(guided.complete).not.toHaveBeenCalled();
+  });
+});
+
 describe('RC results release', () => {
   it('hides keys, scores and derived cues until reveal is acknowledged', async () => {
     let acknowledge!: (value: unknown) => void;

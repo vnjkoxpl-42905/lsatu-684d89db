@@ -70,6 +70,8 @@ export function newManualSectionLaunch(kind: 'lr' | 'rc', pt: number, section: n
 export function missedRcConfig(config: RcDrillConfig): RcDrillConfig {
   const { timedSectionSittingId: _sitting, practiceTestRunId: _test, practiceTestLegIndex: _leg,
     clockElapsedSeconds: _clock, currentQuestionIndex: _index, lastActiveAt: _active,
-    timerSeconds: _budget, mode: _mode, analysis: _analysis, ...fresh } = config as RcDrillConfig & { timerSeconds?: number; mode?: string; analysis?: unknown };
+    timerSeconds: _budget, mode: _mode, analysis: _analysis,
+    // A retry is the student's own drill of whole passages, not another go at the assignment.
+    questionIds: _limit, guidedDrill: _guided, ...fresh } = config as RcDrillConfig & { timerSeconds?: number; mode?: string; analysis?: unknown };
   return { ...fresh, source: 'manual' };
 }

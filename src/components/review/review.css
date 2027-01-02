@@ -148,6 +148,9 @@ html.dark .review-page { --rv-mark: #748183; }
   .sheet-time { height: 40px; }
   .sheet-part[data-untimed] .sheet-time { display: none; }
 }
+/* One or two questions are narrower than the passage name above them, so the name sets the width. */
+.sheet-part[data-few] { flex: 0 1 210px; max-width: none; }
+.sheet-part[data-few] .sheet-columns { grid-template-columns: repeat(var(--n), 46px); }
 /* The sheet fills in the order it was sat. */
 @media (prefers-reduced-motion: no-preference) {
   .sheet-column > .sheet-bubble[data-state] { animation: sheet-fill 260ms cubic-bezier(0.22, 1, 0.36, 1) backwards; animation-delay: calc(var(--i) * 14ms); }

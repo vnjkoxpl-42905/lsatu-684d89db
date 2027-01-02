@@ -48,6 +48,13 @@ describe('resolving an identity-named guided run', () => {
     });
   });
 
+  it('refuses an RC drill before drawing any LR question', async () => {
+    dependencies.getGuidedDrill.mockResolvedValue({ id: 'gd_rc', slug: 'w1-04-framework-sampler', bank_filter: {}, question_count: null });
+    dependencies.loadGuidedDrillSession.mockResolvedValue(null);
+    await expect(resolveDrillLaunch({ kind: 'guided-drill', drillId: 'gd_rc' }, 'user_1')).rejects.toThrow('Reading Comprehension');
+    expect(dependencies.resolveGuidedDrillQidsForLevel).not.toHaveBeenCalled();
+  });
+
   it('resolves a bundled slug identity without querying a UUID database column', async () => {
     dependencies.getLocalGuidedDrillBySlug.mockReturnValueOnce({ id: 'local-slug', slug: 'local-slug', bank_filter: {}, question_count: 2 });
     dependencies.loadGuidedDrillSession.mockResolvedValue(null);
