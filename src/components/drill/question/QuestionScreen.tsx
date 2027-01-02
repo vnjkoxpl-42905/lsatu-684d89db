@@ -12,7 +12,9 @@ export function useQuestionSurface(): string {
 
 interface Props {
   /** `QuestionTopBar`. It stays usable while paused, so Resume and Help are always there. */
-  top: React.ReactNode;
+  top?: React.ReactNode;
+  /** For a light page with its own header and step buttons: fills that page, always light. */
+  embedded?: boolean;
   /** `QuestionFoot`. */
   foot?: React.ReactNode;
   children: React.ReactNode;
@@ -29,13 +31,13 @@ interface Props {
 /**
  * The full page a question is worked on, Logical Reasoning or Reading
  * Comprehension: one bar, the question, the question numbers. Follows the
- * student's light or dark setting. Review screens keep `OfficialDrillFrame`.
+ * student's light or dark setting. Blind review and answer review use it too.
  */
-export default function QuestionScreen({ top, foot, children, subject = "lr", isPaused, onResume, pauseNoun = "Section", notes }: Props) {
-  const dark = useTheme().theme === "dark";
+export default function QuestionScreen({ top, embedded = false, foot, children, subject = "lr", isPaused, onResume, pauseNoun = "Section", notes }: Props) {
+  const dark = useTheme().theme === "dark" && !embedded;
   return (
     <QuestionSurfaceContext.Provider value={true}>
-    <div className={cn("q-screen", dark && "dark")} data-subject={subject}>
+    <div className={cn("q-screen", embedded && "q-embedded", dark && "dark")} data-subject={subject}>
       {top}
       <main className="q-main">
         {/* `inert` because the question must not be readable behind the pause screen, by eye or by screen reader. */}

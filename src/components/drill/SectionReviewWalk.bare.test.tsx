@@ -28,6 +28,8 @@ const view = (index = 0, props = {}) => (
 );
 const notes = () => screen.queryAllByText(/^Note for/).map((n) => n.textContent);
 const choice = (letter: string) => screen.getByRole('button', { name: letter });
+/** The verdict is written in the choice's own row. */
+const row = (letter: string) => choice(letter).closest('li')!;
 
 beforeEach(() => { written.value = true; written.steps = true; bank.get.mockImplementation((qid: string) => question(Number(qid.slice(1)))); });
 
@@ -36,8 +38,9 @@ describe('SectionReviewWalk, bare', () => {
     render(view());
     expect(notes()).toEqual(['Note for C', 'Note for D']);
     expect(screen.getAllByText('20% of students')).toHaveLength(5);
-    expect(screen.getByRole('img', { name: 'Your answer, incorrect' })).toBeInTheDocument();
-    expect(screen.getByText('11.')).toBeInTheDocument();
+    expect(row('C')).toHaveTextContent('Your answer, incorrect');
+    expect(row('D')).toHaveTextContent('Correct');
+    expect(screen.getByText('11')).toBeInTheDocument();
     // The page around it has the frame, the flag and the step buttons.
     for (const name of [/Flag question/, /Next/, /Section results/]) expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
     expect(screen.queryByText(/Current question wording/)).not.toBeInTheDocument();
@@ -49,10 +52,11 @@ describe('SectionReviewWalk, bare', () => {
     expect(notes()).toEqual([]);
     expect(screen.queryByText('20% of students')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Argument breakdown' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('img', { name: 'Correct answer' })).not.toBeInTheDocument();
+    for (const letter of ['A', 'B', 'C', 'D', 'E']) expect(row(letter)).toHaveAttribute('data-state', 'idle');
     expect(choice('A')).toBeEnabled();
     fireEvent.click(choice('A'));
-    expect(screen.getByRole('button', { name: 'Choice A is your new answer and cannot be crossed out' })).toBeInTheDocument();
+    expect(row('A')).toHaveAttribute('data-state', 'picked');
+    expect(screen.queryByRole('button', { name: 'Cross out choice A' })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Show answer' }));
     expect(notes()).toEqual(['Note for A', 'Note for D']);
     expect(choice('A')).toBeDisabled();
@@ -71,16 +75,16 @@ describe('SectionReviewWalk, bare', () => {
   it('shows a saved flag as a mark, and nothing when there is none', () => {
     const stat = (flagged: boolean) => ({ savedStatsByQid: { q1: { qid: 'q1', qnum: 11, qtype: 'Flaw', difficulty: 3, initialAnswer: 'C', correctAnswer: 'D', initialCorrect: false, timeMs: 1000, switchCount: 0, flagged } } });
     const { rerender } = render(view(0, stat(true)));
-    expect(screen.getByText('Flagged')).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Flagged' })).toBeInTheDocument();
     rerender(view(0, stat(false)));
-    expect(screen.queryByText('Flagged')).not.toBeInTheDocument();
+    expect(screen.queryByRole('img', { name: 'Flagged' })).not.toBeInTheDocument();
   });
 
   it('opens the notes that go with the blind review answer', () => {
     render(view());
     fireEvent.click(screen.getByRole('button', { name: 'Blind review' }));
     expect(notes()).toEqual(['Note for B', 'Note for D']);
-    expect(screen.getByRole('img', { name: 'Blind review answer, incorrect' })).toBeInTheDocument();
+    expect(row('B')).toHaveTextContent('Blind review answer, incorrect');
   });
 
   it('follows the index at once and starts each question on its saved answer', () => {
@@ -152,9 +156,10 @@ describe('SectionReviewWalk in its own frame, for a teacher', () => {
   it('speaks of the student and has no flag to press', () => {
     const { rerender } = render(view(0, { bare: false, flagReadOnly: true, pickLabel: "Student's answer" }));
     expect(screen.queryByRole('button', { name: /flag/i })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: "Choice C is the student's answer and cannot be crossed out" })).toHaveAttribute('title', "Student's answer");
-    fireEvent.click(screen.getByRole('switch', { name: 'Show correct' }));
-    expect(screen.getByRole('img', { name: "Student's answer, incorrect" })).toBeInTheDocument();
+    expect(row('C')).toHaveAttribute('data-state', 'picked');
+    expect(screen.queryByRole('button', { name: 'Cross out choice C' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Answer' }));
+    expect(row('C')).toHaveTextContent("Student's answer, incorrect");
     rerender(view(1, { bare: false, flagReadOnly: true, pickLabel: "Student's answer" }));
     expect(screen.getByText('Left blank')).toBeInTheDocument();
   });

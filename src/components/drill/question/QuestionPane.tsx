@@ -7,7 +7,7 @@ import { SentenceRevealBar } from "@/components/drill/TrainingReveal";
 import CrossOutMark from "./CrossOutMark";
 import MoreBelow from "./MoreBelow";
 
-type Props = Omit<QuestionPaneProps, "stackedScroll" | "stimulusSurfaceClassName" | "choiceNotesHiddenUntilOpen">;
+type Props = Omit<QuestionPaneProps, "stackedScroll" | "stimulusSurfaceClassName">;
 
 /**
  * The Logical Reasoning question as a student works it: argument on one side,
@@ -20,7 +20,7 @@ export default function QuestionPane(props: Props) {
   const {
     question, displayNumber, reviewReason, selectedAnswer, isFlagged, highlightMode, searchTerm, onAnswerSelect, onEliminate,
     onToggleFlag, onHighlightClick, aboveChoices, interactionLocked = false, onResetResponse, belowStimulus, stimulusSentences,
-    choicesGate, pickLabel = "Your answer", flagReadOnly = false,
+    choicesGate, pickLabel = "Your answer", flagReadOnly = false, choiceNotesHiddenUntilOpen = false,
   } = props;
   const pane = useQuestionPane(props);
   const { stimulusReveal, stimulusColumnRef, questionColumnRef, baseSize } = pane;
@@ -56,7 +56,7 @@ export default function QuestionPane(props: Props) {
             <div ref={pane.stemRef} className="q-stem">
               <HighlightedText text={pane.stemText} highlights={pane.stemHighlights} {...text} paragraphStyle={tight} />
             </div>
-            {flagReadOnly ? isFlagged && <Flag size={18} fill="currentColor" aria-label="Flagged" /> : (
+            {flagReadOnly ? isFlagged && <Flag size={18} fill="currentColor" role="img" aria-label="Flagged" /> : (
               <button type="button" className="q-btn q-flag" onClick={onToggleFlag} aria-pressed={isFlagged} aria-label={isFlagged ? "Remove flag" : "Flag question"} title={isFlagged ? "Remove flag" : "Flag question"}>
                 <Flag size={18} strokeWidth={1.8} />
               </button>
@@ -108,9 +108,9 @@ export default function QuestionPane(props: Props) {
                     )}
                     <span className="q-extra">
                       {c.showRestoreBeside && restore}
-                      {c.showNoteToggle && <ChoiceNoteToggle letter={key} open={pane.openLetters.has(key)} onToggle={() => pane.toggleLetter(key)} disabled={interactionLocked} />}
+                      {c.showNoteToggle && <ChoiceNoteToggle letter={key} open={pane.openLetters.has(key)} onToggle={() => pane.toggleLetter(key)} disabled={interactionLocked} icon={choiceNotesHiddenUntilOpen ? "lightbulb" : "chevron"} />}
                     </span>
-                    {c.inline && (
+                    {c.inline && (!choiceNotesHiddenUntilOpen || pane.openLetters.has(key)) && (
                       <div className="q-note">
                         <InlineChoiceExplanation letter={key} isCorrect={c.isCorrectFact} isSelected={c.isSelected && !c.showVerdict} content={c.inline} open={c.noteOpen} pickLabel={pickLabel} />
                       </div>
