@@ -52,7 +52,24 @@ try {
   await t.keyboard.press('Escape'); await t2.close()
   check('the student is never told about the line-up', !said('casey').some((l) => /"queue"/.test(l.text)))
   // Explanations.
-  await btn(s, 'Submit').click(); await btn(t, 'Show answer').click(); await btn(t, 'Show explanations').click()
+  // A click already heading toward Said aloud must never reveal a new submission.
+  const spokenTargets = []
+  for (const width of [690, 1024, 1280]) {
+    await t.setViewportSize({ width, height: 720 })
+    const box = await btn(t, 'Record an answer', false).boundingBox()
+    spokenTargets.push({ width, x: box.x + box.width / 2, y: box.y + box.height / 2 })
+  }
+  await btn(s, 'Submit').click()
+  await btn(t, 'Show answer').waitFor()
+  for (const { width, x, y } of spokenTargets) {
+    await t.setViewportSize({ width, height: 720 })
+    const hit = await t.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest('.q-moves button')?.textContent, [x, y])
+    check('the spoken-answer target is safe at ' + width, !hit, hit)
+    if (!hit) await t.mouse.click(x, y)
+  }
+  check('the student still has no verdict', await btn(t, 'Show answer').isVisible() && !(await s.locator('.q-verdict').count()))
+  check('the submitted timer stays legible', await btn(t, 'Timer').evaluate(el => getComputedStyle(el).opacity === '1'))
+  await btn(t, 'Show answer').click(); await btn(t, 'Show explanations').click()
   await until('explanations open on the student side', () => s.getByText('Sample note for choice C').isVisible())
   check('marked words are drawn, not typed', (await s.locator('.note-prose__para strong').first().innerText()) === 'far' && !(await s.locator('.live-app').innerText()).includes('*'))
   check('no Help button over the question', !(await btn(s, 'Get help from Joshua').count()))

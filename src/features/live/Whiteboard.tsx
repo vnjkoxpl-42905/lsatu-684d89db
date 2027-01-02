@@ -1,7 +1,7 @@
 import * as React from "react";
 import { CaptureUpdateAction, Excalidraw, reconcileElements } from "@excalidraw/excalidraw";
 import "@excalidraw/excalidraw/index.css";
-import { Maximize2, Minimize2, PanelRight, X } from "lucide-react";
+import { Maximize2, Minimize2, PanelRight, SlidersHorizontal, X } from "lucide-react";
 import { useTheme } from "@/contexts/ThemeContext";
 import { TemplatePalette, type ExcalidrawTemplateApi } from "@/components/whiteboard/TemplatePalette";
 import { beats, canShare, drawn, fit, glimpse, keyOf, parcels, replaced, type El, type Rect } from "./board";
@@ -38,6 +38,7 @@ function Whiteboard({ els, side, send, wire, wide, alone, peer, onFlushReady }: 
   const api = React.useRef<Api | null>(null);
   const [ready, setReady] = React.useState(false);
   const [templates, setTemplates] = React.useState(false);
+  const [penOptions, setPenOptions] = React.useState(false);
   const dark = useTheme().theme === "dark";
   const now = React.useRef({ els, send, wire });
   now.current = { els, send, wire };
@@ -179,9 +180,21 @@ function Whiteboard({ els, side, send, wire, wide, alone, peer, onFlushReady }: 
   const teacher = side === "t", full = wide || alone;
   return (
     // The board has its own keys. Left to reach the page, they would also undo marks on the question.
-    <section className="live-side live-board" aria-label="Whiteboard" data-full={full} onKeyDown={(e) => e.stopPropagation()}>
+    <section className="live-side live-board" aria-label="Whiteboard" data-full={full} data-pen-options={penOptions} onKeyDown={(e) => e.stopPropagation()}>
       <header>
         <p>Whiteboard</p>
+        {teacher && !full && (
+          <button
+            type="button"
+            className="q-btn live-board-pen-options"
+            aria-label={penOptions ? "Hide pen options" : "Show pen options"}
+            aria-expanded={penOptions}
+            title={penOptions ? "Hide pen options" : "Show pen options"}
+            onClick={() => setPenOptions((open) => !open)}
+          >
+            <SlidersHorizontal size={16} aria-hidden />
+          </button>
+        )}
         {teacher && <>
           <button type="button" className="q-btn" aria-pressed={templates} onClick={() => setTemplates(!templates)} aria-label="Templates" title="Templates"><PanelRight size={17} aria-hidden /></button>
           {!alone && (

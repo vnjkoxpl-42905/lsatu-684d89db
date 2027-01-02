@@ -48,6 +48,13 @@ try {
   check('the argument stays in view', (await shown(board(s)))[0] > 400); check('no other buttons for the student', !(await board(s).locator('header button').count()))
 
   if (PART === 'draw') {
+  const styles = board(t).locator('.App-menu__left').first()
+  await btn(t, 'Show pen options').waitFor()
+  check('split view leaves the drawing area free', !(await styles.isVisible()))
+  await btn(t, 'Show pen options').press('Enter')
+  await until('the teacher can still reach pen styles', () => styles.isVisible())
+  await btn(t, 'Hide pen options').press('Enter')
+  await until('the style panel closes again', async () => !(await styles.isVisible()))
   // Both draw, and each sees it happen.
   await draw(t, [[.3, .4], [.4, .5], [.5, .4]], async () => { await until('the student sees his line while he draws it', async () => (await list(s)).length === 1); check('and it is not saved yet', !(await events()).length) })
   await same('the finished line is the same on both', 1); await until('and saved', async () => (await events()).length === 1)

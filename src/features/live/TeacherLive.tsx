@@ -332,6 +332,12 @@ function Room({ id, studentId, teacherId, name, first }: { id: string; studentId
             {!ending && <SaveStatus live={live} floating />}
             <span className="live-here"><i data-on={live.online && live.peer} aria-hidden /><b>{name}</b>{status}</span>
             <span className="live-known" role="status">
+              {item && !item.sent && !covered && (
+                <Menu label="Said aloud" title={`Record an answer ${name} said aloud`} align="end" size="live-said" open={open === "said"} set={(on) => setOpen(on ? "said" : "")}>
+                  <p>Submits it as {name}’s answer</p>
+                  <div className="live-letters">{"ABCDE".split("").map((x) => <button key={x} type="button" aria-label={`${name} said ${x}`} onClick={() => { send({ k: "said", l: x }); setOpen(""); }}>{x}</button>)}</div>
+                </Menu>
+              )}
               {item && q && <>
                 {!item.pick ? <span>{secret ? "Result hidden" : `Answer is ${q.answer}`}</span>
                   : secret ? <span>Picked, result hidden</span>
@@ -348,12 +354,6 @@ function Room({ id, studentId, teacherId, name, first }: { id: string; studentId
             {/* What this question needs next. It opens and closes toward the middle, so what follows stays put. */}
             <div className="q-moves">
               <span className="sr-only">Keyboard shortcuts: Control Shift Right Arrow moves to the next lined-up item. Control Shift Space stops or starts the clock.</span>
-              {item && !item.sent && !covered && (
-                <Menu label="Said aloud" title={`Record an answer ${name} said aloud`} align="end" size="live-said" open={open === "said"} set={(on) => setOpen(on ? "said" : "")}>
-                  <p>Submits it as {name}’s answer</p>
-                  <div className="live-letters">{"ABCDE".split("").map((x) => <button key={x} type="button" aria-label={`${name} said ${x}`} onClick={() => { send({ k: "said", l: x }); setOpen(""); }}>{x}</button>)}</div>
-                </Menu>
-              )}
               {item?.sent && !covered && <>
                 <button type="button" className="live-word" onClick={() => { if (!covered) send({ k: "again" }); }}>Try again</button>
                 <button type="button" className="q-pill live-reveal" data-main={!item.shown} onClick={() => {

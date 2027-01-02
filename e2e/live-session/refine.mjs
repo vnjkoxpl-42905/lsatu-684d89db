@@ -33,7 +33,16 @@ try {
   await s.getByText('No live session right now').waitFor({ timeout: 25000 })
   await until('the picker marks previously missed LR work', () => t.locator('.live-line').filter({ hasText: question(6) }).getByText('Missed').first().isVisible(), 15000)
   check('the history notice preserves list semantics', await t.locator('ul.live-list > li > [role="status"]').count() === 1)
-  for (const n of [1, 6]) await btn(t, 'Line up: ' + question(n)).click()
+  const searchTop = () => t.locator('.live-find').first().evaluate((el) => el.getBoundingClientRect().top)
+  const initialSearchTop = await searchTop()
+  for (const n of [1, 6, 2]) {
+    await btn(t, 'Line up: ' + question(n)).click()
+    await until('the picker search stays anchored after ' + n, async () => Math.abs(await searchTop() - initialSearchTop) < 1.5)
+  }
+  check('the prepared line-up has an accessible name and all added questions',
+    await t.locator('section.live-queue-order[aria-label="Line-up order"] li').count() === 3)
+  check('Start session stays visible with three queued questions',
+    await btn(t, 'Start session').evaluate((el) => el.getBoundingClientRect().bottom <= innerHeight))
   await t.reload({ waitUntil: 'domcontentloaded' })
   await btn(t, 'Move up: ' + question(6)).waitFor({ timeout: 20000 })
   await btn(t, 'Move up: ' + question(6)).press('Enter')
