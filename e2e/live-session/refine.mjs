@@ -9,7 +9,7 @@ const s = await r.person('casey', { width: 1280, height: 720 })
 const btn = (p, name) => p.getByRole('button', { name, exact: typeof name === 'string' }).first()
 const open = (p, path) => p.goto(APP + path, { waitUntil: 'domcontentloaded', timeout: 35000 })
 const teacher = '/teacher/live/' + PEOPLE.casey.id
-const screenshot = (p, label) => p.screenshot({ path: SHOTS + label + '.png', animations: 'disabled' })
+const screenshot = (p, label) => p.screenshot({ path: SHOTS + label + '.png', animations: 'disabled', timeout: 25000 })
 const pair = (label) => Promise.all([screenshot(t, 'teacher-' + label), screenshot(s, 'student-' + label)])
 const question = (n) => 'PrepTest 101 · Section 2 · Question ' + n
 const events = () => b.sql`select rev, side, body from live_events order by session_id, rev`
@@ -32,6 +32,7 @@ try {
   await t.locator('.live-find input').waitFor({ timeout: 30000 })
   await s.getByText('No live session right now').waitFor({ timeout: 25000 })
   await until('the picker marks previously missed LR work', () => t.locator('.live-line').filter({ hasText: question(6) }).getByText('Missed').first().isVisible(), 15000)
+  check('the history notice preserves list semantics', await t.locator('ul.live-list > li > [role="status"]').count() === 1)
   for (const n of [1, 6]) await btn(t, 'Line up: ' + question(n)).click()
   await t.reload({ waitUntil: 'domcontentloaded' })
   await btn(t, 'Move up: ' + question(6)).waitFor({ timeout: 20000 })
@@ -188,6 +189,7 @@ try {
     await btn(s, 'Open page').click()
     await history.locator('.q-row').first().waitFor({ timeout: 15000 })
     check('a fresh visit to Completed work renders a full question', await history.locator('.live-box').evaluate((el) => el.clientHeight > 300 && getComputedStyle(el.parentElement).display === 'flex'))
+    await s.locator('.live-history-question').scrollIntoViewIfNeeded()
     await screenshot(s, 'student-completed')
   }
   await open(t, teacher)

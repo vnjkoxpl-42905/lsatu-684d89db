@@ -127,7 +127,16 @@ try {
   await until('a very long stroke is saved', async () => (await saved()).length > n + 1); await t.waitForTimeout(300); check('in parts the database accepts', (await count(s, his)) === (await count(t, his)) && (await count(s, his)) > 5)
   await t.keyboard.press('Control+z'); await both('and undone as one', his, 4)
   // The record.
-  await btn(t, 'End session').click(); await t.getByRole('alertdialog').getByRole('button', { name: 'End session' }).click(); await t.locator('.live-record table').waitFor()
+  await btn(t, 'End session').click()
+  await t.getByRole('alertdialog').getByRole('button', { name: 'End session' }).click()
+  if (!wired) {
+    // Without 0063 the private save check cannot round-trip. Keep the warning.
+    const dialog = t.getByRole('alertdialog')
+    await dialog.getByText(/could not confirm/).waitFor({ timeout: 12000 })
+    check('without the private channel the session stays open until confirmed', (await b.sql`select status from live_sessions`)[0].status === 'live')
+    await dialog.getByRole('button', { name: 'End anyway' }).click()
+  }
+  await t.locator('.live-record table').waitFor()
   await btn(t, 'Marked page', false).first().click(); await until('the saved page has every mark', async () => (await count(t, `.live-shot ${his}`)) === 4 && (await count(t, `.live-shot ${hers}`)) === 3 && (await count(t, '.live-shot .live-words')) === 1); await shot(t, 'record')
   check('attempts untouched', (await b.sql`select count(*)::int n from attempts`)[0].n === 1)
 } catch (e) { check('ran to the end: ' + e.message.split('\n').slice(0, 4).join(' '), false); await shot(t, 'err-t'); await shot(s, 'err-s') }
